@@ -131,6 +131,8 @@ function starField(cv, { mode = 'follow', sp = 12, mouse = true } = {}) {
 }
 // Konstellasjon – brukt som illustrasjon for eiernettverk
 function constellation(cv) {
+  // Ikke på mobil: flaten endrer høyde når adresselinjen skjules ved scrolling, og da hoppet stjernene rundt
+  if (!cv || matchMedia('(max-width: 760px)').matches) { cv?.remove(); return; }
   let nodes = [], pulses = [], last = 0;
   const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(42);
   const f = mountCanvas(cv, t => {
