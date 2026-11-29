@@ -678,22 +678,21 @@ function pnStart() {
   });
 }
 
-// Eiersøk på forsiden: eksempel på regnestykket (ikke ekte data), tegnet med samme eierkart som på personsiden
-function esCalc() {
-  const A = { selskap: 'a', andel: 50, name: 'Holding A AS' }, B = { selskap: 'b', andel: 100, name: 'Holding B AS' };
-  const tree = [
-    { id: 'a', name: A.name, andel: 50, eff: 50, chain: [A], kids: [{ id: 's', name: 'Selskap AS', andel: 50, eff: 25, chain: [A, { selskap: 's', andel: 50, name: 'Selskap AS' }], kids: [] }] },
-    { id: 'b', name: B.name, andel: 100, eff: 100, chain: [B], kids: [{ id: 's', name: 'Selskap AS', andel: 10, eff: 10, chain: [B, { selskap: 's', andel: 10, name: 'Selskap AS' }], kids: [] }] },
-  ];
-  const G = fullGraph(tree, aggregate(tree), 'Du', 5);
-  const map = flowBox(G, 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>');
-  return `<span class="ov-k">Slik regner vi</span><h3>Eier du 50 % av et selskap som eier 50 % av et annet, eier du 25 %. Flere veier legges sammen.</h3>
-    <div class="calc-map">${map}</div>
-    <div class="map-paths"><div class="mp" style="--c:${PATH_C[0]}"><span class="dot"></span><div><span>Gjennom Holding A AS</span><span class="num">50 % × 50 % = <b>25 %</b></span></div></div>
-      <div class="mp" style="--c:${PATH_C[1]}"><span class="dot"></span><div><span>Gjennom Holding B AS</span><span class="num">100 % × 10 % = <b>10 %</b></span></div></div>
-      <div class="mp sum"><div><span>Du eier av Selskap AS</span><span class="num">25 % + 10 % = <b>35 %</b></span></div></div></div>
-    <a class="btn ghost sm" href="#/eiere">Slik fungerer eiersøk ${ic('arrow')}</a>`;
-}
+// Eiersøk på forsiden: mørkt panel med søket i midten, kjente navn å prøve og det Kløver gjør under
+const ES3_EX = [['#/person/pb3ea34e8f3', 'Kjell Inge Røkke', 1], ['#/person/pf8dec94ca6', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
+const esSection = () => `<section class="sec es3"><div class="wrap"><div class="es3-p rv">
+  <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
+    <h2 class="h2">Hvem eier hva?</h2>
+    <p class="lead" id="es-sub">Søk blant alle personer og selskaper i Aksjonærregisteret. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.</p>
+    <div class="es3-s" id="es"></div>
+    <div class="es3-ex"><span>Prøv</span>${ES3_EX.map(([h, t, pe]) => `<a class="es3-c" href="${h}"><span class="av${pe ? ' pe' : ''}">${esc(ini(t))}</span>${esc(t)}</a>`).join('')}</div>
+  </div>
+  <ul class="es3-f">
+    <li>${ic('users')}<div><b>Reell andel</b><span>Andelene ganges gjennom hvert ledd og legges sammen når det finnes flere veier.</span></div></li>
+    <li>${ic('tree')}<div><b>Eierkart</b><span>Se alle veiene fra en person til selskapene de eier.</span></div></li>
+    <li>${ic('spark')}<div><b>Endelige eiere</b><span>Se hvem som står bak et selskap, helt til topps.</span></div></li>
+  </ul>
+</div></div></section>`;
 
 // ---------- Forside ----------
 async function home() {
@@ -722,15 +721,7 @@ async function home() {
       <div class="kpi-big glass"><div class="n num"><span data-n="15">0</span><small>fylker</small></div><div class="bar"><i></i></div><p>Sammenlign helt ned på kommunenivå</p></div>
     </div>
   </div></section>
-  <section class="sec"><div class="wrap feat">
-    <div><div class="lab">Eiersøk</div><h2 class="h2 rv">Se hvem som <span style="color:var(--mut)">egentlig</span> eier.</h2>
-      <p class="lead rv" style="margin-top:20px">Søk på en person eller et selskap. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.</p>
-      <div class="es-stats rv" id="es-stats" aria-live="polite"></div>
-      <div class="es-search rv" id="es"></div>
-      <div class="es-ex rv"><span class="muted">Prøv</span><a class="chip" href="#/selskap/923609016">Hvem eier Equinor?</a><a class="chip" href="#/selskap/985430764">Hva eier Strawberry?</a><a class="chip" href="#/selskap/914778271">Hvem eier Hydro?</a></div>
-    </div>
-    <div class="feat-calc glass rv">${esCalc()}</div>
-  </div></section>
+  ${esSection()}
   <section class="sec alt"><div class="wrap">
     <div class="lab">Slik fungerer det</div>
     <div class="sv">
@@ -743,12 +734,11 @@ async function home() {
   starField($('.hero .field'), { mode: 'breathe', sp: 12, mouse: false });
   pnStart();
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
-  $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter en person eller et selskap' }).el);
-  pnDraw($('.feat-calc'));
+  $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
   regMeta().then(m => {
-    const el = $('#es-stats'); if (!el) return;
-    el.innerHTML = m ? `<div><b class="num">${nf.format(m.personer)}</b><span>Personer</span></div><div><b class="num">${nf.format(m.selskaper)}</b><span>Aksjeselskaper</span></div><div><b class="num">31.12.${m.år}</b><span>Aksjonærregisteret</span></div>` : '';
+    const sub = $('#es-sub');
+    if (sub && m) sub.textContent = `Søk blant ${nf.format(m.personer)} personer og ${nf.format(m.selskaper)} aksjeselskaper i Aksjonærregisteret. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.`;
   });
   $$('[data-scroll]').forEach(el => el.addEventListener('click', () => $(el.dataset.scroll).scrollIntoView({ behavior: 'smooth', block: 'start' })));
   api('enhetsregisteret/api/enheter?size=1').then(d => {
@@ -1196,7 +1186,7 @@ function ownershipBlock(own, name) {
     const x = d.pct - d.prev;
     return Math.abs(x) < .05 ? '' : `<span class="${x > 0 ? 'up' : 'dn'}">${trend(x > 0)}${dec(Math.abs(x), 1)} pp</span>`;
   };
-  const sub = d => (d.type === 'p' ? [d.yr && `f. ${d.yr}`, d.place].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk · ${esc(d.place)}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
+  const sub = d => (d.type === 'p' ? [d.yr && `Født ${d.yr}`, d.place].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk · ${esc(d.place)}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
   const tr = d => `<tr ${d.href ? `data-href="${d.href}"` : ''}><td><span class="who"><span class="av ${d.type === 'p' || d.type === 'h' ? 'pe' : ''}">${esc(ini(d.name))}</span><span><b>${esc(d.name)}</b><small>${sub(d)}</small></span></span></td><td class="sh num">${d.shares != null ? nf.format(d.shares) : ''}</td><td class="num">${pcp(d.pct)}</td><td class="ch">${chg(d)}</td></tr>`;
   const list = (rows, n) => `<tbody>${rows.slice(0, n).map(tr).join('')}</tbody>${rows.length > n ? `<tbody class="more-own" hidden>${rows.slice(n).map(tr).join('')}</tbody>` : ''}`;
   const more = (rows, n, total) => (rows.length > n ? `<button class="lnk" type="button" data-more-own data-label="Vis alle ${nf.format(total || rows.length)}" style="font-size:13px;margin-top:10px">Vis alle ${nf.format(total || rows.length)}</button>` : '');
@@ -1709,7 +1699,7 @@ async function owners() {
       <div class="rv"><span>03</span><h3>Samlet eierskap</h3><p>Eier du det samme selskapet gjennom flere veier, legger vi sammen alle veiene til én total andel.</p></div>
     </div></div></section>`;
   constellation($('.ph .field'));
-  $('#os').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter en person eller et selskap' }).el);
+  $('#os').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
 }
 
 // ---------- Personvernerklæring ----------
