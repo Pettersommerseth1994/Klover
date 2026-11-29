@@ -147,7 +147,8 @@ function constellation(cv) {
     pulses.forEach(p => { const k = (t - p.t0) / 1.7, a = Pp[p.a], b = Pp[p.b]; star(cx, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 1.4, O); });
     nodes.forEach((n, i) => { const p = Pp[i], m = f.mx != null ? Math.exp(-((p[0] - f.mx) ** 2 + (p[1] - f.my) ** 2) / (2 * 90 * 90)) : 0; star(cx, p[0], p[1], n.s * (1 + .25 * Math.sin(t * 1.6 + n.ph)) + m * 3.2, m > .3 || n.or ? O : '#8a8f98'); });
   });
-  f.init = () => { const n = f.W < 600 ? Math.max(8, Math.round(f.W * f.H / 16000)) : Math.max(16, Math.round(f.W / 40)); nodes = Array.from({ length: n }, () => ({ x: rnd() * f.W, y: f.H * .1 + rnd() * f.H * .8, s: 1.6 + rnd() * 3.2, ph: rnd() * 6.28, or: rnd() < .2, ax: 6 + rnd() * 16, ay: 6 + rnd() * 16 })); };
+  // Nye stjerner når flaten endrer størrelse; pulsene peker på de gamle, så de nullstilles
+  f.init = () => { const n = f.W < 600 ? Math.max(8, Math.round(f.W * f.H / 16000)) : Math.max(16, Math.round(f.W / 40)); pulses = []; nodes =Array.from({ length: n }, () => ({ x: rnd() * f.W, y: f.H * .1 + rnd() * f.H * .8, s: 1.6 + rnd() * 3.2, ph: rnd() * 6.28, or: rnd() < .2, ax: 6 + rnd() * 16, ay: 6 + rnd() * 16 })); };
   f.size(); if (RM) f.draw(2);
   return f;
 }
@@ -309,12 +310,8 @@ async function regSearchPeople(q, max = 6) {
   return REG.sok.get(k);
 }
 const regPersonItem = r => ({ sec: 'Personer', href: `#/person/${r[0]}`, title: nice(r[1]), kind: 'pe',
-  sub: [r[2] && `f. ${r[2]}`, nice(r[3] || ''), `eier i ${r[4]} selskap${r[4] === 1 ? '' : 'er'}`].filter(Boolean).join(' · ') });
+  sub: [r[2] && `Født ${r[2]}`, nice(r[3] || ''), `Eier i ${r[4]} selskap${r[4] === 1 ? '' : 'er'}`].filter(Boolean).join(' · ') });
 const ownerHref = (t, id, org) => (t === 'c' && id !== org ? `#/selskap/${id}` : t === 'p' || t === 'f' ? `#/person/${id}` : '');
-async function examplePersonHref() {
-  const hit = (await regSearchPeople('Petter Sommerseth', 1))[0];
-  return hit ? `#/person/${hit[0]}` : '#/person/p-petter';
-}
 // Endelige eiere: følg eierkjeden oppover og gang andelene. Begrenset i dybde og antall oppslag.
 async function regUltimate(org) {
   const res = [];
@@ -412,7 +409,6 @@ const recent = {
 // ---------- Søk ----------
 const EXAMPLES = [
   { href: '#/selskap/935851076', title: 'Efjord Extreme AS', sub: 'Eksempel med eiere og innsikt', kind: 'co' },
-  { href: '#/person/p-petter', title: 'Petter Sommerseth', sub: 'Eiertre · eksempeldata', kind: 'pe' },
   { href: '#/selskap/923609016', title: 'Equinor ASA', sub: 'Stavanger', kind: 'co' },
   { href: '#/selskap/918298037', title: 'Proff AS', sub: 'Oslo', kind: 'co' },
 ];
@@ -450,9 +446,7 @@ function makeSearch({ mode = 'hero', placeholder = innerWidth < 560 ? 'Søk ette
   };
   const suggest = async () => {
     const rc = recent.get().map(x => ({ ...x, sec: 'Nylig besøkt' }));
-    let ex = EXAMPLES;
-    if (await regMeta()) { const href = await examplePersonHref(); ex = EXAMPLES.map(x => (x.kind === 'pe' ? { ...x, href, sub: 'Eiertre fra aksjonærregisteret' } : x)); }
-    items = [...rc, ...ex.filter(x => !rc.some(r => r.href === x.href)).map(x => ({ ...x, sec: 'Prøv' }))]; act = -1; render();
+    items = [...rc, ...EXAMPLES.filter(x => !rc.some(r => r.href === x.href)).map(x => ({ ...x, sec: 'Prøv' }))]; act = -1; render();
   };
   const run = async () => {
     const q = inp.value.trim(), my = ++seq;
@@ -617,13 +611,14 @@ const pnPrune = tree => {
 const pnMap = async it => {
   const tree = await regTree(it.map);
   if (!tree?.length) return null;
-  const T = pnPrune(tree), G = fullGraph(T, aggregate(T), it.root, 7);
-  // Bare et bilde: boksene er ikke knapper, hele panelet er lenken
-  return flowBox(G, 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>');
+  const slim = ns => ns.map(n => ({ id: n.id, eff: n.eff, chain: n.chain.map(c => ({ selskap: c.selskap, andel: c.andel, name: c.name })), kids: slim(n.kids) }));
+  return slim(pnPrune(tree));
 };
+// Bare et bilde: boksene er ikke knapper, hele panelet er lenken
+const pnMapHtml = (it, T) => flowBox(fullGraph(T, aggregate(T), it.root, 7), 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>');
 const pnTable = async it => {
   const [rs] = await Promise.all([api(`regnskapsregisteret/regnskap/${it.table}`), loadMeta()]);
-  const ys = parseYears(rs).slice(-3);
+  const ys = parseYears(rs).slice(-3).map(y => Object.fromEntries(['y', 'rev', 'op', 'net', 'eq', 'r_margin', 'fx', 'cur'].filter(k => y[k] != null).map(k => [k, y[k]])));
   return ys.length ? ys : null;
 };
 const PN_TAB = [['Inntekter', 'rev'], ['Driftsresultat', 'op'], ['Årsresultat', 'net'], ['Egenkapital', 'eq'], ['Driftsmargin', 'r_margin', 1]];
@@ -632,40 +627,47 @@ const tabKr = v => { const a = Math.abs(v); return a >= 1e9 ? dec(v / 1e9, a >= 
 const pnData1 = (it, n) => it.table ? pnTable(it) : it.map ? pnMap(it) : it.own ? pnOwners(it, n) : topp({ ...it.q, år: '2025', n, total: 0 }).then(d => d?.rader.map(r => ({ name: nice(r.navn), sub: esc(it.sub(r)), val: it.pct ? pc(r.v) : kr(r.v) })) ?? null);
 // Prøver én gang til hvis listen ikke kunne hentes
 const pnData = (it, n) => pnData1(it, n).then(rows => rows ?? pnData1(it, n));
+// Nytt øyeblikksbilde av kortene: kjør copy(await pnSnapshot()) i konsollen på localhost og lim inn i PN_SNAP.
+// Ett kort om gangen, så databasen ikke får mange spørringer samtidig.
+async function pnSnapshot() {
+  const out = [];
+  for (const P of PN) { const r = []; for (const it of P.items) r.push(await pnData(it, PN_ROWS)); out.push(r); }
+  return `const PN_SNAP = ${JSON.stringify(out)};`;
+}
 // rows: undefined = skjelett mens listen hentes, null = kunne ikke hentes
 const pnCard = (it, rows, n) => `<div class="pc"><div class="pc-h"><span class="pc-k">${esc(it.kick)}</span></div><b class="pc-t">${esc(it.title)}</b>
   ${it.table && rows ? `<table class="pc-tab"><thead><tr><th scope="col"><span class="sr">Post</span></th>${rows.map(y => `<th scope="col">${y.y}</th>`).join('')}</tr></thead>
     <tbody>${PN_TAB.map(([t, k, pct]) => `<tr><th scope="row">${t}</th>${rows.map(y => `<td class="${y[k] < 0 ? 'neg' : ''}">${y[k] == null ? '–' : pct ? pc(y[k], 0) : tabKr(y[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
     ${rows.some(y => y.fx) ? `<p class="pc-note">Regnet om fra ${esc(rows.find(y => y.fx).cur)} til kroner</p>` : '<p class="pc-note">Beløp i kroner</p>'}`
     : it.table && rows === null ? '<p class="pc-e">Klarte ikke å hente regnskapet akkurat nå.</p>'
-    : it.map ? (rows ? `<div class="pc-map">${rows}</div>` : rows === null ? '<p class="pc-e">Klarte ikke å hente eierkartet akkurat nå.</p>' : `<div class="pc-map sk">${'<span class="skel"></span>'.repeat(4)}</div>`) : `<ol class="pc-l${it.own ? ' pc-tree' : ''}">${it.own && rows ? `<li class="pc-root"><b>${esc(it.root)}</b></li>` : ''}${rows ? rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b>${esc(r.name)}</b><small>${r.sub}</small></span><span class="pc-v">${r.val}</span></li>`).join('')
+    : it.map ? (rows ? `<div class="pc-map">${pnMapHtml(it, rows)}</div>` : rows === null ? '<p class="pc-e">Klarte ikke å hente eierkartet akkurat nå.</p>' : `<div class="pc-map sk">${'<span class="skel"></span>'.repeat(4)}</div>`) : `<ol class="pc-l${it.own ? ' pc-tree' : ''}">${it.own && rows ? `<li class="pc-root"><b>${esc(it.root)}</b></li>` : ''}${rows ? rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b>${esc(r.name)}</b><small>${r.sub}</small></span><span class="pc-v">${r.val}</span></li>`).join('')
     : rows === null ? '<li class="pc-e">Klarte ikke å hente listen akkurat nå.</li>'
     : Array.from({ length: n }, (_, i) => `<li class="sk"><span class="skel" style="width:10px;height:11px"></span><span class="pc-x"><span class="skel" style="width:${skelW(i)}%;height:12px"></span><span class="skel" style="width:${skelW(i + 3) - 20}%;height:9px;margin-top:6px"></span></span><span class="skel" style="width:54px;height:12px"></span></li>`).join('')}</ol>`}
   <div class="pc-f">${it.map || it.own || it.table ? 'Åpne selskapet' : 'Se hele listen'} ${ic('arrow')}</div></div>`;
 const PN_ROWS = 5, PN_TID = 7000;
-const pnPanels = () => `<div class="pn-row">${PN.map((P, i) => `<a class="pn ${P.bg}" href="${P.items[0].href}" aria-label="${esc(P.cap)}: ${esc(P.items[0].title)}">
-  <span class="pc-w">${pnCard(P.items[0], undefined, PN_ROWS)}</span></a>`).join('')}</div>`;
+// Øyeblikksbilde av kortene (29.11.2026), så forsiden ikke henter noe. Lages med pnSnapshot().
+const PN_SNAP = [[[{"name":"Microsoft Norge AS","sub":"254 ansatte","val":"30,3 mrd. kr"},{"name":"Sopra Steria AS","sub":"3 684 ansatte","val":"6 mrd. kr"},{"name":"Vivicta AS","sub":"843 ansatte","val":"3,3 mrd. kr"},{"name":"Capgemini Norge AS","sub":"1 455 ansatte","val":"3,2 mrd. kr"},{"name":"Accenture AS","sub":"872 ansatte","val":"3,1 mrd. kr"}],[{"y":"2023","rev":1323080000,"op":654846000,"net":674247000,"eq":684406000,"r_margin":49.494059316141126,"cur":"NOK"},{"y":"2024","rev":1550360000,"op":775689000,"net":804433000,"eq":805909000,"r_margin":50.0328310843933,"cur":"NOK"},{"y":"2025","rev":1729344000,"op":900580000,"net":908104000,"eq":898566000,"r_margin":52.076394285925765,"cur":"NOK"}],[{"name":"Wikborg Rein Advokatfirma AS","sub":"Omsetning 1,7 mrd. kr","val":"908,1 mill. kr"},{"name":"Advokatfirmaet Wiersholm AS","sub":"Omsetning 1,4 mrd. kr","val":"592,6 mill. kr"},{"name":"Advokatfirmaet Schjødt AS","sub":"Omsetning 536 mill. kr","val":"341,5 mill. kr"},{"name":"Advokatfirmaet Selmer AS","sub":"Omsetning 706,1 mill. kr","val":"316,7 mill. kr"},{"name":"Sands Advokatfirma AS","sub":"Omsetning 749,2 mill. kr","val":"299,8 mill. kr"}],[{"name":"Easy Accounting AS","sub":"Omsetning 21,1 mill. kr","val":"39 %"},{"name":"Econpartner AS","sub":"Omsetning 83,6 mill. kr","val":"34,1 %"},{"name":"Talera Oslo AS","sub":"Omsetning 12,6 mill. kr","val":"33,7 %"},{"name":"Enimente AS","sub":"Omsetning 6,9 mill. kr","val":"29,7 %"},{"name":"Økonomispesialisten AS","sub":"Omsetning 7,7 mill. kr","val":"28,6 %"}]],[[{"id":"982410614","eff":100,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"}],"kids":[{"id":"917784620","eff":100,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"},{"selskap":"917784620","andel":100,"name":"Strawberry Advisory AS"}],"kids":[{"id":"916711662","eff":99.9034,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"},{"selskap":"917784620","andel":100,"name":"Strawberry Advisory AS"},{"selskap":"916711662","andel":99.9034,"name":"Strawberry Equities AS"}],"kids":[]}]}]},{"id":"989420194","eff":100,"chain":[{"selskap":"989420194","andel":100,"name":"Strawberry Art & Design AS"}],"kids":[]}],[{"name":"Nærings- og Fiskeridepartementet","sub":"Selskap","val":"67 %"},{"name":"Folketrygdfondet","sub":"Selskap","val":"3,1 %"},{"name":"Jpmorgan Chase Bank, N.A., London","sub":"Selskap","val":"2,8 %"},{"name":"131 589 andre aksjonærer","sub":"Samlet","val":"27,1 %"}],[{"id":"914526647","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"}],"kids":[{"id":"883409442","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"},{"selskap":"883409442","andel":100,"name":"Rema 1000 AS"}],"kids":[{"id":"982254604","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"},{"selskap":"883409442","andel":100,"name":"Rema 1000 AS"},{"selskap":"982254604","andel":100,"name":"Rema 1000 Norge AS"}],"kids":[]}]}]},{"id":"916775962","eff":100,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"}],"kids":[{"id":"977389674","eff":7.098699999999999,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"},{"selskap":"977389674","andel":7.0987,"name":"De Historiske AS"}],"kids":[{"id":"929601556","eff":7.098699999999999,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"},{"selskap":"977389674","andel":7.0987,"name":"De Historiske AS"},{"selskap":"929601556","andel":100,"name":"Travel Tech AS"}],"kids":[]}]}]}]],[[{"name":"Equinor ASA","sub":"Stavanger · Utvinning av råolje","val":"706,1 mrd. kr"},{"name":"Equinor Energy AS","sub":"Stavanger · Utvinning av naturgass","val":"386,8 mrd. kr"},{"name":"Aker BP ASA","sub":"Bærum · Utvinning av råolje","val":"113,7 mrd. kr"},{"name":"Vår Energi ASA","sub":"Sandnes · Utvinning av naturgass","val":"84,1 mrd. kr"},{"name":"Hydro Aluminium AS","sub":"Oslo · Produksjon av aluminium","val":"75,2 mrd. kr"}],[{"y":"2023","rev":765327997400,"op":112598572600,"net":123406260700,"eq":487803893100,"r_margin":14.71245962287071,"fx":10.5647,"cur":"USD"},{"y":"2024","rev":779351211900,"op":111160925100,"net":87461205300,"eq":441442197000,"r_margin":14.263264546544807,"fx":10.7433,"cur":"USD"},{"y":"2025","rev":706144387200,"op":57806245600,"net":59551967200,"eq":407147998400,"r_margin":8.186179292483372,"fx":10.3912,"cur":"USD"}],[{"name":"Equinor Energy AS","sub":"Stavanger · Utvinning av naturgass","val":"63 mrd. kr"},{"name":"Equinor ASA","sub":"Stavanger · Utvinning av råolje","val":"59,6 mrd. kr"},{"name":"Telenor Mobile Holding AS","sub":"Bærum · Kabelbasert, satellittbasert og trådløs telekommunikasjon","val":"52,2 mrd. kr"},{"name":"Ge Healthcare Norway Holding AS","sub":"Oslo · Produksjon av farmasøytiske råvarer","val":"31,2 mrd. kr"},{"name":"Statkraft AS","sub":"Oslo · Produksjon av elektrisitet fra vannkraft","val":"12,3 mrd. kr"}],[{"name":"Zurhaar Eiendom AS","sub":"Bergen · Utleie av egen eller leid fast eiendom","val":"97 %"},{"name":"Storebrand ASA","sub":"Bærum · Holdingforetak i finanskonsern","val":"96,3 %"},{"name":"Laerdal Invest AS","sub":"Stavanger · Utvikling og salg av byggeprosjekter","val":"95,8 %"},{"name":"Vegamot AS","sub":"Trondheim · Offentlig administrasjon tilknyttet næringsvirksomhet og arbeidsmarked","val":"94,8 %"},{"name":"Ferde AS","sub":"Bergen · Offentlig administrasjon tilknyttet næringsvirksomhet og arbeidsmarked","val":"94,1 %"}]]];
+// Kortene som har data i øyeblikksbildet
+const pnItems = pi => PN[pi].items.map((it, i) => [it, PN_SNAP[pi]?.[i]]).filter(([, rows]) => rows);
+const pnPanels = () => `<div class="pn-row">${PN.map((P, i) => { const [it, rows] = pnItems(i)[0] || [P.items[0], null]; return `<a class="pn ${P.bg}" href="${it.href}" aria-label="${esc(P.cap)}: ${esc(it.title)}">
+  <span class="pc-w">${pnCard(it, rows, PN_ROWS)}</span></a>`; }).join('')}</div>`;
 // Bytter liste hvert 7. sekund: radene glir ut og de nye inn, én og én. Panelene bytter forskjøvet i tid.
 // Strekene i eierkartene tegnes når boksene har fått plass
 const pnDraw = el => el.querySelectorAll('.flow').forEach(drawFlow);
 function pnStart() {
   addEventListener('resize', () => pnDraw(V), { signal: pageAC.signal });
   $$('.pn').forEach((el, pi) => {
-    const P = PN[pi], w = $('.pc-w', el), data = [];
-    const get = i => (data[i] ??= pnData(P.items[i], PN_ROWS));
+    const P = PN[pi], w = $('.pc-w', el), items = pnItems(pi);
+    pnDraw(w);
+    if (items.length < 2) return;
     let cur = 0;
-    get(0).then(rows => { if (!cur) { w.innerHTML = pnCard(P.items[0], rows, PN_ROWS); pnDraw(w); } });
-    // Neste liste hentes et par sekunder før byttet
-    timers.push(setTimeout(() => get(1), 4000 + pi * 2300));
-    const next = async () => {
+    const next = () => {
       if (!el.isConnected) return;
-      const i = (cur + 1) % P.items.length, rows = await get(i);
-      if (rows === null) data[i] = null; // prøv igjen neste runde
-      cur = i;
-      setTimeout(() => get((i + 1) % P.items.length), 4000);
-      el.href = P.items[i].href; el.setAttribute('aria-label', `${P.cap}: ${P.items[i].title}`);
+      cur = (cur + 1) % items.length;
+      const [it, rows] = items[cur];
+      el.href = it.href; el.setAttribute('aria-label', `${P.cap}: ${it.title}`);
       $('.pc', w).classList.add('rout');
-      setTimeout(() => { w.innerHTML = pnCard(P.items[i], rows, PN_ROWS); $('.pc', w).classList.add('rin'); pnDraw(w); }, RM ? 0 : 380);
+      setTimeout(() => { w.innerHTML = pnCard(it, rows, PN_ROWS); $('.pc', w).classList.add('rin'); pnDraw(w); }, RM ? 0 : 380);
     };
     timers.push(setTimeout(() => { next(); every(next, PN_TID); }, PN_TID + pi * 2300));
   });
@@ -710,9 +712,9 @@ async function home() {
   <section class="sec alt"><div class="wrap">
     <div class="lab">I tall</div>
     <div class="kpis">
-      <div class="kpi-big glass"><div class="n num"><span data-n="1182031" id="n-tot">0</span></div><div class="bar"><i></i></div><p>virksomheter i Enhetsregisteret akkurat nå</p></div>
-      <div class="kpi-big glass"><div class="n num"><span data-n="397000" id="n-topp">0</span></div><div class="bar"><i></i></div><p>selskaper med regnskap i topplistene</p></div>
-      <div class="kpi-big glass"><div class="n num"><span data-n="15">0</span><small>fylker</small></div><div class="bar"><i></i></div><p>å sammenligne – ned på kommunenivå</p></div>
+      <div class="kpi-big glass"><div class="n num"><span data-n="1182031" id="n-tot">0</span></div><div class="bar"><i></i></div><p>Virksomheter i Enhetsregisteret akkurat nå</p></div>
+      <div class="kpi-big glass"><div class="n num"><span data-n="397000" id="n-topp">0</span></div><div class="bar"><i></i></div><p>Selskaper med regnskap i topplistene</p></div>
+      <div class="kpi-big glass"><div class="n num"><span data-n="15">0</span><small>fylker</small></div><div class="bar"><i></i></div><p>Sammenlign helt ned på kommunenivå</p></div>
     </div>
   </div></section>
   <section class="sec"><div class="wrap feat">
@@ -741,7 +743,7 @@ async function home() {
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
   regMeta().then(m => {
     const el = $('#es-stats'); if (!el) return;
-    el.innerHTML = m ? `<div><b class="num">${nf.format(m.personer)}</b><span>personer</span></div><div><b class="num">${nf.format(m.selskaper)}</b><span>aksjeselskaper</span></div><div><b class="num">31.12.${m.år}</b><span>Aksjonærregisteret</span></div>` : '';
+    el.innerHTML = m ? `<div><b class="num">${nf.format(m.personer)}</b><span>Personer</span></div><div><b class="num">${nf.format(m.selskaper)}</b><span>Aksjeselskaper</span></div><div><b class="num">31.12.${m.år}</b><span>Aksjonærregisteret</span></div>` : '';
   });
   $$('[data-scroll]').forEach(el => el.addEventListener('click', () => $(el.dataset.scroll).scrollIntoView({ behavior: 'smooth', block: 'start' })));
   api('enhetsregisteret/api/enheter?size=1').then(d => {
@@ -1559,7 +1561,7 @@ function ovMap(tree, agg, pname, tid) {
   const fn = first(pname), G = fullGraph(tree, agg, pname), T = ownTarget(agg, tid);
   const pis = G.keep.map((n, j) => (n.id === tid ? j : -1)).filter(j => j >= 0);
   const card = T ? `<aside class="map-card" aria-live="polite"><span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
-      <div class="map-tot">${ownRing(T.paths.map(p => [p.eff, p.c]), 64)}<div><b class="num">${pcp(T.total)}</b><span>eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
+      <div class="map-tot">${ownRing(T.paths.map(p => [p.eff, p.c]), 64)}<div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
       <div class="map-paths">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
       ${T.paths.length > 1 ? `<div class="mp sum"><div><span>Til sammen</span><span class="num">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
       <a class="btn ghost sm" href="#/selskap/${esc(T.id)}">Åpne selskapet ${ic('arrow')}</a></aside>` : '';
@@ -1588,7 +1590,7 @@ async function person(id) {
     p = { navn: e.navn, sted: e.sted }; tree = buildTree(id); src = 'demo';
   }
   document.title = `${p.navn} – Kløver`;
-  recent.add({ href: `#/person/${id}`, title: p.navn, sub: src === 'reg' ? [p.yr && `f. ${p.yr}`, p.sted].filter(Boolean).join(' · ') : 'Eiertre · eksempeldata', kind: 'pe' });
+  recent.add({ href: `#/person/${id}`, title: p.navn, sub: src === 'reg' ? [p.yr && `Født ${p.yr}`, p.sted].filter(Boolean).join(' · ') : 'Eiertre · eksempeldata', kind: 'pe' });
   const agg = aggregate(tree);
   const direct = tree.length, fn = first(p.navn);
   let skjultN = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; tell(n.kids); }); })(tree);
@@ -1604,7 +1606,7 @@ async function person(id) {
     <h1 class="h1" style="font-size:clamp(40px,5.8vw,88px)">${esc(p.navn)}</h1>
     <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b> – ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
     ${skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:640px">${nf.format(skjultN)} datterselskaper er ikke tatt med: de som eies av allmennaksjeselskaper (ASA), og de som ligger under selskaper der ${esc(first(p.navn))} eier under 1 %.</p>` : ''}
-    <div class="chips" style="margin-top:18px">${p.yr ? `<span class="chip">f. ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}</div>
+    <div class="chips" style="margin-top:18px">${p.yr ? `<span class="chip">Født ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}</div>
   </div></section>
   <div class="wrap" style="padding-bottom:110px">
     <div class="block-h"><div><h2 class="h2">Hva eier ${esc(fn)}?</h2><p>Kartet viser alt ${esc(fn)} eier. Prosentene er ${esc(fn)}s reelle andel – ganget gjennom alle ledd og lagt sammen når det finnes flere veier.</p></div></div>
@@ -1618,7 +1620,7 @@ async function person(id) {
     return `<div class="node"><div class="nrow glass ${selected === k ? 'picked' : ''}" data-key="${k}" role="treeitem" tabindex="0" aria-expanded="${has ? isOpen : ''}" aria-selected="${selected === k}">
       <span class="tg ${has ? (isOpen ? 'open' : '') : 'leaf'}">${ic('right')}</span><span class="av">${esc(ini(e.navn))}</span>
       <div class="nm"><b>${esc(e.navn)}</b><span>${esc(parent)} eier ${pcp(n.andel)}${has ? ` · eier selv ${n.kids.length} selskap${n.kids.length > 1 ? 'er' : ''}` : ''}${n.hidden ? ` · eier selv ${n.hidden} selskap${n.hidden > 1 ? 'er' : ''}, ikke vist (${n.why === 'asa' ? 'ASA' : 'under 1 %'})` : ''}</span></div>
-      <div class="eff"><b class="num">${pcp(n.eff)}</b><span>${esc(fn)} ${n.chain.length > 1 ? 'indirekte' : 'direkte'}${Math.abs(tot - n.eff) > .01 ? ` · totalt ${pcp(tot)}` : ''}</span></div>
+      <div class="eff"><b class="num">${pcp(n.eff)}</b><span>${n.chain.length > 1 ? 'Indirekte' : 'Direkte'}${Math.abs(tot - n.eff) > .01 ? ` · totalt ${pcp(tot)}` : ''}</span></div>
       <a class="open-l" href="#/selskap/${n.id}" data-open aria-label="Åpne ${esc(e.navn)}">${ic('arrow')}</a></div>
       ${has && isOpen ? `<div class="kids" role="group">${n.kids.map(c => nodeHtml(c, e.navn)).join('')}</div>` : ''}</div>`;
   };
@@ -1631,14 +1633,15 @@ async function person(id) {
   };
   const renderMap = () => { $('#pbox').innerHTML = agg.size ? ovMap(tree, agg, p.navn, tid) : ''; requestAnimationFrame(paint); };
   const listHtml = () => `<div class="glass card"><table class="mini"><tbody>${[...agg.values()].sort((a, b) => b.total - a.total).map(a => {
-    const e = { navn: a.paths[0].name }, kinds = new Set(a.paths.map(x => (x.chain.length > 1 ? 'indirekte' : 'direkte')));
+    const e = { navn: a.paths[0].name }, dir = a.paths.some(x => x.chain.length === 1), ind = a.paths.some(x => x.chain.length > 1);
+    const kind = dir && ind ? 'Direkte + indirekte' : dir ? 'Direkte' : 'Indirekte';
     return `<tr data-href="#/selskap/${a.id}"><td><span style="display:flex;align-items:center;gap:12px"><span class="av">${esc(ini(e.navn))}</span><span><b style="font-weight:500">${esc(e.navn)}</b><br><span class="muted" style="font-size:13px">${a.paths.map(x => (x.chain.length > 1 ? `${pcp(x.eff)} via ${x.chain.slice(0, -1).map(c => esc(c.name)).join(' → ')}` : `${pcp(x.eff)} direkte`)).join(' · ')}</span></span></span></td>
-      <td class="muted" style="font-weight:400;text-align:right;white-space:nowrap">${[...kinds].join(' + ')}</td><td style="font-size:20px;white-space:nowrap;padding-left:16px">${pcp(a.total)}</td></tr>`;
+      <td class="muted" style="font-weight:400;text-align:right;white-space:nowrap">${kind}</td><td style="font-size:20px;white-space:nowrap;padding-left:16px">${pcp(a.total)}</td></tr>`;
   }).join('')}</tbody></table></div>`;
   // Kartet blir stående når du bytter mellom eiertre og samlet oversikt – bare listen under byttes
   const render = () => { renderMap(); renderList(); };
   const renderList = () => {
-    $('#tv').innerHTML = mode === 'tree' ? `<div class="tree" role="tree" aria-label="Eiertre for ${esc(p.navn)}"><div class="nrow glass" style="cursor:default;transform:none"><span class="av pe">${esc(ini(p.navn))}</span><div class="nm"><b>${esc(p.navn)}</b><span>${agg.size} selskaper totalt</span></div><div class="eff"><b>100 %</b><span>utgangspunkt</span></div></div><div class="node"><div class="kids" role="group">${tree.map(n => nodeHtml(n, fn)).join('')}</div></div></div>` : listHtml();
+    $('#tv').innerHTML = mode === 'tree' ? `<div class="tree" role="tree" aria-label="Eiertre for ${esc(p.navn)}"><div class="nrow glass" style="cursor:default;transform:none"><span class="av pe">${esc(ini(p.navn))}</span><div class="nm"><b>${esc(p.navn)}</b><span>${agg.size} selskaper totalt</span></div><div class="eff"><b>100 %</b><span>Utgangspunkt</span></div></div><div class="node"><div class="kids" role="group">${tree.map(n => nodeHtml(n, fn)).join('')}</div></div></div>` : listHtml();
     $('[data-x]').style.visibility = mode === 'tree' ? '' : 'hidden'; // beholder plassen, så bryteren ikke endrer størrelse
     thumb($('#pmode'));
   };
@@ -1688,20 +1691,11 @@ async function owners() {
   await loadOwn();
   document.title = 'Eiersøk – Kløver';
   const reg = await regMeta();
-  const people = reg ? [] : Object.entries(OWN.enheter).filter(([, e]) => e.type === 'person');
-  const exHref = reg ? await examplePersonHref() : '';
   V.innerHTML = `
   <section class="ph" style="padding-bottom:80px"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
     <div class="lab nl">Eiersøk</div><h1 class="h1" style="font-size:clamp(40px,6vw,92px)">Hvem eier<br><span style="color:var(--mut)">hva</span>?</h1>
     <p class="lead" style="margin:22px 0 30px">${reg ? `Søk blant ${nf.format(reg.personer)} personer og ${nf.format(reg.selskaper)} selskaper i aksjonærregisteret for ${reg.år}. Vi følger eierskapet gjennom holdingselskapene og regner ut den reelle andelen.` : 'Søk på en person og se alt de eier – direkte og gjennom holdingselskaper. Vi regner ut den reelle andelen for deg.'}</p>
     <div id="os" style="max-width:620px"></div></div></section>
-  <section class="sec" style="padding-top:40px"><div class="wrap">
-    <div class="lab">${reg ? 'Prøv selv' : 'Prøv eksempelet'}</div>
-    <div class="block-h"><h2 class="h2 rv">${reg ? 'Ekte eiere,<br>ekte regnestykker.' : 'Oppdiktede eiere,<br>ekte regnestykker.'}</h2>${reg ? `<span class="src-tag rv">Aksjonærregisteret ${reg.år}</span>` : '<span class="demo rv">Eksempeldata</span>'}</div>
-    <div class="roles">${reg ? `<a class="role glass rv" href="${exHref}"><span class="av pe">PS</span><div><b>Petter Sommerseth</b><span>Eier via holdingselskap</span></div></a>
-      <a class="role glass rv" href="#/selskap/923609016"><span class="av">EQ</span><div><b>Equinor ASA</b><span>131 000+ aksjonærer, staten eier 67 %</span></div></a>` : people.map(([pid, e]) => `<a class="role glass rv" href="#/person/${pid}"><span class="av pe">${esc(ini(e.navn))}</span><div><b>${esc(e.navn)}</b><span>Eier i ${aggregate(buildTree(pid)).size} selskaper · ${esc(e.sted)}</span></div></a>`).join('')}
-      <a class="role glass rv" href="#/selskap/935851076"><span class="av">EE</span><div><b>Efjord Extreme AS</b><span>Se hvem som eier selskapet</span></div></a></div>
-  </div></section>
   <section class="sec alt"><div class="wrap">
     <div class="lab">Slik regner vi</div>
     <div class="sv">
