@@ -220,14 +220,14 @@ const GL = {
   omlop: 'Eiendeler som ventes brukt eller gjort om til penger innen ett år: varer, fordringer og kontanter.',
   ass: 'Alt selskapet eier til sammen. Er alltid lik summen av egenkapital og gjeld.',
   innskutt: 'Penger eierne har skutt inn i selskapet, som aksjekapital og overkurs.',
-  opptjent: 'Overskudd som er tjent opp over tid og holdt tilbake i selskapet – eller tap som har spist av egenkapitalen.',
+  opptjent: 'Overskudd som er tjent opp over tid og holdt tilbake i selskapet, eller tap som har spist av egenkapitalen.',
   eq: 'Eiernes del av selskapet: innskutt pluss opptjent egenkapital. Det som ville vært igjen om all gjeld ble betalt.',
   lang: 'Gjeld som forfaller om mer enn ett år, for eksempel banklån og obligasjoner.',
   kort: 'Gjeld som forfaller innen ett år: leverandørgjeld, skyldige avgifter, betalbar skatt og avsatt utbytte.',
   gjeld: 'Langsiktig og kortsiktig gjeld til sammen.',
   r_margin: 'Driftsresultat delt på driftsinntekter. Hvor mange øre av hver krone i omsetning som blir igjen fra driften.',
   r_nm: 'Årsresultat delt på driftsinntekter. Hvor mye av omsetningen som blir igjen helt nederst.',
-  r_ek: 'Egenkapital delt på sum eiendeler. Et mål på soliditet – hvor godt selskapet tåler tap. Over 30 % regnes ofte som solid.',
+  r_ek: 'Egenkapital delt på sum eiendeler. Et mål på hvor godt selskapet tåler tap. Over 30 % regnes ofte som solid.',
   r_tkr: '(Resultat før skatt + finanskostnader) delt på sum eiendeler. Hvor godt selskapet forrenter alt det eier, uansett hvordan det er finansiert.',
   r_ekr: 'Årsresultat delt på egenkapital. Avkastningen eierne får på pengene som står i selskapet.',
   r_lik: 'Omløpsmidler delt på kortsiktig gjeld. Over 1 betyr at kortsiktig gjeld kan dekkes av eiendeler som snart blir penger. Ofte ønsker man over 1,5.',
@@ -725,9 +725,9 @@ async function home() {
   <section class="sec alt"><div class="wrap">
     <div class="lab">Slik fungerer det</div>
     <div class="sv">
-      <div class="rv"><span>01</span><h3>Søk</h3><p>Finn et selskap på navn eller organisasjonsnummer – eller søk på en person for å se hva de eier.</p></div>
+      <div class="rv"><span>01</span><h3>Søk</h3><p>Finn et selskap på navn eller organisasjonsnummer, eller søk på en person for å se hva de eier.</p></div>
       <div class="rv"><span>02</span><h3>Forstå</h3><p>Hvert tall har en forklaring. Innsiktskortene oversetter regnskapet til korte, konkrete fakta.</p></div>
-      <div class="rv"><span>03</span><h3>Sammenlign</h3><p>Topplistene viser hvem som tjener mest, tapte mest og vokser raskest – i hele landet eller i din kommune.</p></div>
+      <div class="rv"><span>03</span><h3>Sammenlign</h3><p>Topplistene viser hvem som tjener mest, tapte mest og vokser raskest, i hele landet eller i din kommune.</p></div>
     </div>
   </div></section>
 `;
@@ -801,7 +801,7 @@ async function listIdeas() {
     <p class="lead" style="margin-top:18px">Tre nye lister med regnskapene for ${Y}, for alle norske aksjeselskaper i bransjen.</p></div></section>
   <div class="wrap" style="padding-bottom:110px"><div class="ideas">
     ${card('i-kons', 'Oslo · Konsulentselskaper', 'Mest og minst lønnsomme per ansatt', `Driftsresultat delt på antall ansatte, ${Y}. Bedriftsrådgivning og IT-konsulenter med minst 5 ansatte og 5 mill. kr i omsetning.`, seg('kons', [['mest', 'Mest lønnsomme'], ['minst', 'Minst lønnsomme']]), '<span data-tot="kons"></span> Antall ansatte er det Enhetsregisteret oppgir i dag.')}
-    ${card('i-adv', 'Hele landet · Advokatselskaper', `Advokatselskapene som tjente mest i ${Y}`, 'Juridisk tjenesteyting med minst 5 ansatte. Mange advokatfirmaer er organisert som DA eller ANS og har ikke offentlig regnskap – de er ikke med.', seg('adv', [['net', 'Årsresultat'], ['rev', 'Omsetning'], ['per', 'Per ansatt']]), '<span data-tot="adv"></span>')}
+    ${card('i-adv', 'Hele landet · Advokatselskaper', `Advokatselskapene som tjente mest i ${Y}`, 'Juridisk tjenesteyting med minst 5 ansatte. Mange advokatfirmaer er organisert som DA eller ANS og har ikke offentlig regnskap, så de er ikke med.', seg('adv', [['net', 'Årsresultat'], ['rev', 'Omsetning'], ['per', 'Per ansatt']]), '<span data-tot="adv"></span>')}
     ${card('i-regn', 'Oslo · Regnskapsbyråer', `Høyest driftsmargin i ${Y}`, 'Driftsresultat delt på omsetning. Regnskapsføring og bokføring med ansatte og minst 3 mill. kr i omsetning.', '', '<span data-tot="regn"></span>')}
   </div>
   <p class="note">${ic('info')} <span>Kilder: Enhetsregisteret og Regnskapsregisteret (åpne data, NLOD). Bare aksjeselskaper (AS og ASA) er med. Bransjekodene er de nye fra SSB (SN2025).</span></p></div>`;
@@ -863,7 +863,7 @@ async function toplists(q) {
   let open = !!(st.ans || st.form || (st.min && st.min !== (p0.min || 0))), tok = 0, picks = [], kNy = false;
   V.innerHTML = `<div class="tl-page">
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">Topplister</div>
-    <h1 class="h1">Topplister</h1><p class="lead">Hvem tjener mest, vokser raskest og har flest ansatte – blant ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske aksjeselskaper.</p></div></section>
+    <h1 class="h1">Topplister</h1><p class="lead">Hvem tjener mest, vokser raskest og har flest ansatte blant ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske aksjeselskaper.</p></div></section>
   <div class="wrap" style="padding-bottom:80px">
     <section class="tl-picks" aria-labelledby="tl-pk">
       <div class="tl-sh"><div><h2 class="h3" id="tl-pk">Utvalgte lister</h2><p class="muted">Et tilfeldig utvalg. Åpne en liste for å filtrere videre.</p></div>
@@ -1030,17 +1030,17 @@ function facts(name, ys, ent, ro, own) {
   const add = (k, big, text, sm) => F.push({ k, big, text, sm });
   if (L) {
     if (Pv?.rev > 0 && L.rev != null) { const g_ = (L.rev / Pv.rev - 1) * 100; add('Vekst', sgn(g_), `${n} omsatte for <b>${pc(Math.abs(g_))} ${g_ >= 0 ? 'mer' : 'mindre'}</b> i ${L.y} enn i ${Pv.y}.`); }
-    if (L.rev > 0) add('Hver dag', kr(L.rev / 365), `Det tilsvarer omtrent <b>${kr(L.rev / 365)}</b> i omsetning – hver eneste dag i ${L.y}.`);
+    if (L.rev > 0) add('Hver dag', kr(L.rev / 365), `Det tilsvarer omtrent <b>${kr(L.rev / 365)}</b> i omsetning, hver eneste dag i ${L.y}.`);
     if (L.rev > 0 && L.op != null) {
       if (L.op >= 0) add('Lønnsomhet', `${Math.round(L.op / L.rev * 100)} øre`, `Av hver krone ${n} tok inn, ble <b>${Math.round(L.op / L.rev * 100)} øre</b> igjen som driftsresultat.`);
-      else add('Driftsresultat', kr(L.op), `Driftsresultatet ble <b>${kr(L.op)}</b> i ${L.y}${ys.length === 1 ? ' – ikke uvanlig i et første driftsår.' : '.'}`);
+      else add('Driftsresultat', kr(L.op), `Driftsresultatet ble <b>${kr(L.op)}</b> i ${L.y}${ys.length === 1 ? '. Det er ikke uvanlig i et første driftsår.' : '.'}`);
     }
     if (L.rev > 0 && L.cost) add('Kostnader', `${dec(L.cost / L.rev, 2)} kr`, `For hver krone som kom inn, brukte ${n} <b>${dec(L.cost / L.rev, 2)} kr</b> på drift.`);
     if (Pv && L.net > 0 && Pv.net > 0) { const d = (L.net / Pv.net - 1) * 100; add('Bunnlinja', sgn(d), `Årsresultatet ${d >= 0 ? 'økte' : 'falt'} fra <b>${kr(Pv.net)}</b> til <b>${kr(L.net)}</b>.`); }
-    if (L.tax > 0) add('Skatt', kr(L.tax), `${n} kostnadsførte <b>${kr(L.tax)}</b> i skatt – rundt <b>${kr(L.tax / 365)}</b> per dag.`);
+    if (L.tax > 0) add('Skatt', kr(L.tax), `${n} kostnadsførte <b>${kr(L.tax)}</b> i skatt, rundt <b>${kr(L.tax / 365)}</b> per dag.`);
     if (ent?.antallAnsatte > 0 && L.rev > 0) add('Per ansatt', kr(L.rev / ent.antallAnsatte), `Hver av de ${nf.format(ent.antallAnsatte)} ansatte står for rundt <b>${kr(L.rev / ent.antallAnsatte)}</b> i omsetning.`);
     if (L.wage > 0 && L.rev > 0) add('Lønn', pc(L.wage / L.rev * 100, 0), `Lønn utgjør <b>${pc(L.wage / L.rev * 100, 0)}</b> av inntektene${Pv?.wage && Pv.rev ? ` (${pc(Pv.wage / Pv.rev * 100, 0)} året før)` : ''}.`);
-    if (L.ass > 0 && L.eq != null) { const r = L.eq / L.ass * 100; add('Soliditet', pc(r, 0), `Egenkapitalandelen er <b>${pc(r, 0)}</b>${r >= 30 ? ' – en solid buffer.' : r < 0 ? ' – egenkapitalen er negativ.' : '.'}`); }
+    if (L.ass > 0 && L.eq != null) { const r = L.eq / L.ass * 100; add('Soliditet', pc(r, 0), `Egenkapitalandelen er <b>${pc(r, 0)}</b>${r >= 30 ? ', som gir en solid buffer.' : r < 0 ? '. Egenkapitalen er negativ.' : '.'}`); }
     if (L.varer > 0 && L.ass > 0) add('Varelager', pc(L.varer / L.ass * 100, 0), `Varelageret på <b>${kr(L.varer)}</b> utgjør ${pc(L.varer / L.ass * 100, 0)} av alle eiendelene.`);
     if (ys.length > 2) { const b = [...ys].sort((a, c) => (c.net ?? -1e15) - (a.net ?? -1e15))[0]; add('Rekordår', b.y, b.y === L.y ? `${L.y} er det <b>beste resultatåret</b> i perioden vi har tall for.` : `Beste årsresultat i perioden kom i <b>${b.y}</b> (${kr(b.net)}).`); }
   }
@@ -1050,7 +1050,7 @@ function facts(name, ys, ent, ro, own) {
   if (own?.src === 'reg' && nOwn > 1) add('Aksjonærer', nf.format(nOwn), `${n} hadde <b>${nf.format(nOwn)} aksjonærer</b> ved utgangen av ${own.year}.`);
   if (ent?.stiftelsesdato) {
     const days = Math.floor((Date.now() - new Date(ent.stiftelsesdato)) / 864e5);
-    if (days < 730) add('Fersk', `${nf.format(days)} dager`, `${n} ble stiftet ${fmtDate(ent.stiftelsesdato)} – fortsatt i oppstartsfasen.`);
+    if (days < 730) add('Fersk', `${nf.format(days)} dager`, `${n} ble stiftet ${fmtDate(ent.stiftelsesdato)} og er fortsatt i oppstartsfasen.`);
     else add('Alder', `${Math.floor(days / 365.25)} år`, `${n} ble stiftet ${fmtDate(ent.stiftelsesdato)}.`);
   }
   const hn = ent?.historiskeNavn?.[0];
@@ -1063,7 +1063,7 @@ function facts(name, ys, ent, ro, own) {
   if (dl && sl && nm(dl) && nm(dl) === nm(sl)) add('Ledelse', '1 person', `<b>${esc(nm(dl))}</b> er både daglig leder og styreleder.`);
   const board = roles.filter(r => ['LEDE', 'MEDL', 'NEST'].includes(r.type.kode)).length;
   if (board > 2) add('Styret', `${board} personer`, `Styret består av <b>${board} personer</b>.`);
-  if (L?.fravalg) add('Revisjon', 'Fravalgt', 'Selskapet har valgt bort revisjon – det er lov for små aksjeselskap.', true);
+  if (L?.fravalg) add('Revisjon', 'Fravalgt', 'Selskapet har valgt bort revisjon, noe som er lov for små aksjeselskap.', true);
   return F;
 }
 
@@ -1105,8 +1105,8 @@ const ROWS = [
   ['g', 'Resultatregnskap'], ['Salgsinntekter', 'salg'], ['Sum driftsinntekter', 'rev', 1], ['Lønnskostnad', 'wage'], ['Sum driftskostnader', 'cost'],
   ['Driftsresultat', 'op', 1], ['Finansinntekter', 'finInn'], ['Finanskostnader', 'finKost'], ['Resultat før skatt', 'pre', 1], ['Skattekostnad', 'tax'],
   ['Årsresultat', 'net', 1],
-  ['g', 'Balanse – eiendeler'], ['Sum anleggsmidler', 'anlegg'], ['Varer', 'varer'], ['Fordringer', 'fordr'], ['Bankinnskudd og kontanter', 'bank'], ['Sum omløpsmidler', 'omlop'], ['Sum eiendeler', 'ass', 1],
-  ['g', 'Balanse – egenkapital og gjeld'], ['Innskutt egenkapital', 'innskutt'], ['Opptjent egenkapital', 'opptjent'], ['Sum egenkapital', 'eq', 1], ['Langsiktig gjeld', 'lang'], ['Kortsiktig gjeld', 'kort'], ['Sum gjeld', 'gjeld', 1],
+  ['g', 'Eiendeler'], ['Sum anleggsmidler', 'anlegg'], ['Varer', 'varer'], ['Fordringer', 'fordr'], ['Bankinnskudd og kontanter', 'bank'], ['Sum omløpsmidler', 'omlop'], ['Sum eiendeler', 'ass', 1],
+  ['g', 'Egenkapital og gjeld'], ['Innskutt egenkapital', 'innskutt'], ['Opptjent egenkapital', 'opptjent'], ['Sum egenkapital', 'eq', 1], ['Langsiktig gjeld', 'lang'], ['Kortsiktig gjeld', 'kort'], ['Sum gjeld', 'gjeld', 1],
   ['g', 'Nøkkeltall'], ['Driftsmargin', 'r_margin', 0, '%'], ['Resultatmargin', 'r_nm', 0, '%'], ['Egenkapitalandel', 'r_ek', 0, '%'], ['Totalkapitalrentabilitet', 'r_tkr', 0, '%'],
   ['Egenkapitalrentabilitet', 'r_ekr', 0, '%'], ['Likviditetsgrad 1', 'r_lik', 0, 'x'], ['Lønn i % av inntekter', 'r_lonn', 0, '%'],
 ];
@@ -1210,7 +1210,7 @@ function genderBlock(board, nameOf) {
   const g = { k: 0, m: 0, u: 0 }; board.forEach(r => g[genderOf(r)]++);
   const known = g.k + g.m, pk = known ? Math.round(g.k / known * 100) : null;
   const parts = [g.k && `<span class="k">${g.k} ${g.k === 1 ? 'kvinne' : 'kvinner'}</span>`, g.m && `<span class="m">${g.m} ${g.m === 1 ? 'mann' : 'menn'}</span>`, g.u && `${g.u} ukjent`].filter(Boolean).join(' · ');
-  const tip = 'Brønnøysundregistrene oppgir ikke kjønn. Vi anslår kjønnet ut fra fornavnet, så det kan bli feil. Gjelder styreleder, nestleder og styremedlemmer – ikke varamedlemmer.';
+  const tip = 'Brønnøysundregistrene oppgir ikke kjønn. Vi anslår kjønnet ut fra fornavnet, så det kan bli feil. Gjelder styreleder, nestleder og styremedlemmer, ikke varamedlemmer.';
   const order = { k: 0, m: 1, u: 2 };
   return { g, pk, html: `<div class="gend"><div class="gend-p" aria-hidden="true">${[...board].sort((a, b) => order[genderOf(a)] - order[genderOf(b)]).map(r => `<i class="${genderOf(r)}" title="${esc(nameOf(r))}"></i>`).join('')}</div>
     <div class="gend-t">${pk != null ? `<b>${pk} % kvinner</b>` : '<b>Kjønn ukjent</b>'}<span>${parts}</span><button class="info" type="button" aria-label="Hvordan regnes kjønnsfordelingen ut?" aria-expanded="false" data-tip-t="Kjønnsfordeling i styret" data-tip="${esc(tip)}">i</button></div></div>` };
@@ -1327,13 +1327,17 @@ async function company(id) {
       $('#ov-h').textContent = `Nøkkeltall ${L.y}`;
       $('#ov-p').textContent = Pv ? `Sammenlignet med ${Pv.y}. Bla mellom årene øverst til høyre.` : ys.length === 1 ? 'Første regnskapsår vi har tall for.' : `Det eldste året vi har tall for.`;
       const K = [['rev', 'Driftsinntekter'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Sum egenkapital'], ['r_margin', 'Driftsmargin'], ['r_ek', 'Egenkapitalandel'], ...(ansNå ? [['ope', 'Omsetning per ansatt']] : [])];
-      $('#kpis').innerHTML = K.map(([k, t]) => {
+      const kin = ([k, t]) => {
         const v = L[k], p = Pv?.[k], pct = k.startsWith('r_');
         const vals = ys.map(y => y[k] ?? 0), mx = Math.max(...vals.map(Math.abs), 1);
         const d = pct ? (v != null && p != null ? `<span class="${v - p >= 0 ? 'up' : 'dn'}">${trend(v - p >= 0)}${dec(Math.abs(v - p), 1)} poeng</span>` : '') : arrow(chg(v, p));
-        return `<div class="kc glass"><div class="k">${t}${info(k === 'eq' ? 'eq' : k, t)}</div><div class="v num">${pct ? pc(v, 0) : kr(v)}</div>
-          <div class="d"><span>${d ? `${d} <span class="muted">fra ${Pv.y}</span>` : ''}</span>${ys.length > 1 ? `<span class="spark" aria-hidden="true">${vals.map((x, i) => `<i class="${i === si ? 'on' : ''}" style="height:${Math.max(8, Math.abs(x) / mx * 100)}%"></i>`).join('')}</span>` : ''}</div></div>`;
-      }).join('');
+        return `<div class="k">${t}${info(k === 'eq' ? 'eq' : k, t)}</div><div class="v num">${pct ? pc(v, 0) : kr(v)}</div>
+          <div class="d"><span>${d ? `${d} <span class="muted">fra ${Pv.y}</span>` : ''}</span>${ys.length > 1 ? `<span class="spark" aria-hidden="true">${vals.map((x, i) => `<i class="${i === si ? 'on' : ''}" style="height:${Math.max(8, Math.abs(x) / mx * 100)}%"></i>`).join('')}</span>` : ''}</div>`;
+      };
+      // Radene fylles alltid, så ingen kort blir stående alene nederst: sju kort blir fire og tre, seks blir tre og tre
+      const box = $('#kpis');
+      box.className = `kgrid kb k${K.length}`;
+      box.innerHTML = K.map(c => `<div class="kc glass">${kin(c)}</div>`).join('');
     }
     if ($('#chartbox')) {
       renderChart();
@@ -1564,7 +1568,7 @@ function ovMap(tree, agg, pname, tid) {
   // Mange ledd eller selskaper: kolonnene blir for smale, så kartet tegnes med ett ledd per rad
   const lv = G.cols > 4 || G.nodes.length > 9;
   return `<div class="ov glass ov-m" data-selpi="${pis.join(',')}">
-    <div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier – trykk på et selskap</h3></div></div>
+    <div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier, trykk på et selskap</h3></div></div>
     <div class="map-grid${lv ? ' lv' : ''}">${flowBox(G, lv ? 'map lv' : 'map')}${card}</div>
     <p class="ov-n">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(fn)}.</p>${more}</div>`;
 }
@@ -1599,12 +1603,12 @@ async function person(id) {
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
     <div class="crumb"><a href="#/eiere">Eiersøk</a><span>/</span><span>Person</span></div>
     <h1 class="h1" style="font-size:clamp(40px,5.8vw,88px)">${esc(p.navn)}</h1>
-    <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b> – ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
+    <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b>, ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
     ${skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:640px">${nf.format(skjultN)} datterselskaper er ikke tatt med: de som eies av allmennaksjeselskaper (ASA), og de som ligger under selskaper der ${esc(first(p.navn))} eier under 1 %.</p>` : ''}
     <div class="chips" style="margin-top:18px">${p.yr ? `<span class="chip">Født ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}</div>
   </div></section>
   <div class="wrap" style="padding-bottom:110px">
-    <div class="block-h"><div><h2 class="h2">Hva eier ${esc(fn)}?</h2><p>Kartet viser alt ${esc(fn)} eier. Prosentene er ${esc(fn)}s reelle andel – ganget gjennom alle ledd og lagt sammen når det finnes flere veier.</p></div></div>
+    <div class="block-h"><div><h2 class="h2">Hva eier ${esc(fn)}?</h2><p>Kartet viser alt ${esc(fn)} eier. Prosentene er ${esc(fn)}s reelle andel, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.</p></div></div>
     <div id="pbox"></div>
     <div class="tv-bar"><div class="seg" id="pmode" data-thumb role="tablist" aria-label="Visning"><button type="button" role="tab" data-m="tree" class="on" aria-selected="true">Eiertre</button><button type="button" role="tab" data-m="list" aria-selected="false">Samlet oversikt</button></div><button class="btn ghost" data-x>Utvid alle</button></div>
     <div id="tv"></div>
@@ -1689,7 +1693,7 @@ async function owners() {
   V.innerHTML = `
   <section class="ph" style="padding-bottom:80px"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
     <div class="lab nl">Eiersøk</div><h1 class="h1" style="font-size:clamp(40px,6vw,92px)">Hvem eier<br><span style="color:var(--mut)">hva</span>?</h1>
-    <p class="lead" style="margin:22px 0 30px">${reg ? `Søk blant ${nf.format(reg.personer)} personer og ${nf.format(reg.selskaper)} selskaper i aksjonærregisteret for ${reg.år}. Vi følger eierskapet gjennom holdingselskapene og regner ut den reelle andelen.` : 'Søk på en person og se alt de eier – direkte og gjennom holdingselskaper. Vi regner ut den reelle andelen for deg.'}</p>
+    <p class="lead" style="margin:22px 0 30px">${reg ? `Søk blant ${nf.format(reg.personer)} personer og ${nf.format(reg.selskaper)} selskaper i aksjonærregisteret for ${reg.år}. Vi følger eierskapet gjennom holdingselskapene og regner ut den reelle andelen.` : 'Søk på en person og se alt de eier, direkte og gjennom holdingselskaper. Vi regner ut den reelle andelen for deg.'}</p>
     <div id="os" style="max-width:620px"></div></div></section>
   <section class="sec alt"><div class="wrap">
     <div class="lab">Slik regner vi</div>

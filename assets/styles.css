@@ -1021,3 +1021,13 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
   .es3-s{margin-top:26px}
   .es3-f{grid-template-columns:1fr;gap:20px;margin-top:40px;padding:26px 0 30px}
 }
+
+/* ---------- Nøkkeltall på selskapssiden: radene fylles alltid ---------- */
+.co-page .kgrid.kb{grid-template-columns:repeat(12,minmax(0,1fr))}
+.co-page .kgrid.kb>.kc{grid-column:span 4}
+.co-page .kgrid.kb.k7>.kc:nth-child(-n+4){grid-column:span 3}
+@media(max-width:760px){
+  .co-page .kgrid.kb{grid-template-columns:1fr 1fr}
+  .co-page .kgrid.kb>.kc,.co-page .kgrid.kb.k7>.kc:nth-child(-n+4){grid-column:auto}
+  .co-page .kgrid.kb.k7>.kc:first-child{grid-column:1/-1}
+}
