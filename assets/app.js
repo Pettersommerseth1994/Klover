@@ -102,7 +102,7 @@ function mountCanvas(cv, draw) {
   const f = { cv, cx: cv.getContext('2d'), W: 0, H: 0, mx: null, my: null, vis: true, draw };
   f.size = () => { const D = Math.min(2, devicePixelRatio || 1); f.W = cv.clientWidth; f.H = cv.clientHeight; cv.width = f.W * D; cv.height = f.H * D; f.cx.setTransform(D, 0, 0, D, 0, 0); f.init?.(); };
   const host = cv.parentElement;
-  host.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); f.mx = e.clientX - r.left; f.my = e.clientY - r.top; });
+  host.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = cv.getBoundingClientRect(); f.mx = e.clientX - r.left; f.my = e.clientY - r.top; });
   host.addEventListener('pointerleave', () => { f.mx = f.my = null; });
   new IntersectionObserver(e => { f.vis = e[0].isIntersecting; }).observe(cv);
   FIELDS.push(f);
@@ -135,19 +135,19 @@ function constellation(cv) {
   const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(42);
   const f = mountCanvas(cv, t => {
     const { cx, W, H } = f; cx.clearRect(0, 0, W, H);
-    const Pp = nodes.map(n => [n.x + Math.sin(t * .35 + n.ph) * n.ax, n.y + Math.cos(t * .3 + n.ph * 1.3) * n.ay]), D = 150;
+    const Pp = nodes.map(n => [n.x + Math.sin(t * .18 + n.ph) * n.ax, n.y + Math.cos(t * .15 + n.ph * 1.3) * n.ay]), D = f.W < 600 ? 110 : 150;
     cx.lineWidth = .7;
     for (let i = 0; i < Pp.length; i++) for (let j = i + 1; j < Pp.length; j++) {
       const d = Math.hypot(Pp[i][0] - Pp[j][0], Pp[i][1] - Pp[j][1]);
       if (d < D) { cx.strokeStyle = `rgba(130,135,145,${(1 - d / D) * .5})`; cx.beginPath(); cx.moveTo(...Pp[i]); cx.lineTo(...Pp[j]); cx.stroke(); }
     }
     if (f.mx != null) Pp.forEach(p => { const d = Math.hypot(p[0] - f.mx, p[1] - f.my); if (d < 180) { cx.strokeStyle = `rgba(235,236,160,${(1 - d / 180) * .85})`; cx.beginPath(); cx.moveTo(...p); cx.lineTo(f.mx, f.my); cx.stroke(); } });
-    if (!RM && t - last > 1.3) { last = t; const i = Math.floor(rnd() * Pp.length); let b = -1, bd = D; Pp.forEach((p, j) => { const d = Math.hypot(p[0] - Pp[i][0], p[1] - Pp[i][1]); if (j !== i && d < bd) { bd = d; b = j; } }); if (b >= 0) pulses.push({ a: i, b, t0: t }); }
+    if (!RM && t - last > 2.4) { last = t; const i = Math.floor(rnd() * Pp.length); let b = -1, bd = D; Pp.forEach((p, j) => { const d = Math.hypot(p[0] - Pp[i][0], p[1] - Pp[i][1]); if (j !== i && d < bd) { bd = d; b = j; } }); if (b >= 0) pulses.push({ a: i, b, t0: t }); }
     pulses = pulses.filter(p => t - p.t0 < 1.7);
     pulses.forEach(p => { const k = (t - p.t0) / 1.7, a = Pp[p.a], b = Pp[p.b]; star(cx, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 1.4, O); });
     nodes.forEach((n, i) => { const p = Pp[i], m = f.mx != null ? Math.exp(-((p[0] - f.mx) ** 2 + (p[1] - f.my) ** 2) / (2 * 90 * 90)) : 0; star(cx, p[0], p[1], n.s * (1 + .25 * Math.sin(t * 1.6 + n.ph)) + m * 3.2, m > .3 || n.or ? O : '#8a8f98'); });
   });
-  f.init = () => { const n = Math.max(16, Math.round(f.W / 40)); nodes = Array.from({ length: n }, () => ({ x: rnd() * f.W, y: f.H * .1 + rnd() * f.H * .8, s: 1.6 + rnd() * 3.2, ph: rnd() * 6.28, or: rnd() < .2, ax: 6 + rnd() * 16, ay: 6 + rnd() * 16 })); };
+  f.init = () => { const n = f.W < 600 ? Math.max(8, Math.round(f.W * f.H / 16000)) : Math.max(16, Math.round(f.W / 40)); nodes = Array.from({ length: n }, () => ({ x: rnd() * f.W, y: f.H * .1 + rnd() * f.H * .8, s: 1.6 + rnd() * 3.2, ph: rnd() * 6.28, or: rnd() < .2, ax: 6 + rnd() * 16, ay: 6 + rnd() * 16 })); };
   f.size(); if (RM) f.draw(2);
   return f;
 }
@@ -160,7 +160,7 @@ function reveal(root = document) {
   io ??= new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     const el = e.target; el.classList.add('in'); io.unobserve(el);
-    const sp = $('[data-n]', el);
+    const sp = $('[data-n]:not(.fn)', el);
     if (sp) { const N = +sp.dataset.n, t0 = performance.now(); (function f(t) { const p = Math.min(1, (t - t0) / 2200), e2 = 1 - Math.pow(1 - p, 3); sp.textContent = nf.format(Math.round(N * e2)); if (p < 1) requestAnimationFrame(f); })(t0); }
   }), { threshold: .12 });
   $$('.rv,.lab,.kpi-big', root).forEach(el => io.observe(el));
@@ -671,6 +671,23 @@ function pnStart() {
   });
 }
 
+// Eiersøk på forsiden: eksempel på regnestykket (ikke ekte data), tegnet med samme eierkart som på personsiden
+function esCalc() {
+  const A = { selskap: 'a', andel: 50, name: 'Holding A AS' }, B = { selskap: 'b', andel: 100, name: 'Holding B AS' };
+  const tree = [
+    { id: 'a', name: A.name, andel: 50, eff: 50, chain: [A], kids: [{ id: 's', name: 'Selskap AS', andel: 50, eff: 25, chain: [A, { selskap: 's', andel: 50, name: 'Selskap AS' }], kids: [] }] },
+    { id: 'b', name: B.name, andel: 100, eff: 100, chain: [B], kids: [{ id: 's', name: 'Selskap AS', andel: 10, eff: 10, chain: [B, { selskap: 's', andel: 10, name: 'Selskap AS' }], kids: [] }] },
+  ];
+  const G = fullGraph(tree, aggregate(tree), 'Du', 5);
+  const map = flowBox(G, 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>');
+  return `<span class="ov-k">Slik regner vi</span><h3>Eier du 50 % av et selskap som eier 50 % av et annet, eier du 25 %. Flere veier legges sammen.</h3>
+    <div class="calc-map">${map}</div>
+    <div class="map-paths"><div class="mp" style="--c:${PATH_C[0]}"><span class="dot"></span><div><span>Gjennom Holding A AS</span><span class="num">50 % × 50 % = <b>25 %</b></span></div></div>
+      <div class="mp" style="--c:${PATH_C[1]}"><span class="dot"></span><div><span>Gjennom Holding B AS</span><span class="num">100 % × 10 % = <b>10 %</b></span></div></div>
+      <div class="mp sum"><div><span>Du eier av Selskap AS</span><span class="num">25 % + 10 % = <b>35 %</b></span></div></div></div>
+    <a class="btn ghost sm" href="#/eiere">Slik fungerer eiersøk ${ic('arrow')}</a>`;
+}
+
 // ---------- Forside ----------
 async function home() {
   document.title = 'Kløver – alt om norske selskaper';
@@ -700,9 +717,12 @@ async function home() {
   </div></section>
   <section class="sec"><div class="wrap feat">
     <div><div class="lab">Eiersøk</div><h2 class="h2 rv">Se hvem som <span style="color:var(--mut)">egentlig</span> eier.</h2>
-      <p class="lead rv" style="margin-top:20px">Søk på en person og følg eierskapet gjennom holdingselskapene. Vi regner ut den reelle andelen for deg: eier du 50 % av et selskap som eier 50 % av et annet, eier du 25 %.</p>
-      <div class="rv" style="margin-top:28px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn solid" href="#/person/p-petter" data-expl>Se eksempelet ${ic('arrow')}</a><a class="btn ghost" href="#/eiere">Slik fungerer eiersøk</a></div></div>
-    <div class="feat-vis rv"><canvas aria-hidden="true"></canvas></div>
+      <p class="lead rv" style="margin-top:20px">Søk på en person eller et selskap. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.</p>
+      <div class="es-stats rv" id="es-stats" aria-live="polite"></div>
+      <div class="es-search rv" id="es"></div>
+      <div class="es-ex rv"><span class="muted">Prøv</span><a class="chip" href="#/selskap/923609016">Hvem eier Equinor?</a><a class="chip" href="#/selskap/985430764">Hva eier Strawberry?</a><a class="chip" href="#/selskap/914778271">Hvem eier Hydro?</a></div>
+    </div>
+    <div class="feat-calc glass rv">${esCalc()}</div>
   </div></section>
   <section class="sec alt"><div class="wrap">
     <div class="lab">Slik fungerer det</div>
@@ -715,9 +735,14 @@ async function home() {
 `;
   starField($('.hero .field'), { mode: 'breathe', sp: 12, mouse: false });
   pnStart();
-  constellation($('.feat-vis canvas'));
-  if (await regMeta()) { const b = $('[data-expl]'); if (b) b.href = await examplePersonHref(); }
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
+  $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter en person eller et selskap' }).el);
+  pnDraw($('.feat-calc'));
+  // Tallene kommer fra aksjonærregisteret i eierdatabasen
+  regMeta().then(m => {
+    const el = $('#es-stats'); if (!el) return;
+    el.innerHTML = m ? `<div><b class="num">${nf.format(m.personer)}</b><span>personer</span></div><div><b class="num">${nf.format(m.selskaper)}</b><span>aksjeselskaper</span></div><div><b class="num">31.12.${m.år}</b><span>Aksjonærregisteret</span></div>` : '';
+  });
   $$('[data-scroll]').forEach(el => el.addEventListener('click', () => $(el.dataset.scroll).scrollIntoView({ behavior: 'smooth', block: 'start' })));
   api('enhetsregisteret/api/enheter?size=1').then(d => {
     const n = d?.page?.totalElements; if (!n) return;
