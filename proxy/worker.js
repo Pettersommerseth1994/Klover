@@ -167,10 +167,12 @@ async function eierskapPost(env, id) {
 // Personsøk: slår opp på det lengste ordet (minst tre tegn), og sjekker resten av ordene her
 async function personsok(env, q, max) {
   const toks = normTok(q);
-  const key = toks.reduce((a, b) => (b.length > a.length ? b : a), '');
-  if (key.length < 3) return [];
-  const { results } = await env.EIERE.prepare('SELECT id, navn, yr, sted, n FROM navn WHERE tok >= ? AND tok < ? ORDER BY n DESC LIMIT 2000')
-    .bind(key, key + '\uffff').all();
+  // Hvert ord på minst tre bokstaver (høyst tre ord) slås opp for seg. Ordet med færrest treff brukes, og de andre ordene filtrerer.
+  const keys = [...new Set(toks.filter(t => t.length >= 3))].sort((a, b) => b.length - a.length).slice(0, 3);
+  if (!keys.length) return [];
+  const stmt = env.EIERE.prepare('SELECT id, navn, yr, sted, n FROM navn WHERE tok >= ? AND tok < ? ORDER BY n DESC LIMIT 2000');
+  const sets = (await env.EIERE.batch(keys.map(k => stmt.bind(k, k + '\uffff')))).map(r => r.results);
+  const results = sets.reduce((a, b) => (b.length < a.length ? b : a));
   const out = [], seen = new Set(), hid = await skjulte(env);
   for (const r of results) {
     if (seen.has(r.id) || hid.has(r.id)) continue;

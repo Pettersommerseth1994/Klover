@@ -1016,3 +1016,8 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
   .es-stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:12px 22px}.es-stats b{font-size:20px}.es-stats span{font-size:12px}
   .es-search .sbox{height:48px}
 }
+
+/* Telefoner zoomer inn på felt med skrift under 16 px når man trykker i dem, så feltene får 16 px på berøringsskjermer */
+@media (pointer:coarse){
+  input,select,textarea,.sbox,.hero.hp .sbox,.es-search .sbox,.sel select,.tl-page .sel select{font-size:16px}
+}

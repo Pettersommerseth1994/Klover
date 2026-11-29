@@ -404,15 +404,18 @@ function aggregate(nodes, map = new Map()) {
 // Nylig besøkt (bare i denne nettleseren)
 const RK = 'klover.recent';
 const recent = {
-  get() { try { return JSON.parse(localStorage.getItem(RK)) || []; } catch (e) { return []; } },
+  // Eldre oppføringer ble lagret med «f. 1977»
+  get() { try { return (JSON.parse(localStorage.getItem(RK)) || []).map(x => ({ ...x, sub: x.sub?.replace(/^f\. /, 'Født ') })); } catch (e) { return []; } },
   add(x) { try { localStorage.setItem(RK, JSON.stringify([x, ...recent.get().filter(y => y.href !== x.href)].slice(0, 6))); } catch (e) { /* privat modus */ } },
 };
 
 // ---------- Søk ----------
+// Person-ID-ene lages av navn, fødselsår og poststed, så de må sjekkes etter hver ny import av aksjonærregisteret
 const EXAMPLES = [
-  { href: '#/selskap/935851076', title: 'Efjord Extreme AS', sub: 'Eksempel med eiere og innsikt', kind: 'co' },
-  { href: '#/selskap/923609016', title: 'Equinor ASA', sub: 'Stavanger', kind: 'co' },
-  { href: '#/selskap/918298037', title: 'Proff AS', sub: 'Oslo', kind: 'co' },
+  { href: '#/selskap/982463718', title: 'Telenor ASA', sub: 'Bærum', kind: 'co' },
+  { href: '#/selskap/965920358', title: 'Norwegian Air Shuttle ASA', sub: 'Bærum', kind: 'co' },
+  { href: '#/person/pb3ea34e8f3', title: 'Kjell Inge Røkke', sub: 'Født 1958', kind: 'pe' },
+  { href: '#/person/pf8dec94ca6', title: 'Petter Stordalen', sub: 'Født 1962', kind: 'pe' },
 ];
 async function searchAll(q) {
   const ql = q.toLowerCase(), out = [], d = q.replace(/\s/g, '');

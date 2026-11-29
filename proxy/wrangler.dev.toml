@@ -16,12 +16,12 @@ binding = "EIERE"
 database_name = "klover-eiere"
 database_id = "00000000-0000-0000-0000-000000000000"  # lokal kopi i proxy/.wrangler/state, ikke den i Cloudflare
 
-# Grense på oppslag i eierdataene: 100 per minutt per IP-adresse (gjelder per Cloudflare-lokasjon)
+# Grense på oppslag i eierdataene: 300 per minutt per IP-adresse, gjelder per Cloudflare-lokasjon (en personside med mange selskaper gjør over 100 oppslag)
 [[ratelimits]]
 name = "EIER_GRENSE"
 namespace_id = "1001"
   [ratelimits.simple]
-  limit = 100
+  limit = 300
   period = 60
 
 # Grense på topplister og regnskapsoppslag: 300 per minutt per IP-adresse (stopper skraping, ikke vanlig bruk)
