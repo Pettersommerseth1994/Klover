@@ -22,6 +22,7 @@ const LISTER = {
   ansatte: { col: 'ans', dir: -1, where: 'ans > 0' },
   drift_per_ansatt: { expr: 'op * 1.0 / ans', dir: -1, where: 'ans > 0 AND op IS NOT NULL' },
   resultat_per_ansatt: { expr: 'net * 1.0 / ans', dir: -1, where: 'ans > 0 AND net IS NOT NULL' },
+  oms_per_ansatt: { expr: 'rev * 1.0 / ans', dir: -1, where: 'ans > 0 AND rev IS NOT NULL' },
 };
 const FYLKER = ['Oslo', 'Akershus', 'Østfold', 'Buskerud', 'Vestfold', 'Telemark', 'Agder', 'Rogaland', 'Vestland', 'Møre og Romsdal', 'Trøndelag', 'Nordland', 'Troms', 'Finnmark', 'Innlandet'];
 const ANS = { a: [0, 9], b: [10, 49], c: [50, 249], d: [250, 999], e: [1000, 1e9] };
@@ -63,8 +64,11 @@ async function topp(url, env) {
   const n = Math.min(Math.max(+q.get('n') || 25, 1), 500);
 
   const w = where.join(' AND ');
+  // total=0: bare listen, uten telling. Tellingen må lese alle radene som passer (opptil 400 000), og trengs ikke
+  // når totalen ikke vises (forsiden). Mange tellinger samtidig gjør at D1 sier at databasen er overbelastet.
+  const wantTotal = q.get('total') !== '0';
   const [count, top] = await env.DB.batch([
-    env.DB.prepare(`SELECT COUNT(*) AS total FROM aar WHERE ${w}`).bind(...args),
+    wantTotal ? env.DB.prepare(`SELECT COUNT(*) AS total FROM aar WHERE ${w}`).bind(...args) : env.DB.prepare('SELECT NULL AS total'),
     env.DB.prepare(`SELECT t.*, s.navn, s.kommune, b.navn AS bransje FROM (
         SELECT org, form, nace, ans, rev, op, net, eq, ass, ${val} AS v FROM aar WHERE ${w} ORDER BY v ${dir}, org LIMIT ?
       ) t JOIN selskap s ON s.org = t.org LEFT JOIN naering b ON b.kode = t.nace ORDER BY t.v ${dir}, t.org`).bind(...args, n),
@@ -218,6 +222,12 @@ export default {
       return new Response(res.body, { headers: { ...Object.fromEntries(res.headers), ...h } });
     }
     const m = url.pathname.match(/^\/regnskap\/(\d{9})$/);
+    // Grense per IP-adresse på topplister og regnskap (binding GRENSE): stopper skraping, ikke vanlig bruk
+    if ((m || url.pathname === '/topp') && env.GRENSE) {
+      const { success } = await env.GRENSE.limit({ key: req.headers.get('CF-Connecting-IP') || 'ukjent' });
+      if (!success) return new Response(JSON.stringify({ feil: 'For mange oppslag. Vent et minutt og prøv igjen.' }),
+        { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60', ...CORS } });
+    }
     if (m) return regnskap(url, m[1], ctx);
     if (url.pathname === '/topp') {
       // Topplistene endres bare når databasen bygges på nytt, så svarene caches i seks timer

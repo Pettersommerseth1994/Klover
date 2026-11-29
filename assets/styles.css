@@ -844,9 +844,10 @@ table.own-t tbody[hidden]{display:none}
 .hero.hp{min-height:0;display:block;padding:148px 0 0}
 .hero.hp h1{font-size:clamp(34px,3.7vw,54px);line-height:1.04;letter-spacing:-.045em}
 .hero.hp .lead{margin:18px auto 28px;font-size:17px;max-width:560px}
-.hero.hp .search{max-width:600px}
-.hero.hp .sbox{height:56px;font-size:16px}
-.hero.hp .sbox .go{height:42px}
+.hero.hp .search{max-width:540px}
+.hero.hp .sbox{height:50px;font-size:15px;padding:0 6px 0 18px;gap:10px}
+.hero.hp .sbox .go{height:38px;padding:0 18px;font-size:14px}
+.hero.hp .sbox svg{width:18px;height:18px}
 .pn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:1120px;margin:64px auto 0;text-align:left}
 /* Panelet er en ramme rundt kortet: like bred på alle kanter, og høyden følger kortet */
 .pn{--f:16px;position:relative;display:flex;padding:var(--f);border-radius:12px;overflow:hidden;isolation:isolate;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 30px rgba(10,20,30,.07);transition:transform .45s var(--ease),box-shadow .45s var(--ease)}
@@ -854,21 +855,31 @@ table.own-t tbody[hidden]{display:none}
 .pn:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
 .pn-lys{background:linear-gradient(165deg,#EBECA0 0%,#F2F3CC 45%,#FBFAF0 100%)}
 .pn-lys:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M11 8.5v5M8.5 11h5' stroke='%23a9ab5c' stroke-width='1'/%3E%3C/svg%3E");opacity:.4}
-.pn-mork{background:radial-gradient(110% 70% at 90% 0%,rgba(235,236,160,.3),transparent 60%),#141414}
+.pn-mork{background:radial-gradient(110% 70% at 90% 0%,rgba(235,236,160,.34),transparent 60%),linear-gradient(165deg,#74755f 0%,#5a5b4d 100%)}
 .pn-mork:before{background-image:radial-gradient(circle,rgba(244,241,234,.55) 1px,transparent 1.4px);background-size:26px 26px;opacity:.35}
 .pn-krem{background:#F1EEE6}
 .pn-krem:before{background-image:radial-gradient(circle,rgba(0,0,0,.18) 1px,transparent 1.4px);background-size:22px 22px;opacity:.5}
 .pc-w{flex:1;display:flex;min-width:0}
 /* Kortet: et bilde av en toppliste */
 .pc{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:8px;box-shadow:0 12px 32px rgba(10,20,30,.12),0 2px 6px rgba(10,20,30,.05);padding:14px 16px 10px;color:var(--ink)}
-.pc-h{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);padding-right:66px;min-width:0}
+.pc-h{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);min-width:0}
 .pc-k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pc-ic{width:20px;height:20px;flex:none;border-radius:5px;background:var(--ink);display:grid;place-items:center}
-.pc-ic svg{width:12px;height:12px;fill:#EBECA0}
 .pc-t{display:block;font-size:16px;font-weight:500;letter-spacing:-.02em;margin:9px 0 6px}
 .pc-l{list-style:none;margin:0;padding:0}
 .pc-l li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eeede8}
 .pc-l li.pc-e{display:block;padding:14px 0;font-size:13px;color:var(--mut)}
+/* Eiertre i kortet: selskapet øverst og eierne under, med trelinjer */
+.pc-tree li{grid-template-columns:minmax(0,1fr) auto;position:relative;padding-left:24px;border-top:0}
+.pc-tree li:before{content:'';position:absolute;left:8px;top:0;bottom:0;border-left:1.5px solid #dddcd5}
+.pc-tree li:last-child:before{bottom:50%}
+.pc-tree li:after{content:'';position:absolute;left:8px;top:50%;width:11px;border-top:1.5px solid #dddcd5}
+.pc-tree .pc-n{display:none}
+.pc-tree li.pc-root{display:block;padding:8px 0 6px;border-top:1px solid #eeede8;font-size:14px}
+.pc-tree li.pc-root b{font-weight:600}
+.pc-tree li.pc-root:before{left:8px;top:auto;bottom:0;height:8px}
+.pc-tree li.pc-root:after{display:none}
+.pc-tree li.sk{grid-template-columns:14px minmax(0,1fr) auto;padding-left:0;border-top:1px solid #eeede8}
+.pc-tree li.sk:before,.pc-tree li.sk:after{display:none}
 .pc-n{font-size:12px;font-weight:600;color:var(--mut)}
 .pc-x{display:flex;flex-direction:column;min-width:0}
 .pc-x b{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -876,11 +887,6 @@ table.own-t tbody[hidden]{display:none}
 .pc-v{font-size:13.5px;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
 .pc-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:auto;font-size:12px;color:var(--mut);padding-top:9px;border-top:1px solid #eeede8}
 .pc-f svg{width:12px;height:12px}
-/* Strekene viser hvilken liste som vises og når neste kommer; de ligger oppe til høyre i kortet */
-.pn-dots{position:absolute;z-index:2;top:calc(var(--f) + 23px);right:calc(var(--f) + 16px);display:flex;gap:4px}
-.pn-dots i{position:relative;width:16px;height:3px;border-radius:2px;background:rgba(0,0,0,.12);overflow:hidden}
-.pn-dots i.on:after{content:'';position:absolute;inset:0;background:var(--ink);transform-origin:left;animation:pnbar var(--pd,5s) linear forwards}
-@keyframes pnbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 /* Radene glir ut og inn én og én */
 .pc.rout .pc-l li{animation:pcout .3s ease-in forwards}
 .pc.rout .pc-t,.pc.rout .pc-k{transition:opacity .25s;opacity:0}
@@ -905,9 +911,82 @@ table.own-t tbody[hidden]{display:none}
   .hero.hp h1{font-size:min(36px,calc((100vw - 2 * var(--pad)) / 8.6))}
   .hero.hp .lead{font-size:15.5px;margin:14px auto 22px}
   .pn-row{grid-auto-columns:82vw}
+  .hero.hp .ld1{display:block}
+  .hero.hp .sbox{height:48px}
   .pn{--f:12px}
 }
 @media(prefers-reduced-motion:reduce){
   .pc.rin .pc-l li,.pc.rout .pc-l li,.pc.rin .pc-k,.pc.rin .pc-t{animation:none}
-  .pn-dots i.on:after{animation:none;transform:none}
+  }
+/* Mobil: stien over sidetittelen er alltid én linje; blir den for lang, slutter den med … */
+@media(max-width:760px){
+  .crumb{min-width:0;white-space:nowrap}
+  .crumb>*{flex:none}
+  .crumb>:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 }
+/* Eierkart i hero-kortet: som eierkartet på mobil (ett ledd per rad), uansett skjermstørrelse, og bare som bilde */
+.pc-map{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 0 12px;min-height:0}
+.pc-map .flow{display:flex;flex-direction:column;align-items:stretch;gap:22px;padding:0}
+.pc-map .fcol{flex-direction:row;flex-wrap:nowrap;justify-content:center !important;align-items:stretch !important;gap:8px}
+.pc-map .fn{flex:1 1 0;min-width:0;max-width:150px;padding:6px 8px;gap:6px;font-size:11px;line-height:1.25;border-radius:8px;cursor:inherit;box-shadow:none;transform:none}
+.pc-map .fn:hover{transform:none;box-shadow:none}
+.pc-map .fn .av{display:none}
+.pc-map .fn.pe{flex:0 1 auto;max-width:200px;font-weight:600}
+.pc-map .fn-s{font-size:10.5px}
+.pc-map .flow-l .lb{display:none}
+.pc-map .lk-b{stroke-width:2.5px}
+.pc-map.sk{gap:22px;align-items:center}
+.pc-map.sk .skel{display:block;width:62%;height:30px;border-radius:8px}
+.pc.rout .pc-map{transition:opacity .25s;opacity:0}
+.pc.rin .pc-map{animation:pcfade .5s both}
+p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
+/* ---------- Topplistesiden: utvalgte lister øverst, egen liste under ---------- */
+.tl-sh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.tl-sh h2{margin:4px 0 0}
+.tl-sh .muted{font-size:14px;margin-top:4px}
+.tl-picks{margin:6px 0 64px}
+.tl-picks h2{font-size:24px;font-weight:500;letter-spacing:-.03em}
+.tl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tl-card{display:flex;flex-direction:column;gap:2px;padding:22px 22px 16px}
+.tl-card h3{font-size:19px;font-weight:500;letter-spacing:-.025em;line-height:1.2;margin:4px 0 10px}
+.tl-card .irows{margin-bottom:4px}
+.tl-open{margin-top:auto;padding-top:12px;align-self:flex-start;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.tl-open svg{width:13px;height:13px}
+.tl-build{scroll-margin-top:96px}
+.tl-build .h2{font-size:clamp(26px,2.8vw,36px);letter-spacing:-.035em}
+.tl-page .tb{align-items:flex-end}
+.tl-f{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:500;color:var(--mut)}
+/* Kommunevalget dukker opp når man velger fylke, og markeres kort så det blir lagt merke til */
+.tl-kom.ny{animation:komny .5s var(--ease) both}
+.tl-kom.ny select{animation:komglow 1.8s ease-out}
+@keyframes komny{from{opacity:0;transform:translateX(-8px)}}
+@keyframes komglow{0%,40%{box-shadow:0 0 0 3px rgba(200,201,94,.55)}100%{box-shadow:0 0 0 0 rgba(200,201,94,0)}}
+@media(max-width:900px){.tl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+  .tl-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:84vw;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1 * var(--pad));padding:2px var(--pad) 14px;scroll-padding:0 var(--pad);scrollbar-width:none}
+  .tl-grid::-webkit-scrollbar{display:none}
+  .tl-card{scroll-snap-align:start}
+  .tl-picks{margin-bottom:44px}
+  .tl-page .tb .tl-f{flex:1 1 calc(50% - 8px);min-width:0}
+  .tl-page .tb .tl-f select{width:100%}
+}
+#tl-h2 .muted{font-size:inherit;font-weight:inherit;letter-spacing:inherit}
+/* Resultattabell i hero-kortet: årene som kolonner */
+.pc-tab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin-top:2px}
+.pc-tab th,.pc-tab td{padding:9px 0;border-top:1px solid #eeede8;text-align:right;white-space:nowrap}
+.pc-tab thead th{border-top:0;padding:4px 0 6px;font-size:11px;font-weight:600;color:var(--mut)}
+.pc-tab tbody th{text-align:left;font-weight:500;color:var(--ink);padding-right:8px}
+.pc-tab td{padding-left:6px;font-weight:500}
+.pc-tab td.neg{color:var(--down)}
+.pc-tab tbody tr:last-child th,.pc-tab tbody tr:last-child td{border-bottom:1px solid #eeede8}
+.pc-note{font-size:11px;color:var(--mut);margin:8px 0 6px}
+.pc.rin .pc-tab tbody tr{animation:pcin .6s cubic-bezier(.2,.8,.2,1) both}
+.pc.rin .pc-tab tbody tr:nth-child(2){animation-delay:.05s}
+.pc.rin .pc-tab tbody tr:nth-child(3){animation-delay:.1s}
+.pc.rin .pc-tab tbody tr:nth-child(4){animation-delay:.15s}
+.pc.rin .pc-tab tbody tr:nth-child(5){animation-delay:.2s}
+.pc.rout .pc-tab{transition:opacity .25s;opacity:0}
+.pc{container-type:inline-size}
+/* Smalt kort: bare de to siste årene */
+@container (max-width:250px){.pc-tab th:nth-child(2),.pc-tab td:nth-child(2){display:none}}
+@container (max-width:290px){.pc-tab{font-size:12px}}

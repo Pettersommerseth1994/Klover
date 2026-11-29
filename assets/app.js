@@ -229,6 +229,7 @@ const GL = {
   r_ekr: 'Årsresultat delt på egenkapital. Avkastningen eierne får på pengene som står i selskapet.',
   r_lik: 'Omløpsmidler delt på kortsiktig gjeld. Over 1 betyr at kortsiktig gjeld kan dekkes av eiendeler som snart blir penger. Ofte ønsker man over 1,5.',
   r_lonn: 'Hvor stor del av driftsinntektene som går til lønn og andre personalkostnader.',
+  ope: 'Driftsinntektene delt på antall ansatte. Antall ansatte er det Enhetsregisteret oppgir i dag, så for tidligere år er det dagens antall som er brukt.',
 };
 const info = (k, title) => (GL[k] ? `<button class="info" type="button" aria-label="Hva betyr ${esc(title)}?" aria-expanded="false" data-tip-t="${esc(title)}" data-tip="${esc(GL[k])}">i</button>` : '');
 
@@ -340,6 +341,11 @@ async function regUltimate(org) {
   return [...g.values()].sort((a, b) => (a.type === 'rest') - (b.type === 'rest') || b.pct - a.pct);
 }
 // Eiertre nedover fra en person eller et selskap
+// Regel for store eiertrær: vi går ikke videre ned i allmennaksjeselskaper (ASA, som regel børsnoterte) eller i selskaper
+// der personen eier under 1 %. Datterselskapene der er selskapets virksomhet, ikke personens eierskap, og kan bli hundrevis.
+// Selskapet vises, med antallet datterselskaper som ikke er tatt med.
+const TREE_MIN = 1;
+const isAsa = n => /\bASA$/i.test(String(n || '').trim());
 async function regTree(key) {
   let budget = 150;
   const build = async (id, mult, chain, seen, depth) => {
@@ -349,9 +355,11 @@ async function regTree(key) {
     for (const x of h.h) {
       if (seen.has(x[0])) continue;
       const m = mult * x[3] / 100, name = nice(x[1]), ch = [...chain, { selskap: x[0], andel: x[3], name }];
-      let kids = [];
-      if (depth < 6 && budget > 0) { budget--; kids = await build(x[0], m, ch, new Set([...seen, x[0]]), depth + 1); }
-      out.push({ id: x[0], name, andel: x[3], eff: m * 100, chain: ch, kids });
+      let kids = [], hidden = 0, why = '';
+      const stop = isAsa(x[1]) ? 'asa' : m * 100 < TREE_MIN ? 'liten' : '';
+      if (stop) { hidden = (await regHold(x[0]))?.n || 0; if (hidden) why = stop; }
+      else if (depth < 6 && budget > 0) { budget--; kids = await build(x[0], m, ch, new Set([...seen, x[0]]), depth + 1); }
+      out.push({ id: x[0], name, andel: x[3], eff: m * 100, chain: ch, kids, hidden, why });
     }
     return out.sort((a, b) => b.eff - a.eff);
   };
@@ -534,6 +542,7 @@ const PRESETS = [
   { k: 'vekst', t: 'Raskest vekst', s: 'Omsetningsvekst fra året før', f: sgn, dir: -1, min: 10e6, sub: y => 'Omsetning ' + kr(y.rev) },
   { k: 'solid', t: 'Mest solide', s: 'Høyest egenkapitalandel', f: v => pc(v), dir: -1, min: 10e6, sub: y => 'Egenkapital ' + kr(y.eq) },
   { k: 'ansatte', t: 'Flest ansatte', s: 'Fra Enhetsregisteret', f: v => nf.format(v), dir: -1, sub: y => 'Omsetning ' + kr(y.rev) },
+  { k: 'oms_per_ansatt', t: 'Omsetning per ansatt', s: 'Driftsinntekter delt på dagens antall ansatte, minst 5 ansatte', f: kr, dir: -1, min: 10e6, minans: 5, sub: y => `${nf.format(y.ans)} ansatte · omsetning ${kr(y.rev)}` },
 ];
 const FYLKER = ['Oslo', 'Akershus', 'Østfold', 'Buskerud', 'Vestfold', 'Telemark', 'Agder', 'Rogaland', 'Vestland', 'Møre og Romsdal', 'Trøndelag', 'Nordland', 'Troms', 'Finnmark', 'Innlandet'];
 const SECTIONS = [['A', 1, 3, 'Jordbruk, skogbruk og fiske'], ['B', 5, 9, 'Bergverk og utvinning'], ['C', 10, 33, 'Industri'], ['D', 35, 35, 'Kraftforsyning'], ['E', 36, 39, 'Vann, avløp og renovasjon'], ['F', 41, 43, 'Bygg og anlegg'], ['G', 45, 47, 'Varehandel'], ['H', 49, 53, 'Transport og lagring'], ['I', 55, 56, 'Overnatting og servering'], ['J', 58, 63, 'Informasjon og kommunikasjon'], ['K', 64, 66, 'Finans og forsikring'], ['L', 68, 68, 'Eiendom'], ['M', 69, 75, 'Faglig og teknisk tjenesteyting'], ['N', 77, 82, 'Forretningsmessig tjenesteyting'], ['O', 84, 84, 'Offentlig administrasjon'], ['P', 85, 85, 'Undervisning'], ['Q', 86, 88, 'Helse og sosial'], ['R', 90, 93, 'Kultur og fritid'], ['S', 94, 96, 'Annen tjenesteyting']];
@@ -545,6 +554,7 @@ function topp(o) {
   const qs = new URLSearchParams({ liste: o.liste, ar: o.år || '2025' });
   for (const k of ['fylke', 'kommune', 'bransje', 'ans', 'form', 'nace', 'minans', 'min', 'dir']) if (o[k]) qs.set(k, o[k]);
   qs.set('n', o.n || 25);
+  if (o.total === 0) qs.set('total', '0');
   const url = `${TOPP_API}/topp?${qs}`;
   if (!TQ.has(url)) TQ.set(url, getJSON(url).then(d => { if (!d?.rader) TQ.delete(url); return d?.rader ? d : null; }));
   return TQ.get(url);
@@ -552,7 +562,7 @@ function topp(o) {
 // Én av topplistene i PRESETS: { p, rows: [{ c, y, v }], total }
 async function rankRows(o) {
   const p = PRESETS.find(x => x.k === o.liste) || PRESETS[0];
-  const d = await topp({ ...o, liste: p.k });
+  const d = await topp({ ...o, liste: p.k, minans: o.minans ?? p.minans });
   if (!d) return { p, rows: [], total: 0, feil: true };
   return { p, total: d.total, rows: d.rader.map(r => ({ c: { org: r.org, navn: r.navn, kommune: r.kommune || '', bransje: r.bransje || '', ansatte: r.ans }, y: r, v: r.v })) };
 }
@@ -574,49 +584,90 @@ const hlRows = (rows, empty = 'Ingen treff.') => (rows?.length ? `<ol class="iro
 const PN = [
   { bg: 'pn-lys', cap: 'Bransjer', items: [
     { kick: 'Oslo · Konsulentselskaper', title: 'Størst omsetning', href: '#/lister', q: { liste: 'oms', nace: '70.200,62.200', kommune: '0301', minans: 5 }, sub: r => `${nf.format(r.ans)} ansatte` },
+    { kick: 'Regnskap · 2023–2025', title: 'Wikborg Rein i tall', href: '#/selskap/916782195', table: '916782195' },
     { kick: 'Hele landet · Advokatselskaper', title: 'Tjente mest', href: '#/lister', q: { liste: 'tjente', nace: '69.100', minans: 5 }, sub: r => `Omsetning ${kr(r.rev)}` },
     { kick: 'Oslo · Regnskapsbyråer', title: 'Høyest driftsmargin', href: '#/lister', q: { liste: 'lonnsom', nace: '69.202', kommune: '0301', min: 3e6 }, pct: true, sub: r => `Omsetning ${kr(r.rev)}` },
   ] },
-  { bg: 'pn-mork', cap: 'Byer', items: [['Oslo', 'Oslo', '0301'], ['Bergen', 'Vestland', '4601'], ['Trondheim', 'Trøndelag', '5001']].map(([by, fylke, knr]) => (
-    { kick: `${by} · 2025`, title: 'Tjente mest', href: `#/topplister?liste=tjente&fylke=${encodeURIComponent(fylke)}&kommune=${knr}`, q: { liste: 'tjente', kommune: knr }, sub: r => r.bransje })) },
+  { bg: 'pn-mork', cap: 'Eierskap', items: [
+    { kick: 'Eierkart · 2025', title: 'Hva eier Strawberry?', href: '#/selskap/985430764', map: '985430764', root: 'Strawberry Holding AS' },
+    { kick: 'Eierskap · 2025', title: 'Hvem eier Equinor?', href: '#/selskap/923609016', own: '923609016', root: 'Equinor ASA' },
+    { kick: 'Eierkart · 2025', title: 'Hva eier Reitan?', href: '#/selskap/912609987', map: '912609987', root: 'Reitan AS' },
+  ] },
   { bg: 'pn-krem', cap: 'Topplister', items: [
     { kick: 'Hele landet · 2025', title: 'Størst omsetning', href: '#/topplister?liste=oms', q: { liste: 'oms' }, sub: r => `${r.kommune} · ${r.bransje}` },
+    { kick: 'Regnskap · 2023–2025', title: 'Equinor i tall', href: '#/selskap/923609016', table: '923609016' },
     { kick: 'Hele landet · 2025', title: 'Tjente mest', href: '#/topplister?liste=tjente', q: { liste: 'tjente' }, sub: r => `${r.kommune} · ${r.bransje}` },
     { kick: 'Hele landet · 2025', title: 'Mest lønnsomme', href: '#/topplister?liste=lonnsom', q: { liste: 'lonnsom', min: 1e7 }, pct: true, sub: r => `${r.kommune} · ${r.bransje}` },
   ] },
 ];
-const PN_LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 // Radene i et kort: [{ name, sub (ferdig escapet), val }]
-const pnData1 = (it, n) => topp({ ...it.q, år: '2025', n }).then(d => d?.rader.map(r => ({ name: nice(r.navn), sub: esc(it.sub(r)), val: it.pct ? pc(r.v) : kr(r.v) })) ?? null);
+// Eiertreet: de tre største aksjonærene og resten samlet, fra aksjonærregisteret
+const pnOwners = async (it, n) => {
+  const rec = await regOwners(it.own);
+  if (!rec) return null;
+  const top = rec.o.slice(0, n - 2), restPct = Math.max(0, 100 - top.reduce((t, o) => t + o[6], 0)), restN = rec.o.length - top.length + (rec.x?.[0] || 0);
+  return [...top.map(o => ({ name: o[1] === it.own ? 'Egne aksjer' : nice(o[2]), sub: o[1] === it.own ? 'Selskapet eier egne aksjer' : o[0] === 'c' ? 'Selskap' : o[0] === 'f' ? 'Utenlandsk eier' : 'Person', val: pcp(o[6]) })),
+    ...(restN > 0 ? [{ name: `${nf.format(restN)} andre aksjonærer`, sub: 'Samlet', val: pcp(restPct) }] : [])];
+};
+// Eierkart i kortet: de to største grenene, og ett selskap per ledd under hver, så kartet passer i et stående kort
+const pnPrune = tree => {
+  const best = ns => [...ns].sort((a, b) => (b.kids.length > 0) - (a.kids.length > 0) || b.eff - a.eff);
+  return best(tree).slice(0, 2).map(a => ({ ...a, kids: best(a.kids).slice(0, 1).map(b => ({ ...b, kids: best(b.kids).slice(0, 1).map(c => ({ ...c, kids: [] })) })) }));
+};
+const pnMap = async it => {
+  const tree = await regTree(it.map);
+  if (!tree?.length) return null;
+  const T = pnPrune(tree), G = fullGraph(T, aggregate(T), it.root, 7);
+  // Bare et bilde: boksene er ikke knapper, hele panelet er lenken
+  return flowBox(G, 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>');
+};
+const pnTable = async it => {
+  const [rs] = await Promise.all([api(`regnskapsregisteret/regnskap/${it.table}`), loadMeta()]);
+  const ys = parseYears(rs).slice(-3);
+  return ys.length ? ys : null;
+};
+const PN_TAB = [['Inntekter', 'rev'], ['Driftsresultat', 'op'], ['Årsresultat', 'net'], ['Egenkapital', 'eq'], ['Driftsmargin', 'r_margin', 1]];
+// Korte tall i tabellen: «765 mrd.», «57,8 mrd.», «908 mill.»
+const tabKr = v => { const a = Math.abs(v); return a >= 1e9 ? dec(v / 1e9, a >= 1e11 ? 0 : 1) + ' mrd.' : a >= 1e6 ? dec(v / 1e6, a >= 1e8 ? 0 : 1) + ' mill.' : krShort(v); };
+const pnData1 = (it, n) => it.table ? pnTable(it) : it.map ? pnMap(it) : it.own ? pnOwners(it, n) : topp({ ...it.q, år: '2025', n, total: 0 }).then(d => d?.rader.map(r => ({ name: nice(r.navn), sub: esc(it.sub(r)), val: it.pct ? pc(r.v) : kr(r.v) })) ?? null);
 // Prøver én gang til hvis listen ikke kunne hentes
 const pnData = (it, n) => pnData1(it, n).then(rows => rows ?? pnData1(it, n));
 // rows: undefined = skjelett mens listen hentes, null = kunne ikke hentes
-const pnCard = (it, rows, n) => `<div class="pc"><div class="pc-h"><span class="pc-ic">${PN_LOGO}</span><span class="pc-k">${esc(it.kick)}</span></div><b class="pc-t">${esc(it.title)}</b>
-  <ol class="pc-l">${rows ? rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b>${esc(r.name)}</b><small>${r.sub}</small></span><span class="pc-v">${r.val}</span></li>`).join('')
+const pnCard = (it, rows, n) => `<div class="pc"><div class="pc-h"><span class="pc-k">${esc(it.kick)}</span></div><b class="pc-t">${esc(it.title)}</b>
+  ${it.table && rows ? `<table class="pc-tab"><thead><tr><th scope="col"><span class="sr">Post</span></th>${rows.map(y => `<th scope="col">${y.y}</th>`).join('')}</tr></thead>
+    <tbody>${PN_TAB.map(([t, k, pct]) => `<tr><th scope="row">${t}</th>${rows.map(y => `<td class="${y[k] < 0 ? 'neg' : ''}">${y[k] == null ? '–' : pct ? pc(y[k], 0) : tabKr(y[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    ${rows.some(y => y.fx) ? `<p class="pc-note">Regnet om fra ${esc(rows.find(y => y.fx).cur)} til kroner</p>` : '<p class="pc-note">Beløp i kroner</p>'}`
+    : it.table && rows === null ? '<p class="pc-e">Klarte ikke å hente regnskapet akkurat nå.</p>'
+    : it.map ? (rows ? `<div class="pc-map">${rows}</div>` : rows === null ? '<p class="pc-e">Klarte ikke å hente eierkartet akkurat nå.</p>' : `<div class="pc-map sk">${'<span class="skel"></span>'.repeat(4)}</div>`) : `<ol class="pc-l${it.own ? ' pc-tree' : ''}">${it.own && rows ? `<li class="pc-root"><b>${esc(it.root)}</b></li>` : ''}${rows ? rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b>${esc(r.name)}</b><small>${r.sub}</small></span><span class="pc-v">${r.val}</span></li>`).join('')
     : rows === null ? '<li class="pc-e">Klarte ikke å hente listen akkurat nå.</li>'
-    : Array.from({ length: n }, (_, i) => `<li class="sk"><span class="skel" style="width:10px;height:11px"></span><span class="pc-x"><span class="skel" style="width:${skelW(i)}%;height:12px"></span><span class="skel" style="width:${skelW(i + 3) - 20}%;height:9px;margin-top:6px"></span></span><span class="skel" style="width:54px;height:12px"></span></li>`).join('')}</ol>
-  <div class="pc-f">Se hele listen ${ic('arrow')}</div></div>`;
-const PN_ROWS = 5;
+    : Array.from({ length: n }, (_, i) => `<li class="sk"><span class="skel" style="width:10px;height:11px"></span><span class="pc-x"><span class="skel" style="width:${skelW(i)}%;height:12px"></span><span class="skel" style="width:${skelW(i + 3) - 20}%;height:9px;margin-top:6px"></span></span><span class="skel" style="width:54px;height:12px"></span></li>`).join('')}</ol>`}
+  <div class="pc-f">${it.map || it.own || it.table ? 'Åpne selskapet' : 'Se hele listen'} ${ic('arrow')}</div></div>`;
+const PN_ROWS = 5, PN_TID = 7000;
 const pnPanels = () => `<div class="pn-row">${PN.map((P, i) => `<a class="pn ${P.bg}" href="${P.items[0].href}" aria-label="${esc(P.cap)}: ${esc(P.items[0].title)}">
-  <span class="pn-dots" aria-hidden="true">${P.items.map((_, j) => (j ? '<i></i>' : `<i class="on" style="--pd:${5 + i * 1.65}s"></i>`)).join('')}</span>
   <span class="pc-w">${pnCard(P.items[0], undefined, PN_ROWS)}</span></a>`).join('')}</div>`;
-// Bytter liste hvert 5. sekund: radene glir ut og de nye inn, én og én. Panelene bytter forskjøvet i tid.
+// Bytter liste hvert 7. sekund: radene glir ut og de nye inn, én og én. Panelene bytter forskjøvet i tid.
+// Strekene i eierkartene tegnes når boksene har fått plass
+const pnDraw = el => el.querySelectorAll('.flow').forEach(drawFlow);
 function pnStart() {
+  addEventListener('resize', () => pnDraw(V), { signal: pageAC.signal });
   $$('.pn').forEach((el, pi) => {
-    const P = PN[pi], w = $('.pc-w', el), data = P.items.map(it => pnData(it, PN_ROWS));
+    const P = PN[pi], w = $('.pc-w', el), data = [];
+    const get = i => (data[i] ??= pnData(P.items[i], PN_ROWS));
     let cur = 0;
-    data[0].then(rows => { if (!cur) w.innerHTML = pnCard(P.items[0], rows, PN_ROWS); });
+    get(0).then(rows => { if (!cur) { w.innerHTML = pnCard(P.items[0], rows, PN_ROWS); pnDraw(w); } });
+    // Neste liste hentes et par sekunder før byttet
+    timers.push(setTimeout(() => get(1), 4000 + pi * 2300));
     const next = async () => {
       if (!el.isConnected) return;
-      const i = (cur + 1) % P.items.length, rows = await data[i];
-      if (rows === null) data[i] = pnData(P.items[i], PN_ROWS); // prøv igjen neste runde
+      const i = (cur + 1) % P.items.length, rows = await get(i);
+      if (rows === null) data[i] = null; // prøv igjen neste runde
       cur = i;
+      setTimeout(() => get((i + 1) % P.items.length), 4000);
       el.href = P.items[i].href; el.setAttribute('aria-label', `${P.cap}: ${P.items[i].title}`);
-      $$('.pn-dots i', el).forEach((d, j) => { d.style.removeProperty('--pd'); d.classList.toggle('on', j === i); });
       $('.pc', w).classList.add('rout');
-      setTimeout(() => { w.innerHTML = pnCard(P.items[i], rows, PN_ROWS); $('.pc', w).classList.add('rin'); }, RM ? 0 : 380);
+      setTimeout(() => { w.innerHTML = pnCard(P.items[i], rows, PN_ROWS); $('.pc', w).classList.add('rin'); pnDraw(w); }, RM ? 0 : 380);
     };
-    timers.push(setTimeout(() => { next(); every(next, 5000); }, 5000 + pi * 1650));
+    timers.push(setTimeout(() => { next(); every(next, PN_TID); }, PN_TID + pi * 2300));
   });
 }
 
@@ -628,7 +679,7 @@ async function home() {
   <section class="hero hp" aria-labelledby="h-hero"><canvas class="field" aria-hidden="true"></canvas>
     <div class="wrap">
       <h1 class="h1" id="h-hero" aria-label="${words.join(' ')}">${words.map((w, i) => `<span class="w" aria-hidden="true"><span class="wi" style="--i:${i}">${w}</span></span>${i === br ? '<br>' : ''}`).join(' ')}</h1>
-      <p class="lead">Søk blant alle norske virksomheter. Se regnskap, eiere og topplister.</p>
+      <p class="lead"><span class="ld1">Søk blant alle norske virksomheter.</span> Se regnskap, eiere og topplister.</p>
       <div id="hs"></div>
       ${pnPanels()}
     </div>
@@ -682,7 +733,7 @@ async function home() {
   let tok = 0;
   const renderPrev = async () => {
     const base = { fylke: fy, år: '2025', n: 5 }, my = ++tok;
-    const job = Promise.all([['lonnsom', 1e7], ['oms', 0], ['tjente', 0]].map(([k, min]) => rankRows({ ...base, liste: k, min })));
+    const job = Promise.all([['lonnsom', 1e7], ['oms', 0], ['tjente', 0]].map(([k, min]) => rankRows({ ...base, liste: k, min, total: 0 })));
     const lists = await slow(job, 120, () => { if (my === tok && $('#tlp')) $('#tlp').innerHTML = skelCard(5).repeat(3); });
     if (my !== tok || !$('#tlp')) return;
     $('#tlp').innerHTML = lists.map(({ p, rows, feil }) => {
@@ -756,6 +807,26 @@ async function listIdeas() {
   });
 }
 
+// Utvalgte lister øverst på topplistesiden: seks tilfeldige av disse, med «Vis andre lister»
+const TL_POOL = [
+  { liste: 'tjente', fylke: 'Vestland', kommune: '4601', t: 'Tjente mest i Bergen' },
+  { liste: 'vekst', fylke: 'Trøndelag', t: 'Raskest vekst i Trøndelag' },
+  { liste: 'ansatte', fylke: 'Oslo', t: 'Flest ansatte i Oslo' },
+  { liste: 'lonnsom', bransje: 'J', t: 'Mest lønnsomme i IT og kommunikasjon' },
+  { liste: 'tapte', t: 'Tapte mest i hele landet' },
+  { liste: 'oms_per_ansatt', fylke: 'Rogaland', t: 'Omsetning per ansatt i Rogaland' },
+  { liste: 'oms', bransje: 'F', t: 'Størst omsetning i bygg og anlegg' },
+  { liste: 'solid', fylke: 'Nordland', t: 'Mest solide i Nordland' },
+  { liste: 'tjente', bransje: 'I', t: 'Tjente mest på overnatting og servering' },
+  { liste: 'vekst', fylke: 'Oslo', kommune: '0301', t: 'Raskest vekst i Oslo' },
+  { liste: 'ek', fylke: 'Agder', t: 'Mest egenkapital i Agder' },
+  { liste: 'lonnsom', fylke: 'Troms', t: 'Mest lønnsomme i Troms' },
+  { liste: 'tjente', fylke: 'Trøndelag', kommune: '5001', t: 'Tjente mest i Trondheim' },
+  { liste: 'oms', bransje: 'G', t: 'Størst omsetning i varehandel' },
+  { liste: 'vekst', bransje: 'M', t: 'Raskest vekst i faglig tjenesteyting' },
+];
+const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
 async function toplists(q) {
   await loadMeta();
   const st = {
@@ -767,21 +838,53 @@ async function toplists(q) {
   st.min = q.has('min') ? +q.get('min') : p0.min || 0;
   // Eldre lenker brukte kommunenavnet
   if (st.kommune && !/^\d{4}$/.test(st.kommune)) st.kommune = TMETA?.kommuner.find(k => k[1].toLowerCase() === st.kommune.toLowerCase())?.[0] || '';
-  let open = false, tok = 0;
+  let open = !!(st.ans || st.form || (st.min && st.min !== (p0.min || 0))), tok = 0, picks = [], kNy = false;
   V.innerHTML = `<div class="tl-page">
-  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">Topplister</div><div id="tl-h"></div></div></section>
+  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">Topplister</div>
+    <h1 class="h1">Topplister</h1><p class="lead">Hvem tjener mest, vokser raskest og har flest ansatte – blant ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske aksjeselskaper.</p></div></section>
   <div class="wrap" style="padding-bottom:80px">
-    <a class="idea-ban glass" href="#/lister"><span><b>Nytt:</b> Tre nye lister – konsulenter per ansatt, advokater og regnskapsbyråer</span><span class="eb-ar" aria-hidden="true">${ic('arrow')}</span></a>
-    <div class="lists" role="tablist" aria-label="Velg toppliste">${PRESETS.map(x => `<button class="chip" role="tab" data-l="${x.k}">${esc(x.t)}</button>`).join('')}</div>
-    <div class="tb glass" id="tb"></div>
-    <div class="fpanel glass" id="fp" hidden></div>
-    <div class="active-f" id="af"></div>
-    <p class="sr" aria-live="polite" id="cnt"></p>
-    <div class="rows glass" id="rows">${skelRrows(10)}</div>
-    <div id="more" style="text-align:center;margin-top:16px"></div>
-    <p class="note">${ic('info')} <span>Topplistene omfatter ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske selskaper med regnskap i Regnskapsregisteret${TMETA ? `, hentet ${fmtDate(TMETA.generert)}` : ''}. Selskaper som er konkurs eller under avvikling, og utenlandske foretak (NUF) er ikke med. Regnskap i utenlandsk valuta er regnet om til kroner med Norges Banks årssnitt. Mest lønnsomme og mest solide gjelder selskaper med ansatte.</span></p>
+    <section class="tl-picks" aria-labelledby="tl-pk">
+      <div class="tl-sh"><div><h2 class="h3" id="tl-pk">Utvalgte lister</h2><p class="muted">Et tilfeldig utvalg. Åpne en liste for å filtrere videre.</p></div>
+        <button class="btn ghost" type="button" data-a="shuffle">${ic('right')} Vis andre lister</button></div>
+      <div class="tl-grid" id="tl-grid"></div>
+    </section>
+    <section class="tl-build" id="bygg" aria-labelledby="tl-h2">
+      <div class="tl-sh"><div><span class="lab">Lag din egen liste</span><h2 class="h2" id="tl-h2"></h2><p class="muted" id="tl-s"></p></div></div>
+      <div class="lists" role="tablist" aria-label="Velg toppliste">${PRESETS.map(x => `<button class="chip" role="tab" data-l="${x.k}">${esc(x.t)}</button>`).join('')}</div>
+      <div class="tb glass" id="tb"></div>
+      <div class="fpanel glass" id="fp" hidden></div>
+      <div class="active-f" id="af"></div>
+      <p class="sr" aria-live="polite" id="cnt"></p>
+      <div class="rows glass" id="rows">${skelRrows(10)}</div>
+      <div id="more" style="text-align:center;margin-top:16px"></div>
+      <p class="note">${ic('info')} <span>Topplistene omfatter ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske selskaper med regnskap i Regnskapsregisteret${TMETA ? `, hentet ${fmtDate(TMETA.generert)}` : ''}. Selskaper som er konkurs eller under avvikling, og utenlandske foretak (NUF) er ikke med. Regnskap i utenlandsk valuta er regnet om til kroner med Norges Banks årssnitt. Mest lønnsomme og mest solide gjelder selskaper med ansatte. Omsetning per ansatt bruker dagens antall ansatte fra Enhetsregisteret.</span></p>
+    </section>
   </div></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+
+  // Utvalgte lister: seks tilfeldige, bare topp 5 og uten telling
+  let pool = shuffle(TL_POOL), at = 0;
+  const pickCard = (x, j, rows, feil) => {
+    const p = PRESETS.find(y => y.k === x.liste);
+    return `<article class="card glass tl-card"><div class="vt">${esc(p.s)}</div><h3>${esc(x.t)}</h3>
+      ${rows ? rows.map((r, i) => `<a class="mrow" href="#/selskap/${r.c.org}"><span class="n">${i + 1}</span><b>${esc(nice(r.c.navn))}</b><span class="v num">${p.f(r.v)}</span></a>`).join('') || '<p class="muted">Ingen treff.</p>'
+        : feil ? '<p class="muted">Klarte ikke å hente listen akkurat nå.</p>' : skelRows(5)}
+      <button class="lnk tl-open" type="button" data-pick="${j}">Åpne og filtrer ${ic('arrow')}</button></article>`;
+  };
+  const showPicks = () => {
+    picks = pool.slice(at, at + 6);
+    if (picks.length < 6) { pool = shuffle(TL_POOL); at = 0; picks = pool.slice(0, 6); }
+    at += 6;
+    const grid = $('#tl-grid'), mine = picks;
+    grid.innerHTML = picks.map((x, j) => pickCard(x, j)).join('');
+    picks.forEach(async (x, j) => {
+      const p = PRESETS.find(y => y.k === x.liste);
+      const res = await rankRows({ ...x, år: '2025', n: 5, total: 0, min: p.min || 0 });
+      if (picks !== mine || !grid.isConnected) return;
+      grid.children[j].outerHTML = pickCard(x, j, res.feil ? null : res.rows, res.feil);
+    });
+  };
+
   const sync = () => {
     const o = new URLSearchParams();
     Object.entries({ liste: st.liste, fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, år: st.år !== '2025' && st.år, ans: st.ans, form: st.form, dir: st.dir || '', n: st.n !== 25 && st.n }).forEach(([k, v]) => v && o.set(k, v));
@@ -792,15 +895,20 @@ async function toplists(q) {
     const my = ++tok, p = PRESETS.find(x => x.k === st.liste);
     const where = (st.kommune && kommuneNavn(st.kommune)) || st.fylke || 'hele Norge';
     document.title = `${p.t} i ${where} – Kløver`;
-    $('#tl-h').innerHTML = `<h1 class="h1">${esc(p.t)} <span class="muted">i ${esc(where)}</span></h1><p class="lead">${esc(p.s)} · regnskapsår ${st.år}.</p>`;
+    $('#tl-h2').innerHTML = `${esc(p.t)} <span class="muted">i ${esc(where)}</span>`;
+    $('#tl-s').textContent = `${p.s} · regnskapsår ${st.år}.`;
     $$('[data-l]').forEach(b => { b.classList.toggle('on', b.dataset.l === st.liste); b.setAttribute('aria-selected', b.dataset.l === st.liste); });
-    const kommuner = (TMETA?.kommuner || []).filter(k => !st.fylke || k[2] === st.fylke);
-    $('#tb').innerHTML = `${sel('fylke', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], st.fylke, 'Fylke')}${sel('år', [['2025', '2025'], ['2024', '2024'], ['2023', '2023']], st.år, 'Regnskapsår')}${sel('dir', [[0, p.dir < 0 ? 'Høyest først' : 'Lavest først'], [p.dir < 0 ? 1 : -1, p.dir < 0 ? 'Lavest først' : 'Høyest først']], st.dir, 'Rekkefølge')}
+    // Velger man et fylke, vises kommunene i fylket med en gang ved siden av
+    const kommuner = (TMETA?.kommuner || []).filter(k => k[2] === st.fylke);
+    $('#tb').innerHTML = `<label class="tl-f">Fylke${sel('fylke', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], st.fylke, 'Fylke')}</label>
+      ${st.fylke ? `<label class="tl-f tl-kom${kNy ? ' ny' : ''}">Kommune${sel('kommune', [['', `Hele ${st.fylke}`], ...kommuner.map(k => [k[0], k[1]])], st.kommune, 'Kommune')}</label>` : ''}
+      <label class="tl-f">Bransje${sel('bransje', [['', 'Alle bransjer'], ...SECTIONS.map(s => [s[0], s[3]])], st.bransje, 'Bransje')}</label>
+      <label class="tl-f">År${sel('år', [['2025', '2025'], ['2024', '2024'], ['2023', '2023']], st.år, 'Regnskapsår')}</label>
+      <label class="tl-f">Rekkefølge${sel('dir', [[0, p.dir < 0 ? 'Høyest først' : 'Lavest først'], [p.dir < 0 ? 1 : -1, p.dir < 0 ? 'Lavest først' : 'Høyest først']], st.dir, 'Rekkefølge')}</label>
       <button class="btn ghost" data-a="open" aria-expanded="${open}" aria-controls="fp">${ic('filter')} Flere filtre</button><span class="sp"></span><span class="muted num" style="font-size:14px" id="tot"><span class="skel" style="width:90px;height:12px;display:inline-block;vertical-align:middle"></span></span>`;
+    kNy = false;
     $('#fp').hidden = !open;
-    $('#fp').innerHTML = `<label>Kommune${sel('kommune', [['', 'Alle kommuner'], ...kommuner.map(k => [k[0], k[1]])], st.kommune, 'Kommune')}</label>
-      <label>Bransje${sel('bransje', [['', 'Alle bransjer'], ...SECTIONS.map(s => [s[0], s[3]])], st.bransje, 'Bransje')}</label>
-      <label>Minste omsetning${sel('min', [[0, 'Ingen grense'], ...Object.entries(MIN_T)], st.min, 'Minste omsetning')}</label>
+    $('#fp').innerHTML = `<label>Minste omsetning${sel('min', [[0, 'Ingen grense'], ...Object.entries(MIN_T)], st.min, 'Minste omsetning')}</label>
       <label>Ansatte${sel('ans', [['', 'Alle'], ...Object.entries(ANS_T)], st.ans, 'Ansatte')}</label>
       <label>Selskapsform${sel('form', [['', 'AS og ASA'], ['AS', 'AS'], ['ASA', 'ASA (børsnotert)'], ['alle', 'Alle selskapsformer']], st.form, 'Selskapsform')}</label>`;
     const af = [
@@ -822,8 +930,16 @@ async function toplists(q) {
       : '<div class="empty">Ingen selskaper passer filtrene. <button class="lnk" data-a="reset">Nullstill filtrene</button></div>';
     $('#more').innerHTML = total > rows.length && st.n < 500 ? `<button class="btn" data-a="more">Vis flere (${nf.format(Math.min(25, total - rows.length))} til)</button>` : '';
   };
+  const toBuild = () => $('#bygg').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
   onV('click', e => {
-    const t = e.target.closest('[data-l],[data-a],[data-rm]'); if (!t) return;
+    const t = e.target.closest('[data-l],[data-a],[data-rm],[data-pick]'); if (!t) return;
+    if (t.dataset.a === 'shuffle') { showPicks(); return; }
+    if (t.dataset.pick) {
+      // «Åpne og filtrer»: listen lastes inn i byggeren under, med samme filtre
+      const x = picks[+t.dataset.pick], p = PRESETS.find(y => y.k === x.liste);
+      Object.assign(st, { liste: x.liste, fylke: x.fylke || '', kommune: x.kommune || '', bransje: x.bransje || '', ans: '', form: '', dir: 0, år: '2025', n: 25, min: p.min || 0 });
+      render(); toBuild(); return;
+    }
     if (t.dataset.l) { const p = PRESETS.find(x => x.k === t.dataset.l); Object.assign(st, { liste: p.k, min: p.min || 0, dir: 0, n: 25 }); }
     if (t.dataset.a === 'open') { open = !open; }
     if (t.dataset.a === 'more') st.n += 25;
@@ -834,10 +950,13 @@ async function toplists(q) {
   onV('change', e => {
     const f = e.target.dataset.f; if (!f) return;
     st[f] = ['min', 'dir'].includes(f) ? +e.target.value : e.target.value;
-    if (f === 'fylke') st.kommune = '';
+    if (f === 'fylke') { st.kommune = ''; kNy = !!st.fylke; }
     st.n = 25; render();
   });
+  showPicks();
   render();
+  // Kom man hit med en bestemt liste (fra forsiden eller en delt lenke), vises den med en gang
+  if (q.has('liste')) requestAnimationFrame(() => $('#bygg')?.scrollIntoView({ block: 'start' }));
 }
 
 // ---------- Selskap ----------
@@ -1138,6 +1257,8 @@ async function company(id) {
   recent.add({ href: `#/selskap/${id}`, title: name, sub: demo ? 'Eksempelselskap' : `${fmtOrg(id)} · ${nice(ent.forretningsadresse?.poststed || '')}`, kind: 'co' });
   const [own, roleLinks] = await Promise.all([ownership(id), demo ? new Map() : roleLinksFor(ro)]);
   const ys = parseYears(rs), F = facts(name, ys, ent, ro, own);
+  const ansNå = ent?.harRegistrertAntallAnsatte && ent.antallAnsatte > 0 ? ent.antallAnsatte : 0;
+  if (ansNå) ys.forEach(c => { if (c.rev != null) c.ope = c.rev / ansNå; });
   let si = ys.length - 1, metric = 'rev', cmp = true;
   try { cmp = localStorage.getItem('klover.cmp') !== '0'; } catch (e) { /* privat modus */ }
   const hn = (ent?.historiskeNavn || []).map(h => nice(h.navn));
@@ -1183,7 +1304,7 @@ async function company(id) {
     if ($('#kpis')) {
       $('#ov-h').textContent = `Nøkkeltall ${L.y}`;
       $('#ov-p').textContent = Pv ? `Sammenlignet med ${Pv.y}. Bla mellom årene øverst til høyre.` : ys.length === 1 ? 'Første regnskapsår vi har tall for.' : `Det eldste året vi har tall for.`;
-      const K = [['rev', 'Driftsinntekter'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Sum egenkapital'], ['r_margin', 'Driftsmargin'], ['r_ek', 'Egenkapitalandel']];
+      const K = [['rev', 'Driftsinntekter'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Sum egenkapital'], ['r_margin', 'Driftsmargin'], ['r_ek', 'Egenkapitalandel'], ...(ansNå ? [['ope', 'Omsetning per ansatt']] : [])];
       $('#kpis').innerHTML = K.map(([k, t]) => {
         const v = L[k], p = Pv?.[k], pct = k.startsWith('r_');
         const vals = ys.map(y => y[k] ?? 0), mx = Math.max(...vals.map(Math.abs), 1);
@@ -1445,6 +1566,7 @@ async function person(id) {
   recent.add({ href: `#/person/${id}`, title: p.navn, sub: src === 'reg' ? [p.yr && `f. ${p.yr}`, p.sted].filter(Boolean).join(' · ') : 'Eiertre · eksempeldata', kind: 'pe' });
   const agg = aggregate(tree);
   const direct = tree.length, fn = first(p.navn);
+  let skjultN = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; tell(n.kids); }); })(tree);
   const open = new Set(), keyOf = n => n.chain.map(e => e.selskap).join('>');
   let selected = null, mode = 'tree';
   // Valgt selskap i eierkartet: først det personen eier gjennom flest veier
@@ -1456,6 +1578,7 @@ async function person(id) {
     <div class="crumb"><a href="#/eiere">Eiersøk</a><span>/</span><span>Person</span></div>
     <h1 class="h1" style="font-size:clamp(40px,5.8vw,88px)">${esc(p.navn)}</h1>
     <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b> – ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
+    ${skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:640px">${nf.format(skjultN)} datterselskaper er ikke tatt med: de som eies av allmennaksjeselskaper (ASA), og de som ligger under selskaper der ${esc(first(p.navn))} eier under 1 %.</p>` : ''}
     <div class="chips" style="margin-top:18px">${p.yr ? `<span class="chip">f. ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}</div>
   </div></section>
   <div class="wrap" style="padding-bottom:110px">
@@ -1469,7 +1592,7 @@ async function person(id) {
     const e = { navn: n.name }, k = keyOf(n), has = n.kids.length, isOpen = open.has(k), tot = agg.get(n.id).total;
     return `<div class="node"><div class="nrow glass ${selected === k ? 'picked' : ''}" data-key="${k}" role="treeitem" tabindex="0" aria-expanded="${has ? isOpen : ''}" aria-selected="${selected === k}">
       <span class="tg ${has ? (isOpen ? 'open' : '') : 'leaf'}">${ic('right')}</span><span class="av">${esc(ini(e.navn))}</span>
-      <div class="nm"><b>${esc(e.navn)}</b><span>${esc(parent)} eier ${pcp(n.andel)}${has ? ` · eier selv ${n.kids.length} selskap${n.kids.length > 1 ? 'er' : ''}` : ''}</span></div>
+      <div class="nm"><b>${esc(e.navn)}</b><span>${esc(parent)} eier ${pcp(n.andel)}${has ? ` · eier selv ${n.kids.length} selskap${n.kids.length > 1 ? 'er' : ''}` : ''}${n.hidden ? ` · eier selv ${n.hidden} selskap${n.hidden > 1 ? 'er' : ''}, ikke vist (${n.why === 'asa' ? 'ASA' : 'under 1 %'})` : ''}</span></div>
       <div class="eff"><b class="num">${pcp(n.eff)}</b><span>${esc(fn)} ${n.chain.length > 1 ? 'indirekte' : 'direkte'}${Math.abs(tot - n.eff) > .01 ? ` · totalt ${pcp(tot)}` : ''}</span></div>
       <a class="open-l" href="#/selskap/${n.id}" data-open aria-label="Åpne ${esc(e.navn)}">${ic('arrow')}</a></div>
       ${has && isOpen ? `<div class="kids" role="group">${n.kids.map(c => nodeHtml(c, e.navn)).join('')}</div>` : ''}</div>`;
