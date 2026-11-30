@@ -70,7 +70,7 @@ export async function vervForEier(env, id, maks = 200) {
   // De nærmeste får lenke til personsiden sin når de finnes i Aksjonærregisteret (samme navn og fødselsår, og ikke skjult)
   const [ider, logg, fra] = await Promise.all([
     Promise.all(nett.map(p => eierId(env, p.navn, p.aar))),
-    env.MCP_DB.prepare('SELECT orgnr, rolle, endring, dato FROM vervlogg WHERE pid = ? ORDER BY dato DESC LIMIT 200').bind(pid).all().then(r => r.results).catch(() => []),
+    env.MCP_DB.prepare('SELECT orgnr, rolle, endring, dato FROM vervlogg WHERE pid = ? ORDER BY dato DESC LIMIT 200').bind(pid).all().then(r => r.results),
     historikkFra(env),
   ]);
   const liste = rader.sort((x, y) => rangering(x.rolle) - rangering(y.rolle));
@@ -93,7 +93,7 @@ export async function vervForEier(env, id, maks = 200) {
 }
 
 async function historikkFra(env) {
-  return (await env.MCP_DB.prepare("SELECT v FROM verv_meta WHERE k = 'historikk_fra'").first().catch(() => null))?.v || null;
+  return (await env.MCP_DB.prepare("SELECT v FROM verv_meta WHERE k = 'historikk_fra'").first())?.v || null;
 }
 
 // Personsiden i Aksjonærregisteret for en person med verv: samme navn og fødselsår, bare ett treff, og ikke skjult
@@ -103,12 +103,13 @@ async function eierId(env, navn, aar) {
   return results.length === 1 && !(await skjulte(env)).has(results[0].id) ? results[0].id : null;
 }
 
-// Endringer i ledelse, styre, regnskapsfører og revisor i et selskap, slik Kløver har logget dem hver natt (selskapssiden)
+// Endringer i ledelse, styre, regnskapsfører og revisor i et selskap, slik Kløver har logget dem hver natt (selskapssiden).
+// Feil i databasen kastes videre, så Workeren svarer 500 og ikke lagrer et tomt svar i en time.
 export async function endringerForSelskap(env, orgnr, maks = 30) {
   if (!env.MCP_DB) return null;
   const hid = await skjulteNavn(env);
   const [rader, fra] = await Promise.all([
-    env.MCP_DB.prepare('SELECT pid, rolle, endring, dato, navn, aar FROM vervlogg WHERE orgnr = ? ORDER BY dato DESC, endring LIMIT ?').bind(orgnr, maks).all().then(r => r.results).catch(() => []),
+    env.MCP_DB.prepare('SELECT pid, rolle, endring, dato, navn, aar FROM vervlogg WHERE orgnr = ? ORDER BY dato DESC, endring LIMIT ?').bind(orgnr, maks).all().then(r => r.results),
     historikkFra(env),
   ]);
   const synlige = rader.filter(r => r.pid.startsWith('o') || !hid.has(skjultNokkel(r.navn, r.aar)));
