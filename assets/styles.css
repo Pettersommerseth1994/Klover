@@ -1043,7 +1043,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .fm:hover .fm-c{border-color:#D97757;box-shadow:0 4px 18px rgba(217,119,87,.18);transform:translateY(-1px)}
 /* Toppen */
 .cl-hero{padding-bottom:80px}
-.cl-hg{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;align-items:center}
+.cl-hg{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:minmax(var(--cl-maks,0px),auto);gap:56px;align-items:center}
 .cl-lab{gap:10px}
 /* Overskriften har alltid to linjer: linjene brytes ikke, og skriften følger bredden på kolonnen.
    Den lengste linjen («Spør Claude om alle») er 7,78 em bred, så 12,4 % av bredden gir litt luft. */
@@ -1110,6 +1110,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 }
 @media(max-width:860px){
   .cl-hg,.cl-pg,.cl-fg{grid-template-columns:1fr;gap:36px}
+  .cl-hg{grid-template-rows:none}
 }
 @media(max-width:560px){
   .cl-ev{grid-template-columns:1fr}
@@ -1149,7 +1150,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-pop img{display:block;width:100%;height:auto;border-radius:6px}
 .cl-s2 .cl-url{margin-top:0}
 /* Takk etter kjøpet (#/claude?steg=oppsett) */
-#oppsett,#eiersok{scroll-margin-top:90px}
+#oppsett,#eiersok,#med,#eksempler,#pris,#faq{scroll-margin-top:90px}
 .cl-takk{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;margin-bottom:40px;border-radius:10px;background:#fff;border:1px solid var(--ac-d);box-shadow:0 8px 24px rgba(10,20,30,.06);font-size:15px;max-width:720px}
 .cl-takk svg.i{width:20px;height:20px;color:var(--up);flex:none;margin-top:1px}
 /* Juridiske sider */
@@ -1197,3 +1198,21 @@ table.mini td.pv-rolle small.pv-ny{color:var(--up)}
 .pv-tid p{font-size:13px;margin-bottom:12px}
 .re-blokk{margin-top:48px}
 .re-h{font-size:22px;font-weight:500;letter-spacing:-.01em}
+/* Claude-menyen i headeren */
+.dd{position:relative}
+.dd-b{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 0;font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.dd-b svg.i{width:14px;height:14px;transition:transform .3s var(--ease)}
+.dd.open .dd-b svg.i{transform:rotate(180deg)}
+.dd-b:after{content:'';position:absolute;left:0;right:18px;bottom:0;height:2px;background:var(--ac-d);transform:scaleX(0);transform-origin:left;transition:transform .35s}
+.dd-b:hover:after,.dd-b.on:after,.dd.open .dd-b:after{transform:none}
+.dd-p{position:absolute;top:calc(100% + 18px);left:50%;width:540px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:8px;border-radius:14px;background:rgba(252,251,248,.98);border:1px solid rgba(0,0,0,.06);box-shadow:0 24px 60px rgba(10,20,30,.16),0 2px 8px rgba(10,20,30,.06);opacity:0;visibility:hidden;transform:translate(-50%,-6px);transition:opacity .2s,transform .3s var(--ease),visibility 0s .3s;z-index:60}
+.dd-p:before{content:'';position:absolute;left:0;right:0;top:-20px;height:20px}
+.dd.open .dd-p{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s,transform .3s var(--ease),visibility 0s}
+.hd nav .dd-p a{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:10px;transition:background .2s}
+.hd nav .dd-p a:after{display:none}
+.hd nav .dd-p a:hover,.hd nav .dd-p a:focus-visible{background:var(--bg2)}
+.dd-p b{font-size:15px;font-weight:500;color:var(--ink)}
+.dd-p span{font-size:13px;color:var(--mut);line-height:1.35}
+/* Claude i mobilmenyen: delene av Claude-siden under */
+.mnav-sub{display:flex;flex-direction:column;margin:0 0 8px 2px;padding-left:14px;border-left:1px solid rgba(0,0,0,.12)}
+.mnav .mnav-sub a{font-size:17px;font-weight:400;letter-spacing:0;padding:5px 0;color:#444}

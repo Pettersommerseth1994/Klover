@@ -38,6 +38,10 @@
   <nav aria-label="Hovedmeny">
     <a href="#/topplister" data-nav="topplister">Topplister</a>
     <a href="#/?til=eiersok" data-nav="eiere">Eiersøk</a>
+    <div class="dd" data-dd>
+      <button class="dd-b" type="button" data-nav="claude" aria-haspopup="true" aria-expanded="false" aria-controls="dd-claude">Claude<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="dd-p" id="dd-claude"></div>
+    </div>
     <a href="#/om" data-nav="om">Om dataene</a>
   </nav>
   <div class="hd-r">
@@ -47,7 +51,7 @@
   </div>
 </header>
 <nav class="mnav" id="mnav" aria-label="Mobilmeny">
-  <a href="#/">Forside</a><a href="#/topplister">Topplister</a><a href="#/?til=eiersok">Eiersøk</a><a href="#/om">Om dataene</a>
+  <a href="#/">Forside</a><a href="#/topplister">Topplister</a><a href="#/?til=eiersok">Eiersøk</a><a href="#/claude">Claude</a><div class="mnav-sub" data-cl-meny></div><a href="#/om">Om dataene</a>
 </nav>
 
 <main id="view" tabindex="-1"></main>

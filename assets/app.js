@@ -510,11 +510,11 @@ let firstRoute = true, pageAC = new AbortController();
 const onV = (type, fn) => V.addEventListener(type, fn, { signal: pageAC.signal });
 function parseHash() { const h = location.hash.slice(1) || '/'; const [path, qs] = h.split('?'); return { path: path || '/', q: new URLSearchParams(qs || '') }; }
 async function route() {
-  timers.forEach(clearInterval); timers = []; tipHide(); closePalette(); closeMenu();
+  timers.forEach(clearInterval); timers = []; tipHide(); closePalette(); closeMenu(); lukkNedtrekk();
   pageAC.abort(); pageAC = new AbortController();
   const { path, q } = parseHash();
   const seg = path.split('/').filter(Boolean);
-  $$('.hd nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === (seg[0] === 'person' ? 'eiere' : seg[0] === 'lister' ? 'topplister' : seg[0])));
+  $$('.hd nav [data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (seg[0] === 'person' ? 'eiere' : seg[0] === 'lister' ? 'topplister' : seg[0])));
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (!firstRoute) V.focus({ preventScroll: true });
   firstRoute = false;
@@ -774,7 +774,7 @@ async function home(q) {
   renderPrev();
   onV('click', kjopKlikk); // kjøpsknappen i Claude-seksjonen
   clVeksle();
-  if (q?.get('til') === 'eiersok') tilEiersok(false);
+  if (q?.get('til')) rullTil(q.get('til'), false);
 }
 
 // ---------- Topplister-side ----------
@@ -1699,12 +1699,17 @@ async function person(id) {
   if (src === 'reg') vervSeksjon(id, p);
 }
 
-// «Eiersøk» i menyen: ned til eiersøket på forsiden. Står du allerede på forsiden, rulles det dit uten å tegne siden på nytt.
-function tilEiersok(glatt = true) {
-  const g = () => $('#eiersok')?.scrollIntoView({ behavior: glatt && !RM ? 'smooth' : 'auto', block: 'start' });
+// Lenker med ?til= går til en del av en side: «Eiersøk» til eiersøket på forsiden, og Claude-menyen til delene av
+// Claude-siden. Står du allerede på siden, rulles det dit uten å tegne siden på nytt. «start» er toppen av siden.
+function rullTil(id, glatt = true) {
+  const g = () => {
+    const behavior = glatt && !RM ? 'smooth' : 'auto';
+    if (id === 'start') scrollTo({ top: 0, behavior });
+    else $('#' + id)?.scrollIntoView({ behavior, block: 'start' });
+  };
   requestAnimationFrame(g);
   if (glatt) return;
-  // Topplistene over eiersøket laster etter at siden er tegnet; juster en gang til hvis ingen har rullet selv
+  // Innhold over målet kan laste etter at siden er tegnet; juster en gang til hvis ingen har rullet selv
   let rort = false;
   const stopp = () => { rort = true; };
   addEventListener('wheel', stopp, { once: true, passive: true, signal: pageAC.signal });
@@ -1712,9 +1717,13 @@ function tilEiersok(glatt = true) {
   setTimeout(() => { if (!rort) g(); }, 700);
 }
 document.addEventListener('click', e => {
-  const a = e.target.closest('a[href="#/?til=eiersok"]');
-  if (!a || parseHash().path !== '/' || !$('#eiersok')) return;
-  e.preventDefault(); closeMenu(); tilEiersok();
+  const a = e.target.closest('a[href*="?til="]');
+  if (!a) return;
+  lukkNedtrekk();
+  const [sti, qs] = a.getAttribute('href').slice(1).split('?');
+  const til = new URLSearchParams(qs).get('til');
+  if (parseHash().path !== (sti || '/') || (til !== 'start' && !$('#' + til))) return; // annen side: vanlig navigering
+  e.preventDefault(); closeMenu(); rullTil(til);
 });
 
 // Verv og nærmeste forbindelser fra Enhetsregisteret, nederst på personsiden (proxy/vervdata.js).
@@ -1906,12 +1915,15 @@ function clVeksle() {
   $$('.cl-chat').forEach(chat => {
     const eks = $$('.cl-eks', chat);
     let cur = Math.max(0, eks.findIndex(e => e.classList.contains('on')));
-    // Kortet følger høyden på eksemplet som vises, så korte svar ikke får tomt rom under seg
+    // Kortet følger høyden på eksemplet som vises, så korte svar ikke får tomt rom under seg.
+    // Ved siden av teksten (PC) holdes plass til det høyeste eksemplet, så innholdet under ikke flytter seg.
+    const ramme = chat.closest('.cl-ramme'), hg = chat.closest('.cl-hg');
+    const kantAv = el => { const cs = getComputedStyle(el); return parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth); };
     const tilpass = () => {
       if (!chat.isConnected || !eks[cur]) return;
-      const cs = getComputedStyle(chat);
-      const kant = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+      const kant = kantAv(chat);
       chat.style.height = `${eks[cur].offsetHeight + kant}px`;
+      if (hg && ramme) hg.style.setProperty('--cl-maks', `${Math.max(...eks.map(e => e.offsetHeight)) + kant + kantAv(ramme)}px`);
     };
     tilpass();
     document.fonts?.ready.then(tilpass);
@@ -1931,6 +1943,50 @@ function clVeksle() {
     }, PN_TID);
   });
 }
+
+// Claude-menyen i headeren og mobilmenyen. Hver lenke går til en del av Claude-siden.
+const CL_MENY = [
+  ['start', 'Kom i gang', 'Spør Claude om alle norske selskaper'],
+  ['med', 'Alt som er med', 'Regnskap, eiere, roller, anbud og mer'],
+  ['eksempler', 'Dette kan du spørre om', 'Spørsmål Claude svarer på med Kløver'],
+  ['pris', 'Pris', `${CLAUDE_PRIS} kr i måneden, ingen binding`],
+  ['oppsett', 'Hvordan?', 'Slik legger du Kløver til i Claude'],
+  ['faq', 'FAQ', 'Spørsmål og svar'],
+];
+function lukkNedtrekk() {
+  const dd = $('[data-dd]');
+  if (!dd) return;
+  dd.classList.remove('open');
+  $('.dd-b', dd)?.setAttribute('aria-expanded', 'false');
+}
+(function claudeMeny() {
+  const dd = $('[data-dd]');
+  if (!dd) return;
+  const knapp = $('.dd-b', dd), panel = $('.dd-p', dd);
+  panel.innerHTML = CL_MENY.map(([id, t, u]) => `<a href="#/claude?til=${id}"><b>${t}</b><span>${u}</span></a>`).join('');
+  const mob = $('[data-cl-meny]');
+  if (mob) mob.innerHTML = CL_MENY.map(([id, t]) => `<a href="#/claude?til=${id}">${t}</a>`).join('');
+  const mus = matchMedia('(hover: hover)');
+  const sett = o => { dd.classList.toggle('open', o); knapp.setAttribute('aria-expanded', o); };
+  let t;
+  // Med mus: åpnes når du peker, og et klikk på «Claude» går til Claude-siden. Med berøring: trykk for å åpne.
+  dd.addEventListener('mouseenter', () => { if (mus.matches) { clearTimeout(t); sett(true); } });
+  dd.addEventListener('mouseleave', () => { if (mus.matches) t = setTimeout(() => sett(false), 200); });
+  knapp.addEventListener('click', () => {
+    if (!mus.matches) { sett(!dd.classList.contains('open')); return; }
+    sett(false);
+    if (parseHash().path === '/claude') rullTil('start'); else location.hash = '#/claude';
+  });
+  knapp.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); sett(true); $('a', panel)?.focus(); } });
+  panel.addEventListener('keydown', e => {
+    const l = $$('a', panel), i = l.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
+  });
+  document.addEventListener('click', e => { if (!dd.contains(e.target)) sett(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.classList.contains('open')) { sett(false); knapp.focus(); } });
+  dd.addEventListener('focusout', e => { if (!dd.contains(e.relatedTarget)) sett(false); });
+})();
 
 // Alt som er med, gruppert som hos Proff Premium, men bare det MCP-en faktisk kan i dag
 const CL_FUNK = [
@@ -1998,11 +2054,11 @@ function claudePage(q) {
   // Fra Shopify etter kjøpet: takk og rett til stegene
   const etterKjop = q?.get('steg') === 'oppsett';
   V.innerHTML = `
-  <section class="ph cl-hero"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">${clTopp(true)}</div></section>
+  <section class="ph cl-hero" id="start"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">${clTopp(true)}</div></section>
 
-  <section class="sec" style="padding-top:60px"><div class="wrap">${clFunksjoner()}</div></section>
+  <section class="sec" id="med" style="padding-top:60px"><div class="wrap">${clFunksjoner()}</div></section>
 
-  <section class="sec alt"><div class="wrap">
+  <section class="sec alt" id="eksempler"><div class="wrap">
     <div class="lab">Dette kan du spørre om</div>
     <h2 class="h2 rv" style="margin-bottom:40px">Alt Kløver vet,<br><span style="color:var(--mut)">i samtalen din.</span></h2>
     <div class="cl-ev">${CL_EVNER.map(([i, t, d, q]) => `<div class="cl-e glass rv">${ic(i)}<h3>${t}</h3><p>${d}</p><q>${q}</q></div>`).join('')}</div>
@@ -2040,7 +2096,7 @@ function claudePage(q) {
     </div>
   </div></section>
 
-  <section class="sec"><div class="wrap cl-fg">
+  <section class="sec" id="faq"><div class="wrap cl-fg">
     <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
     <div class="cl-faq">${CL_FAQ.map(([q, a]) => `<details class="rv"><summary>${q}${ic('down')}</summary><p>${a}</p></details>`).join('')}</div>
   </div></section>`;
@@ -2049,6 +2105,7 @@ function claudePage(q) {
   const plan = $('.cl-plan');
   requestAnimationFrame(() => thumb(plan));
   if (etterKjop) requestAnimationFrame(() => $('#oppsett')?.scrollIntoView({ block: 'start' }));
+  else if (q?.get('til')) rullTil(q.get('til'), false);
   onV('click', e => {
     if (kjopKlikk(e)) return;
     const til = e.target.closest('[data-til]');
