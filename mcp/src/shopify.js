@@ -10,6 +10,7 @@
 //   SHOPIFY_KLIENT_HEMMELIGHET klienthemmeligheten (wrangler secret put, aldri i filer)
 //   SHOPIFY_PRODUKT            produkt-ID-en (gid://shopify/Product/...) eller navnet på abonnementsproduktet
 import { env } from 'cloudflare:workers';
+import { vurderAbonnement } from './abonnementsregel.js';
 
 export const shopifyKlar = () => !!(env.SHOPIFY_BUTIKK && env.SHOPIFY_KLIENT_ID && env.SHOPIFY_KLIENT_HEMMELIGHET);
 
@@ -89,14 +90,6 @@ const SPORRING = `query {
     }
   }
 }`;
-const leggTil = (dato, intervall, antall) => {
-  const d = new Date(dato);
-  if (intervall === 'DAY') d.setUTCDate(d.getUTCDate() + antall);
-  else if (intervall === 'WEEK') d.setUTCDate(d.getUTCDate() + 7 * antall);
-  else if (intervall === 'YEAR') d.setUTCFullYear(d.getUTCFullYear() + antall);
-  else d.setUTCMonth(d.getUTCMonth() + antall);
-  return d;
-};
 async function kundeGql(api, accessToken, query) {
   const r = await fetch(api.graphql_api, {
     method: 'POST',
@@ -116,19 +109,6 @@ export async function abonnement(accessToken) {
     throw new Error(`Shopify kunde-API svarte ${status}`);
   }
   const kunde = d.data?.customer;
-  const produkt = String(env.SHOPIFY_PRODUKT || '').toLowerCase();
-  const passer = l => !produkt || [l.title, l.name].some(t => String(t || '').toLowerCase().includes(produkt));
-  const naa = Date.now();
-  let til = null;
-  const gyldig = (kunde?.subscriptionContracts?.nodes || []).some(c => {
-    if (!c.lines?.nodes?.some(passer)) return false;
-    if (c.status === 'ACTIVE') return true;
-    if (c.status !== 'CANCELLED') return false;
-    const sist = (c.orders?.nodes || []).map(o => o.processedAt).filter(Boolean).sort().pop();
-    if (!sist) return false;
-    const betaltTil = leggTil(sist, c.billingPolicy?.interval, c.billingPolicy?.intervalCount?.count || 1);
-    if (betaltTil.getTime() > naa) { til = betaltTil.toISOString(); return true; }
-    return false;
-  });
-  return { kunde: kunde?.id || null, aktiv: gyldig, til };
+  const { aktiv, til } = vurderAbonnement(kunde?.subscriptionContracts?.nodes, env.SHOPIFY_PRODUKT);
+  return { kunde: kunde?.id || null, aktiv, til };
 }

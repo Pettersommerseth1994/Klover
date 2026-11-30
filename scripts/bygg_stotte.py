@@ -7,15 +7,22 @@ Laster ned (til data/stotte/raw/, ignorert av Git):
 Bare tildelinger til virksomheter med organisasjonsnummer tas med. Tildelinger til personer (med fødselsdato og navn)
 hoppes over, så ingen personopplysninger lagres.
 
-Skriver:
-    data/stotte/stotte.db     SQLite-kopi for testing
-    data/stotte/d1/*.sql       samme data som SQL, for import til D1
+Bare endringene skrives til D1 (se d1_endringer.py): skriptet leser id og hash fra D1 og lager SQL for nye,
+endrede og fjernede tildelinger, så tabellen ikke skrives på nytt hver natt.
 
-Kjør:  python3 scripts/bygg_stotte.py
+Skriver:
+    data/stotte/stotte.db     SQLite-kopi av hele tabellen, for testing
+    data/stotte/d1/*.sql       endringene som SQL, for import til D1
+
+Kjør mot Cloudflare:   python3 scripts/bygg_stotte.py
+Kjør mot lokal kopi:   python3 scripts/bygg_stotte.py --lokal
 Importer lokalt (fra rotmappen, én fil om gangen):
     for f in data/stotte/d1/*.sql; do npx wrangler d1 execute klover-mcp --local -c mcp/wrangler.dev.toml --persist-to proxy/.wrangler/state --file "$f"; done
 """
-import csv, datetime, glob, io, json, os, re, sqlite3, time, urllib.request
+import csv, datetime, json, os, re, sqlite3, sys, time, urllib.request
+
+sys.path.insert(0, os.path.dirname(__file__))
+from d1_endringer import les, endringer, Skriver, hash_av
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIR = os.path.join(ROOT, "data", "stotte")
@@ -24,15 +31,13 @@ URL = "https://stotte.brreg.no/nb/oppslag/stoettetildeling/totalbestand/csv"
 MAX_STMT = 90_000
 
 SCHEMA = """
-DROP TABLE IF EXISTS stotte;
-DROP TABLE IF EXISTS stotte_meta;
-CREATE TABLE stotte (id TEXT PRIMARY KEY, orgnr TEXT NOT NULL, dato TEXT, belop REAL, valuta TEXT, fra REAL, til REAL,
-  giver_orgnr TEXT, giver TEXT, formaal TEXT, instrument TEXT, kategori TEXT, type TEXT, status TEXT) WITHOUT ROWID;
-CREATE TABLE stotte_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS stotte (id TEXT PRIMARY KEY, orgnr TEXT NOT NULL, dato TEXT, belop REAL, valuta TEXT, fra REAL, til REAL,
+  giver_orgnr TEXT, giver TEXT, formaal TEXT, instrument TEXT, kategori TEXT, type TEXT, status TEXT, h TEXT) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS stotte_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 """
 INDEXES = """
-CREATE INDEX stotte_orgnr ON stotte (orgnr, dato);
-CREATE INDEX stotte_giver ON stotte (giver_orgnr, dato);
+CREATE INDEX IF NOT EXISTS stotte_orgnr ON stotte (orgnr, dato);
+CREATE INDEX IF NOT EXISTS stotte_giver ON stotte (giver_orgnr, dato);
 """
 
 
@@ -102,51 +107,41 @@ def main():
     if len(rows) < 300_000:
         raise SystemExit(f"For få tildelinger ({len(rows)}), avbryter uten å skrive noe")
 
-    os.makedirs(SQLDIR, exist_ok=True)
-    for f in glob.glob(os.path.join(SQLDIR, "*.sql")):
-        os.remove(f)
+    # Beløp avrundes til øre før hashen regnes ut, så samme tildeling gir samme hash hver natt
+    ny = {}
+    for row in rows:
+        row = tuple(round(v, 2) if isinstance(v, float) else v for v in row)
+        if row[0] and row[0] not in ny:
+            h = hash_av(*row[1:])
+            ny[row[0]] = (h, (*row, h))
+    meta = {"hentet": datetime.date.today().isoformat(), "antall": len(ny)}
+
+    # SQLite-kopi for testing
     if os.path.exists(DB):
         os.remove(DB)
     con = sqlite3.connect(DB)
     con.executescript(SCHEMA)
-    con.executemany("INSERT OR REPLACE INTO stotte VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-    meta = {"hentet": datetime.date.today().isoformat(), "antall": len(rows)}
+    con.executemany("INSERT OR REPLACE INTO stotte VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [r for _, r in ny.values()])
     con.execute("INSERT INTO stotte_meta VALUES ('meta', ?)", (json.dumps(meta),))
     con.executescript(INDEXES)
     con.commit()
+    con.close()
 
-    # Dataene lastes inn i nye tabeller (_ny) og byttes inn til slutt, så MCP-en aldri ser en halv tabell
-    ny = SCHEMA.replace("stotte_meta", "stotte_meta_ny").replace("TABLE stotte ", "TABLE stotte_ny ").replace("EXISTS stotte;", "EXISTS stotte_ny;")
-    filnr, buf, size = 0, [ny], len(ny)
-
-    def skriv():
-        nonlocal filnr, buf, size
-        if buf:
-            with open(os.path.join(SQLDIR, f"{filnr:03d}.sql"), "w", encoding="utf-8") as fo:
-                fo.write("\n".join(buf) + "\n")
-            filnr += 1
-            buf, size = [], 0
-
-    seen = set()
-    stmt, slen = [], 0
-    for row in rows:
-        if row[0] in seen:
-            continue
-        seen.add(row[0])
-        v = "(" + ",".join(sql_val(x) for x in row) + ")"
-        if slen + len(v) > MAX_STMT:
-            s = "INSERT INTO stotte_ny VALUES " + ",".join(stmt) + ";"
-            buf.append(s); size += len(s); stmt, slen = [], 0
-            if size > 4_000_000:
-                skriv()
-        stmt.append(v); slen += len(v) + 1
-    if stmt:
-        buf.append("INSERT INTO stotte_ny VALUES " + ",".join(stmt) + ";")
-    buf.append(f"INSERT INTO stotte_meta_ny VALUES ('meta', {sql_val(json.dumps(meta))});")
-    buf.append("DROP TABLE IF EXISTS stotte; ALTER TABLE stotte_ny RENAME TO stotte;\nDROP TABLE IF EXISTS stotte_meta; ALTER TABLE stotte_meta_ny RENAME TO stotte_meta;")
-    buf.append(INDEXES)
-    skriv()
-    print(f"Skrev {filnr} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
+    # Bare endringene skrives til D1
+    lokal = "--lokal" in sys.argv
+    gammel, mangler_h = les("stotte", ["id"], lokal)
+    nye, endret, fjernet, _ = endringer({(k[0] if isinstance(k, tuple) else k,): v for k, v in gammel.items()} if gammel else gammel,
+                                         {(k,): v for k, v in ny.items()}, navn="stotte")
+    print(f"Endringer: {len(nye):,} nye, {len(endret):,} endrede og {len(fjernet):,} fjernede tildelinger", flush=True)
+    s = Skriver(SQLDIR)
+    s.sql(SCHEMA + INDEXES)
+    if mangler_h:
+        s.sql("ALTER TABLE stotte ADD COLUMN h TEXT;")
+    s.slett("stotte", ["id"], fjernet)
+    s.sett_inn("stotte", [ny[k[0]][1] for k in nye + endret])
+    s.sql(f"INSERT OR REPLACE INTO stotte_meta VALUES ('meta', {sql_val(json.dumps(meta))});")
+    filer = s.lukk()
+    print(f"Ferdig: {meta}. Skrev {filer} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":

@@ -1,11 +1,14 @@
 """Bygger sanksjonsdatabasen (tabellene i D1-databasen «klover-mcp») fra de offisielle sanksjonslistene.
 
 Laster ned (til data/sanksjoner/raw/, ignorert av Git):
-    EU    Konsolidert liste over finansielle sanksjoner (FSF), Europakommisjonen
-    FN    Sikkerhetsrådets konsoliderte liste
+    EU    Konsolidert liste over finansielle sanksjoner (FSF), Europakommisjonen (gjenbruk etter CC BY 4.0)
     UK    UK Sanctions List, FCDO (Open Government Licence v3.0)
-    OFAC  SDN-lista og den konsoliderte lista (non-SDN), US Treasury
+    OFAC  SDN-lista og den konsoliderte lista (non-SDN), US Treasury (amerikanske myndighetsdata, fritt tilgjengelig)
 Norge har ingen egen samlet liste og følger i hovedsak EU (forskriftene står på Lovdata).
+
+FNs konsoliderte liste brukes ikke: FNs vilkår (un.org/en/about-us/terms-of-use) tillater bare personlig, ikke-kommersiell
+bruk uten rett til å videreformidle. EU og Storbritannia gjennomfører FNs sanksjoner i egne regelverk, så FN-oppføringene
+kommer med gjennom EU- og UK-listene, som regel med kort forsinkelse.
 
 Skriver:
     data/sanksjoner/sanksjoner.db    SQLite-kopi for testing
@@ -30,7 +33,6 @@ MAX_STMT = 90_000  # D1 tåler maks 100 kB per SQL-setning
 
 KILDER = {
     "EU": "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw",
-    "FN": "https://scsanctions.un.org/resources/xml/en/consolidated.xml",
     "UK": "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.xml",
     "OFAC": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
     "OFAC-CONS": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONSOLIDATED.XML",
@@ -128,19 +130,6 @@ def eu(path):
                    program=", ".join(sorted({r.get("programme") for r in reg if r.get("programme")})), oppfort=e.get("designationDate"))
 
 
-def fn(path):
-    for kind in ("INDIVIDUAL", "ENTITY"):
-        for e in elementer(path, kind):
-            deler = [tekst(e, k) for k in ("FIRST_NAME", "SECOND_NAME", "THIRD_NAME", "FOURTH_NAME")]
-            hoved = " ".join(d for d in deler if d)
-            alias = [a for a in alle_tekster(e, "ALIAS_NAME")]
-            fodt = aar_i(*alle_tekster(e, "DATE"), *alle_tekster(e, "YEAR"), *alle_tekster(e, "FROM_YEAR"))
-            yield dict(ref=tekst(e, "REFERENCE_NUMBER"), id=f"FN:{tekst(e, 'DATAID')}", type="Person" if kind == "INDIVIDUAL" else "Enhet",
-                       navn=hoved or (alias or ["?"])[0], alias=[hoved] + alias, fodt=fodt if kind == "INDIVIDUAL" else [],
-                       land=sorted(set(alle_tekster(barn(e, "NATIONALITY")[0], "VALUE"))) if barn(e, "NATIONALITY") else [],
-                       program=tekst(e, "UN_LIST_TYPE"), oppfort=tekst(e, "LISTED_ON"))
-
-
 def uk(path):
     for e in elementer(path, "Designation"):
         navn, hoved = [], None
@@ -186,7 +175,7 @@ def main():
     paths = {k: hent(k, url) for k, url in KILDER.items()}
     poster = []
     tellere = {}
-    for liste, gen in (("EU", eu(paths["EU"])), ("FN", fn(paths["FN"])), ("UK", uk(paths["UK"])),
+    for liste, gen in (("EU", eu(paths["EU"])), ("UK", uk(paths["UK"])),
                        ("OFAC", ofac(paths["OFAC"], "OFAC")), ("OFAC", ofac(paths["OFAC-CONS"], "OFAC-CONS"))):
         for p in gen:
             # Bare navn med latinske bokstaver kan treffe norske navn; like alias slås sammen
@@ -203,7 +192,7 @@ def main():
             tellere[liste] = tellere.get(liste, 0) + 1
     print(f"Lest {len(poster):,} oppføringer: {tellere} ({time.time() - t0:.0f} s)", flush=True)
     # Stopp før noe skrives hvis en liste ikke ble lest riktig (for eksempel endret format hos kilden)
-    for liste, minst in (("EU", 4000), ("FN", 500), ("UK", 4000), ("OFAC", 12000)):
+    for liste, minst in (("EU", 4000), ("UK", 4000), ("OFAC", 12000)):
         if tellere.get(liste, 0) < minst:
             raise SystemExit(f"For få oppføringer fra {liste} ({tellere.get(liste, 0)}), avbryter uten å skrive noe")
 

@@ -1861,7 +1861,7 @@ const CL_EVNER = [
   ['search', 'Selskap og roller', 'Grunndata, kontaktinfo, daglig leder, styre, revisor og konsern.', 'Hvem sitter i styret i Norwegian, og hva eier styrelederen?'],
   ['chart', 'Regnskap og årsregnskap', 'Tre år med tall og nøkkeltall, og selve årsregnskapet med noter, ofte 15 år tilbake.', 'Hvor mye utbytte delte Fiken ut for 2024 ifølge årsregnskapet?'],
   ['tree', 'Eiere og endelige eiere', 'Aksjonærer, alt en person eier og den reelle andelen gjennom holdingselskaper.', 'Hvem er de endelige eierne av Strawberry Forever AS?'],
-  ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, FN, Storbritannia og USA.', 'Gjør en kundekontroll av Fiken AS.'],
+  ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, Storbritannia og USA. EU-listen har også FNs sanksjoner.', 'Gjør en kundekontroll av Fiken AS.'],
   ['users', 'Stat og kommune', 'Hvor mye staten og kommunene eier, direkte og gjennom andre selskaper.', 'Hvor mye eier staten i Telenor?'],
   ['grid', 'Topplister og bransjetall', 'Ranger og finn selskaper etter regnskapstall, og sammenlign med SSBs bransjestatistikk.', 'Hvilke byggefirmaer i Trondheim er mest lønnsomme?'],
   ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke offentlige kontrakter har DNV vunnet i år?'],
@@ -1899,7 +1899,7 @@ const CL_EKS = [
     a: `<p>Grunnlag for kundekontroll av Norwegian Air Shuttle ASA:</p><ul>
       <li>Aktiv siden 1993, med revidert regnskap for 2025 (PwC)</li>
       <li>Ingen endelige eiere over 25 %. Størst er Geveran Trading Company Ltd med <b>13,27 %</b></li>
-      <li><b>Ingen treff</b> på sanksjonslistene til EU, FN, Storbritannia og USA (15 navn sjekket)</li></ul>`,
+      <li><b>Ingen treff</b> på sanksjonslistene til EU, Storbritannia og USA (15 navn sjekket)</li></ul>`,
     k: 'Kilder: Enhetsregisteret, Regnskapsregisteret, Aksjonærregisteret og sanksjonslistene.' },
 ];
 const clChat = () => `<div class="pn pn-lys cl-ramme" role="region" aria-roledescription="karusell" aria-label="Eksempler på spørsmål til Claude med Kløver">
@@ -1992,7 +1992,7 @@ function lukkNedtrekk() {
 const CL_FUNK = [
   ['Selskapsdata', ['Firmasøk og segmentering', 'Firmainformasjon og kontaktdata', 'Regnskap, nøkkeltall og regnskapshistorikk', 'Årsregnskap med noter, opptil 15 år tilbake', 'Roller: daglig leder, styre og revisor', 'Signatur og prokura', 'Verv og nettverk for personer', 'Endringer i roller', 'Konsernstruktur og datterselskaper']],
   ['Eierskap', ['Aksjonærer og eierinteresser', 'Endelige eiere gjennom holdingselskaper', 'Alt en person eier, direkte og indirekte', 'Statlig og kommunalt eierskap']],
-  ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU, FN, Storbritannia og USA (OFAC)', 'Norske statseide foretak']],
+  ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU (med FNs sanksjoner), Storbritannia og USA (OFAC)', 'Norske statseide foretak']],
   ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
 ];
 const clFunksjoner = () => `<div class="cl-fu">
@@ -2009,11 +2009,12 @@ function clTopp(side) {
     <div class="cl-hl">
       <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver for Claude</div>
       <${H} class="h1 cl-h"><span>Spør Claude om alle</span><br><span>norske selskaper.</span></${H}>
-      <p class="lead" style="margin:22px 0 30px">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
+      <p class="lead" style="margin:22px 0 0">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
+      <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
       <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kom i gang med Claude ${ic('arrow')}</a>${side
         ? '<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>'
         : `<a class="btn ghost lg" href="#/claude">Les mer ${ic('arrow')}</a>`}</div>
-      <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
+      <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
     </div>
     ${clChat()}
   </div>`;
@@ -2076,11 +2077,11 @@ function claudePage(q) {
       <ul>
         <li>${ic('check')}Alle verktøyene: selskap, regnskap, eiere, kundekontroll, sanksjoner, bransjetall, anbud og støtte</li>
         <li>${ic('check')}Kilde og år på hvert svar</li>
-        <li>${ic('check')}Sanksjonslister og Støtteregisteret oppdatert hver natt</li>
+        <li>${ic('check')}Sanksjonslister, Støtteregisteret og roller oppdatert hver natt</li>
         <li>${ic('check')}Ingen binding. Si opp når du vil</li>
       </ul>
       <a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
-      <p class="cl-fine">Har du en rabattkode? Skriv den i kassen. Betaling og oppsigelse skjer i Kløver-butikken hos Shopify. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <p class="cl-fine">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Betaling og oppsigelse skjer i Kløver-butikken hos Shopify. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
     </div>
   </div></section>
 
@@ -2126,6 +2127,7 @@ function claudePage(q) {
 const PERSONVERN_EPOST = 'kontakt@kløver.com', PERSONVERN_MAILTO = 'mailto:kontakt@xn--klver-wua.com'; // punycode, så alle e-postprogrammer forstår adressen
 const JUR_OPPDATERT = '30. november 2026';
 const KLOVER_SELSKAP = 'Pesom Holding AS (org.nr 923 729 674)';
+const KLOVER_ADRESSE = 'Agathe Grøndahls gate 46, 0478 Oslo';
 const epost = () => `<a class="lnk" href="${PERSONVERN_MAILTO}">${esc(PERSONVERN_EPOST)}</a>`;
 const jSec = (h, body) => `<section class="pv-s"><h2>${h}</h2>${body}</section>`;
 function juridiskSide({ tittel, lab, h1, lead, deler }) {
@@ -2146,12 +2148,12 @@ function privacy() {
     tittel: 'Personvern', lab: 'Personvern', h1: 'Personvern&shy;erklæring',
     lead: 'Slik behandler Kløver personopplysninger: om personer som eier aksjer eller har roller i norske selskaper, og om deg som kjøper Kløver for Claude.',
     deler: [
-      jSec('Hvem er ansvarlig', `<p>${KLOVER_SELSKAP} er behandlingsansvarlig for personopplysningene på Kløver. Spørsmål om personvern sender du til ${epost()}.</p>`),
+      jSec('Hvem er ansvarlig', `<p>${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, er behandlingsansvarlig for personopplysningene på Kløver. Spørsmål om personvern sender du til ${epost()} eller i brev til adressen over.</p>`),
       jSec('Opplysninger om personer i registrene', `<p>For personer som eier aksjer i norske aksjeselskaper viser vi navn, fødselsår, poststed, antall aksjer, eierandel og endringen fra året før. Eierandeler gjennom holdingselskaper regnes ut fra de samme opplysningene.</p>
         <p>For personer med roller i selskaper, som styremedlem eller daglig leder, viser vi navn, fødselsår og rolle.</p>
         <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Kløver for Claude.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
-        <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, FN, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der.</p>
+        <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der. EU-listen har også personene på FNs sanksjonsliste.</p>
         <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver for Claude kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Kløver for Claude gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
@@ -2179,7 +2181,7 @@ function vilkar() {
     tittel: 'Vilkår for bruk', lab: 'Vilkår', h1: 'Vilkår for bruk',
     lead: 'Vilkårene gjelder for bruk av kløver.com og abonnementet Kløver for Claude.',
     deler: [
-      jSec('1. Om vilkårene', `<p>Vilkårene er en avtale mellom deg og ${KLOVER_SELSKAP} («Kløver», «vi»). Når du kjøper eller bruker Kløver for Claude, godtar du vilkårene. Er du forbruker, har du i tillegg rettighetene i forbrukerlovgivningen, og de går foran vilkårene.</p>`),
+      jSec('1. Om vilkårene', `<p>Vilkårene er en avtale mellom deg og ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE} («Kløver», «vi»). Når du kjøper eller bruker Kløver for Claude, godtar du vilkårene. Er du forbruker, har du i tillegg rettighetene i forbrukerlovgivningen, og de går foran vilkårene.</p>`),
       jSec('2. Tjenestene', `<p><b>Nettsiden kløver.com</b> er gratis og viser opplysninger fra offentlige registre om norske selskaper.</p>
         <p><b>Kløver for Claude</b> er et abonnement som gir tilgang til Kløvers verktøy i Claude, gjennom en kobling (MCP). Du trenger en egen konto hos Claude. Claude leveres av Anthropic etter Anthropics vilkår, og Kløver er ikke ansvarlig for Claude, for hvordan Claude tolker opplysningene, eller for svarene Claude skriver.</p>`),
       jSec('3. Kjøp, pris og betaling', `<p>Abonnementet kjøpes i Kløver-butikken hos Shopify. Prisen vises på kløver.com og i kassen før du betaler. Betalingen skjer forskuddsvis for én måned om gangen og fornyes automatisk hver måned med samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
@@ -2198,7 +2200,7 @@ function vilkar() {
       jSec('12. Personvern', `<p>Slik behandler vi personopplysninger, står i <a class="lnk" href="#/personvern">personvernerklæringen</a>.</p>`),
       jSec('13. Endringer i vilkårene', `<p>Vi kan endre vilkårene. Vesentlige endringer varsler vi abonnenter på e-post minst 30 dager før de gjelder. Fortsetter du å bruke abonnementet etter det, gjelder de nye vilkårene. Du kan alltid si opp før endringen trer i kraft.</p>`),
       jSec('14. Lovvalg og tvister', `<p>Avtalen følger norsk rett. Vi forsøker å løse uenigheter i minnelighet. Er du forbruker, kan du klage til <a class="lnk" href="https://www.forbrukertilsynet.no/" target="_blank" rel="noopener">Forbrukertilsynet</a> eller få hjelp av <a class="lnk" href="https://www.forbrukerradet.no/" target="_blank" rel="noopener">Forbrukerrådet</a>, og du kan bruke EUs klageportal for nettkjøp. For næringsdrivende er Oslo tingrett avtalt verneting.</p>`),
-      jSec('15. Kontakt', `<p>${KLOVER_SELSKAP}. E-post: ${epost()}.</p>`),
+      jSec('15. Kontakt', `<p>${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}. E-post: ${epost()}.</p>`),
     ],
   });
 }
@@ -2210,12 +2212,12 @@ function angrerett() {
     deler: [
       jSec('Hvem som har angrerett', `<p>Angreretten gjelder når du kjøper som privatperson (forbruker). Kjøper du på vegne av en virksomhet, gjelder ikke angrerettloven, men du kan fortsatt si opp abonnementet når du vil, se <a class="lnk" href="#/vilkar">vilkår for bruk</a>.</p>`),
       jSec('Angrefristen', `<p>Angrefristen er 14 dager fra dagen avtalen ble inngått, altså dagen du kjøpte abonnementet. Det er nok at du sender meldingen før fristen går ut.</p>`),
-      jSec('Slik bruker du angreretten', `<p>Gi oss beskjed innen fristen, enten med e-post til ${epost()} eller med skjemaet under. Skriv at du vil gå fra avtalen, og ta med ordrenummeret og e-posten du kjøpte med. Vi bekrefter at vi har fått meldingen.</p>`),
+      jSec('Slik bruker du angreretten', `<p>Gi oss beskjed innen fristen, med e-post til ${epost()}, i brev til ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, eller med skjemaet under. Skriv at du vil gå fra avtalen, og ta med ordrenummeret og e-posten du kjøpte med. Vi bekrefter at vi har fått meldingen.</p>`),
       jSec('Tilbakebetaling', `<p>Vi betaler tilbake det du har betalt senest 14 dager etter at vi fikk beskjeden, med samme betalingsmiddel som du brukte da du kjøpte. Tilgangen til Kløver for Claude stopper når avtalen er avsluttet.</p>`),
-      jSec('Hvis du har begynt å bruke tjenesten', `<p>Kløver for Claude er en tjeneste som starter når du kobler Kløver til Claude. Ber du om at tjenesten starter i angrefristen, og deretter angrer, må du betale for den delen av tjenesten som er levert fram til du ga beskjed. Beløpet regnes forholdsmessig av månedsprisen, etter angrerettloven § 25. Resten betaler vi tilbake.</p>`),
+      jSec('Hvis du har begynt å bruke tjenesten', `<p>Kløver for Claude er en tjeneste som starter med en gang du har kjøpt, og som du tar i bruk når du kobler Kløver til Claude. Når du kjøper, ber du om at tjenesten starter i angrefristen. Ber du om at tjenesten starter i angrefristen, og deretter angrer, må du betale for den delen av tjenesten som er levert fram til du ga beskjed. Beløpet regnes forholdsmessig av månedsprisen, etter angrerettloven § 25. Resten betaler vi tilbake.</p>`),
       jSec('Etter angrefristen', `<p>Etter 14 dager kan du si opp abonnementet når du vil i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din</a>, og du har tilgang ut perioden du har betalt for.</p>`),
       jSec('Angreskjema', `<p>Fyll ut og send skjemaet bare hvis du vil gå fra avtalen. Du kan kopiere teksten inn i en e-post.</p>
-        <div class="pv-skjema"><p><b>Til:</b> ${KLOVER_SELSKAP}, ${esc(PERSONVERN_EPOST)}</p>
+        <div class="pv-skjema"><p><b>Til:</b> ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, ${esc(PERSONVERN_EPOST)}</p>
         <p>Jeg underretter herved om at jeg ønsker å gå fra min avtale om kjøp av følgende tjeneste: Kløver for Claude (abonnement).</p>
         <p>Avtalen ble inngått den (dato): ………………</p>
         <p>Ordrenummer: ………………</p>

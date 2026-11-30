@@ -85,7 +85,7 @@ export async function sjekk(env, navn) {
       if (sett.has(k)) continue;
       sett.add(k);
       treff.push({
-        sjekket_navn: x.navn, rolle: x.rolle, styrke: best, liste: r.liste === 'FN' ? 'FN' : r.liste,
+        sjekket_navn: x.navn, rolle: x.rolle, styrke: best, liste: r.liste,
         navn_paa_listen: r.navn, treffet_navn: bestNavn !== r.navn ? bestNavn : null, type: r.type,
         fodt: fodt.length ? fodt.join(', ') : null,
         fodselsaar_stemmer: aarStemmer === true ? 'Ja' : x.fodselsaar && !fodt.length ? 'Listen har ikke fødselsår' : null,
@@ -101,6 +101,6 @@ export async function sjekk(env, navn) {
     utelatt_fordi_fodselsaaret_ikke_stemmer: utelatt || null,
     lister: { hentet: meta.hentet, antall_oppforinger: meta.antall },
     forbehold: FORBEHOLD,
-    kilde: 'EUs konsoliderte liste (Europakommisjonen), FNs Sikkerhetsråd, UK Sanctions List (FCDO, Open Government Licence v3.0) og OFAC (US Treasury)',
+    kilde: 'EUs konsoliderte liste over finansielle sanksjoner (© Den europeiske union, CC BY 4.0), som også har FNs sanksjoner, UK Sanctions List (FCDO, Open Government Licence v3.0) og OFAC (US Treasury)',
   });
 }

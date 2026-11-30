@@ -1054,7 +1054,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-sec{padding:110px 0}
 .cl-lab .cl-logo{width:20px;height:20px}
 .cl-cta{display:flex;gap:12px;flex-wrap:wrap}
-.cl-ok{list-style:none;display:flex;gap:20px;flex-wrap:wrap;margin-top:22px;font-size:14px;color:#444}
+.cl-ok{list-style:none;display:flex;gap:20px;flex-wrap:wrap;margin:20px 0 28px;font-size:14px;color:#444}
 .cl-ok li{display:inline-flex;align-items:center;gap:7px}
 .cl-ok svg.i,.cl-pk li svg.i{width:16px;height:16px;color:var(--up);flex:none}
 /* Eksempelsamtalen */
@@ -1216,3 +1216,5 @@ table.mini td.pv-rolle small.pv-ny{color:var(--up)}
 /* Claude i mobilmenyen: delene av Claude-siden under */
 .mnav-sub{display:flex;flex-direction:column;margin:0 0 8px 2px;padding-left:14px;border-left:1px solid rgba(0,0,0,.12)}
 .mnav .mnav-sub a{font-size:17px;font-weight:400;letter-spacing:0;padding:5px 0;color:#444}
+/* Kort samtykketekst under kjøpsknappen øverst */
+.cl-samtykke{margin-top:14px}

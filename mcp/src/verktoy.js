@@ -16,7 +16,7 @@ import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
 import { verv, rolleendringer } from './verv.js';
 
-const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU, FN, Storbritannia og USA.
+const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
 - sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
@@ -216,7 +216,7 @@ export function lagServer() {
     a => anbud(a));
 
   verktoy(server, 'sanksjonssjekk', 'Sanksjonssjekk',
-    'Sjekker navn mot sanksjonslistene til EU, FN, Storbritannia og USA (OFAC). Med organisasjonsnummer sjekkes selskapet, alle med roller og endelige eiere med minst 5 %. Med navn sjekkes ett navn, gjerne med fødselsår. Gir navnetreff som må kontrolleres, ikke bekreftet identitet.',
+    'Sjekker navn mot sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA (OFAC). Med organisasjonsnummer sjekkes selskapet, alle med roller og endelige eiere med minst 5 %. Med navn sjekkes ett navn, gjerne med fødselsår. Gir navnetreff som må kontrolleres, ikke bekreftet identitet.',
     {
       orgnr: z.string().optional().describe('Organisasjonsnummer: sjekk selskapet, rollene og eierne'),
       navn: z.string().min(2).optional().describe('Ett navn å sjekke (person eller selskap)'),

@@ -135,6 +135,6 @@ export async function kundekontroll(env, o) {
     sanksjonssjekk,
     punkter_aa_se_naermere_paa: punkter,
     lenke: lenke(o),
-    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten)' + (sanksjonssjekk ? ', sanksjonslistene fra EU, FN, Storbritannia og USA' : ''),
+    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten)' + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
   });
 }
