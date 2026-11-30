@@ -1711,6 +1711,31 @@ async function owners() {
 // ---------- Kløver for Claude ----------
 // Salgssiden for MCP-en (mcp/). Kjøpet skjer i Shopify, og Claude kobles til adressen under.
 const CLAUDE_KJOP = 'https://1j6h7k-qz.myshopify.com/products/klover-for-claude';
+// Kjøpsknappen lager en handlekurv i Shopify (Storefront API, åpen tilgang uten nøkkel) med abonnementsplanen
+// og sender kunden rett til kassen. Går det ikke, går den til produktsiden over.
+const SHOPIFY_API = 'https://1j6h7k-qz.myshopify.com/api/2026-10/graphql.json';
+const SHOPIFY_VARIANT = 'gid://shopify/ProductVariant/51077590319296';
+async function shopifyGql(query, variables) {
+  const r = await fetch(SHOPIFY_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) });
+  return r.json();
+}
+async function tilKassen(knapp) {
+  const tekst = knapp.innerHTML;
+  knapp.setAttribute('aria-busy', 'true');
+  knapp.innerHTML = 'Åpner kassen …';
+  try {
+    const p = await shopifyGql('query { product(handle: "klover-for-claude") { sellingPlanGroups(first: 5) { nodes { sellingPlans(first: 5) { nodes { id } } } } } }');
+    const plan = p?.data?.product?.sellingPlanGroups?.nodes?.[0]?.sellingPlans?.nodes?.[0]?.id;
+    const c = await shopifyGql('mutation($l: [CartLineInput!]!) { cartCreate(input: { lines: $l }) { cart { checkoutUrl } userErrors { message } } }',
+      { l: [{ merchandiseId: SHOPIFY_VARIANT, quantity: 1, ...(plan ? { sellingPlanId: plan } : {}) }] });
+    const url = c?.data?.cartCreate?.cart?.checkoutUrl;
+    if (url) { location.href = url; return; }
+    console.warn('Shopify-kassen', c?.data?.cartCreate?.userErrors || c?.errors);
+  } catch (e) { console.warn('Shopify-kassen', e); }
+  knapp.removeAttribute('aria-busy');
+  knapp.innerHTML = tekst;
+  location.href = CLAUDE_KJOP;
+}
 const CLAUDE_MCP = 'https://klover-mcp.klover.workers.dev/mcp';
 const CLAUDE_PRIS = 160;
 // Claude-merket: en stjerne i Claudes farge
@@ -1743,7 +1768,7 @@ function claudePage() {
       <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver for Claude</div>
       <h1 class="h1" style="font-size:clamp(40px,5.6vw,84px)">Spør Claude om alle<br>norske selskaper.</h1>
       <p class="lead" style="margin:22px 0 30px">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
-      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" target="_blank" rel="noopener">Kjøp for ${pris}/mnd ${ic('arrow')}</a><button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button></div>
+      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp for ${pris}/mnd ${ic('arrow')}</a><button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button></div>
       <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Si opp når du vil</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
     </div>
     <div class="cl-chat glass" aria-label="Eksempel på en samtale i Claude">
@@ -1778,7 +1803,7 @@ function claudePage() {
         <li>${ic('check')}Sanksjonslister og Støtteregisteret oppdatert hver natt</li>
         <li>${ic('check')}Ingen binding. Si opp når du vil</li>
       </ul>
-      <a class="btn solid lg" href="${CLAUDE_KJOP}" target="_blank" rel="noopener">Kjøp abonnement ${ic('arrow')}</a>
+      <a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
       <p class="cl-fine">Har du en rabattkode? Skriv den i kassen. Betaling og oppsigelse skjer i Kløver-butikken hos Shopify.</p>
     </div>
   </div></section>
@@ -1801,6 +1826,8 @@ function claudePage() {
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   onV('click', e => {
+    const kjop = e.target.closest('[data-kjop]');
+    if (kjop) { e.preventDefault(); if (!kjop.hasAttribute('aria-busy')) tilKassen(kjop); return; }
     const til = e.target.closest('[data-til]');
     if (til) $(`#${til.dataset.til}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const k = e.target.closest('[data-kopier]');
