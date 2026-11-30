@@ -15,12 +15,14 @@ import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
 import { verv, rolleendringer } from './verv.js';
+import { overvaking, endringer } from './overvaking.js';
 
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
 - sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
 - verv: alle verv en person har og nettverket rundt hen. rolleendringer: hvem som har kommet inn i og gått ut av roller
+- overvaking og endringer: en liste over selskaper brukeren følger, og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år)
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
 - topplister: rangere og finne selskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
@@ -38,6 +40,8 @@ Regler:
 - Svarene kan inneholde personopplysninger (navn, fødselsår og bosted). Bruk dem bare til det brukeren spør om.`;
 
 const LES = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+// Overvåkingslisten er det eneste verktøyet som lagrer noe (kundens egen liste)
+const SKRIV = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 // Et svar med _bilder får bildene lagt ved (sidene i et årsregnskap), så Claude kan lese dem
 const svar = o => {
   if (!o?._bilder) return { content: [{ type: 'text', text: JSON.stringify(o) }] };
@@ -46,15 +50,15 @@ const svar = o => {
 };
 const feil = melding => ({ content: [{ type: 'text', text: melding }], isError: true });
 
-function verktoy(server, navn, tittel, beskrivelse, input, fn) {
-  server.registerTool(navn, { title: tittel, description: beskrivelse, inputSchema: z.object(input), annotations: LES }, async args => {
+function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES) {
+  server.registerTool(navn, { title: tittel, description: beskrivelse, inputSchema: z.object(input), annotations }, async args => {
     const kunde = String(getMcpAuthContext()?.props?.kunde || 'ukjent');
     if (env.KUNDE_GRENSE) {
       const { success } = await env.KUNDE_GRENSE.limit({ key: kunde });
       if (!success) return feil('For mange oppslag på kort tid. Vent et minutt og prøv igjen.');
     }
     try {
-      return svar(await fn(args));
+      return svar(await fn(args, kunde));
     } catch (e) {
       if (e instanceof Kildefeil) return feil(e.message);
       console.error('verktøy', navn, e?.stack || e);
@@ -304,6 +308,25 @@ export function lagServer() {
       antall: z.number().int().min(1).max(100).optional().describe('Standard 50'),
     },
     a => rolleendringer(env, { ...a, orgnr: a.orgnr ? orgnr(a.orgnr) : undefined }));
+
+  const ORGNR_LISTE = z.array(z.string()).max(200).optional().describe('Organisasjonsnumre (ni siffer)');
+  verktoy(server, 'overvaking', 'Overvåkingsliste',
+    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver for Claude (høyst 200 selskaper). Vis listen, legg til eller fjern selskaper, eller tøm listen. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
+    {
+      handling: z.enum(['vis', 'legg_til', 'fjern', 'tom']).optional().describe('Standard: vis'),
+      orgnr: ORGNR_LISTE,
+    },
+    (a, kunde) => overvaking(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }),
+    SKRIV);
+
+  verktoy(server, 'endringer', 'Endringer i selskaper',
+    'Hva som har skjedd med en gruppe selskaper i en periode: endringer i Enhetsregisteret (navn, adresse, ansatte, konkurs, avvikling, sletting, nytt årsregnskap, MVA, aksjekapital), hvem som har kommet inn i og gått ut av ledelse, styre, regnskapsfører og revisor, og ny offentlig støtte. Uten organisasjonsnumre brukes overvåkingslisten. Standard er siste sju dager. Fint til faste sjekker, for eksempel «hva har skjedd med selskapene mine siden forrige uke».',
+    {
+      orgnr: ORGNR_LISTE,
+      fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: sju dager før i dag. Høyst ett år tilbake'),
+      til_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: i dag'),
+    },
+    (a, kunde) => endringer(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }));
 
   return server;
 }

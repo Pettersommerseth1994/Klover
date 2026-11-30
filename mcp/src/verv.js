@@ -24,7 +24,7 @@ function db(env) {
 const skjulte = skjulteNavn;
 
 // Navn, form, kommune og status for selskapene (Enhetsregisteret, inntil 100 per oppslag)
-async function selskaper(orgnr) {
+export async function selskaper(orgnr) {
   const ut = new Map();
   for (let i = 0; i < orgnr.length; i += 100) {
     const del = orgnr.slice(i, i + 100);

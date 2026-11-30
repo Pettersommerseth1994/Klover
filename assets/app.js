@@ -1858,7 +1858,7 @@ const CLAUDE_PRIS = 160;
 const CLAUDE_LOGO = `<svg class="cl-logo" viewBox="0 0 24 24" aria-hidden="true">${Array.from({ length: 12 }, (_, i) =>
   `<rect x="11.1" y="${i % 2 ? 3.4 : 1.6}" width="1.8" height="${i % 2 ? 8 : 9.6}" rx=".9" transform="rotate(${i * 30 + (i % 3) * 3} 12 12)"/>`).join('')}</svg>`;
 const CL_EVNER = [
-  ['search', 'Selskap og roller', 'Grunndata, kontaktinfo, daglig leder, styre, revisor og konsern.', 'Hvem sitter i styret i Norwegian, og hva eier styrelederen?'],
+  ['search', 'Selskap og roller', 'Grunndata, kontaktinfo, daglig leder, styre, revisor, signatur, prokura og konsern.', 'Hvem sitter i styret i Norwegian, og hva eier styrelederen?'],
   ['chart', 'Regnskap og årsregnskap', 'Tre år med tall og nøkkeltall, og selve årsregnskapet med noter, ofte 15 år tilbake.', 'Hvor mye utbytte delte Fiken ut for 2024 ifølge årsregnskapet?'],
   ['tree', 'Eiere og endelige eiere', 'Aksjonærer, alt en person eier og den reelle andelen gjennom holdingselskaper.', 'Hvem er de endelige eierne av Strawberry Forever AS?'],
   ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, Storbritannia og USA. EU-listen har også FNs sanksjoner.', 'Gjør en kundekontroll av Fiken AS.'],
@@ -1866,12 +1866,17 @@ const CL_EVNER = [
   ['grid', 'Topplister og bransjetall', 'Ranger og finn selskaper etter regnskapstall, og sammenlign med SSBs bransjestatistikk.', 'Hvilke byggefirmaer i Trondheim er mest lønnsomme?'],
   ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke offentlige kontrakter har DNV vunnet i år?'],
   ['clock', 'Nyetableringer og konkurser', 'Nye selskaper, konkurser og avviklinger i en periode, per kommune eller bransje.', 'Hvor mange selskaper i Bergen gikk konkurs i november?'],
+  ['user', 'Verv og nettverk', 'Alle verv en person har, og hvem hen sitter i flest styrer sammen med.', 'Hvilke styreverv har Petter Stordalen, og hvem sitter han oftest sammen med?'],
+  ['copy', 'Regnskapsførere og revisorer', 'Kundene til et byrå, og byråene med flest kunder i en kommune eller bransje.', 'Hvilke regnskapsbyråer har flest kunder i Bodø?'],
+  ['right', 'Endringer i roller', 'Hvem som har kommet inn i og gått ut av ledelse, styre, regnskapsfører og revisor.', 'Hvem har blitt ny daglig leder den siste uka?'],
+  ['filter', 'Overvåking', 'Følg en liste med selskaper og se hva som har endret seg: adresse, konkurs, årsregnskap, roller og mer.', 'Hva har endret seg i selskapene mine siden forrige uke?'],
 ];
 const CL_FAQ = [
   ['Hva er en kobling i Claude?', 'En kobling (connector) gir Claude tilgang til et verktøy. Med Kløver-koblingen slår Claude opp i de offentlige registrene mens dere snakker, og oppgir kilden for hvert tall.'],
   ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling, og Pro og Max tillater flere. I Team og Enterprise kan bare en eier i organisasjonen legge til egne koblinger, så be eieren legge til Kløver for dere.'],
   ['Hvordan sier jeg opp?', `Logg inn på <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din i Kløver-butikken</a> med e-posten du kjøpte med, åpne Abonnementer og avslutt abonnementet. Det er ingen binding, og du har tilgang ut perioden du har betalt for.`],
   ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
+  ['Kan jeg følge med på selskaper?', 'Ja. Be Claude legge selskapene i overvåkingslisten din, og spør for eksempel hver mandag hva som har endret seg. Du får endringer i adresse, navn, ansatte, konkurs, avvikling og årsregnskap, hvem som har kommet inn i og gått ut av ledelse og styre, og ny offentlig støtte. Listen lagres på kontoen din i Kløver for Claude.'],
   ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
   ['Virker det med ChatGPT?', 'Ikke ennå. Foreløpig er Kløver laget for Claude.'],
 ];
@@ -1992,7 +1997,7 @@ function lukkNedtrekk() {
 const CL_FUNK = [
   ['Selskapsdata', ['Firmasøk og segmentering', 'Firmainformasjon og kontaktdata', 'Regnskap, nøkkeltall og regnskapshistorikk', 'Årsregnskap med noter, opptil 15 år tilbake', 'Roller: daglig leder, styre og revisor', 'Signatur og prokura', 'Verv og nettverk for personer', 'Endringer i roller', 'Konsernstruktur og datterselskaper']],
   ['Eierskap', ['Aksjonærer og eierinteresser', 'Endelige eiere gjennom holdingselskaper', 'Alt en person eier, direkte og indirekte', 'Statlig og kommunalt eierskap']],
-  ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU (med FNs sanksjoner), Storbritannia og USA (OFAC)', 'Norske statseide foretak']],
+  ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU (med FNs sanksjoner), Storbritannia og USA (OFAC)', 'Norske statseide foretak', 'Overvåking av endringer i selskaper']],
   ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
 ];
 const clFunksjoner = () => `<div class="cl-fu">
@@ -2160,6 +2165,7 @@ function privacy() {
       jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde i Kløver for Claude, så registeret ikke kan hentes ut automatisk.</li><li>Personer som har bedt om det, er skjult både på nettsiden og i Kløver for Claude.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
       jSec('Når du kjøper Kløver for Claude', `<p><b>Kjøp og betaling.</b> Abonnementet kjøpes i Kløver-butikken hos Shopify. Shopify behandler navn, e-post, faktureringsadresse, telefonnummer og betalingsopplysninger for oss. Vi bruker opplysningene til å levere abonnementet, sende kvitteringer og oppfylle regnskapsplikten.</p>
         <p><b>Innlogging.</b> Når du kobler Claude til Kløver, logger du inn med Shopify-kundekontoen din. Vi lagrer kundenummeret ditt hos Shopify og en innloggingsnøkkel, kryptert, slik at vi kan sjekke at abonnementet er aktivt. Vi lagrer ikke navnet eller e-posten din i Kløver.</p>
+        <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>
         <p><b>Bruk og logger.</b> For å drive tjenesten, hindre misbruk og rette feil registrerer vi tekniske opplysninger om oppslagene, som tidspunkt, IP-adresse, hvilket verktøy som ble brukt og eventuelle feilmeldinger. Loggene slettes automatisk etter kort tid, og senest etter 30 dager.</p>
         <p><b>Grunnlag.</b> Behandlingen er nødvendig for å oppfylle avtalen med deg (artikkel 6 nr. 1 bokstav b) og for å oppfylle regnskapsplikten (bokstav c). Sikkerhetslogger behandles på grunnlag av berettiget interesse (bokstav f).</p>
         <p><b>Claude.</b> Når du bruker Kløver i Claude, sender Claude spørsmål til Kløver og får svarene tilbake. Anthropic, som leverer Claude, behandler samtalene dine etter sine egne vilkår og sin egen personvernerklæring. Kløver ser bare oppslagene Claude gjør hos oss, ikke resten av samtalen.</p>
