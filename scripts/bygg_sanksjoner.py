@@ -202,6 +202,10 @@ def main():
             poster.append(p)
             tellere[liste] = tellere.get(liste, 0) + 1
     print(f"Lest {len(poster):,} oppføringer: {tellere} ({time.time() - t0:.0f} s)", flush=True)
+    # Stopp før noe skrives hvis en liste ikke ble lest riktig (for eksempel endret format hos kilden)
+    for liste, minst in (("EU", 4000), ("FN", 500), ("UK", 4000), ("OFAC", 12000)):
+        if tellere.get(liste, 0) < minst:
+            raise SystemExit(f"For få oppføringer fra {liste} ({tellere.get(liste, 0)}), avbryter uten å skrive noe")
 
     os.makedirs(SQLDIR, exist_ok=True)
     for f in glob.glob(os.path.join(SQLDIR, "*.sql")):
@@ -224,8 +228,9 @@ def main():
     con.commit()
     print(f"SQLite: {len(rows):,} oppføringer, {len(toks):,} ord ({time.time() - t0:.0f} s)", flush=True)
 
-    # SQL-filer for D1: skjema først, så data i biter under 100 kB
-    filnr, buf, size = 0, [SCHEMA], len(SCHEMA)
+    # SQL-filer for D1: dataene lastes inn i nye tabeller (_ny) og byttes inn til slutt, så MCP-en aldri ser en halv liste
+    ny = SCHEMA.replace("sanksjon_meta", "sanksjon_meta_ny").replace("sanksjon_tok", "sanksjon_tok_ny").replace("TABLE sanksjon ", "TABLE sanksjon_ny ").replace("EXISTS sanksjon;", "EXISTS sanksjon_ny;")
+    filnr, buf, size = 0, [ny], len(ny)
 
     def skriv():
         nonlocal filnr, buf, size
@@ -235,7 +240,7 @@ def main():
             filnr += 1
             buf, size = [], 0
 
-    for tabell, kolonner, data in (("sanksjon", 10, rows), ("sanksjon_tok", 2, sorted(toks)), ("sanksjon_meta", 2, [("meta", json.dumps(meta, ensure_ascii=False))])):
+    for tabell, kolonner, data in (("sanksjon_ny", 10, rows), ("sanksjon_tok_ny", 2, sorted(toks)), ("sanksjon_meta_ny", 2, [("meta", json.dumps(meta, ensure_ascii=False))])):
         stmt, slen = [], 0
         for r in data:
             v = "(" + ",".join(sql_val(x) for x in r) + ")"
@@ -248,6 +253,9 @@ def main():
         if stmt:
             s = f"INSERT INTO {tabell} VALUES " + ",".join(stmt) + ";"
             buf.append(s); size += len(s)
+    buf.append("""DROP TABLE IF EXISTS sanksjon; ALTER TABLE sanksjon_ny RENAME TO sanksjon;
+DROP TABLE IF EXISTS sanksjon_tok; ALTER TABLE sanksjon_tok_ny RENAME TO sanksjon_tok;
+DROP TABLE IF EXISTS sanksjon_meta; ALTER TABLE sanksjon_meta_ny RENAME TO sanksjon_meta;""")
     skriv()
     print(f"Skrev {filnr} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
 

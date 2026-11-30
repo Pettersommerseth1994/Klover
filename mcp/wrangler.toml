@@ -1,0 +1,48 @@
+# klover-mcp i drift. Publiseres med «npx wrangler deploy -c mcp/wrangler.toml» fra rotmappen.
+# Lokalt brukes wrangler.dev.toml. TESTINNLOGGING skal aldri stå her.
+name = "klover-mcp"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+[vars]
+# Adressen Claude kobler til. Tokenene gjelder bare for denne adressen.
+MCP_RESOURCE = "https://klover-mcp.klover.workers.dev/mcp"
+# Shopify-butikken og Customer Account API-klienten (Headless-kanalen). Klienthemmeligheten settes med
+# «npx wrangler secret put SHOPIFY_KLIENT_HEMMELIGHET -c mcp/wrangler.toml», aldri her.
+SHOPIFY_BUTIKK = "1j6h7k-qz.myshopify.com"
+SHOPIFY_KLIENT_ID = ""
+# Abonnementsproduktet: produkt-ID (gid://shopify/Product/...) eller navnet
+SHOPIFY_PRODUKT = "Kløver for Claude"
+KJOP_URL = "https://xn--klver-wua.com/"
+
+# Innloggingene (klienter, koder og tokener). Tokener er lagret som hash, props kryptert.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "63cbc3f45be3409a999a911aeb5f8a42"
+
+# Alle regnskap og topplistene
+[[d1_databases]]
+binding = "DB"
+database_name = "klover"
+database_id = "15c016f8-9baa-4d30-8d40-2c45944b0895"
+
+# Aksjonærregisteret (personopplysninger). Jurisdiksjon EU.
+[[d1_databases]]
+binding = "EIERE"
+database_name = "klover-eiere"
+database_id = "09eb44e6-1a4e-4f0c-ba5e-675f42993cf0"
+
+# Sanksjonslister og Støtteregisteret, oppdateres hver natt (.github/workflows/oppdater-data.yml). Jurisdiksjon EU.
+[[d1_databases]]
+binding = "MCP_DB"
+database_name = "klover-mcp"
+database_id = "e64ba2f8-9021-4865-a863-b0a8bc2bf879"
+
+# Grense per kunde: 120 verktøykall i minuttet
+[[ratelimits]]
+name = "KUNDE_GRENSE"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 120
+  period = 60

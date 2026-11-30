@@ -99,6 +99,8 @@ def main():
                 x.get("Støttetiltakstype") or None, st or None,
             ))
     print(f"Lest {len(rows):,} tildelinger til virksomheter, hoppet over {hoppet:,} uten organisasjonsnummer. Status: {statuser} ({time.time() - t0:.0f} s)", flush=True)
+    if len(rows) < 300_000:
+        raise SystemExit(f"For få tildelinger ({len(rows)}), avbryter uten å skrive noe")
 
     os.makedirs(SQLDIR, exist_ok=True)
     for f in glob.glob(os.path.join(SQLDIR, "*.sql")):
@@ -113,7 +115,9 @@ def main():
     con.executescript(INDEXES)
     con.commit()
 
-    filnr, buf, size = 0, [SCHEMA], len(SCHEMA)
+    # Dataene lastes inn i nye tabeller (_ny) og byttes inn til slutt, så MCP-en aldri ser en halv tabell
+    ny = SCHEMA.replace("stotte_meta", "stotte_meta_ny").replace("TABLE stotte ", "TABLE stotte_ny ").replace("EXISTS stotte;", "EXISTS stotte_ny;")
+    filnr, buf, size = 0, [ny], len(ny)
 
     def skriv():
         nonlocal filnr, buf, size
@@ -131,15 +135,16 @@ def main():
         seen.add(row[0])
         v = "(" + ",".join(sql_val(x) for x in row) + ")"
         if slen + len(v) > MAX_STMT:
-            s = "INSERT INTO stotte VALUES " + ",".join(stmt) + ";"
+            s = "INSERT INTO stotte_ny VALUES " + ",".join(stmt) + ";"
             buf.append(s); size += len(s); stmt, slen = [], 0
             if size > 4_000_000:
                 skriv()
         stmt.append(v); slen += len(v) + 1
     if stmt:
-        buf.append("INSERT INTO stotte VALUES " + ",".join(stmt) + ";")
+        buf.append("INSERT INTO stotte_ny VALUES " + ",".join(stmt) + ";")
+    buf.append(f"INSERT INTO stotte_meta_ny VALUES ('meta', {sql_val(json.dumps(meta))});")
+    buf.append("DROP TABLE IF EXISTS stotte; ALTER TABLE stotte_ny RENAME TO stotte;\nDROP TABLE IF EXISTS stotte_meta; ALTER TABLE stotte_meta_ny RENAME TO stotte_meta;")
     buf.append(INDEXES)
-    buf.append(f"INSERT INTO stotte_meta VALUES ('meta', {sql_val(json.dumps(meta))});")
     skriv()
     print(f"Skrev {filnr} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
 
