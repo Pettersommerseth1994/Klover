@@ -5,21 +5,41 @@ import { getMcpAuthContext } from 'agents/mcp/server';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { Kildefeil, BRANSJER, kommunenummer, nice, rensk } from './felles.js';
-import { orgnr, sokSelskap, selskap, regnskap, roller, konsern } from './brreg.js';
+import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf } from './brreg.js';
 import { aksjonaerer, eierskap, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
 import { hentTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
+import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
+import { bransjetall } from './ssb.js';
+import { anbud } from './ted.js';
+import { offentligStotte } from './stotte.js';
 
-const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper: Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene) og Aksjonærregisteret (Skatteetaten).
+const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU, FN, Storbritannia og USA.
+Verktøyene:
+- sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre og konsernstruktur
+- regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år)
+- eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
+- topplister: rangere og finne selskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
+- nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
+- anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått
+- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML)
+Regler:
 - Bruk bare tallene verktøyene gir. Ikke anslå, regn ut på egen hånd eller fyll inn tall som mangler. Si fra når noe ikke finnes.
-- Det eneste anslaget Kløver gir, er anslått utbytte i regnskap. Når du nevner det, si alltid at det er et anslag og ta med forbeholdet som følger med. Ikke lag andre anslag selv. Gjør du en egen tolkning, si tydelig at det er en tolkning.
+- Spør brukeren om utbytte, les helst det faktisk avsatte utbyttet i aarsregnskap_pdf (disponering av årsresultatet). Det eneste anslaget Kløver gir, er anslått utbytte i regnskap. Når du nevner det, si alltid at det er et anslag og ta med forbeholdet som følger med. Ikke lag andre anslag selv. Gjør du en egen tolkning, si tydelig at det er en tolkning.
 - Oppgi kilde og år når du svarer.
 - Har du bare navnet på et selskap, finn organisasjonsnummeret med sok_selskap først.
 - «Endelige eiere» er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere.
+- Treff i sanksjonssjekken er navnetreff, ikke bekreftet identitet. Si alltid det, og ta med forbeholdet.
+- Kundekontroll er et datagrunnlag, ikke en vurdering. Den rapporteringspliktige har selv ansvaret etter hvitvaskingsloven.
 - Svarene kan inneholde personopplysninger (navn, fødselsår og bosted). Bruk dem bare til det brukeren spør om.`;
 
 const LES = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const svar = o => ({ content: [{ type: 'text', text: JSON.stringify(o) }] });
+// Et svar med _bilder får bildene lagt ved (sidene i et årsregnskap), så Claude kan lese dem
+const svar = o => {
+  if (!o?._bilder) return { content: [{ type: 'text', text: JSON.stringify(o) }] };
+  const { _bilder, ...rest } = o;
+  return { content: [{ type: 'text', text: JSON.stringify(rensk(rest)) }, ..._bilder.map(b => ({ type: 'image', data: b.data, mimeType: b.mimeType }))] };
+};
 const feil = melding => ({ content: [{ type: 'text', text: melding }], isError: true });
 
 function verktoy(server, navn, tittel, beskrivelse, input, fn) {
@@ -152,6 +172,79 @@ export function lagServer() {
         kilde: 'Regnskapsregisteret, Brønnøysundregistrene (årsregnskap for aksjeselskaper)',
       });
     });
+
+  verktoy(server, 'offentlig_eierskap', 'Statlig og kommunalt eierskap',
+    'Om et selskap er eid av staten eller kommuner: sektorkoden i Enhetsregisteret, og statens og kommunenes andel regnet ut gjennom eierkjeden i Aksjonærregisteret, med hvilke departementer, statlige fond, kommuner og offentlige selskaper som eier.',
+    { orgnr: ORGNR },
+    a => offentligEierskap(env, orgnr(a.orgnr)));
+
+  verktoy(server, 'kundekontroll', 'Kundekontroll (KYC/AML)',
+    'Samler grunnlaget for kundekontroll av et selskap i ett svar: grunndata og status, ledelse og styre, revisor og regnskapsfører, aksjonærer over 5 %, endelige eiere over 25 % og mellom 5 og 25 %, konsern, offentlig eierskap, siste regnskap, sanksjonssjekk og fakta som ofte ses nærmere på. Er et datagrunnlag fra registrene, ikke en vurdering.',
+    { orgnr: ORGNR },
+    a => kundekontroll(env, orgnr(a.orgnr)));
+
+  verktoy(server, 'bransjetall_ssb', 'Bransjetall fra SSB',
+    'Offisiell statistikk for en hel bransje fra SSB: antall foretak, sysselsatte og omsetning for siste år (foreløpig), og de tre siste årene med fulle hovedtall (omsetning, produksjonsverdi, brutto driftsresultat, lønnskostnader og investeringer). Kan også gi tall for ett fylke. Bruk næringskoden fra selskap eller sok_selskap for å sammenligne et selskap med bransjen.',
+    {
+      naeringskode: z.string().describe('Næringskode slik Enhetsregisteret oppgir den (SN2025), for eksempel «62», «62.100» eller «56.101», eller bokstaven for et næringshovedområde'),
+      sn2007_kode: z.string().optional().describe('Kode i den eldre standarden SN2007, for mer detaljerte hovedtall, for eksempel «62.010»'),
+      fylke: z.string().optional().describe('Fylkesnavn, for eksempel «Vestland»'),
+    },
+    a => bransjetall(a));
+
+  verktoy(server, 'anbud', 'Offentlige anbud',
+    'Offentlige anskaffelser fra TED (EUs kunngjøringsbase): kontrakter et selskap har vunnet, konkurranser et offentlig organ har kunngjort som innkjøper, eller åpne konkurranser på et søkeord eller en CPV-kode. Gjelder norske kunngjøringer over EØS-terskelverdiene. Nyeste først.',
+    {
+      orgnr: z.string().optional().describe('Organisasjonsnummer til leverandøren (vinner) eller innkjøperen'),
+      rolle: z.enum(['vunnet', 'innkjoper']).optional().describe('vunnet: kontrakter selskapet har vunnet (standard). innkjoper: konkurranser organet har kunngjort.'),
+      sok: z.string().optional().describe('Søkeord i kunngjøringene, for eksempel «renhold» eller «drone»'),
+      cpv: z.string().regex(/^\d{8}$/).optional().describe('CPV-kode med åtte siffer, for eksempel «72000000» for IT-tjenester'),
+      type: z.enum(['alle', 'aapne', 'tildelinger']).optional().describe('aapne: konkurranser med frist fram i tid. tildelinger: inngåtte kontrakter. Standard: alle'),
+      fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Bare kunngjøringer publisert fra denne datoen, ÅÅÅÅ-MM-DD'),
+      antall: z.number().int().min(1).max(50).optional().describe('Standard 10'),
+    },
+    a => anbud(a));
+
+  verktoy(server, 'sanksjonssjekk', 'Sanksjonssjekk',
+    'Sjekker navn mot sanksjonslistene til EU, FN, Storbritannia og USA (OFAC). Med organisasjonsnummer sjekkes selskapet, alle med roller og endelige eiere med minst 5 %. Med navn sjekkes ett navn, gjerne med fødselsår. Gir navnetreff som må kontrolleres, ikke bekreftet identitet.',
+    {
+      orgnr: z.string().optional().describe('Organisasjonsnummer: sjekk selskapet, rollene og eierne'),
+      navn: z.string().min(2).optional().describe('Ett navn å sjekke (person eller selskap)'),
+      fodselsaar: z.number().int().min(1900).max(2030).optional().describe('Fødselsår, gjør sjekken av personer sikrere'),
+      type: z.enum(['person', 'selskap']).optional(),
+    },
+    a => {
+      if (!a.orgnr && !a.navn) throw new Kildefeil('Oppgi et organisasjonsnummer eller et navn.');
+      return sanksjonssjekk(env, { ...a, orgnr: a.orgnr ? orgnr(a.orgnr) : null });
+    });
+
+  verktoy(server, 'nyetableringer_og_avviklinger', 'Nyetableringer og avviklinger',
+    'Nye selskaper, konkurser, frivillige avviklinger, tvangsavviklinger eller slettede enheter i en periode, fra Enhetsregisteret. Kan filtreres på kommune, næringskode og organisasjonsform (ikke for slettede). Gir antall og listen med dato.',
+    {
+      type: z.enum(['nye', 'konkurser', 'avvikling', 'tvangsavvikling', 'slettet']),
+      fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: 30 dager før til-datoen'),
+      til_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: i dag'),
+      kommune: z.string().optional().describe('Kommunenavn eller kommunenummer'),
+      naeringskode: z.string().regex(/^\d{2}(\.\d{1,3})?$/).optional(),
+      organisasjonsform: z.string().regex(/^[A-Za-zÆØÅæøå]{2,5}$/).optional().describe('For eksempel AS'),
+      antall: z.number().int().min(1).max(100).optional().describe('Standard 25'),
+      side: z.number().int().min(0).optional(),
+    },
+    a => nyeOgAvviklinger(a));
+
+  verktoy(server, 'aarsregnskap_pdf', 'Årsregnskap som PDF',
+    'Leser kopien av det innsendte årsregnskapet fra Regnskapsregisteret, ofte 10 til 15 år tilbake. Uten år: hvilke år som finnes. Med år: sidene i dokumentet som bilder (standard side 1 til 6), med resultatregnskap, disponering av årsresultatet (der faktisk avsatt utbytte står), balanse, noter, årsberetning og revisjonsberetning. Brukes når regnskap ikke har svaret, for eksempel for utbytte, noter eller eldre år.',
+    {
+      orgnr: ORGNR,
+      aar: z.number().int().min(1990).max(2030).optional().describe('Regnskapsåret'),
+      sider: z.string().regex(/^[\d\s,-]+$/).optional().describe('Sidene som skal vises, for eksempel «1-6» (standard) eller «7-12». Høyst 8 om gangen.'),
+    },
+    a => aarsregnskapPdf(orgnr(a.orgnr), a.aar, a.sider));
+
+  verktoy(server, 'offentlig_stotte', 'Offentlig støtte',
+    'Offentlig støtte fra Støtteregisteret: tildelinger et selskap har fått (beløp, dato, støttegiver, formål og støtteinstrument), eller tildelinger et offentlig organ har gitt. Gir også sum per år og de største giverne eller mottakerne.',
+    { orgnr: ORGNR, rolle: z.enum(['mottaker', 'giver']).optional().describe('mottaker: støtte selskapet har fått (standard). giver: støtte organet har gitt.') },
+    a => offentligStotte(env, orgnr(a.orgnr), a.rolle || 'mottaker'));
 
   return server;
 }

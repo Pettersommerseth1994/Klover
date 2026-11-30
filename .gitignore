@@ -17,3 +17,7 @@ dokumenter/
 
 # Pakker til MCP-serveren (mcp/package.json)
 node_modules/
+
+# Sanksjonslister og Støtteregisteret (store nedlastinger, bygges lokalt med scripts/bygg_sanksjoner.py og scripts/bygg_stotte.py)
+data/sanksjoner/
+data/stotte/

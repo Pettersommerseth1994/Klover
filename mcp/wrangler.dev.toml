@@ -32,6 +32,13 @@ binding = "EIERE"
 database_name = "klover-eiere"
 database_id = "00000000-0000-0000-0000-000000000000"  # lokal kopi i proxy/.wrangler/state, ikke den i Cloudflare
 
+# Sanksjonslister og Støtteregisteret (scripts/bygg_sanksjoner.py og scripts/bygg_stotte.py), bare lokalt.
+# I fase 3 blir dette en egen D1-database i EU, sammen med kundene.
+[[d1_databases]]
+binding = "MCP_DB"
+database_name = "klover-mcp"
+database_id = "00000000-0000-0000-0000-000000000001"  # bare lokalt
+
 # Grense per kunde: 120 verktøykall i minuttet
 [[ratelimits]]
 name = "KUNDE_GRENSE"

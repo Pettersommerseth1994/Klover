@@ -2,6 +2,7 @@
 // Alt er åpne data (NLOD). Signatur og prokura finnes ikke i de åpne dataene og er ikke med.
 import { hentJson, nice, rensk, runde, lenke, Kildefeil, kommunenummer } from './felles.js';
 import { personsok, normTok } from '../../proxy/eierdata.js';
+import { finnBilder, tilBilde, sidevalg } from './pdfsider.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 const KILDE_ER = 'Enhetsregisteret, Brønnøysundregistrene';
@@ -225,4 +226,123 @@ export async function konsern(o) {
     flere: flat.length > MAKS ? `${flat.length - MAKS} selskaper til er ikke vist.` : null,
     kilde: `${KILDE_ER} (konsernstruktur)`,
   });
+}
+
+// ---------- Nyetableringer og avviklinger ----------
+// Nye: søk på registreringsdato. Konkurs, avvikling og tvangsavvikling: søket kan ikke filtrere på datoen,
+// så vi henter alle med statusen (med de andre filtrene) og filtrerer på datoen her. Slettede: endringsloggen.
+const STATUS = {
+  konkurser: { flagg: 'konkurs', dato: e => e.konkursdato, tekst: 'Konkurs' },
+  avvikling: { flagg: 'underAvvikling', dato: e => e.underAvviklingDato, tekst: 'Under avvikling' },
+  tvangsavvikling: {
+    flagg: 'underTvangsavviklingEllerTvangsopplosning', tekst: 'Under tvangsavvikling eller tvangsoppløsning',
+    dato: e => Object.entries(e).filter(([k, v]) => /^tvangs.*Dato$/.test(k) && v).map(([, v]) => v).sort()[0],
+  },
+};
+const iso = d => d.toISOString().slice(0, 10);
+const rad = (e, dato) => ({
+  orgnr: e.organisasjonsnummer, navn: nice(e.navn), form: e.organisasjonsform?.kode,
+  kommune: nice(e.forretningsadresse?.kommune || e.postadresse?.kommune),
+  naering: e.naeringskode1 ? `${e.naeringskode1.kode} ${e.naeringskode1.beskrivelse}` : null,
+  dato, stiftet: e.stiftelsesdato, ansatte: e.harRegistrertAntallAnsatte ? e.antallAnsatte : null,
+});
+
+export async function nyeOgAvviklinger(a) {
+  const til = a.til_dato || iso(new Date());
+  const fra = a.fra_dato || iso(new Date(Date.parse(til) - 30 * 864e5));
+  if (fra > til) throw new Kildefeil('Fra-datoen må være før til-datoen.');
+  const antall = a.antall ?? 25, side = a.side ?? 0;
+  const p = new URLSearchParams();
+  if (a.kommune) p.set('kommunenummer', await kommunenummer(a.kommune));
+  if (a.naeringskode) p.set('naeringskode', a.naeringskode);
+  if (a.organisasjonsform) p.set('organisasjonsform', a.organisasjonsform.toUpperCase());
+  const ut = { type: a.type, periode: { fra, til } };
+
+  if (a.type === 'nye') {
+    p.set('fraRegistreringsdatoEnhetsregisteret', fra);
+    p.set('tilRegistreringsdatoEnhetsregisteret', til);
+    p.set('sort', 'registreringsdatoEnhetsregisteret,DESC');
+    p.set('size', antall);
+    p.set('page', side);
+    const d = await hentJson(`${ER}/enheter?${p}`, 3600, 'Enhetsregisteret');
+    const liste = d?._embedded?.enheter || [];
+    return rensk({ ...ut, treff_totalt: d?.page?.totalElements ?? 0, side, viser: liste.length,
+      selskaper: liste.map(e => rad(e, e.registreringsdatoEnhetsregisteret)),
+      merknad: 'Nye registreringer i Enhetsregisteret i perioden (datoen er registreringsdatoen). Kommunefilteret treffer dagens forretnings- eller postadresse.',
+      kilde: KILDE_ER });
+  }
+
+  if (STATUS[a.type]) {
+    const s = STATUS[a.type];
+    p.set(s.flagg, 'true');
+    p.set('size', 10000);
+    const d = await hentJson(`${ER}/enheter?${p}`, 21600, 'Enhetsregisteret');
+    const alle = (d?._embedded?.enheter || []).map(e => ({ e, dato: s.dato(e) })).filter(x => x.dato && x.dato >= fra && x.dato <= til)
+      .sort((x, y) => y.dato.localeCompare(x.dato));
+    const del = alle.slice(side * antall, (side + 1) * antall);
+    return rensk({ ...ut, treff_totalt: alle.length, side, viser: del.length,
+      selskaper: del.map(x => rad(x.e, x.dato)),
+      merknad: `${s.tekst}: datoen er når det ble registrert. Gjelder selskaper som fortsatt står med denne statusen; selskaper som er ferdig avviklet og slettet, finnes under typen slettet.${(d?.page?.totalElements || 0) > 10000 ? ' Mer enn 10 000 selskaper har statusen, så snevre inn med kommune eller næring for et sikkert tall.' : ''}`,
+      kilde: KILDE_ER });
+  }
+
+  // Slettede: endringsloggen (oppdateringer) har slettedatoen, men kan ikke filtreres på kommune eller næring
+  if (a.kommune || a.naeringskode || a.organisasjonsform) throw new Kildefeil('Slettede selskaper kan ikke filtreres på kommune, næring eller organisasjonsform.');
+  if (Date.parse(til) - Date.parse(fra) > 31 * 864e5) throw new Kildefeil('For slettede selskaper kan perioden være høyst 31 dager.');
+  const slettet = [];
+  let id = null;
+  for (let i = 0; i < 12; i++) {
+    const q = id ? `oppdateringsid=${id + 1}` : `dato=${fra}T00:00:00.000Z`;
+    const d = await hentJson(`${ER}/oppdateringer/enheter?${q}&size=10000`, 3600, 'Enhetsregisteret');
+    const rader = d?._embedded?.oppdaterteEnheter || [];
+    if (!rader.length) break;
+    let ferdig = false;
+    for (const r of rader) {
+      if (r.dato.slice(0, 10) > til) { ferdig = true; break; }
+      if (r.endringstype === 'Sletting') slettet.push({ orgnr: r.organisasjonsnummer, dato: r.dato.slice(0, 10) });
+    }
+    id = rader[rader.length - 1].oppdateringsid;
+    if (ferdig || rader.length < 10000) break;
+  }
+  slettet.sort((x, y) => y.dato.localeCompare(x.dato));
+  const del = slettet.slice(side * antall, (side + 1) * antall);
+  const navn = await Promise.all(del.map(x => hentJson(`${ER}/enheter/${x.orgnr}`, 86400, 'Enhetsregisteret').catch(() => null)));
+  return rensk({ ...ut, treff_totalt: slettet.length, side, viser: del.length,
+    selskaper: del.map((x, i) => ({ orgnr: x.orgnr, navn: nice(navn[i]?.navn), form: navn[i]?.organisasjonsform?.kode, dato: navn[i]?.slettedato || x.dato })),
+    merknad: 'Enheter slettet fra Enhetsregisteret i perioden (alle organisasjonsformer, også foreninger og enkeltpersonforetak).',
+    kilde: `${KILDE_ER} (endringsloggen)` });
+}
+
+// ---------- Årsregnskap som PDF ----------
+// Kopiene er skannede sider. De valgte sidene sendes som bilder (pdfsider.js), så Claude kan lese dem i alle klienter.
+const RR = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
+const MAKS_SIDER = 8;
+export async function aarsregnskapPdf(o, aar, sider) {
+  const aarene = (await hentJson(`${RR}/${o}/aar`, 86400, 'Regnskapsregisteret')) || [];
+  if (!aarene.length) return { orgnr: o, funnet: false, merknad: 'Regnskapsregisteret har ingen kopier av årsregnskap for dette organisasjonsnummeret.' };
+  const liste = [...aarene].sort().reverse();
+  const ut = { orgnr: o, aar_med_kopi: liste, kilde: 'Regnskapsregisteret, Brønnøysundregistrene' };
+  if (!aar) return { ...ut, merknad: 'Be om et bestemt år for å lese selve dokumentet: resultatregnskap med disponering av årsresultatet (der avsatt utbytte står), balanse, noter, årsberetning og revisjonsberetning.' };
+  if (!aarene.includes(String(aar))) throw new Kildefeil(`Det finnes ingen kopi for ${aar}. Tilgjengelige år: ${liste.join(', ')}.`);
+  const url = `${RR}/${o}/${aar}`;
+  const cache = caches.default, key = new Request(url);
+  let res = await cache.match(key);
+  if (!res) {
+    const up = await fetch(url).catch(() => null);
+    if (!up?.ok) throw new Kildefeil('Regnskapsregisteret svarte ikke med dokumentet. Prøv igjen om litt.');
+    res = new Response(up.body, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'public, max-age=604800' } });
+    await cache.put(key, res.clone());
+  }
+  const bilder = finnBilder(new Uint8Array(await res.arrayBuffer()));
+  if (!bilder.length) return { ...ut, aar, pdf: url, merknad: 'Fant ikke sidene i dokumentet. Åpne lenken for å lese det.' };
+  const valgt = sidevalg(sider || '1-6', bilder.length, MAKS_SIDER);
+  if (!valgt.length) throw new Kildefeil(`Dokumentet har ${bilder.length} sider. Velg sider innenfor det, for eksempel «1-6».`);
+  const png = await Promise.all(valgt.map(n => tilBilde(bilder[n - 1]).catch(() => null)));
+  return {
+    _bilder: png.filter(Boolean),
+    ...ut, aar, antall_sider: bilder.length, viser_sider: valgt.filter((n, i) => png[i]),
+    sider_som_ikke_kunne_vises: valgt.filter((n, i) => !png[i]),
+    pdf: url,
+    merknad: `Sidene er skannede bilder av dokumentet, i rekkefølge. Resultatregnskapet med disponering av årsresultatet ligger som regel på de første sidene, deretter balanse, noter, årsberetning og revisjonsberetning. Be om andre sider med sider, for eksempel «7-12», høyst ${MAKS_SIDER} om gangen.`,
+  };
 }
