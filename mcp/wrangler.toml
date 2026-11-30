@@ -11,7 +11,10 @@ MCP_RESOURCE = "https://klover-mcp.klover.workers.dev/mcp"
 # Shopify-butikken og Customer Account API-klienten (Headless-kanalen). Klienthemmeligheten settes med
 # «npx wrangler secret put SHOPIFY_KLIENT_HEMMELIGHET -c mcp/wrangler.toml», aldri her.
 SHOPIFY_BUTIKK = "1j6h7k-qz.myshopify.com"
-SHOPIFY_KLIENT_ID = ""
+# Butikkens nummer i innloggingsadressene og versjonen av kunde-API-et (fra /.well-known/openid-configuration)
+SHOPIFY_BUTIKK_ID = "79752495296"
+SHOPIFY_API_VERSJON = "2026-10"
+SHOPIFY_KLIENT_ID = "eb1925e6-f0f9-464c-ad77-8dedf0f2190e"
 # Abonnementsproduktet: produkt-ID (gid://shopify/Product/...) eller navnet
 SHOPIFY_PRODUKT = "Kløver for Claude"
 KJOP_URL = "https://xn--klver-wua.com/"

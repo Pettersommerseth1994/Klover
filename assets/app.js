@@ -526,6 +526,7 @@ async function route() {
   else if (seg[0] === 'eiere') await owners();
   else if (seg[0] === 'om') await about();
   else if (seg[0] === 'personvern') privacy();
+  else if (seg[0] === 'claude') claudePage();
   else await home();
   reveal(V); onScroll();
 }
@@ -704,6 +705,7 @@ async function home() {
       <h1 class="h1" id="h-hero" aria-label="${words.join(' ')}">${words.map((w, i) => `<span class="w" aria-hidden="true"><span class="wi" style="--i:${i}">${w}</span></span>${i === br ? '<br>' : ''}`).join(' ')}</h1>
       <p class="lead"><span class="ld1">Søk blant alle norske virksomheter.</span> Se regnskap, eiere og topplister.</p>
       <div id="hs"></div>
+      <a class="fm" href="#/claude" aria-label="Kløver fungerer med Claude. Les mer"><span>Fungerer med</span><span class="fm-c">${CLAUDE_LOGO}Claude</span></a>
       ${pnPanels()}
     </div>
   </section>
@@ -1704,6 +1706,106 @@ async function owners() {
     </div></div></section>`;
   constellation($('.ph .field'));
   $('#os').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
+}
+
+// ---------- Kløver for Claude ----------
+// Salgssiden for MCP-en (mcp/). Kjøpet skjer i Shopify, og Claude kobles til adressen under.
+const CLAUDE_KJOP = 'https://1j6h7k-qz.myshopify.com/products/klover-for-claude';
+const CLAUDE_MCP = 'https://klover-mcp.klover.workers.dev/mcp';
+const CLAUDE_PRIS = 160;
+// Claude-merket: en stjerne i Claudes farge
+const CLAUDE_LOGO = `<svg class="cl-logo" viewBox="0 0 24 24" aria-hidden="true">${Array.from({ length: 12 }, (_, i) =>
+  `<rect x="11.1" y="${i % 2 ? 3.4 : 1.6}" width="1.8" height="${i % 2 ? 8 : 9.6}" rx=".9" transform="rotate(${i * 30 + (i % 3) * 3} 12 12)"/>`).join('')}</svg>`;
+const CL_EVNER = [
+  ['search', 'Selskap og roller', 'Grunndata, kontaktinfo, daglig leder, styre, revisor og konsern.', 'Hvem sitter i styret i Norwegian, og hva eier styrelederen?'],
+  ['chart', 'Regnskap og årsregnskap', 'Tre år med tall og nøkkeltall, og selve årsregnskapet med noter, ofte 15 år tilbake.', 'Hvor mye utbytte delte Fiken ut for 2024 ifølge årsregnskapet?'],
+  ['tree', 'Eiere og endelige eiere', 'Aksjonærer, alt en person eier og den reelle andelen gjennom holdingselskaper.', 'Hvem er de endelige eierne av Strawberry Forever AS?'],
+  ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, FN, Storbritannia og USA.', 'Gjør en kundekontroll av Fiken AS.'],
+  ['users', 'Stat og kommune', 'Hvor mye staten og kommunene eier, direkte og gjennom andre selskaper.', 'Hvor mye eier staten i Telenor?'],
+  ['grid', 'Topplister og bransjetall', 'Ranger og finn selskaper etter regnskapstall, og sammenlign med SSBs bransjestatistikk.', 'Hvilke byggefirmaer i Trondheim er mest lønnsomme?'],
+  ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke offentlige kontrakter har DNV vunnet i år?'],
+  ['clock', 'Nyetableringer og konkurser', 'Nye selskaper, konkurser og avviklinger i en periode, per kommune eller bransje.', 'Hvor mange selskaper i Bergen gikk konkurs i november?'],
+];
+const CL_FAQ = [
+  ['Hva er en kobling i Claude?', 'En kobling (connector) gir Claude tilgang til et verktøy. Med Kløver-koblingen slår Claude opp i de offentlige registrene mens dere snakker, og oppgir kilden for hvert tall.'],
+  ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling. I Team og Enterprise legger en administrator den til for hele organisasjonen.'],
+  ['Hvordan sier jeg opp?', 'Logg inn på kundekontoen din i Kløver-butikken og avslutt abonnementet. Det er ingen binding, og du har tilgang ut perioden du har betalt for.'],
+  ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
+  ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
+  ['Virker det med ChatGPT?', 'Ikke ennå. Foreløpig er Kløver laget for Claude.'],
+];
+function claudePage() {
+  document.title = 'Kløver for Claude';
+  const pris = `${CLAUDE_PRIS} kr`;
+  V.innerHTML = `
+  <section class="ph cl-hero"><canvas class="field" aria-hidden="true"></canvas><div class="wrap cl-hg">
+    <div>
+      <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver for Claude</div>
+      <h1 class="h1" style="font-size:clamp(40px,5.6vw,84px)">Spør Claude om alle<br>norske selskaper.</h1>
+      <p class="lead" style="margin:22px 0 30px">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
+      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" target="_blank" rel="noopener">Kjøp for ${pris}/mnd ${ic('arrow')}</a><button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button></div>
+      <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Si opp når du vil</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
+    </div>
+    <div class="cl-chat glass" aria-label="Eksempel på en samtale i Claude">
+      <div class="cl-q">Hvem eier Telenor, og hvor mye eier staten?</div>
+      <div class="cl-a"><div class="cl-av">${CLAUDE_LOGO}</div><div>
+        <div class="cl-tool">${ic('check')}Brukte Kløver: offentlig_eierskap</div>
+        <p>Staten eier <b>58,89 %</b> av Telenor ASA:</p>
+        <ul><li><b>53,97 %</b> direkte gjennom Nærings- og fiskeridepartementet</li><li><b>4,92 %</b> gjennom Folketrygdfondet</li></ul>
+        <p class="cl-src">Kilde: Aksjonærregisteret, Skatteetaten, per 31.12.2025</p>
+      </div></div>
+    </div>
+  </div></section>
+
+  <section class="sec" style="padding-top:60px"><div class="wrap">
+    <div class="lab">Dette kan du spørre om</div>
+    <h2 class="h2 rv" style="margin-bottom:40px">Alt Kløver vet,<br><span style="color:var(--mut)">i samtalen din.</span></h2>
+    <div class="cl-ev">${CL_EVNER.map(([i, t, d, q]) => `<div class="cl-e glass rv">${ic(i)}<h3>${t}</h3><p>${d}</p><q>${q}</q></div>`).join('')}</div>
+  </div></section>
+
+  <section class="sec alt" id="pris"><div class="wrap cl-pg">
+    <div>
+      <div class="lab">Pris</div>
+      <h2 class="h2 rv">Én pris.<br><span style="color:var(--mut)">Alt inkludert.</span></h2>
+      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg alle verktøyene. Nettsiden kløver.com er fortsatt gratis for alle.</p>
+    </div>
+    <div class="cl-pk glass rv">
+      <div class="cl-pk-h">${CLAUDE_LOGO}<b>Kløver for Claude</b></div>
+      <div class="cl-pris"><span class="num">${CLAUDE_PRIS}</span><span>kr / mnd</span></div>
+      <ul>
+        <li>${ic('check')}Alle verktøyene: selskap, regnskap, eiere, kundekontroll, sanksjoner, bransjetall, anbud og støtte</li>
+        <li>${ic('check')}Kilde og år på hvert svar</li>
+        <li>${ic('check')}Sanksjonslister og Støtteregisteret oppdatert hver natt</li>
+        <li>${ic('check')}Ingen binding. Si opp når du vil</li>
+      </ul>
+      <a class="btn solid lg" href="${CLAUDE_KJOP}" target="_blank" rel="noopener">Kjøp abonnement ${ic('arrow')}</a>
+      <p class="cl-fine">Har du en rabattkode? Skriv den i kassen. Betaling og oppsigelse skjer i Kløver-butikken hos Shopify.</p>
+    </div>
+  </div></section>
+
+  <section class="sec" id="oppsett"><div class="wrap">
+    <div class="lab">Kom i gang</div>
+    <h2 class="h2 rv" style="margin-bottom:40px">Fire steg,<br><span style="color:var(--mut)">så er du i gang.</span></h2>
+    <div class="sv">
+      <div class="rv"><span>01</span><h3>Kjøp abonnementet</h3><p>Kjøp i Kløver-butikken. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.</p></div>
+      <div class="rv"><span>02</span><h3>Legg til Kløver i Claude</h3><div><p>I Claude: gå til Innstillinger, Koblinger og Legg til egen kobling. Gi den navnet Kløver og lim inn adressen:</p>
+        <div class="cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div></div></div>
+      <div class="rv"><span>03</span><h3>Logg inn</h3><p>Trykk Koble til. Logg inn med e-posten fra kjøpet, og skriv inn koden du får på e-post. Det gjør du bare én gang.</p></div>
+      <div class="rv"><span>04</span><h3>Spør Claude</h3><p>Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.</p></div>
+    </div>
+  </div></section>
+
+  <section class="sec alt"><div class="wrap cl-fg">
+    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
+    <div class="cl-faq">${CL_FAQ.map(([q, a]) => `<details class="rv"><summary>${q}${ic('down')}</summary><p>${a}</p></details>`).join('')}</div>
+  </div></section>`;
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  onV('click', e => {
+    const til = e.target.closest('[data-til]');
+    if (til) $(`#${til.dataset.til}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const k = e.target.closest('[data-kopier]');
+    if (k) navigator.clipboard?.writeText(CLAUDE_MCP).then(() => { $('span', k).textContent = 'Kopiert'; setTimeout(() => { $('span', k).textContent = 'Kopier'; }, 2000); });
+  });
 }
 
 // ---------- Personvernerklæring ----------

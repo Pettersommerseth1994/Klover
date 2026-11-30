@@ -1031,3 +1031,78 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
   .co-page .kgrid.kb>.kc,.co-page .kgrid.kb.k7>.kc:nth-child(-n+4){grid-column:auto}
   .co-page .kgrid.kb.k7>.kc:first-child{grid-column:1/-1}
 }
+
+/* ---------- Kløver for Claude: knappen på forsiden og salgssiden (#/claude) ---------- */
+.cl-logo{width:18px;height:18px;fill:#D97757;flex:none}
+.btn.lg{padding:13px 22px;font-size:15px}
+/* «Fungerer med Claude» under søket */
+.hero .fm{display:inline-flex;align-items:center;gap:12px;margin-top:22px;font-size:14px;color:var(--mut);animation:up 1s 1.15s both}
+.fm-c{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:99px;border:1px solid var(--ln);background:#fff;color:var(--ink);font-weight:500;box-shadow:0 2px 10px rgba(10,20,30,.06);transition:border-color .25s,box-shadow .25s,transform .25s}
+.fm:hover .fm-c{border-color:#D97757;box-shadow:0 4px 18px rgba(217,119,87,.18);transform:translateY(-1px)}
+/* Toppen */
+.cl-hero{padding-bottom:80px}
+.cl-hg{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;align-items:center}
+.cl-lab{gap:10px}
+.cl-lab .cl-logo{width:20px;height:20px}
+.cl-cta{display:flex;gap:12px;flex-wrap:wrap}
+.cl-ok{list-style:none;display:flex;gap:20px;flex-wrap:wrap;margin-top:22px;font-size:14px;color:#444}
+.cl-ok li{display:inline-flex;align-items:center;gap:7px}
+.cl-ok svg.i,.cl-pk li svg.i{width:16px;height:16px;color:var(--up);flex:none}
+/* Eksempelsamtalen */
+.cl-chat{padding:24px;border-radius:14px;background:rgba(255,255,255,.72);display:flex;flex-direction:column;gap:18px;font-size:15px}
+.cl-q{align-self:flex-end;max-width:85%;background:var(--bg2);border-radius:14px 14px 4px 14px;padding:12px 16px}
+.cl-a{display:grid;grid-template-columns:30px 1fr;gap:12px}
+.cl-av{width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid var(--ln);display:grid;place-items:center}
+.cl-a p{margin:0 0 8px}
+.cl-a ul{margin:0 0 10px 18px}
+.cl-a li{margin:3px 0}
+.cl-tool{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);border:1px solid var(--ln);border-radius:99px;padding:3px 10px;margin-bottom:10px}
+.cl-tool svg.i{width:13px;height:13px;color:var(--up)}
+.cl-src{font-size:12px;color:var(--mut)}
+/* Hva du kan spørre om */
+.cl-ev{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.cl-e{padding:24px;display:flex;flex-direction:column;gap:10px;border-radius:10px;background:rgba(255,255,255,.6)}
+.cl-e svg.i{width:22px;height:22px;color:var(--ink)}
+.cl-e h3{font-size:18px;font-weight:500;letter-spacing:-.02em}
+.cl-e p{color:#555;font-size:14px;flex:1}
+.cl-e q{font-size:14px;font-style:italic;color:var(--ink);border-top:1px solid var(--ln);padding-top:12px;quotes:'«' '»'}
+/* Pris */
+.cl-pg{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.cl-pk{padding:32px;border-radius:14px;background:#fff;display:flex;flex-direction:column;gap:18px}
+.cl-pk-h{display:flex;align-items:center;gap:10px;font-size:16px}
+.cl-pris{display:flex;align-items:baseline;gap:10px}
+.cl-pris .num{font-size:64px;font-weight:500;letter-spacing:-.05em;line-height:1}
+.cl-pris span:last-child{color:var(--mut)}
+.cl-pk ul{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:15px}
+.cl-pk li{display:flex;gap:10px;align-items:flex-start}
+.cl-pk li svg.i{margin-top:3px}
+.cl-pk .btn{justify-content:center}
+.cl-fine{font-size:13px;color:var(--mut)}
+/* Adressen som skal limes inn i Claude */
+.cl-url{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 8px 8px 14px;border:1px solid var(--ln);border-radius:8px;background:#fff;max-width:560px}
+.cl-url code{flex:1;font-size:14px;overflow-wrap:anywhere}
+/* Spørsmål og svar */
+.cl-fg{display:grid;grid-template-columns:1fr 1.4fr;gap:56px}
+.cl-faq details{border-bottom:1px solid var(--ln)}
+.cl-faq details:first-child{border-top:1px solid var(--ink)}
+.cl-faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;font-size:18px;font-weight:500;letter-spacing:-.01em}
+.cl-faq summary::-webkit-details-marker{display:none}
+.cl-faq summary svg.i{width:18px;height:18px;flex:none;transition:transform .3s}
+.cl-faq details[open] summary svg.i{transform:rotate(180deg)}
+.cl-faq details p{color:#555;padding:0 0 20px;max-width:60ch}
+@media(max-width:1100px){
+  .cl-ev{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:860px){
+  .cl-hg,.cl-pg,.cl-fg{grid-template-columns:1fr;gap:36px}
+}
+@media(max-width:560px){
+  .cl-ev{grid-template-columns:1fr}
+  .cl-cta .btn{flex:1;justify-content:center}
+  .cl-pris .num{font-size:52px}
+  .cl-pk{padding:24px}
+  .hero .fm{margin-top:18px}
+  .cl-url{flex-direction:column;align-items:stretch;padding:12px}
+  .cl-url code{font-size:12px;overflow-wrap:normal;white-space:nowrap;overflow-x:auto}
+  .cl-url .btn{justify-content:center}
+}

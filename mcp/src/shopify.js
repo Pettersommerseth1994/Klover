@@ -4,6 +4,8 @@
 //
 // Innstillinger (wrangler.toml / hemmeligheter):
 //   SHOPIFY_BUTIKK             butikkens domene, for eksempel «klover.myshopify.com»
+//   SHOPIFY_BUTIKK_ID          butikkens nummer i innloggingsadressene (fra /.well-known/openid-configuration)
+//   SHOPIFY_API_VERSJON        versjonen av kunde-API-et, for eksempel «2026-10»
 //   SHOPIFY_KLIENT_ID          klient-ID fra Customer Account API-innstillingene i Headless-kanalen
 //   SHOPIFY_KLIENT_HEMMELIGHET klienthemmeligheten (wrangler secret put, aldri i filer)
 //   SHOPIFY_PRODUKT            produkt-ID-en (gid://shopify/Product/...) eller navnet på abonnementsproduktet
@@ -11,13 +13,22 @@ import { env } from 'cloudflare:workers';
 
 export const shopifyKlar = () => !!(env.SHOPIFY_BUTIKK && env.SHOPIFY_KLIENT_ID && env.SHOPIFY_KLIENT_HEMMELIGHET);
 
-// Endepunktene finnes i butikkens discovery-dokumenter. Caches i et døgn.
+// Shopify avviser forespørsler fra Workers uten User-Agent (403), så alle kall har et navn
+const HODE = { 'User-Agent': 'Kloever-MCP/1.0 (+https://xn--klver-wua.com)' };
+
+// Endepunktene. Med SHOPIFY_BUTIKK_ID brukes de faste adressene Shopify dokumenterer; ellers butikkens discovery-dokumenter.
 async function oppdag(sti) {
+  if (env.SHOPIFY_BUTIKK_ID) {
+    const a = `https://shopify.com/authentication/${env.SHOPIFY_BUTIKK_ID}/oauth`;
+    return sti === 'openid-configuration'
+      ? { authorization_endpoint: `${a}/authorize`, token_endpoint: `${a}/token` }
+      : { graphql_api: `https://shopify.com/${env.SHOPIFY_BUTIKK_ID}/account/customer/api/${env.SHOPIFY_API_VERSJON || '2026-10'}/graphql` };
+  }
   const url = `https://${env.SHOPIFY_BUTIKK}/.well-known/${sti}`;
   const cache = caches.default, key = new Request(url);
   let res = await cache.match(key);
   if (!res) {
-    const r = await fetch(url);
+    const r = await fetch(url, { headers: HODE });
     if (!r.ok) throw new Error(`Shopify discovery ${sti}: ${r.status}`);
     res = new Response(await r.text(), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } });
     await cache.put(key, res.clone());
@@ -51,6 +62,7 @@ async function token(params) {
   const r = await fetch(o.token_endpoint, {
     method: 'POST',
     headers: {
+      ...HODE,
       'Content-Type': 'application/x-www-form-urlencoded',
       Authorization: `Basic ${btoa(`${env.SHOPIFY_KLIENT_ID}:${env.SHOPIFY_KLIENT_HEMMELIGHET}`)}`,
     },
@@ -75,7 +87,7 @@ export async function abonnement(accessToken) {
   const api = await kundeApi();
   const r = await fetch(api.graphql_api, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: accessToken },
+    headers: { ...HODE, 'Content-Type': 'application/json', Authorization: accessToken },
     body: JSON.stringify({ query: SPORRING }),
   });
   const d = await r.json().catch(() => ({}));
