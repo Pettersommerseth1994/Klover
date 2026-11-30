@@ -3,17 +3,21 @@
 // Lokalt (TESTINNLOGGING=1 i wrangler.dev.toml): en testinnlogging uten Shopify.
 import { AuthorizationError, CimdFetchError, authorizationErrorRedirect } from '@cloudflare/workers-oauth-provider';
 import { shopifyKlar, innloggingsUrl, byttKode, abonnement, tilfeldig } from './shopify.js';
+import { ikon } from './ikon.js';
 
 // Alt som kommer fra klienten (navn, adresser) velges av den som registrerer klienten, og må escapes
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// Kløver-logoen, samme som på kløver.com
+const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 
 const STIL = `
 :root{--ac:#EBECA0;--ink:#111;--mut:#6b6f76;--ln:#e3e3e3;--bg:#FEFDFA;--bg2:#F7F6F1;--warn:#8a5a00}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter Tight',system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg);min-height:100vh;display:grid;place-items:center;padding:24px 16px;-webkit-font-smoothing:antialiased}
 main{width:100%;max-width:460px;background:#fff;border:1px solid var(--ln);border-radius:16px;padding:32px 28px;box-shadow:0 8px 30px rgba(10,20,30,.08)}
-.logo{font-weight:700;letter-spacing:-.02em;font-size:20px;margin-bottom:24px;display:flex;align-items:center;gap:8px}
-.logo i{width:12px;height:12px;border-radius:50%;background:var(--ac);border:1px solid #c8c95e}
+.logo{font-weight:700;letter-spacing:-.03em;font-size:21px;margin-bottom:24px;display:flex;align-items:center;gap:8px;color:var(--ink)}
+.logo svg{width:22px;height:22px;fill:currentColor}
 h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin-bottom:12px}
 p{color:var(--mut);margin-bottom:12px}
 p b{color:var(--ink);font-weight:600}
@@ -29,7 +33,8 @@ function side(tittel, innhold, status = 200, headers = new Headers()) {
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
   return new Response(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(tittel)}</title><style>${STIL}</style></head><body><main><div class="logo"><i></i>Kløver</div>${innhold}</main></body></html>`, { status, headers });
+<title>${esc(tittel)}</title><link rel="icon" type="image/svg+xml" href="/ikon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/ikon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>${STIL}</style></head><body><main><div class="logo">${LOGO}Kløver</div>${innhold}</main></body></html>`, { status, headers });
 }
 
 const feilside = (melding, status = 400) => side('Kunne ikke koble til', `<h1>Kunne ikke koble til</h1><p>${esc(melding)}</p><p>Start tilkoblingen på nytt fra Claude.</p>`, status);
@@ -130,6 +135,8 @@ async function shopifyTilbake(req, env) {
 
 export async function innlogging(req, env) {
   const url = new URL(req.url);
+  const bilde = ikon(url.pathname);
+  if (bilde) return bilde;
   if (url.pathname === '/authorize' || url.pathname === '/shopify/callback') {
     try {
       return await (url.pathname === '/authorize' ? authorize(req, env) : shopifyTilbake(req, env));

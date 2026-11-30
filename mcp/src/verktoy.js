@@ -62,7 +62,13 @@ function verktoy(server, navn, tittel, beskrivelse, input, fn) {
 const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er greit)');
 
 export function lagServer() {
-  const server = new McpServer({ name: 'Kløver', version: '0.1.0' }, { instructions: INSTRUKSJONER });
+  // Ikonene vises der klienten støtter det (MCP-spesifikasjonen 2025-11-25 og senere)
+  const ikoner = env.MCP_RESOURCE ? [
+    { src: new URL('/ikon.png', env.MCP_RESOURCE).href, mimeType: 'image/png', sizes: ['192x192'] },
+    { src: new URL('/ikon-512.png', env.MCP_RESOURCE).href, mimeType: 'image/png', sizes: ['512x512'] },
+    { src: new URL('/ikon.svg', env.MCP_RESOURCE).href, mimeType: 'image/svg+xml', sizes: ['any'] },
+  ] : undefined;
+  const server = new McpServer({ name: 'Kløver', title: 'Kløver', version: '0.2.0', websiteUrl: 'https://xn--klver-wua.com', icons: ikoner }, { instructions: INSTRUKSJONER });
 
   verktoy(server, 'sok_selskap', 'Søk etter selskaper',
     'Søk i Enhetsregisteret etter navn eller organisasjonsnummer, og filtrer på kommune, næringskode, organisasjonsform, antall ansatte, stiftelsesdato og status. Gir organisasjonsnummeret som de andre verktøyene trenger. For å rangere selskaper etter omsetning, resultat eller vekst: bruk topplister.',
