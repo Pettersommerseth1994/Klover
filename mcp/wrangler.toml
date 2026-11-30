@@ -5,6 +5,10 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
+# Logger i Cloudflare (Workers Logs), så feil kan ses i etterkant. Workeren logger aldri tokener eller persondata.
+[observability]
+enabled = true
+
 [vars]
 # Adressen Claude kobler til. Tokenene gjelder bare for denne adressen.
 MCP_RESOURCE = "https://klover-mcp.klover.workers.dev/mcp"

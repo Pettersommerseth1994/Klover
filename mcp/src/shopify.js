@@ -74,30 +74,61 @@ async function token(params) {
 export const byttKode = ({ code, verifier, callback }) => token({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: callback });
 export const fornyToken = refresh => token({ grant_type: 'refresh_token', refresh_token: refresh });
 
-// Har kunden et gyldig abonnement på produktet? Aktivt, eller sagt opp men fortsatt innenfor perioden det er betalt for.
+// Har kunden et gyldig abonnement på produktet? Aktivt, eller sagt opp men fortsatt innenfor perioden det er betalt for
+// (siste ordre pluss én periode). Bare felt som finnes i Customer Account API (SubscriptionLine har ikke productId).
 const SPORRING = `query {
   customer {
     id
     subscriptionContracts(first: 20) {
-      nodes { id status nextBillingDate lines(first: 10) { nodes { name productId } } }
+      nodes {
+        id status
+        billingPolicy { interval intervalCount { count } }
+        lines(first: 10) { nodes { name title } }
+        orders(first: 5) { nodes { processedAt } }
+      }
     }
   }
 }`;
-export async function abonnement(accessToken) {
-  const api = await kundeApi();
+const leggTil = (dato, intervall, antall) => {
+  const d = new Date(dato);
+  if (intervall === 'DAY') d.setUTCDate(d.getUTCDate() + antall);
+  else if (intervall === 'WEEK') d.setUTCDate(d.getUTCDate() + 7 * antall);
+  else if (intervall === 'YEAR') d.setUTCFullYear(d.getUTCFullYear() + antall);
+  else d.setUTCMonth(d.getUTCMonth() + antall);
+  return d;
+};
+async function kundeGql(api, accessToken, query) {
   const r = await fetch(api.graphql_api, {
     method: 'POST',
     headers: { ...HODE, 'Content-Type': 'application/json', Authorization: accessToken },
-    body: JSON.stringify({ query: SPORRING }),
+    body: JSON.stringify({ query }),
   });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok || d.errors) throw new Error(`Shopify kunde-API: ${r.status} ${JSON.stringify(d.errors || '').slice(0, 300)}`);
+  return { ok: r.ok, status: r.status, d: await r.json().catch(() => ({})) };
+}
+export async function abonnement(accessToken) {
+  const api = await kundeApi();
+  const { ok, status, d } = await kundeGql(api, accessToken, SPORRING);
+  if (!ok || d.errors) {
+    // Logg hvilke felt Shopify faktisk har (ingen persondata), så spørringen kan rettes
+    const typer = await kundeGql(api, accessToken, '{ c: __type(name: "SubscriptionContract") { fields { name } } l: __type(name: "SubscriptionLine") { fields { name } } }').catch(() => null);
+    console.error('shopify abonnement', status, JSON.stringify(d.errors || '').slice(0, 600),
+      'felt:', JSON.stringify({ kontrakt: typer?.d?.data?.c?.fields?.map(f => f.name), linje: typer?.d?.data?.l?.fields?.map(f => f.name) }));
+    throw new Error(`Shopify kunde-API svarte ${status}`);
+  }
   const kunde = d.data?.customer;
-  const produkt = String(env.SHOPIFY_PRODUKT || '');
-  const passer = l => !produkt || l.productId === produkt || String(l.name || '').toLowerCase().includes(produkt.toLowerCase());
+  const produkt = String(env.SHOPIFY_PRODUKT || '').toLowerCase();
+  const passer = l => !produkt || [l.title, l.name].some(t => String(t || '').toLowerCase().includes(produkt));
   const naa = Date.now();
-  const gyldige = (kunde?.subscriptionContracts?.nodes || []).filter(c =>
-    c.lines?.nodes?.some(passer) &&
-    (c.status === 'ACTIVE' || (c.status === 'CANCELLED' && c.nextBillingDate && Date.parse(c.nextBillingDate) > naa)));
-  return { kunde: kunde?.id || null, aktiv: gyldige.length > 0, til: gyldige.map(c => c.nextBillingDate).filter(Boolean).sort().pop() || null };
+  let til = null;
+  const gyldig = (kunde?.subscriptionContracts?.nodes || []).some(c => {
+    if (!c.lines?.nodes?.some(passer)) return false;
+    if (c.status === 'ACTIVE') return true;
+    if (c.status !== 'CANCELLED') return false;
+    const sist = (c.orders?.nodes || []).map(o => o.processedAt).filter(Boolean).sort().pop();
+    if (!sist) return false;
+    const betaltTil = leggTil(sist, c.billingPolicy?.interval, c.billingPolicy?.intervalCount?.count || 1);
+    if (betaltTil.getTime() > naa) { til = betaltTil.toISOString(); return true; }
+    return false;
+  });
+  return { kunde: kunde?.id || null, aktiv: gyldig, til };
 }

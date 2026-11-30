@@ -102,16 +102,23 @@ async function shopifyTilbake(req, env) {
     console.error('shopify token', t.status, t.error);
     return feilside('Innloggingen hos Shopify gikk ikke gjennom.', 502);
   }
-  const ab = await abonnement(t.access_token);
+  let ab;
+  try {
+    ab = await abonnement(t.access_token);
+  } catch (e) {
+    console.error('abonnementssjekk', e?.message || e);
+    return feilside('Vi fikk ikke sjekket abonnementet ditt hos Shopify. Prøv å koble til på nytt om litt.', 502);
+  }
   if (!ab.aktiv) {
     const kjop = env.KJOP_URL ? `<p><a href="${esc(env.KJOP_URL)}">Kjøp abonnement på kløver.com</a></p>` : '';
     return side('Ingen aktivt abonnement', `<h1>Fant ikke et aktivt abonnement</h1>
 <p>Kontoen du logget inn med, har ikke et aktivt abonnement på Kløver for Claude.</p>
 <p>Logg inn med den samme e-posten som du brukte da du kjøpte, eller kjøp et abonnement først.</p>${kjop}`, 403);
   }
+  // OAuth-pakken godtar ikke kolon i bruker-ID-en, så «gid://shopify/Customer/123» blir «shopify-123»
   const { redirectTo } = await oauth.completeAuthorization({
     request: original,
-    userId: ab.kunde,
+    userId: `shopify-${String(ab.kunde || '').split('/').pop()}`,
     metadata: {},
     scope: original.scope,
     // Shopify-tokenet trengs for å sjekke abonnementet ved hver fornyelse (index.js). props er kryptert.
