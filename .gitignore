@@ -14,3 +14,6 @@ data/regnskap_alle/
 
 # Utkast til juridiske dokumenter (ikke publiser)
 dokumenter/
+
+# Pakker til MCP-serveren (mcp/package.json)
+node_modules/

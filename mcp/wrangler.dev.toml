@@ -1,0 +1,41 @@
+# Bare for lokal utvikling: «npm run dev» i mcp/ (port 8788)
+# Bruker den lokale kopien av eierdatabasen i proxy/.wrangler/state (samme som nettsidens Worker lokalt),
+# så persondataene sendes ikke til Cloudflare herfra.
+name = "klover-mcp"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# nodejs_compat: MCP-handleren bruker AsyncLocalStorage. global_fetch_strictly_public: kreves for klienter som
+# oppgir seg med en metadata-URL (CIMD), så Workeren aldri henter noe fra private adresser.
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+[vars]
+# Adressen Claude kobler til. Tokenene gjelder bare for denne adressen.
+MCP_RESOURCE = "http://localhost:8788/mcp"
+# Testinnlogging uten betaling. Skal aldri settes i wrangler.toml (den ekte Workeren).
+TESTINNLOGGING = "1"
+
+# Innloggingene (klienter, koder og tokener), bare lokalt her
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "lokal-oauth"
+
+# Alle regnskap og topplistene
+[[d1_databases]]
+binding = "DB"
+database_name = "klover"
+database_id = "15c016f8-9baa-4d30-8d40-2c45944b0895"
+remote = true
+
+# Aksjonærregisteret, bare lokalt
+[[d1_databases]]
+binding = "EIERE"
+database_name = "klover-eiere"
+database_id = "00000000-0000-0000-0000-000000000000"  # lokal kopi i proxy/.wrangler/state, ikke den i Cloudflare
+
+# Grense per kunde: 120 verktøykall i minuttet
+[[ratelimits]]
+name = "KUNDE_GRENSE"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 120
+  period = 60
