@@ -664,7 +664,8 @@ const pnPanels = () => `<div class="pn-row">${PN.map((P, i) => { const [it, rows
 const pnDraw = el => el.querySelectorAll('.flow').forEach(drawFlow);
 function pnStart() {
   addEventListener('resize', () => pnDraw(V), { signal: pageAC.signal });
-  $$('.pn').forEach((el, pi) => {
+  // Bare kortene i toppen; Claude-samtalen bruker samme ramme, men har egen veksling
+  $$('.pn-row > .pn').forEach((el, pi) => {
     const P = PN[pi], w = $('.pc-w', el), items = pnItems(pi);
     pnDraw(w);
     if (items.length < 2) return;
