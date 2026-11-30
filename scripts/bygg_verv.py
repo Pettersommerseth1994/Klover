@@ -11,7 +11,8 @@ Personvern:
   - Alt er åpne data (NLOD) fra Brønnøysundregistrene.
 
 Bare endringene skrives til D1 (se d1_endringer.py). Roller som kommer til eller forsvinner, logges i vervlogg.
-Første gang lastes alt inn uten logging, så historikken starter dagen etter.
+Første gang lastes alt inn uten logging, så historikken starter dagen etter. Endringer eldre enn fem år slettes
+(det står i personvernerklæringen).
 
 Laster ned (til data/roller/raw/, ignorert av Git):
     https://data.brreg.no/enhetsregisteret/api/roller/totalbestand
@@ -32,6 +33,7 @@ DIR = os.path.join(ROOT, "data", "roller")
 RAW, SQLDIR = os.path.join(DIR, "raw"), os.path.join(DIR, "verv")
 ROLLER_URL = "https://data.brreg.no/enhetsregisteret/api/roller/totalbestand"
 NOKKEL = ["pid", "orgnr", "rolle"]
+OPPBEVARING_AAR = 5  # så lenge endringene i vervlogg tas vare på
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS verv (pid TEXT NOT NULL, orgnr TEXT NOT NULL, rolle TEXT NOT NULL, navn TEXT NOT NULL,
@@ -102,6 +104,13 @@ def main():
     s.sett_inn("verv", [ny[k][1] for k in nye + endret])
     meta = {"hentet": idag, "verv": len(ny), "personer": personer}
     s.sql(f"INSERT OR REPLACE INTO verv_meta VALUES ('meta', {sql_val(json.dumps(meta))});")
+    # Endringer eldre enn fem år slettes (også regnskapsførere og revisorer, som ligger i samme logg)
+    i_dag = datetime.date.today()
+    try:
+        grense = i_dag.replace(year=i_dag.year - OPPBEVARING_AAR)
+    except ValueError:  # 29. februar
+        grense = i_dag.replace(year=i_dag.year - OPPBEVARING_AAR, day=28)
+    s.sql(f"DELETE FROM vervlogg WHERE dato < {sql_val(grense.isoformat())};")
     # Historikken starter dagen etter første innlasting
     s.sql(f"INSERT OR IGNORE INTO verv_meta VALUES ('historikk_fra', {sql_val((datetime.date.today() + datetime.timedelta(days=1)).isoformat())});")
     filer = s.lukk()

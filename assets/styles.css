@@ -1178,10 +1178,22 @@ table.mini td.pv-rolle{color:var(--mut);font-weight:400;padding-left:16px;white-
 table.mini tr.pv-ingen{cursor:default}
 table.mini tr.pv-ingen:hover td{color:inherit}
 table.mini tr.pv-ingen:hover td.pv-rolle{color:var(--mut)}
-.pv-flere{margin-top:16px;justify-self:start}
+.pv-under{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-top:16px}
+.pv-flere{justify-self:start}
 .pv-cl{display:flex;align-items:flex-start;gap:10px;margin-top:36px;font-size:14px;line-height:1.5;color:var(--mut)}
 .pv-cl svg{width:16px;height:16px;flex:none;margin-top:2px}
 .pv-lenke{color:var(--ink);text-decoration:underline;text-decoration-color:rgba(0,0,0,.3);text-underline-offset:3px}
 .pv-lenke:hover{text-decoration-color:currentColor}
 @media(max-width:900px){.pv-verv{grid-template-columns:minmax(0,1fr);grid-template-rows:none;row-gap:64px;margin-top:80px}.pv-verv>div{display:block}}
 @media(max-width:560px){table.mini td.pv-rolle{white-space:normal;text-align:right;font-size:13px}}
+/* Endringer i verv: «Ny»-dato under rollen, tidligere verv og endringer på selskapssiden */
+table.mini td.pv-rolle small{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:2px}
+table.mini td.pv-rolle small.pv-ny{color:var(--up)}
+.pv-tid{width:100%}
+.pv-tid summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:8px 14px;border:1px solid var(--ln);border-radius:999px;background:#fff}
+.pv-tid summary::-webkit-details-marker{display:none}
+.pv-tid summary .num{font-size:12px;color:var(--mut)}
+.pv-tid[open] summary{margin-bottom:12px}
+.pv-tid p{font-size:13px;margin-bottom:12px}
+.re-blokk{margin-top:48px}
+.re-h{font-size:22px;font-weight:500;letter-spacing:-.01em}

@@ -68,18 +68,57 @@ export async function vervForEier(env, id, maks = 200) {
     FROM verv v1 JOIN verv v2 ON v2.orgnr = v1.orgnr WHERE v1.pid = ? AND v2.pid != v1.pid GROUP BY v2.pid ORDER BY n DESC, navn LIMIT 15`).bind(pid).all()).results
     .filter(p => !hid.has(skjultNokkel(p.navn, p.aar))).slice(0, 5);
   // De nærmeste får lenke til personsiden sin når de finnes i Aksjonærregisteret (samme navn og fødselsår, og ikke skjult)
-  const ider = await Promise.all(nett.map(async p => {
-    const { results } = await env.EIERE.prepare('SELECT DISTINCT id FROM navn WHERE tok = ? AND navn = ? AND yr = ?').bind(tok(p.navn).at(-1), p.navn.toUpperCase(), p.aar).all();
-    const treff = results;
-    return treff.length === 1 ? treff[0].id : null;
-  }));
-  const hidIds = await skjulte(env);
+  const [ider, logg, fra] = await Promise.all([
+    Promise.all(nett.map(p => eierId(env, p.navn, p.aar))),
+    env.MCP_DB.prepare('SELECT orgnr, rolle, endring, dato FROM vervlogg WHERE pid = ? ORDER BY dato DESC LIMIT 200').bind(pid).all().then(r => r.results).catch(() => []),
+    historikkFra(env),
+  ]);
   const liste = rader.sort((x, y) => rangering(x.rolle) - rangering(y.rolle));
-  const sel = await selskaper([...new Set(liste.slice(0, maks).map(r => r.orgnr))]);
+  // Endringer siden loggingen startet: når et verv kom til («ny»), og verv personen har gått ut av («tidligere»)
+  const k = r => `${r.orgnr}|${r.rolle}`, naa = new Set(liste.map(k)), ny = new Map(), tidligere = new Map();
+  for (const l of logg) {
+    if (l.endring === 'inn' && naa.has(k(l)) && !ny.has(k(l))) ny.set(k(l), l.dato);
+    if (l.endring === 'ut' && !naa.has(k(l)) && !tidligere.has(k(l))) tidligere.set(k(l), l);
+  }
+  const tid = [...tidligere.values()].slice(0, 50);
+  const sel = await selskaper([...new Set([...liste.slice(0, maks), ...tid].map(r => r.orgnr))]);
   return {
     antall: liste.length,
     selskaper: new Set(liste.map(r => r.orgnr)).size,
-    verv: liste.slice(0, maks).map(r => ({ orgnr: r.orgnr, rolle: ROLLENAVN[r.rolle] || r.rolle, ...(sel.get(r.orgnr) || {}) })),
-    nettverk: nett.map((p, i) => ({ navn: p.navn, aar: p.aar, felles: p.n, id: ider[i] && !hidIds.has(ider[i]) ? ider[i] : null })),
+    verv: liste.slice(0, maks).map(r => ({ orgnr: r.orgnr, rolle: ROLLENAVN[r.rolle] || r.rolle, ny: ny.get(k(r)) || null, ...(sel.get(r.orgnr) || {}) })),
+    tidligere: tid.map(r => ({ orgnr: r.orgnr, rolle: ROLLENAVN[r.rolle] || r.rolle, til: r.dato, ...(sel.get(r.orgnr) || {}) })),
+    nettverk: nett.map((p, i) => ({ navn: p.navn, aar: p.aar, felles: p.n, id: ider[i] })),
+    historikk_fra: fra,
+  };
+}
+
+async function historikkFra(env) {
+  return (await env.MCP_DB.prepare("SELECT v FROM verv_meta WHERE k = 'historikk_fra'").first().catch(() => null))?.v || null;
+}
+
+// Personsiden i Aksjonærregisteret for en person med verv: samme navn og fødselsår, bare ett treff, og ikke skjult
+async function eierId(env, navn, aar) {
+  if (!navn || !aar) return null;
+  const { results } = await env.EIERE.prepare('SELECT DISTINCT id FROM navn WHERE tok = ? AND navn = ? AND yr = ?').bind(tok(navn).at(-1), navn.toUpperCase(), aar).all();
+  return results.length === 1 && !(await skjulte(env)).has(results[0].id) ? results[0].id : null;
+}
+
+// Endringer i ledelse, styre, regnskapsfører og revisor i et selskap, slik Kløver har logget dem hver natt (selskapssiden)
+export async function endringerForSelskap(env, orgnr, maks = 30) {
+  if (!env.MCP_DB) return null;
+  const hid = await skjulteNavn(env);
+  const [rader, fra] = await Promise.all([
+    env.MCP_DB.prepare('SELECT pid, rolle, endring, dato, navn, aar FROM vervlogg WHERE orgnr = ? ORDER BY dato DESC, endring LIMIT ?').bind(orgnr, maks).all().then(r => r.results).catch(() => []),
+    historikkFra(env),
+  ]);
+  const synlige = rader.filter(r => r.pid.startsWith('o') || !hid.has(skjultNokkel(r.navn, r.aar)));
+  // Personene får lenke til personsiden sin når den finnes; regnskapsførere og revisorer lenker til selskapet
+  const ider = await Promise.all(synlige.map(r => (r.pid.startsWith('o') ? null : eierId(env, r.navn, r.aar))));
+  return {
+    historikk_fra: fra,
+    endringer: synlige.map((r, i) => ({
+      dato: r.dato, endring: r.endring, rolle: ROLLENAVN[r.rolle] || r.rolle, navn: r.navn, aar: r.pid.startsWith('o') ? null : r.aar,
+      id: ider[i], orgnr: r.pid.startsWith('o') ? r.pid.slice(1) : null,
+    })),
   };
 }

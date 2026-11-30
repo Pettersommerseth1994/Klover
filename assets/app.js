@@ -49,7 +49,7 @@ const trend = up => `<svg class="ar" viewBox="0 0 12 12" aria-hidden="true"><pat
 const arrow = v => (v == null ? '' : `<span class="${v >= 0 ? 'up' : 'dn'}">${trend(v >= 0)}${dec(Math.abs(v), 1)} %</span>`);
 const fmtOrg = o => String(o).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
 const fmtDate = d => (d ? d.slice(0, 10).split('-').reverse().join('.') : '');
-const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS']);
+const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS', 'BDO', 'SMN', 'DNB', 'DNV', 'OBOS']);
 const SMALL = new Set(['og', 'i', 'av', 'for', 'på', 'til', 'med', 'fra', 'von', 'van', 'der', 'den', 'de', 'la', 'du']);
 // Pene navn fra STORE BOKSTAVER: «NÆRINGS- OG FISKERIDEPARTEMENTET» → «Nærings- og Fiskeridepartementet», «N.A.» beholdes
 const nice = n => String(n || '').toLowerCase().split(' ').map((w, i) => (UP.has(w.toUpperCase().replace(/,$/, '')) || (w.length <= 4 && /^[^aeiouyæøå\d]+$/.test(w)) || /^(\p{L}\.)+\p{L}?\.?,?$/u.test(w) ? w.toUpperCase()
@@ -1323,7 +1323,7 @@ async function company(id) {
         : `<div class="glass card empty">${rs?.mangler ? 'Regnskapet til dette selskapet er ikke med i den publiserte demoen ennå. Den har lagret regnskap for selskapene i topplistene.' : 'Ingen regnskap funnet i Regnskapsregisteret.'}</div>`}
       </section>` : ''}
     <section class="block" id="eiere">${ownershipBlock(own, name)}</section>
-    ${!demo ? `<section class="block" id="roller">${rolesBlock(ro, roleLinks)}</section>` : ''}
+    ${!demo ? `<section class="block" id="roller">${rolesBlock(ro, roleLinks)}<div id="rendr"></div></section>` : ''}
   </div></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
 
@@ -1449,6 +1449,7 @@ async function company(id) {
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 150); }, { signal: pageAC.signal });
   draw();
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
+  if (!demo) endringerSeksjon(id);
 }
 
 // ---------- Person og eiertre ----------
@@ -1712,16 +1713,24 @@ async function vervSeksjon(id, p) {
   if (!d?.verv?.length) return;
   // Flere roller i samme selskap (for eksempel daglig leder og styreleder) står på én linje
   const per = new Map();
-  for (const v of d.verv) { const x = per.get(v.orgnr); if (x) x.roller.push(v.rolle); else per.set(v.orgnr, { ...v, roller: [v.rolle] }); }
+  for (const v of d.verv) { const r = { rolle: v.rolle, ny: v.ny }; const x = per.get(v.orgnr); if (x) x.roller.push(r); else per.set(v.orgnr, { ...v, roller: [r] }); }
   const sel = [...per.values()];
-  const vervRad = v => `<tr data-href="#/selskap/${v.orgnr}"><td><span class="pv-r"><span class="av">${esc(ini(v.navn || v.orgnr))}</span><span><b>${esc(nice(v.navn || v.orgnr))}</b><br><span class="muted">${esc([nice(v.kommune || ''), v.status].filter(Boolean).join(' · ') || v.orgnr)}</span></span></span></td><td class="pv-rolle">${v.roller.map(esc).join('<br>')}</td></tr>`;
+  const selskapCelle = v => `<td><span class="pv-r"><span class="av">${esc(ini(v.navn || v.orgnr))}</span><span><b>${esc(nice(v.navn || v.orgnr))}</b><br><span class="muted">${esc([nice(v.kommune || ''), v.status].filter(Boolean).join(' · ') || v.orgnr)}</span></span></span></td>`;
+  // Verv som har kommet til etter at Kløver begynte å logge endringer, får datoen under rollen
+  const vervRad = v => `<tr data-href="#/selskap/${v.orgnr}">${selskapCelle(v)}<td class="pv-rolle">${v.roller.map(r => `${esc(r.rolle)}${r.ny ? `<small class="pv-ny">Ny ${datoKort(r.ny)}</small>` : ''}`).join('<br>')}</td></tr>`;
+  const tidRad = v => `<tr data-href="#/selskap/${v.orgnr}">${selskapCelle(v)}<td class="pv-rolle">${esc(v.rolle)}<small>Til ${datoKort(v.til)}</small></td></tr>`;
   const nettRad = n => `<tr${n.id ? ` data-href="#/person/${n.id}"` : ' class="pv-ingen"'}><td><span class="pv-r"><span class="av pe">${esc(ini(n.navn))}</span><span><b>${esc(n.navn)}</b><br><span class="muted">${n.aar ? `Født ${esc(n.aar)}` : ''}</span></span></span></td><td class="pv-rolle">${n.felles} felles selskap${n.felles > 1 ? 'er' : ''}</td></tr>`;
-  const flere = sel.length > VERV_VIS;
+  const flere = sel.length > VERV_VIS, tid = d.tidligere || [];
   el.innerHTML = `<div class="pv-verv${d.nettverk?.length ? '' : ' en'}">
     <div>
       <div class="block-h"><div><h2 class="h2">Verv</h2><p>${fn} har ${d.antall === 1 ? 'én rolle' : `${d.antall} roller`} i ${(d.selskaper || sel.length) === 1 ? 'ett selskap' : `${d.selskaper || sel.length} selskaper`}, ifølge Enhetsregisteret.</p></div></div>
       <div class="glass card"><table class="mini"><tbody>${sel.slice(0, VERV_VIS).map(vervRad).join('')}</tbody></table></div>
-      ${flere ? `<button class="btn ghost sm pv-flere" type="button">Vis alle ${sel.length} selskaper</button>` : ''}
+      <div class="pv-under">
+        ${flere ? `<button class="btn ghost sm pv-flere" type="button">Vis alle ${sel.length} selskaper</button>` : ''}
+        ${tid.length ? `<details class="pv-tid"><summary>Tidligere verv <span class="num">${tid.length}</span></summary>
+          <p class="muted">Verv ${fn} har gått ut av siden ${datoKort(d.historikk_fra)}, da Kløver begynte å logge endringer.</p>
+          <div class="glass card"><table class="mini"><tbody>${tid.map(tidRad).join('')}</tbody></table></div></details>` : ''}
+      </div>
     </div>
     ${d.nettverk?.length ? `<div>
       <div class="block-h"><div><h2 class="h2">Forbindelser</h2><p>Personene ${fn} sitter i flest selskaper sammen med.</p></div></div>
@@ -1738,6 +1747,31 @@ async function vervSeksjon(id, p) {
     const tr = e.target.closest('tr[data-href]');
     if (tr) location.hash = tr.dataset.href;
   });
+}
+const datoKort = d => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+// Endringer i ledelse, styre, regnskapsfører og revisor, under rollene på selskapssiden (proxy/vervdata.js).
+// Vises bare når Kløver har logget noe for selskapet.
+const NOYTRUM = new Set(['Styremedlem', 'Varamedlem']);
+function endringTekst(x) {
+  const r = x.rolle.toLowerCase();
+  if (x.endring === 'inn') return `${NOYTRUM.has(x.rolle) ? 'Nytt' : 'Ny'} ${r}`;
+  return x.orgnr ? `Ikke lenger ${r}` : `Gikk ut som ${r}`;
+}
+async function endringerSeksjon(org) {
+  const el = $('#rendr');
+  const d = await getJSON(`${REG_API}/endringer/${org}`);
+  if (!el?.isConnected || !d?.endringer?.length) return;
+  const rad = x => {
+    const lenke = x.id ? `#/person/${x.id}` : x.orgnr ? `#/selskap/${x.orgnr}` : '';
+    const navn = x.orgnr ? nice(x.navn || x.orgnr) : x.navn;
+    return `<tr${lenke ? ` data-href="${lenke}"` : ' class="pv-ingen"'}><td><span class="pv-r"><span class="av ${x.orgnr ? '' : 'pe'}">${esc(ini(navn))}</span><span><b>${esc(navn)}</b><br><span class="muted">${esc(endringTekst(x))}${x.aar ? ` · født ${esc(x.aar)}` : ''}</span></span></span></td><td class="pv-rolle">${datoKort(x.dato)}</td></tr>`;
+  };
+  el.innerHTML = `<div class="re-blokk">
+    <div class="block-h"><div><h3 class="re-h">Endringer</h3><p>Hvem som har kommet inn i og gått ut av ledelsen, styret og rollene som regnskapsfører og revisor siden ${datoKort(d.historikk_fra)}.</p></div><span class="muted" style="font-size:12px">Kilde: Enhetsregisteret</span></div>
+    <div class="glass card"><table class="mini"><tbody>${d.endringer.map(rad).join('')}</tbody></table></div>
+  </div>`;
+  el.addEventListener('click', e => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; });
 }
 
 async function owners() {
@@ -2026,7 +2060,7 @@ function privacy() {
         <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Kløver for Claude.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
         <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, FN, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der.</p>
-        <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver for Claude kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Bare navn og fødselsår lagres, ikke fødselsdatoen.</p>`),
+        <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver for Claude kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Kløver for Claude gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
       jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde i Kløver for Claude, så registeret ikke kan hentes ut automatisk.</li><li>Personer som har bedt om det, er skjult både på nettsiden og i Kløver for Claude.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
