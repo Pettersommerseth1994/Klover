@@ -1043,6 +1043,13 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-hero{padding-bottom:80px}
 .cl-hg{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;align-items:center}
 .cl-lab{gap:10px}
+/* Overskriften har alltid to linjer: linjene brytes ikke, og skriften følger bredden på kolonnen.
+   Den lengste linjen («Spør Claude om alle») er 7,78 em bred, så 12,4 % av bredden gir litt luft. */
+.cl-hl{container-type:inline-size;min-width:0}
+.cl-h{font-size:min(84px,12.4cqi)}
+.cl-h span{white-space:nowrap}
+/* Seksjonen på forsiden */
+.cl-sec{padding:110px 0}
 .cl-lab .cl-logo{width:20px;height:20px}
 .cl-cta{display:flex;gap:12px;flex-wrap:wrap}
 .cl-ok{list-style:none;display:flex;gap:20px;flex-wrap:wrap;margin-top:22px;font-size:14px;color:#444}

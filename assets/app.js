@@ -724,6 +724,7 @@ async function home() {
     </div>
   </div></section>
   ${esSection()}
+  <section class="sec cl-sec"><div class="wrap">${clTopp(false)}</div></section>
   <section class="sec alt"><div class="wrap">
     <div class="lab">Slik fungerer det</div>
     <div class="sv">
@@ -768,6 +769,7 @@ async function home() {
   };
   fySel.addEventListener('change', () => { fy = fySel.value; try { localStorage.setItem('klover.fylke', fy); } catch (e) { /* */ } renderPrev(); });
   renderPrev();
+  onV('click', kjopKlikk); // kjøpsknappen i Claude-seksjonen
 }
 
 // ---------- Topplister-side ----------
@@ -1759,28 +1761,49 @@ const CL_FAQ = [
   ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
   ['Virker det med ChatGPT?', 'Ikke ennå. Foreløpig er Kløver laget for Claude.'],
 ];
+// Toppen av Claude-siden, også brukt som seksjon på forsiden. Tallene i eksempelet er hentet med MCP-en (anbud og regnskap).
+// Overskriften har alltid to linjer: hver linje brytes aldri, og skriften følger bredden på kolonnen (se .cl-h).
+function clTopp(side) {
+  const H = side ? 'h1' : 'h2';
+  return `<div class="cl-hg">
+    <div class="cl-hl">
+      <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver for Claude</div>
+      <${H} class="h1 cl-h"><span>Spør Claude om alle</span><br><span>norske selskaper.</span></${H}>
+      <p class="lead" style="margin:22px 0 30px">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
+      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp for ${CLAUDE_PRIS} kr/mnd ${ic('arrow')}</a>${side
+        ? '<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>'
+        : `<a class="btn ghost lg" href="#/claude">Les mer ${ic('arrow')}</a>`}</div>
+      <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Si opp når du vil</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
+    </div>
+    <div class="cl-chat glass" aria-label="Eksempel på en samtale i Claude">
+      <div class="cl-q">Hvilke offentlige kontrakter har DNV vunnet i år, og hvor stor er omsetningen?</div>
+      <div class="cl-a"><div class="cl-av">${CLAUDE_LOGO}</div><div>
+        <div class="cl-tool">${ic('check')}Brukte Kløver: anbud, regnskap</div>
+        <p>DNV AS har vunnet <b>tre kontrakter</b> i 2026:</p>
+        <ul>
+          <li><b>Forsvarsmateriell</b>: prosjektledelse, 40,2 mill. kr (én av 15 leverandører)</li>
+          <li><b>Avinor</b>: system for hendelsesrapportering, 20 mill. kr (én av 5)</li>
+          <li><b>Digitaliseringsdirektoratet</b>: seniorressurs for KI Norge, 4,5 mill. kr</li>
+        </ul>
+        <p>Omsetningen var <b>13,3 mrd. kr</b> i 2025.</p>
+        <p class="cl-src">Kilder: TED og Regnskapsregisteret. Beløpene er samlet kontraktsverdi i kunngjøringene.</p>
+      </div></div>
+    </div>
+  </div>`;
+}
+// Kjøpsknappene: lag handlekurv og gå rett til kassen
+function kjopKlikk(e) {
+  const k = e.target.closest('[data-kjop]');
+  if (!k) return false;
+  e.preventDefault();
+  if (!k.hasAttribute('aria-busy')) tilKassen(k);
+  return true;
+}
 function claudePage() {
   document.title = 'Kløver for Claude';
   const pris = `${CLAUDE_PRIS} kr`;
   V.innerHTML = `
-  <section class="ph cl-hero"><canvas class="field" aria-hidden="true"></canvas><div class="wrap cl-hg">
-    <div>
-      <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver for Claude</div>
-      <h1 class="h1" style="font-size:clamp(40px,5.6vw,84px)">Spør Claude om alle<br>norske selskaper.</h1>
-      <p class="lead" style="margin:22px 0 30px">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
-      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp for ${pris}/mnd ${ic('arrow')}</a><button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button></div>
-      <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Si opp når du vil</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
-    </div>
-    <div class="cl-chat glass" aria-label="Eksempel på en samtale i Claude">
-      <div class="cl-q">Hvem eier Telenor, og hvor mye eier staten?</div>
-      <div class="cl-a"><div class="cl-av">${CLAUDE_LOGO}</div><div>
-        <div class="cl-tool">${ic('check')}Brukte Kløver: offentlig_eierskap</div>
-        <p>Staten eier <b>58,89 %</b> av Telenor ASA:</p>
-        <ul><li><b>53,97 %</b> direkte gjennom Nærings- og fiskeridepartementet</li><li><b>4,92 %</b> gjennom Folketrygdfondet</li></ul>
-        <p class="cl-src">Kilde: Aksjonærregisteret, Skatteetaten, per 31.12.2025</p>
-      </div></div>
-    </div>
-  </div></section>
+  <section class="ph cl-hero"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">${clTopp(true)}</div></section>
 
   <section class="sec" style="padding-top:60px"><div class="wrap">
     <div class="lab">Dette kan du spørre om</div>
@@ -1827,8 +1850,7 @@ function claudePage() {
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   onV('click', e => {
-    const kjop = e.target.closest('[data-kjop]');
-    if (kjop) { e.preventDefault(); if (!kjop.hasAttribute('aria-busy')) tilKassen(kjop); return; }
+    if (kjopKlikk(e)) return;
     const til = e.target.closest('[data-til]');
     if (til) $(`#${til.dataset.til}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const k = e.target.closest('[data-kopier]');
