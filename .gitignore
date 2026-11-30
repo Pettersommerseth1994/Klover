@@ -21,3 +21,5 @@ node_modules/
 # Sanksjonslister og Støtteregisteret (store nedlastinger, bygges lokalt med scripts/bygg_sanksjoner.py og scripts/bygg_stotte.py)
 data/sanksjoner/
 data/stotte/
+# Rollefilen og kundelistene til regnskapsførere og revisorer (bygges med scripts/bygg_regnskapskunder.py)
+data/roller/

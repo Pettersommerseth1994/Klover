@@ -2,7 +2,7 @@
 
 // Pene navn fra STORE BOKSTAVER, samme regel som på nettsiden (nice() i assets/app.js):
 // «NÆRINGS- OG FISKERIDEPARTEMENTET» blir «Nærings- og Fiskeridepartementet», «AS» og «N.A.» beholdes
-const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS']);
+const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS', 'BDO', 'SMN', 'DNB', 'DNV', 'OBOS']);
 const SMALL = new Set(['og', 'i', 'av', 'for', 'på', 'til', 'med', 'fra', 'von', 'van', 'der', 'den', 'de', 'la', 'du']);
 export const nice = n => String(n || '').toLowerCase().split(' ').map((w, i) => (UP.has(w.toUpperCase().replace(/,$/, '')) || (w.length <= 4 && /^[^aeiouyæøå\d]+$/.test(w)) || /^(\p{L}\.)+\p{L}?\.?,?$/u.test(w) ? w.toUpperCase()
   : i > 0 && SMALL.has(w) ? w : w.replace(/(^|[-/(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()))).join(' ');
@@ -56,6 +56,8 @@ async function kommuner() {
   }
   return KOMMUNER;
 }
+// Kommunenummer -> navn
+export const kommunenavn = async () => new Map((await kommuner()).map(k => [k.nummer, k.navn]));
 const normer = s => String(s || '').toLowerCase().normalize('NFC').replace(/\s+kommune$/, '').trim();
 // «Bærum», «bærum kommune» eller «3201» blir kommunenummeret. Kaster en Kildefeil med forslag når navnet er ukjent.
 export async function kommunenummer(s) {

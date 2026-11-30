@@ -1820,15 +1820,15 @@ function clVeksle() {
 
 // Alt som er med, gruppert som hos Proff Premium, men bare det MCP-en faktisk kan i dag
 const CL_FUNK = [
-  ['Selskapsdata', ['Firmasøk og segmentering', 'Firmainformasjon og kontaktdata', 'Regnskap, nøkkeltall og regnskapshistorikk', 'Årsregnskap med noter, opptil 15 år tilbake', 'Roller: daglig leder, styre og revisor', 'Konsernstruktur og datterselskaper']],
+  ['Selskapsdata', ['Firmasøk og segmentering', 'Firmainformasjon og kontaktdata', 'Regnskap, nøkkeltall og regnskapshistorikk', 'Årsregnskap med noter, opptil 15 år tilbake', 'Roller: daglig leder, styre og revisor', 'Signatur og prokura', 'Konsernstruktur og datterselskaper']],
   ['Eierskap', ['Aksjonærer og eierinteresser', 'Endelige eiere gjennom holdingselskaper', 'Alt en person eier, direkte og indirekte', 'Statlig og kommunalt eierskap']],
   ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU, FN, Storbritannia og USA (OFAC)', 'Norske statseide foretak']],
-  ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
+  ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
 ];
 const clFunksjoner = () => `<div class="cl-fu">
   <div class="lab">Alt som er med</div>
   <div class="cl-fu-g">${CL_FUNK.map(([t, l]) => `<div class="cl-fu-k rv"><h3>${t}</h3><ul>${l.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
-  <p class="cl-fine">Hvert svar har kilde og år. Sanksjonslistene og Støtteregisteret oppdateres hver natt.</p>
+  <p class="cl-fine">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret og kundelistene oppdateres hver natt.</p>
 </div>`;
 
 // Toppen av Claude-siden, også brukt som seksjon på forsiden.

@@ -13,10 +13,12 @@ import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js'
 import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
+import { kunder, storsteByraa } from './regnskapskunder.js';
 
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU, FN, Storbritannia og USA.
 Verktøyene:
-- sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre og konsernstruktur
+- sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur
+- regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år)
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
 - topplister: rangere og finne selskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
@@ -101,7 +103,7 @@ export function lagServer() {
     a => regnskap(env, orgnr(a.orgnr), a.type || 'selskap'));
 
   verktoy(server, 'roller', 'Roller',
-    'Nåværende roller i et selskap: daglig leder, styreleder, styremedlemmer, varamedlemmer, revisor, regnskapsfører og andre. Personer har navn og fødselsår, og person_id når de finnes i Aksjonærregisteret (bruk den med eierskap). Signatur og prokura er ikke med.',
+    'Nåværende roller i et selskap: daglig leder, styreleder, styremedlemmer, varamedlemmer, revisor, regnskapsfører og andre. Personer har navn og fødselsår, og person_id når de finnes i Aksjonærregisteret (bruk den med eierskap). Har også signatur og prokura: den registrerte regelen, hvem som kan signere alene og hvilke kombinasjoner som kan signere sammen.',
     { orgnr: ORGNR },
     a => roller(env, orgnr(a.orgnr)));
 
@@ -251,6 +253,33 @@ export function lagServer() {
     'Offentlig støtte fra Støtteregisteret: tildelinger et selskap har fått (beløp, dato, støttegiver, formål og støtteinstrument), eller tildelinger et offentlig organ har gitt. Gir også sum per år og de største giverne eller mottakerne.',
     { orgnr: ORGNR, rolle: z.enum(['mottaker', 'giver']).optional().describe('mottaker: støtte selskapet har fått (standard). giver: støtte organet har gitt.') },
     a => offentligStotte(env, orgnr(a.orgnr), a.rolle || 'mottaker'));
+
+  const KUNDEFILTER = {
+    kommune: z.string().optional().describe('Bare kunder i denne kommunen (navn eller kommunenummer)'),
+    naeringskode: z.string().regex(/^\d{2}(\.\d{1,3})?$/).optional().describe('Bare kunder med næringskode som starter slik, for eksempel «62» eller «56.101»'),
+    organisasjonsform: z.string().regex(/^[A-Za-zÆØÅæøå]{2,5}$/).optional().describe('Bare kunder med denne organisasjonsformen, for eksempel AS eller ENK'),
+  };
+  verktoy(server, 'regnskapsforer_kunder', 'Kundene til en regnskapsfører eller revisor',
+    'Alle virksomhetene som har registrert et regnskapsbyrå som regnskapsfører, eller et revisjonsselskap som revisor, i Enhetsregisteret. Gir antall kunder, nye kunder siste 12 måneder, fordeling på organisasjonsform, bransje og kommune, og kundelisten med kommune, bransje, ansatte og siste omsetning. Kan filtreres på kundenes kommune, bransje og organisasjonsform. Oppgi byråets organisasjonsnummer (finn det med sok_selskap).',
+    {
+      orgnr: ORGNR,
+      rolle: z.enum(['regnskapsforer', 'revisor']).optional().describe('Standard: den rollen byrået har flest kunder i'),
+      ...KUNDEFILTER,
+      sortering: z.enum(['storst_omsetning', 'flest_ansatte', 'nyeste', 'navn']).optional().describe('storst_omsetning: størst omsetning i siste regnskap (bare kunder med regnskap). nyeste: sist registrerte kunder først. Standard: flest_ansatte'),
+      antall: z.number().int().min(1).max(50).optional().describe('Kunder per side, standard 25'),
+      side: z.number().int().min(0).optional().describe('Sidenummer, første side er 0'),
+    },
+    a => kunder(env, orgnr(a.orgnr), a));
+
+  verktoy(server, 'storste_regnskapsforere', 'Regnskapsførere og revisorer med flest kunder',
+    'Rangerer regnskapsbyråer (eller revisjonsselskaper) etter hvor mange virksomheter som har registrert dem i Enhetsregisteret. Kan avgrenses til kunder i en kommune, en bransje eller en organisasjonsform, og til byråer som ligger i en bestemt kommune. Svarer for eksempel på «hvilke regnskapsbyråer har flest kunder i Bodø» eller «hvem er revisor for flest IT-selskaper».',
+    {
+      rolle: z.enum(['regnskapsforer', 'revisor']).optional().describe('Standard: regnskapsforer'),
+      ...KUNDEFILTER,
+      byraa_kommune: z.string().optional().describe('Bare byråer med forretningsadresse i denne kommunen'),
+      antall: z.number().int().min(1).max(50).optional().describe('Standard 20'),
+    },
+    a => storsteByraa(env, a));
 
   return server;
 }

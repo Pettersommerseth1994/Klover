@@ -1,5 +1,5 @@
 // Oppslag i Brønnøysundregistrenes åpne API-er: Enhetsregisteret (selskaper, roller, konsern) og Regnskapsregisteret.
-// Alt er åpne data (NLOD). Signatur og prokura finnes ikke i de åpne dataene og er ikke med.
+// Alt er åpne data (NLOD). Signatur og prokura kommer fra Fullmakttjenesten, den åpne varianten uten fødselsnummer.
 import { hentJson, nice, rensk, runde, lenke, Kildefeil, kommunenummer } from './felles.js';
 import { personsok, normTok } from '../../proxy/eierdata.js';
 import { finnBilder, tilBilde, sidevalg } from './pdfsider.js';
@@ -174,7 +174,44 @@ export async function regnskap(env, o, type = 'selskap') {
 
 // ---------- Roller ----------
 const fulltNavn = n => [n?.fornavn, n?.mellomnavn, n?.etternavn].filter(Boolean).join(' ');
+
+// Signatur og prokura fra Fullmakttjenesten (https://data.brreg.no/fullmakt/docs/index.html). Den åpne varianten gir
+// fødselsdato; vi viser bare fødselsåret, som ellers i rollene.
+const FULLMAKT = 'https://data.brreg.no/fullmakt/enheter';
+const MAKS_KOMB = 12;
+const pr = p => `${p.navn}${p.fodselsdato ? ` (${p.rolle?.tekstforklaring}, f. ${p.fodselsdato.slice(-4)})` : ` (${p.rolle?.tekstforklaring})`}`;
+async function fullmakt(o, type) {
+  const navn = type === 'signatur' ? 'Signatur' : 'Prokura';
+  let d;
+  try {
+    d = await hentJson(`${FULLMAKT}/${o}/${type}`, 21600, 'Fullmakttjenesten');
+  } catch {
+    return { merknad: `${navn} kunne ikke hentes akkurat nå. Prøv igjen senere.` };
+  }
+  // «Ingen treff» kommer som en liste med en melding, eller som 404
+  if (!d || Array.isArray(d)) return { registrert: false, merknad: `Ingen ${navn.toLowerCase()} er registrert.` };
+  const st = d.status || {}, g = d.signeringsGrunnlag;
+  if (st.rutineStatus?.kode && st.rutineStatus.kode !== 'OK' || !g) {
+    return { merknad: `Brønnøysundregistrene kan ikke slå opp ${navn.toLowerCase()} maskinelt for denne virksomheten (${st.rutineStatus?.tekstforklaring || 'ukjent grunn'}). Se virksomheten på brreg.no.` };
+  }
+  const komb = d.signeringsKombinasjon?.kombinasjon || [];
+  const egne = g.signaturProkuraRoller?.personRolleGrunnlag || [];
+  const alene = [...new Set(komb.filter(k => k.personRolleKombinasjon?.length === 1).map(k => pr(k.personRolleKombinasjon[0])))];
+  return {
+    regel: g.signaturProkuraRoller?.signaturProkuraFritekst,
+    personer_med_egen_fullmakt: egne.map(pr),
+    kan_alene: alene,
+    kombinasjoner: komb.slice(0, MAKS_KOMB).map(k => ({ forklaring: k.tekstforklaring, personer: (k.personRolleKombinasjon || []).map(pr) })),
+    flere_kombinasjoner: komb.length > MAKS_KOMB ? `${komb.length - MAKS_KOMB} kombinasjoner til er ikke vist.` : null,
+    merknad: st.regelStatus?.kode !== 'RI' ? null
+      : g.signaturProkuraRoller?.signaturProkuraFritekst
+        ? 'Regelen er ikke standardisert i registeret, så kombinasjonene er ufullstendige. Det er teksten i «regel» som gjelder.'
+        : `Ingen egen regel for ${navn.toLowerCase()} er registrert. Kombinasjonene er de Brønnøysundregistrene leder ut av rollene.`,
+  };
+}
+
 export async function roller(env, o) {
+  const fm = Promise.all([fullmakt(o, 'signatur'), fullmakt(o, 'prokura')]);
   const d = await hentJson(`${ER}/enheter/${o}/roller`, 21600, 'Enhetsregisteret');
   if (!d) return { orgnr: o, funnet: false, merknad: 'Finnes ikke i Enhetsregisteret, eller har ingen registrerte roller.' };
   const grupper = (d.rollegrupper || []).map(g => ({
@@ -199,10 +236,11 @@ export async function roller(env, o) {
     }));
   }
   for (const g of grupper) for (const r of g.roller) delete r._person;
+  const [signatur, prokura] = await fm;
   return rensk({
-    orgnr: o, grupper,
-    merknad: 'Bare nåværende roller. Signatur og prokura er ikke med (finnes ikke i de åpne dataene fra Brønnøysundregistrene).',
-    lenke: lenke(o), kilde: KILDE_ER,
+    orgnr: o, grupper, signatur, prokura,
+    merknad: 'Bare nåværende roller. Signatur og prokura er slik de er registrert i Foretaksregisteret. I aksjeselskaper kan styret i fellesskap alltid signere.',
+    lenke: lenke(o), kilde: `${KILDE_ER} (roller og Fullmakttjenesten)`,
   });
 }
 
