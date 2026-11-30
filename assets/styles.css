@@ -1060,11 +1060,11 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 /* Eksempelsamtalen */
 .cl-ramme{--f:16px;align-self:center}
 .cl-ramme:hover{transform:none}
-.cl-chat{flex:1;display:grid;min-width:0;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:8px;box-shadow:0 12px 32px rgba(10,20,30,.12),0 2px 6px rgba(10,20,30,.05);padding:22px;font-size:15px}
-/* Alle eksemplene ligger i samme rute (høyden følger det lengste), og det aktive glir inn */
+.cl-chat{flex:1;display:grid;align-items:start;overflow:hidden;transition:height .6s cubic-bezier(.2,.8,.2,1);min-width:0;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:8px;box-shadow:0 12px 32px rgba(10,20,30,.12),0 2px 6px rgba(10,20,30,.05);padding:22px;font-size:15px}
+/* Alle eksemplene ligger i samme rute, og det aktive glir inn. Høyden på kortet følger det aktive (clVeksle i app.js) */
 .cl-eks{grid-area:1/1;display:flex;flex-direction:column;gap:18px;opacity:0;visibility:hidden;transform:translateX(26px);transition:opacity .35s,transform .45s ease-in,visibility 0s .45s}
 .cl-eks.on{opacity:1;visibility:visible;transform:none;transition:opacity .45s .3s,transform .6s .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
-@media(prefers-reduced-motion:reduce){.cl-eks,.cl-eks.on{transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.cl-eks,.cl-eks.on,.cl-chat{transition:none;transform:none}}
 .cl-q{align-self:flex-end;max-width:85%;background:var(--bg2);border-radius:14px 14px 4px 14px;padding:12px 16px}
 .cl-a{display:grid;grid-template-columns:30px 1fr;gap:12px}
 .cl-av{width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid var(--ln);display:grid;place-items:center}
@@ -1124,7 +1124,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 
 /* Alt som er med i Kløver for Claude (forsiden og Claude-siden) */
 .cl-fu{margin-top:80px}
-.cl-sec .cl-fu{padding-top:60px;border-top:1px solid var(--ln)}
+.cl-sec .cl-fu{padding-top:20px}
 .cl-fu-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
 .cl-fu-k h3{font-size:20px;font-weight:500;letter-spacing:-.02em;margin-bottom:14px}
 .cl-fu-k ul{list-style:none;display:flex;flex-direction:column;gap:10px}
@@ -1149,7 +1149,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-pop img{display:block;width:100%;height:auto;border-radius:6px}
 .cl-s2 .cl-url{margin-top:0}
 /* Takk etter kjøpet (#/claude?steg=oppsett) */
-#oppsett{scroll-margin-top:90px}
+#oppsett,#eiersok{scroll-margin-top:90px}
 .cl-takk{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;margin-bottom:40px;border-radius:10px;background:#fff;border:1px solid var(--ac-d);box-shadow:0 8px 24px rgba(10,20,30,.06);font-size:15px;max-width:720px}
 .cl-takk svg.i{width:20px;height:20px;color:var(--up);flex:none;margin-top:1px}
 /* Juridiske sider */

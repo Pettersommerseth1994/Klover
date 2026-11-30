@@ -518,7 +518,7 @@ async function route() {
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (!firstRoute) V.focus({ preventScroll: true });
   firstRoute = false;
-  if (!seg.length) await home();
+  if (!seg.length) await home(q);
   else if (seg[0] === 'topplister') await toplists(q);
   else if (seg[0] === 'lister') await listIdeas();
   else if (seg[0] === 'selskap' && seg[1]) await company(seg[1]);
@@ -684,7 +684,7 @@ function pnStart() {
 
 // Eiersøk på forsiden: mørkt panel med søket i midten, kjente navn å prøve og det Kløver gjør under
 const ES3_EX = [['#/person/pb3ea34e8f3', 'Kjell Inge Røkke', 1], ['#/person/pf8dec94ca6', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
-const esSection = () => `<section class="sec es3"><div class="wrap"><div class="es3-p rv">
+const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
   <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
     <h2 class="h2">Hvem eier hva?</h2>
     <p class="lead" id="es-sub">Søk blant alle personer og selskaper i Aksjonærregisteret. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.</p>
@@ -699,7 +699,7 @@ const esSection = () => `<section class="sec es3"><div class="wrap"><div class="
 </div></div></section>`;
 
 // ---------- Forside ----------
-async function home() {
+async function home(q) {
   document.title = 'Kløver – alt om norske selskaper';
   const words = ['Alt', 'om', 'norske', 'selskaper,', 'enkelt', 'forklart.'], br = 3; // linjeskift etter «selskaper,»
   V.innerHTML = `
@@ -774,6 +774,7 @@ async function home() {
   renderPrev();
   onV('click', kjopKlikk); // kjøpsknappen i Claude-seksjonen
   clVeksle();
+  if (q?.get('til') === 'eiersok') tilEiersok(false);
 }
 
 // ---------- Topplister-side ----------
@@ -1698,6 +1699,24 @@ async function person(id) {
   if (src === 'reg') vervSeksjon(id, p);
 }
 
+// «Eiersøk» i menyen: ned til eiersøket på forsiden. Står du allerede på forsiden, rulles det dit uten å tegne siden på nytt.
+function tilEiersok(glatt = true) {
+  const g = () => $('#eiersok')?.scrollIntoView({ behavior: glatt && !RM ? 'smooth' : 'auto', block: 'start' });
+  requestAnimationFrame(g);
+  if (glatt) return;
+  // Topplistene over eiersøket laster etter at siden er tegnet; juster en gang til hvis ingen har rullet selv
+  let rort = false;
+  const stopp = () => { rort = true; };
+  addEventListener('wheel', stopp, { once: true, passive: true, signal: pageAC.signal });
+  addEventListener('touchmove', stopp, { once: true, passive: true, signal: pageAC.signal });
+  setTimeout(() => { if (!rort) g(); }, 700);
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href="#/?til=eiersok"]');
+  if (!a || parseHash().path !== '/' || !$('#eiersok')) return;
+  e.preventDefault(); closeMenu(); tilEiersok();
+});
+
 // Verv og nærmeste forbindelser fra Enhetsregisteret, nederst på personsiden (proxy/vervdata.js).
 // Vises bare når navn og fødselsår gir én person i rollene.
 const VERV_VIS = 8;
@@ -1886,13 +1905,29 @@ const clChat = () => `<div class="pn pn-lys cl-ramme" role="region" aria-roledes
 function clVeksle() {
   $$('.cl-chat').forEach(chat => {
     const eks = $$('.cl-eks', chat);
-    let cur = 0;
+    let cur = Math.max(0, eks.findIndex(e => e.classList.contains('on')));
+    // Kortet følger høyden på eksemplet som vises, så korte svar ikke får tomt rom under seg
+    const tilpass = () => {
+      if (!chat.isConnected || !eks[cur]) return;
+      const cs = getComputedStyle(chat);
+      const kant = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+      chat.style.height = `${eks[cur].offsetHeight + kant}px`;
+    };
+    tilpass();
+    document.fonts?.ready.then(tilpass);
+    if (window.ResizeObserver) {
+      let w = chat.clientWidth;
+      const ro = new ResizeObserver(() => { if (chat.clientWidth !== w) { w = chat.clientWidth; tilpass(); } });
+      ro.observe(chat);
+      pageAC.signal.addEventListener('abort', () => ro.disconnect());
+    }
     if (eks.length < 2) return;
     every(() => {
       if (!chat.isConnected) return;
       eks[cur].classList.remove('on'); eks[cur].setAttribute('aria-hidden', 'true');
       cur = (cur + 1) % eks.length;
       eks[cur].classList.add('on'); eks[cur].removeAttribute('aria-hidden');
+      tilpass();
     }, PN_TID);
   });
 }
@@ -1919,7 +1954,7 @@ function clTopp(side) {
       <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver for Claude</div>
       <${H} class="h1 cl-h"><span>Spør Claude om alle</span><br><span>norske selskaper.</span></${H}>
       <p class="lead" style="margin:22px 0 30px">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
-      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp for ${CLAUDE_PRIS} kr/mnd ${ic('arrow')}</a>${side
+      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kom i gang med Claude ${ic('arrow')}</a>${side
         ? '<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>'
         : `<a class="btn ghost lg" href="#/claude">Les mer ${ic('arrow')}</a>`}</div>
       <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
