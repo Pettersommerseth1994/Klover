@@ -1139,9 +1139,11 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px;color:#555;max-width:56ch}
 .cl-ol[hidden]{display:none}
 .cl-ol li{padding-left:4px;position:relative}
-.cl-ol li::marker{color:var(--ink);font-weight:600}
-.cl-ol b{color:var(--ink);font-weight:600}
-.cl-se{display:inline-block;margin-left:4px;font-size:14px;font-weight:500;color:var(--ink);text-decoration:underline;text-decoration-color:#D97757;text-decoration-thickness:2px;text-underline-offset:3px;cursor:help;white-space:nowrap}
+.cl-ol li::marker{color:var(--ink)}
+.cl-lenke{color:var(--ink);transition:color .2s}
+.cl-lenke:hover{color:var(--mut)}
+.cl-se{display:inline-block;margin-left:4px;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(0,0,0,.3);text-decoration-thickness:1px;text-underline-offset:3px;cursor:help;white-space:nowrap;transition:text-decoration-color .2s}
+.cl-se:hover,.cl-se:focus{text-decoration-color:currentColor}
 .cl-pop{position:absolute;left:4px;top:calc(100% + 8px);z-index:30;width:min(340px,100%);padding:6px;background:#fff;border:1px solid var(--ln);border-radius:10px;box-shadow:0 18px 44px rgba(10,20,30,.18);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .2s,transform .2s,visibility 0s .2s;pointer-events:none}
 .cl-se:hover .cl-pop,.cl-se:focus .cl-pop,.cl-se:focus-within .cl-pop{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .2s,visibility 0s}
 .cl-pop img{display:block;width:100%;height:auto;border-radius:6px}
@@ -1157,7 +1159,8 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 @media(max-width:1100px){.cl-fu-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){
   .cl-fu-g{grid-template-columns:1fr;gap:24px}
-  .cl-plan{display:grid;grid-auto-flow:row;width:100%}
-  .cl-plan button{white-space:normal}
+  /* Side om side også på mobil: like brede knapper, teksten brytes bare hvis skjermen er veldig smal */
+  .cl-plan{width:100%;grid-auto-columns:minmax(0,1fr)}
+  .seg.cl-plan button{padding:10px 6px;font-size:12.5px;white-space:normal;text-wrap:balance}
   .ft .legal-r{margin-left:0}
 }

@@ -1866,15 +1866,15 @@ const clSteg2 = () => `<div class="cl-s2">
     <button type="button" role="tab" aria-selected="false" data-plan="team">Team og Enterprise</button>
   </div>
   <ol class="cl-ol" data-vis="privat">
-    <li>Gå til <a class="lnk" href="https://claude.ai/" target="_blank" rel="noopener">claude.ai</a> og velg <b>Programtillegg / Customize</b> i menyen til venstre. ${clSe('programtillegg.webp', 'Menyen i Claude med Programtillegg markert', 372, 340)}</li>
-    <li>Trykk <b>Legg til / Add</b> øverst til høyre, og velg <b>Legg til egendefinert tilkobling / Add custom connector</b>. ${clSe('legg-til.webp', 'Menyen Legg til i Claude med Legg til egendefinert tilkobling markert', 470, 288)}</li>
-    <li>Skriv <b>Kløver</b> som navn og lim inn adressen under. Trykk <b>Fortsett / Continue</b> og deretter <b>Legg til / Add</b>.</li>
+    <li>Gå til <a class="cl-lenke" href="https://claude.ai/" target="_blank" rel="noopener">claude.ai</a> og velg «Programtillegg / Customize» i menyen til venstre. ${clSe('programtillegg.webp', 'Menyen i Claude med Programtillegg markert', 372, 340)}</li>
+    <li>Trykk «Legg til / Add» øverst til høyre, og velg «Legg til egendefinert tilkobling / Add custom connector». ${clSe('legg-til.webp', 'Menyen Legg til i Claude med Legg til egendefinert tilkobling markert', 470, 288)}</li>
+    <li>Skriv Kløver som navn og lim inn adressen under. Trykk «Fortsett / Continue» og deretter «Legg til / Add».</li>
   </ol>
   <ol class="cl-ol" data-vis="team" hidden>
-    <li>En eier i organisasjonen (Owner eller Primary Owner) går til <b>Organisasjonsinnstillinger / Organization settings</b> og velger <b>Tilkoblinger / Connectors</b>.</li>
-    <li>Eieren trykker <b>Legg til / Add</b>, velger <b>Egendefinert / Custom</b> og deretter <b>Web</b> hvis Claude spør.</li>
-    <li>Eieren skriver <b>Kløver</b> som navn, limer inn adressen under, og trykker <b>Fortsett / Continue</b> og <b>Legg til / Add</b>.</li>
-    <li>Hver bruker går så til <b>Programtillegg / Customize</b>, finner Kløver under <b>Tilkoblinger / Connectors</b> (merket <b>Egendefinert / Custom</b>) og fortsetter med steg 3.</li>
+    <li>En eier i organisasjonen (Owner eller Primary Owner) går til «Organisasjonsinnstillinger / Organization settings» og velger «Tilkoblinger / Connectors».</li>
+    <li>Eieren trykker «Legg til / Add», velger «Egendefinert / Custom» og deretter «Web» hvis Claude spør.</li>
+    <li>Eieren skriver Kløver som navn, limer inn adressen under, og trykker «Fortsett / Continue» og «Legg til / Add».</li>
+    <li>Hver bruker går så til «Programtillegg / Customize», finner Kløver under «Tilkoblinger / Connectors» (merket «Egendefinert / Custom») og fortsetter med steg 3.</li>
   </ol>
   <div class="cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div>
 </div>`;
@@ -1921,7 +1921,7 @@ function claudePage(q) {
     <div class="sv">
       <div class="rv"><span>01</span><h3>Kjøp abonnementet</h3><p>Kjøp i Kløver-butikken. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.</p></div>
       <div class="rv"><span>02</span><h3>Legg til Kløver i Claude</h3>${clSteg2()}</div>
-      <div class="rv"><span>03</span><h3>Logg inn</h3><p>Trykk <b>Koble til / Connect</b> på Kløver. Trykk <b>Fortsett med Shopify</b>, og logg inn med e-posten fra kjøpet og koden du får på e-post. Det gjør du bare én gang.</p></div>
+      <div class="rv"><span>03</span><h3>Logg inn</h3><p>Trykk «Koble til / Connect» på Kløver. Trykk «Fortsett med Shopify», og logg inn med e-posten fra kjøpet og koden du får på e-post. Det gjør du bare én gang.</p></div>
       <div class="rv"><span>04</span><h3>Spør Claude</h3><p>Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.</p></div>
     </div>
   </div></section>
