@@ -1753,7 +1753,7 @@ const CL_EVNER = [
 ];
 const CL_FAQ = [
   ['Hva er en kobling i Claude?', 'En kobling (connector) gir Claude tilgang til et verktøy. Med Kløver-koblingen slår Claude opp i de offentlige registrene mens dere snakker, og oppgir kilden for hvert tall.'],
-  ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling. I Team og Enterprise legger en administrator den til for hele organisasjonen.'],
+  ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling, og Pro og Max tillater flere. I Team og Enterprise kan bare en eier i organisasjonen legge til egne koblinger, så be eieren legge til Kløver for dere.'],
   ['Hvordan sier jeg opp?', 'Logg inn på kundekontoen din i Kløver-butikken og avslutt abonnementet. Det er ingen binding, og du har tilgang ut perioden du har betalt for.'],
   ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
   ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
@@ -1813,9 +1813,10 @@ function claudePage() {
     <h2 class="h2 rv" style="margin-bottom:40px">Fire steg,<br><span style="color:var(--mut)">så er du i gang.</span></h2>
     <div class="sv">
       <div class="rv"><span>01</span><h3>Kjøp abonnementet</h3><p>Kjøp i Kløver-butikken. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.</p></div>
-      <div class="rv"><span>02</span><h3>Legg til Kløver i Claude</h3><div><p>I Claude: gå til Innstillinger, Koblinger og Legg til egen kobling. Gi den navnet Kløver og lim inn adressen:</p>
-        <div class="cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div></div></div>
-      <div class="rv"><span>03</span><h3>Logg inn</h3><p>Trykk Koble til. Logg inn med e-posten fra kjøpet, og skriv inn koden du får på e-post. Det gjør du bare én gang.</p></div>
+      <div class="rv"><span>02</span><h3>Legg til Kløver i Claude</h3><div><p>I Claude: velg Tilpass (Customize) og Koblinger (Connectors). Trykk Legg til (+ Add) og velg Legg til egen kobling (Add custom connector). Gi den navnet Kløver og lim inn adressen:</p>
+        <div class="cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div>
+        <p class="cl-fine" style="margin-top:12px">Bruker du Claude Team eller Enterprise? Da kan bare en eier i organisasjonen legge til egne koblinger, og må gjøre det for dere.</p></div></div>
+      <div class="rv"><span>03</span><h3>Logg inn</h3><p>Trykk Koble til (Connect). Logg inn med e-posten fra kjøpet, og skriv inn koden du får på e-post. Det gjør du bare én gang.</p></div>
       <div class="rv"><span>04</span><h3>Spør Claude</h3><p>Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.</p></div>
     </div>
   </div></section>
