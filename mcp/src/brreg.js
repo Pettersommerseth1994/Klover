@@ -3,6 +3,7 @@
 import { hentJson, nice, rensk, runde, lenke, Kildefeil, kommunenummer } from './felles.js';
 import { personsok, normTok } from '../../proxy/eierdata.js';
 import { finnBilder, tilBilde, sidevalg } from './pdfsider.js';
+import { vervId } from './verv.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 const KILDE_ER = 'Enhetsregisteret, Brønnøysundregistrene';
@@ -235,6 +236,8 @@ export async function roller(env, o) {
       if (hit) r.person_id = hit[0];
     }));
   }
+  // verv_id kobler personen til verktøyene verv og rolleendringer
+  await Promise.all(grupper.flatMap(g => g.roller).filter(r => r._person).map(async r => { r.verv_id = await vervId(fulltNavn(r._person.navn), r._person.fodselsdato); }));
   for (const g of grupper) for (const r of g.roller) delete r._person;
   const [signatur, prokura] = await fm;
   return rensk({

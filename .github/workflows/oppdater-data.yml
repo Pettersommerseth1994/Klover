@@ -1,9 +1,10 @@
-# Oppdaterer sanksjonslistene, Støtteregisteret og kundene til regnskapsførere og revisorer i D1-databasen «klover-mcp» hver natt.
+# Oppdaterer sanksjonslistene, Støtteregisteret, kundene til regnskapsførere og revisorer og vervene til personer
+# i D1-databasen «klover-mcp» hver natt. Kundelistene og vervene skrives bare med endringene, som også blir rollehistorikken.
 # Dataene lastes ned og bygges her, importeres rett til Cloudflare og lagres aldri i repoet.
 # Krever to hemmeligheter i GitHub (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN   API-nøkkel med tilgangen «D1: Edit» for kontoen
 #   CLOUDFLARE_ACCOUNT_ID  konto-ID-en i Cloudflare
-name: Oppdater sanksjoner, støtte og regnskapskunder
+name: Oppdater sanksjoner, støtte, regnskapskunder og verv
 
 on:
   schedule:
@@ -80,6 +81,21 @@ jobs:
         if: steps.sjekk.outputs.klar == 'ja'
         run: |
           for f in data/roller/d1/*.sql; do
+            for forsok in 1 2 3; do
+              npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file "$f" -y && break
+              [ "$forsok" = 3 ] && exit 1
+              sleep 20
+            done
+          done
+
+      - name: Bygg vervene og endringene i dem
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: python3 scripts/bygg_verv.py
+
+      - name: Importer vervene og endringene
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: |
+          for f in data/roller/verv/*.sql; do
             for forsok in 1 2 3; do
               npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file "$f" -y && break
               [ "$forsok" = 3 ] && exit 1

@@ -10,18 +10,23 @@ Laster ned (til data/roller/raw/, ignorert av Git):
 Bare roller der regnskapsføreren eller revisoren er en virksomhet tas med. Personer lagres ikke, og ingen
 fødselsdatoer eller personnavn fra rollefilen lagres. Kundene er virksomheter med navn slik de står i registeret.
 
-Skriver:
-    data/roller/regnskapskunder.db   SQLite-kopi for testing
-    data/roller/d1/*.sql              samme data som SQL, for import til D1
+Bare endringene skrives til D1 (se d1_endringer.py): skriptet leser hva som ligger der, og lager SQL for nye,
+endrede og fjernede kundeforhold. Nye og tapte kunder logges i vervlogg.
 
-Kjør:  python3 scripts/bygg_regnskapskunder.py
+Skriver:
+    data/roller/regnskapskunder.db   SQLite-kopi av hele tabellen, for testing
+    data/roller/d1/*.sql              endringene som SQL, for import til D1
+
+Kjør mot Cloudflare:      python3 scripts/bygg_regnskapskunder.py
+Kjør mot lokal kopi:      python3 scripts/bygg_regnskapskunder.py --lokal
 Importer lokalt (fra rotmappen, én fil om gangen):
     for f in data/roller/d1/*.sql; do npx wrangler d1 execute klover-mcp --local -c mcp/wrangler.dev.toml --persist-to proxy/.wrangler/state --file "$f"; done
 """
-import datetime, glob, json, os, sqlite3, sys, time, urllib.request
+import datetime, json, os, sqlite3, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from enheter_kompakt import stream  # leser store JSON-lister ett objekt om gangen
+from d1_endringer import hent, les, endringer, Skriver, hash_av, sql_val, VERVLOGG
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIR = os.path.join(ROOT, "data", "roller")
@@ -30,58 +35,23 @@ ROLLER_URL = "https://data.brreg.no/enhetsregisteret/api/roller/totalbestand"
 ENHETER_URL = "https://data.brreg.no/enhetsregisteret/api/enheter/lastned"
 ENHETER_ACCEPT = "application/vnd.brreg.enhetsregisteret.enhet.v2+gzip;charset=UTF-8"
 ROLLE = {"REGN": "R", "REVI": "V"}  # R = regnskapsfører, V = revisor
-MAX_STMT = 90_000
+ROLLEKODE = {v: k for k, v in ROLLE.items()}
 
 SCHEMA = """
-DROP TABLE IF EXISTS regnkunde;
-DROP TABLE IF EXISTS regnbyraa;
-DROP TABLE IF EXISTS regnkunde_meta;
-CREATE TABLE regnkunde (byraa TEXT NOT NULL, rolle TEXT NOT NULL, klient TEXT NOT NULL, dato TEXT,
-  navn TEXT NOT NULL, form TEXT, knr TEXT, nace TEXT, ans INTEGER, status TEXT,
+CREATE TABLE IF NOT EXISTS regnkunde (byraa TEXT NOT NULL, rolle TEXT NOT NULL, klient TEXT NOT NULL, dato TEXT,
+  navn TEXT NOT NULL, form TEXT, knr TEXT, nace TEXT, ans INTEGER, status TEXT, h TEXT,
   PRIMARY KEY (byraa, rolle, klient)) WITHOUT ROWID;
-CREATE TABLE regnbyraa (orgnr TEXT NOT NULL, rolle TEXT NOT NULL, navn TEXT NOT NULL, form TEXT, godkjenning TEXT, knr TEXT,
+CREATE TABLE IF NOT EXISTS regnbyraa (orgnr TEXT NOT NULL, rolle TEXT NOT NULL, navn TEXT NOT NULL, form TEXT, godkjenning TEXT, knr TEXT,
   kunder INTEGER NOT NULL, PRIMARY KEY (orgnr, rolle)) WITHOUT ROWID;
-CREATE TABLE regnkunde_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS regnkunde_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 """
 INDEXES = """
-CREATE INDEX regnkunde_knr ON regnkunde (rolle, knr, byraa);
-CREATE INDEX regnkunde_nace ON regnkunde (rolle, nace, byraa);
-CREATE INDEX regnkunde_klient ON regnkunde (klient);
-CREATE INDEX regnbyraa_kunder ON regnbyraa (rolle, kunder);
-CREATE INDEX regnbyraa_knr ON regnbyraa (rolle, knr, kunder);
+CREATE INDEX IF NOT EXISTS regnkunde_knr ON regnkunde (rolle, knr, byraa);
+CREATE INDEX IF NOT EXISTS regnkunde_nace ON regnkunde (rolle, nace, byraa);
+CREATE INDEX IF NOT EXISTS regnkunde_klient ON regnkunde (klient);
+CREATE INDEX IF NOT EXISTS regnbyraa_kunder ON regnbyraa (rolle, kunder);
+CREATE INDEX IF NOT EXISTS regnbyraa_knr ON regnbyraa (rolle, knr, kunder);
 """
-
-
-def hent(url, navn, accept=None):
-    """Laster ned på nytt hvis filen er eldre enn tolv timer. Brreg bryter av og til forbindelsen, så vi prøver flere ganger."""
-    os.makedirs(RAW, exist_ok=True)
-    path = os.path.join(RAW, navn)
-    if os.path.exists(path) and time.time() - os.path.getmtime(path) < 12 * 3600:
-        print(f"Bruker nedlastingen fra i dag: {navn}, {os.path.getsize(path) / 1e6:.0f} MB", flush=True)
-        return path
-    headers = {"User-Agent": "Mozilla/5.0 (compatible; dataimport)"}
-    if accept:
-        headers["Accept"] = accept
-    for forsok in range(1, 6):
-        tmp = path + ".del"
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=300) as r, open(tmp, "wb") as f:
-                while True:
-                    b = r.read(1 << 20)
-                    if not b:
-                        break
-                    f.write(b)
-            import gzip
-            with gzip.open(tmp) as g:  # sjekker at filen er hel
-                while g.read(1 << 24):
-                    pass
-            os.replace(tmp, path)
-            print(f"Hentet {navn}: {os.path.getsize(path) / 1e6:.0f} MB", flush=True)
-            return path
-        except Exception as e:
-            print(f"Forsøk {forsok} på {navn} feilet: {e}", flush=True)
-            time.sleep(20)
-    raise SystemExit(f"Klarte ikke å laste ned {navn}")
 
 
 def les_enheter(path):
@@ -133,81 +103,53 @@ def les_roller(path, enheter):
     return kunder, byraa
 
 
-def sql_val(v):
-    if v is None:
-        return "NULL"
-    if isinstance(v, int):
-        return str(v)
-    return "'" + str(v).replace("'", "''") + "'"
-
-
 def main():
-    t0 = time.time()
-    enheter = les_enheter(hent(ENHETER_URL, "enheter.json.gz", ENHETER_ACCEPT))
-    kunder, byraa = les_roller(hent(ROLLER_URL, "roller.json.gz"), enheter)
+    lokal = "--lokal" in sys.argv  # mot den lokale kopien («wrangler dev»), ellers mot Cloudflare
+    t0, idag = time.time(), datetime.date.today().isoformat()
+    enheter = les_enheter(hent(ENHETER_URL, os.path.join(RAW, "enheter.json.gz"), ENHETER_ACCEPT))
+    kunder, byraa = les_roller(hent(ROLLER_URL, os.path.join(RAW, "roller.json.gz")), enheter)
     del enheter
     antall = {r: sum(1 for k in kunder if k[1] == r) for r in "RV"}
     if antall["R"] < 300_000 or antall["V"] < 100_000:
         raise SystemExit(f"For få kundeforhold ({antall}), avbryter uten å skrive noe")
     byraa_rader = [(b, r, *v) for (b, r), v in byraa.items()]
-    meta = {"hentet": datetime.date.today().isoformat(), "regnskapsforer": antall["R"], "revisor": antall["V"], "byraaer": len(byraa_rader)}
+    meta = {"hentet": idag, "regnskapsforer": antall["R"], "revisor": antall["V"], "byraaer": len(byraa_rader)}
 
-    os.makedirs(SQLDIR, exist_ok=True)
-    for f in glob.glob(os.path.join(SQLDIR, "*.sql")):
-        os.remove(f)
+    # SQLite-kopi for testing
     if os.path.exists(DB):
         os.remove(DB)
     con = sqlite3.connect(DB)
     con.executescript(SCHEMA)
-    con.executemany("INSERT OR REPLACE INTO regnkunde VALUES (?,?,?,?,?,?,?,?,?,?)", kunder)
+    con.executemany("INSERT OR REPLACE INTO regnkunde VALUES (?,?,?,?,?,?,?,?,?,?,?)", [(*k, hash_av(*k[3:])) for k in kunder])
     con.executemany("INSERT OR REPLACE INTO regnbyraa VALUES (?,?,?,?,?,?,?)", byraa_rader)
-    con.execute("INSERT INTO regnkunde_meta VALUES ('meta', ?)", (json.dumps(meta),))
     con.executescript(INDEXES)
     con.commit()
     con.close()
 
-    # Dataene lastes inn i nye tabeller (_ny) og byttes inn til slutt, så MCP-en aldri ser en halv tabell
-    ny = SCHEMA
-    for t in ("regnkunde_meta", "regnbyraa", "regnkunde"):
-        ny = ny.replace(f"EXISTS {t};", f"EXISTS {t}_ny;").replace(f"TABLE {t} (", f"TABLE {t}_ny (")
-    filnr, buf, size = 0, [ny], len(ny)
+    # Bare endringene skrives til D1 (se d1_endringer.py)
+    ny = {k[:3]: (h, (*k, h)) for k in kunder for h in (hash_av(*k[3:]),)}
+    gammel, mangler_h = les("regnkunde", ["byraa", "rolle", "klient"], lokal)
+    nye, endret, fjernet, forste = endringer(gammel, ny, navn="regnkunde")
+    print(f"Endringer: {len(nye):,} nye, {len(endret):,} endrede og {len(fjernet):,} fjernede kundeforhold", flush=True)
 
-    def skriv():
-        nonlocal filnr, buf, size
-        if buf:
-            with open(os.path.join(SQLDIR, f"{filnr:03d}.sql"), "w", encoding="utf-8") as fo:
-                fo.write("\n".join(buf) + "\n")
-            filnr += 1
-            buf, size = [], 0
-
-    def inserts(tabell, rader):
-        nonlocal size
-        seen, stmt, slen = set(), [], 0
-        for row in rader:
-            nokkel = row[:3] if tabell == "regnkunde_ny" else row[:2]
-            if nokkel in seen:
-                continue
-            seen.add(nokkel)
-            v = "(" + ",".join(sql_val(x) for x in row) + ")"
-            if slen + len(v) > MAX_STMT:
-                s = f"INSERT INTO {tabell} VALUES " + ",".join(stmt) + ";"
-                buf.append(s); size += len(s); stmt, slen = [], 0
-                if size > 4_000_000:
-                    skriv()
-            stmt.append(v); slen += len(v) + 1
-        if stmt:
-            s = f"INSERT INTO {tabell} VALUES " + ",".join(stmt) + ";"
-            buf.append(s); size += len(s)
-
-    inserts("regnkunde_ny", kunder)
-    inserts("regnbyraa_ny", byraa_rader)
-    buf.append(f"INSERT INTO regnkunde_meta_ny VALUES ('meta', {sql_val(json.dumps(meta))});")
-    buf.append("DROP TABLE IF EXISTS regnkunde; ALTER TABLE regnkunde_ny RENAME TO regnkunde;\n"
-               "DROP TABLE IF EXISTS regnbyraa; ALTER TABLE regnbyraa_ny RENAME TO regnbyraa;\n"
-               "DROP TABLE IF EXISTS regnkunde_meta; ALTER TABLE regnkunde_meta_ny RENAME TO regnkunde_meta;")
-    buf.append(INDEXES)
-    skriv()
-    print(f"Ferdig: {meta}. Skrev {filnr} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
+    s = Skriver(SQLDIR)
+    s.sql(SCHEMA + INDEXES + VERVLOGG)
+    if mangler_h:
+        s.sql("ALTER TABLE regnkunde ADD COLUMN h TEXT;")
+    if not forste:
+        # Nye og tapte kunder logges i vervlogg, med byrået som «person» (o + organisasjonsnummeret)
+        navn = {b: v[0] for (b, _), v in byraa.items()}
+        logg = [("o" + k[0], k[2], ROLLEKODE[k[1]], "inn", idag, ny[k][1][3], navn.get(k[0]), None) for k in nye]
+        logg += [("o" + k[0], k[2], ROLLEKODE[k[1]], "ut", idag, None, navn.get(k[0]), None) for k in fjernet]
+        s.sett_inn("vervlogg", logg, "INSERT OR IGNORE")
+    s.slett("regnkunde", ["byraa", "rolle", "klient"], fjernet)
+    s.sett_inn("regnkunde", [ny[k][1] for k in nye + endret])
+    s.ny_fil()  # byråene byttes ut samlet i en egen fil, så tabellen aldri står tom mellom to filer
+    s.sql("DELETE FROM regnbyraa;")
+    s.sett_inn("regnbyraa", byraa_rader)
+    s.sql(f"INSERT OR REPLACE INTO regnkunde_meta VALUES ('meta', {sql_val(json.dumps(meta))});")
+    filer = s.lukk()
+    print(f"Ferdig: {meta}. Skrev {filer} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":

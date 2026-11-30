@@ -14,11 +14,13 @@ import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
+import { verv, rolleendringer } from './verv.js';
 
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU, FN, Storbritannia og USA.
 Verktøyene:
 - sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
+- verv: alle verv en person har og nettverket rundt hen. rolleendringer: hvem som har kommet inn i og gått ut av roller
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år)
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
 - topplister: rangere og finne selskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
@@ -103,7 +105,7 @@ export function lagServer() {
     a => regnskap(env, orgnr(a.orgnr), a.type || 'selskap'));
 
   verktoy(server, 'roller', 'Roller',
-    'Nåværende roller i et selskap: daglig leder, styreleder, styremedlemmer, varamedlemmer, revisor, regnskapsfører og andre. Personer har navn og fødselsår, og person_id når de finnes i Aksjonærregisteret (bruk den med eierskap). Har også signatur og prokura: den registrerte regelen, hvem som kan signere alene og hvilke kombinasjoner som kan signere sammen.',
+    'Nåværende roller i et selskap: daglig leder, styreleder, styremedlemmer, varamedlemmer, revisor, regnskapsfører og andre. Personer har navn og fødselsår, verv_id (bruk den med verv for alle vervene personen har) og person_id når de finnes i Aksjonærregisteret (bruk den med eierskap). Har også signatur og prokura: den registrerte regelen, hvem som kan signere alene og hvilke kombinasjoner som kan signere sammen.',
     { orgnr: ORGNR },
     a => roller(env, orgnr(a.orgnr)));
 
@@ -280,6 +282,28 @@ export function lagServer() {
       antall: z.number().int().min(1).max(50).optional().describe('Standard 20'),
     },
     a => storsteByraa(env, a));
+
+  verktoy(server, 'verv', 'Verv og nettverk for en person',
+    'Alle verv en person har i norske virksomheter ifølge Enhetsregisteret: daglig leder, styreleder, styremedlem, varamedlem, innehaver, deltaker og andre, med selskap, kommune og status. Gir også nettverket (personene hen sitter i flest selskaper sammen med) og endringer i vervene siden historikken startet. Søk på fullt navn, gjerne med fødselsår, eller bruk verv_id fra roller eller et tidligere svar. Gir person_id for eierskap når personen finnes i Aksjonærregisteret.',
+    {
+      navn: z.string().min(2).optional().describe('Fornavn og etternavn, for eksempel «Petter Stordalen»'),
+      fodselsaar: z.number().int().min(1900).max(2030).optional().describe('Fødselsår, skiller personer med samme navn'),
+      verv_id: z.string().regex(/^v[0-9a-f]{10}$/).optional().describe('Personnøkkelen fra roller eller et tidligere svar'),
+    },
+    a => verv(env, a));
+
+  verktoy(server, 'rolleendringer', 'Endringer i roller',
+    'Hvem som har kommet inn i eller gått ut av roller, slik Kløver har logget det fra Enhetsregisteret hver natt. Med organisasjonsnummer: endringer i selskapets daglige leder, styre, regnskapsfører og revisor (og for et regnskapsbyrå eller revisjonsselskap: kunder som har kommet til eller forsvunnet). Med verv_id: endringer for én person. Med rolle: alle endringer i den rollen i en periode, for eksempel nye daglige ledere siste uke. Historikken starter da loggingen begynte; eldre endringer finnes ikke.',
+    {
+      orgnr: z.string().optional().describe('Organisasjonsnummer'),
+      verv_id: z.string().regex(/^v[0-9a-f]{10}$/).optional().describe('Personnøkkelen fra roller eller verv'),
+      rolle: z.enum(['DAGL', 'LEDE', 'NEST', 'MEDL', 'VARA', 'INNH', 'KONT', 'REGN', 'REVI']).optional().describe('DAGL daglig leder, LEDE styreleder, NEST nestleder, MEDL styremedlem, VARA varamedlem, INNH innehaver, KONT kontaktperson, REGN regnskapsfører, REVI revisor'),
+      endring: z.enum(['inn', 'ut']).optional().describe('Bare nye i rollen (inn) eller bare de som har gått ut (ut)'),
+      fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Uten orgnr og verv_id er standard siste sju dager'),
+      til_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD'),
+      antall: z.number().int().min(1).max(100).optional().describe('Standard 50'),
+    },
+    a => rolleendringer(env, { ...a, orgnr: a.orgnr ? orgnr(a.orgnr) : undefined }));
 
   return server;
 }

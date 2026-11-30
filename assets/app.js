@@ -1820,7 +1820,7 @@ function clVeksle() {
 
 // Alt som er med, gruppert som hos Proff Premium, men bare det MCP-en faktisk kan i dag
 const CL_FUNK = [
-  ['Selskapsdata', ['Firmasøk og segmentering', 'Firmainformasjon og kontaktdata', 'Regnskap, nøkkeltall og regnskapshistorikk', 'Årsregnskap med noter, opptil 15 år tilbake', 'Roller: daglig leder, styre og revisor', 'Signatur og prokura', 'Konsernstruktur og datterselskaper']],
+  ['Selskapsdata', ['Firmasøk og segmentering', 'Firmainformasjon og kontaktdata', 'Regnskap, nøkkeltall og regnskapshistorikk', 'Årsregnskap med noter, opptil 15 år tilbake', 'Roller: daglig leder, styre og revisor', 'Signatur og prokura', 'Verv og nettverk for personer', 'Endringer i roller', 'Konsernstruktur og datterselskaper']],
   ['Eierskap', ['Aksjonærer og eierinteresser', 'Endelige eiere gjennom holdingselskaper', 'Alt en person eier, direkte og indirekte', 'Statlig og kommunalt eierskap']],
   ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU, FN, Storbritannia og USA (OFAC)', 'Norske statseide foretak']],
   ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
@@ -1828,7 +1828,7 @@ const CL_FUNK = [
 const clFunksjoner = () => `<div class="cl-fu">
   <div class="lab">Alt som er med</div>
   <div class="cl-fu-g">${CL_FUNK.map(([t, l]) => `<div class="cl-fu-k rv"><h3>${t}</h3><ul>${l.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
-  <p class="cl-fine">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret og kundelistene oppdateres hver natt.</p>
+  <p class="cl-fine">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret, rollene og kundelistene oppdateres hver natt.</p>
 </div>`;
 
 // Toppen av Claude-siden, også brukt som seksjon på forsiden.
@@ -1980,7 +1980,8 @@ function privacy() {
         <p>For personer med roller i selskaper, som styremedlem eller daglig leder, viser vi navn, fødselsår og rolle.</p>
         <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Kløver for Claude.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
-        <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, FN, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der.</p>`),
+        <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, FN, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der.</p>
+        <p>Kløver for Claude samler også vervene en person har på tvers av selskaper, og sammenligner rollene i Enhetsregisteret hver natt, så det går an å se hvem som har kommet inn i og gått ut av roller fra 1. desember 2026. Bare navn og fødselsår lagres, ikke fødselsdatoen.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Kløver for Claude gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
       jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde i Kløver for Claude, så registeret ikke kan hentes ut automatisk.</li><li>Personer som har bedt om det, er skjult både på nettsiden og i Kløver for Claude.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
