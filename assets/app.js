@@ -1621,6 +1621,7 @@ async function person(id) {
     <div id="pbox"></div>
     <div class="tv-bar"><div class="seg" id="pmode" data-thumb role="tablist" aria-label="Visning"><button type="button" role="tab" data-m="tree" class="on" aria-selected="true">Eiertre</button><button type="button" role="tab" data-m="list" aria-selected="false">Samlet oversikt</button></div><button class="btn ghost" data-x>Utvid alle</button></div>
     <div id="tv"></div>
+    <div id="pverv"></div>
   </div>`;
   constellation($('.ph .field'));
   const nodeHtml = (n, parent) => {
@@ -1693,6 +1694,50 @@ async function person(id) {
   $('#pmode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === mode) return; mode = b.dataset.m; $$('#pmode button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); renderList(); });
   $('[data-x]').addEventListener('click', e => { const any = open.size; open.clear(); if (!any) all(tree, n => n.kids.length && open.add(keyOf(n))); e.target.textContent = any ? 'Utvid alle' : 'Lukk alle'; renderList(); });
   render();
+  if (src === 'reg') vervSeksjon(id, p);
+}
+
+// Verv og nærmeste forbindelser fra Enhetsregisteret, nederst på personsiden (proxy/vervdata.js).
+// Vises bare når navn og fødselsår gir én person i rollene.
+const VERV_VIS = 8;
+async function vervSeksjon(id, p) {
+  const el = $('#pverv');
+  const d = await getJSON(`${REG_API}/verv/${id}`);
+  if (!el?.isConnected) return;
+  const fn = esc(first(p.navn));
+  if (d?.flere_med_samme_navn) {
+    el.innerHTML = `<p class="pv-cl">Det finnes flere personer med samme navn og fødselsår i Enhetsregisteret, så vervene til ${fn} vises ikke her.</p>`;
+    return;
+  }
+  if (!d?.verv?.length) return;
+  // Flere roller i samme selskap (for eksempel daglig leder og styreleder) står på én linje
+  const per = new Map();
+  for (const v of d.verv) { const x = per.get(v.orgnr); if (x) x.roller.push(v.rolle); else per.set(v.orgnr, { ...v, roller: [v.rolle] }); }
+  const sel = [...per.values()];
+  const vervRad = v => `<tr data-href="#/selskap/${v.orgnr}"><td><span class="pv-r"><span class="av">${esc(ini(v.navn || v.orgnr))}</span><span><b>${esc(nice(v.navn || v.orgnr))}</b><br><span class="muted">${esc([nice(v.kommune || ''), v.status].filter(Boolean).join(' · ') || v.orgnr)}</span></span></span></td><td class="pv-rolle">${v.roller.map(esc).join('<br>')}</td></tr>`;
+  const nettRad = n => `<tr${n.id ? ` data-href="#/person/${n.id}"` : ' class="pv-ingen"'}><td><span class="pv-r"><span class="av pe">${esc(ini(n.navn))}</span><span><b>${esc(n.navn)}</b><br><span class="muted">${n.aar ? `Født ${esc(n.aar)}` : ''}</span></span></span></td><td class="pv-rolle">${n.felles} felles selskap${n.felles > 1 ? 'er' : ''}</td></tr>`;
+  const flere = sel.length > VERV_VIS;
+  el.innerHTML = `<div class="pv-verv${d.nettverk?.length ? '' : ' en'}">
+    <div>
+      <div class="block-h"><div><h2 class="h2">Verv</h2><p>${fn} har ${d.antall === 1 ? 'én rolle' : `${d.antall} roller`} i ${(d.selskaper || sel.length) === 1 ? 'ett selskap' : `${d.selskaper || sel.length} selskaper`}, ifølge Enhetsregisteret.</p></div></div>
+      <div class="glass card"><table class="mini"><tbody>${sel.slice(0, VERV_VIS).map(vervRad).join('')}</tbody></table></div>
+      ${flere ? `<button class="btn ghost sm pv-flere" type="button">Vis alle ${sel.length} selskaper</button>` : ''}
+    </div>
+    ${d.nettverk?.length ? `<div>
+      <div class="block-h"><div><h2 class="h2">Forbindelser</h2><p>Personene ${fn} sitter i flest selskaper sammen med.</p></div></div>
+      <div class="glass card"><table class="mini"><tbody>${d.nettverk.map(nettRad).join('')}</tbody></table></div>
+    </div>` : ''}
+  </div>
+  <p class="pv-cl">${CLAUDE_LOGO}<span>Hele nettverket, endringer i verv over tid og kundene til regnskapsførere finner du i <a class="pv-lenke" href="#/claude">Kløver for Claude</a>.</span></p>`;
+  el.addEventListener('click', e => {
+    if (e.target.closest('.pv-flere')) {
+      $('tbody', el).innerHTML = sel.map(vervRad).join('');
+      e.target.closest('.pv-flere').remove();
+      return;
+    }
+    const tr = e.target.closest('tr[data-href]');
+    if (tr) location.hash = tr.dataset.href;
+  });
 }
 
 async function owners() {
@@ -1981,7 +2026,7 @@ function privacy() {
         <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Kløver for Claude.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
         <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, FN, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der.</p>
-        <p>Kløver for Claude samler også vervene en person har på tvers av selskaper, og sammenligner rollene i Enhetsregisteret hver natt, så det går an å se hvem som har kommet inn i og gått ut av roller fra 1. desember 2026. Bare navn og fødselsår lagres, ikke fødselsdatoen.</p>`),
+        <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver for Claude kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Bare navn og fødselsår lagres, ikke fødselsdatoen.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Kløver for Claude gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
       jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde i Kløver for Claude, så registeret ikke kan hentes ut automatisk.</li><li>Personer som har bedt om det, er skjult både på nettsiden og i Kløver for Claude.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),

@@ -2,21 +2,15 @@
 // (og scripts/bygg_regnskapskunder.py for regnskapsførere og revisorer) og ligger i D1 (binding MCP_DB).
 import { Kildefeil, hentJson, rensk, nice } from './felles.js';
 import { personsok, normTok } from '../../proxy/eierdata.js';
+import { ROLLENAVN, rangering, norm, skjultNokkel, skjulteNavn } from '../../proxy/vervdata.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 const KILDE = 'Enhetsregisteret (roller), Brønnøysundregistrene';
-export const ROLLENAVN = {
-  DAGL: 'Daglig leder', LEDE: 'Styreleder', NEST: 'Nestleder', MEDL: 'Styremedlem', VARA: 'Varamedlem', OBS: 'Observatør',
-  INNH: 'Innehaver', KONT: 'Kontaktperson', DTPR: 'Deltaker med delt ansvar', DTSO: 'Deltaker med fullt ansvar',
-  FFØR: 'Forretningsfører', REPR: 'Norsk representant for utenlandsk enhet', REVI: 'Revisor', REGN: 'Regnskapsfører',
-  BEST: 'Bestyrende reder', KTRF: 'Kontaktperson i forretningsførerforetak', KOMP: 'Komplementar', BOBE: 'Bostyrer',
-};
-const ORDEN = ['DAGL', 'LEDE', 'INNH', 'NEST', 'MEDL', 'DTSO', 'DTPR', 'KOMP', 'VARA', 'OBS', 'FFØR', 'BEST', 'KONT', 'KTRF', 'REPR', 'REVI', 'BOBE'];
+export { ROLLENAVN };
 const rollenavn = k => ROLLENAVN[k] || k;
 const MAKS_VERV = 100;
 
 // Samme utregning som verv_id() i scripts/bygg_verv.py: hash av navnet (små bokstaver) og fødselsdatoen
-const norm = s => String(s || '').toLowerCase().split(/\s+/).filter(Boolean).join(' ');
 export async function vervId(fulltNavn, fodselsdato) {
   const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${norm(fulltNavn)}|${fodselsdato || ''}`));
   return 'v' + [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 10);
@@ -27,20 +21,7 @@ function db(env) {
   return env.MCP_DB;
 }
 
-// Personer som har bedt om å ikke vises (tabellen skjult i klover-eiere), som navn og fødselsår
-let SKJULT = { s: new Set(), t: 0 };
-const skjultNokkel = (navn, aar) => `${normTok(navn).sort().join(' ')}|${aar || ''}`;
-async function skjulte(env) {
-  if (Date.now() - SKJULT.t > 60_000) {
-    try {
-      const { results } = await env.EIERE.prepare('SELECT navn, yr FROM skjult').all();
-      SKJULT = { s: new Set(results.map(r => skjultNokkel(r.navn, r.yr))), t: Date.now() };
-    } catch {
-      SKJULT = { s: SKJULT.s, t: Date.now() };
-    }
-  }
-  return SKJULT.s;
-}
+const skjulte = skjulteNavn;
 
 // Navn, form, kommune og status for selskapene (Enhetsregisteret, inntil 100 per oppslag)
 async function selskaper(orgnr) {
@@ -113,7 +94,7 @@ export async function verv(env, a) {
   if (!r0 || hid.has(skjultNokkel(r0.navn, r0.aar))) {
     return { verv_id: pid, funnet: false, merknad: 'Fant ingen verv for denne personen. Personen kan ha gått av fra alle verv.', kilde: KILDE };
   }
-  const liste = rader.results.sort((x, y) => (ORDEN.indexOf(x.rolle) + 1 || 99) - (ORDEN.indexOf(y.rolle) + 1 || 99));
+  const liste = rader.results.sort((x, y) => rangering(x.rolle) - rangering(y.rolle));
   const nettverk = nett.results.filter(p => !hid.has(skjultNokkel(p.navn, p.aar))).slice(0, 20);
   const orgnr = [...new Set([...liste.slice(0, MAKS_VERV).map(x => x.orgnr), ...logg.results.map(x => x.orgnr)])];
   const [sel, eier] = await Promise.all([

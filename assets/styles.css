@@ -1164,3 +1164,24 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
   .seg.cl-plan button{padding:10px 6px;font-size:12.5px;white-space:normal;text-wrap:balance}
   .ft .legal-r{margin-left:0}
 }
+/* Verv og nærmeste forbindelser nederst på personsiden */
+.pv-verv{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:40px;margin-top:100px}
+/* Overskriftene og listene i felles rader, så listene starter i samme høyde selv om en overskrift går over to linjer */
+.pv-verv>div{display:grid;grid-row:span 3;grid-template-rows:subgrid;align-content:start}
+.pv-verv .block-h{align-items:flex-start}
+.pv-verv .glass.card{align-self:start}
+.pv-verv.en{grid-template-columns:minmax(0,1fr);max-width:820px}
+.pv-r{display:flex;align-items:center;gap:12px}
+.pv-r b{font-weight:500}
+.pv-r .muted{font-size:13px}
+table.mini td.pv-rolle{color:var(--mut);font-weight:400;padding-left:16px;white-space:nowrap}
+table.mini tr.pv-ingen{cursor:default}
+table.mini tr.pv-ingen:hover td{color:inherit}
+table.mini tr.pv-ingen:hover td.pv-rolle{color:var(--mut)}
+.pv-flere{margin-top:16px;justify-self:start}
+.pv-cl{display:flex;align-items:flex-start;gap:10px;margin-top:36px;font-size:14px;line-height:1.5;color:var(--mut)}
+.pv-cl svg{width:16px;height:16px;flex:none;margin-top:2px}
+.pv-lenke{color:var(--ink);text-decoration:underline;text-decoration-color:rgba(0,0,0,.3);text-underline-offset:3px}
+.pv-lenke:hover{text-decoration-color:currentColor}
+@media(max-width:900px){.pv-verv{grid-template-columns:minmax(0,1fr);grid-template-rows:none;row-gap:64px;margin-top:80px}.pv-verv>div{display:block}}
+@media(max-width:560px){table.mini td.pv-rolle{white-space:normal;text-align:right;font-size:13px}}

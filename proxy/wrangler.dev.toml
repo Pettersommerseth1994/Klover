@@ -17,6 +17,12 @@ database_name = "klover-eiere"
 database_id = "00000000-0000-0000-0000-000000000000"  # lokal kopi i proxy/.wrangler/state, ikke den i Cloudflare
 
 # Grense på oppslag i eierdataene: 300 per minutt per IP-adresse, gjelder per Cloudflare-lokasjon (en personside med mange selskaper gjør over 100 oppslag)
+# Vervene til personer (scripts/bygg_verv.py), til personsiden. Samme database som klover-mcp.
+[[d1_databases]]
+binding = "MCP_DB"
+database_name = "klover-mcp"
+database_id = "00000000-0000-0000-0000-000000000001"  # lokal kopi, den samme som «npm run dev» i mcp/ bruker
+
 [[ratelimits]]
 name = "EIER_GRENSE"
 namespace_id = "1001"

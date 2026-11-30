@@ -16,6 +16,12 @@ database_name = "klover-eiere"
 database_id = "09eb44e6-1a4e-4f0c-ba5e-675f42993cf0"
 
 # Grense på oppslag i eierdataene: 300 per minutt per IP-adresse, gjelder per Cloudflare-lokasjon (en personside med mange selskaper gjør over 100 oppslag)
+# Vervene til personer (scripts/bygg_verv.py), til personsiden. Samme database som klover-mcp.
+[[d1_databases]]
+binding = "MCP_DB"
+database_name = "klover-mcp"
+database_id = "e64ba2f8-9021-4865-a863-b0a8bc2bf879"
+
 [[ratelimits]]
 name = "EIER_GRENSE"
 namespace_id = "1001"
