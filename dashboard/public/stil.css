@@ -39,6 +39,10 @@ button,input{font:inherit;color:inherit}
 .inn-boks h2{font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
 .inn-boks .mut,.mut{color:var(--mut)}
 .liten{font-size:13px}
+.liten a{text-decoration:underline;text-underline-offset:3px}
+.ingress{margin-top:6px}
+/* Ingen innebygde stiler: sikkerhetsreglene (_headers) tillater bare stilfila */
+.stabel{display:flex;flex-direction:column;gap:16px}
 /* Abonnementet: grå flate, stor pris og en rund knapp */
 .kjop{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:14px;background:var(--bg2);border:1px solid var(--ln)}
 .kjop-lab{font-size:13px;font-weight:500;color:var(--mut)}

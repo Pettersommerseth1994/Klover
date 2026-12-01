@@ -49,7 +49,7 @@ function visInnlogging(melding) {
     <main class="inn-hoved">
       <div class="inn-boks">
         <a class="logo inn-logo" href="https://xn--klver-wua.com/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
-        <div><h2>Logg inn i dashboardet</h2><p class="mut" style="margin-top:6px">Bruk e-posten du kjøpte abonnementet med, den samme som i Claude Kløver Connector.</p></div>
+        <div><h2>Logg inn i dashboardet</h2><p class="mut ingress">Bruk e-posten du kjøpte abonnementet med, den samme som i Claude Kløver Connector.</p></div>
         ${melding ? `<p class="varsel" role="alert">${esc(melding)}</p>` : ''}
         <a class="knapp gul stor" href="/api/inn">Logg inn med e-post</a>
         <p class="mut liten">Du logger inn hos Shopify, og får en kode på e-post. Du trenger ikke passord.</p>
@@ -63,7 +63,7 @@ function visInnlogging(melding) {
           </ul>
           <a class="knapp stor" href="${KJOP}">Kjøp abonnement →</a>
         </div>
-        <p class="mut liten">Ved å logge inn godtar du <a href="https://xn--klver-wua.com/#/vilkar" style="text-decoration:underline;text-underline-offset:3px">vilkår for bruk</a> og <a href="https://xn--klver-wua.com/#/personvern" style="text-decoration:underline;text-underline-offset:3px">personvernerklæringen</a>.</p>
+        <p class="mut liten">Ved å logge inn godtar du <a href="https://xn--klver-wua.com/#/vilkar">vilkår for bruk</a> og <a href="https://xn--klver-wua.com/#/personvern">personvernerklæringen</a>.</p>
       </div>
     </main>
   </div>`;
@@ -131,7 +131,7 @@ function visDashboard(meg) {
 }
 
 function visOversikt() {
-  $('#vis').innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
+  $('#vis').innerHTML = `<div class="stabel">
     <h1>God dag</h1>
     <div class="kort"><h2>Velkommen til Kløver Dashboard</h2>
       <p>Søk etter et selskap eller en person over. Selskapssiden med regnskap, roller, eiere, kunder og kundekontroll kommer i neste versjon, sammen med overvåking og de andre verktøyene i menyen.</p></div>
@@ -149,7 +149,7 @@ async function visSelskap(orgnr) {
   const felt = [['Organisasjonsform', s.organisasjonsform], ['Næring', [].concat(s.naering || []).join(', ')], ['Forretningsadresse', s.forretningsadresse],
     ['Ansatte', typeof s.ansatte === 'number' ? nf.format(s.ansatte) : s.ansatte], ['Stiftet', dato(s.stiftet)],
     ['E-post', k.epost], ['Telefon', k.telefon || k.mobil], ['Nettside', k.nettside], ['Siste årsregnskap', s.siste_aarsregnskap]].filter(([, v]) => v != null && v !== '');
-  vis.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
+  vis.innerHTML = `<div class="stabel">
     <button type="button" class="tilbake" data-oversikt>← Tilbake til oversikten</button>
     <h1>${esc(s.navn)}</h1>
     <div class="chips"><span>${esc(orgnrTekst(s.orgnr))}</span><span class="${s.status === 'Aktiv' ? 'aktiv' : 'stopp'}">${esc(s.status || '')}</span>${s.kommune ? `<span>${esc(s.kommune)}</span>` : ''}</div>
@@ -165,7 +165,7 @@ async function visPerson(id) {
   try { d = await api('eierskap', { id }); } catch (e) { vis.innerHTML = `<div class="kort"><p class="varsel">${esc(e.message)}</p></div>`; return; }
   const p = d.eier || {};
   document.title = `${p.navn} – Kløver Dashboard`;
-  vis.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
+  vis.innerHTML = `<div class="stabel">
     <button type="button" class="tilbake" data-oversikt>← Tilbake til oversikten</button>
     <h1>${esc(p.navn)}</h1>
     <div class="chips">${p.fodselsaar ? `<span>Født ${esc(p.fodselsaar)}</span>` : ''}${p.sted ? `<span>${esc(p.sted)}</span>` : ''}<span>Eier i ${nf.format(d.antall_selskaper_totalt || 0)} selskaper</span></div>
