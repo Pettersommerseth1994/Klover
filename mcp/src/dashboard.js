@@ -12,7 +12,8 @@
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
 // Shopify-tokenene) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
-// Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en.
+// Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en. Innloggingen varer 30 dager etter
+// siste bruk: hver vellykkede sjekk gir økten og kaken 30 nye dager.
 import { env } from 'cloudflare:workers';
 import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig } from './shopify.js';
 import { dashboardFunksjon } from './verktoy.js';
@@ -69,6 +70,8 @@ function epostFra(idToken) {
 
 // Økten til den som spør, med abonnementet sjekket hos Shopify hvis det er over en time siden sist.
 // Gir { okt } eller { svar } (et ferdig svar når kunden ikke er logget inn eller abonnementet er slutt).
+// Når sjekken går bra, forlenges innloggingen: { forny } er en ny kake med 30 nye dager, og lagreOkt gir KV det samme.
+// Den som bruker dashboardet, forblir dermed innlogget, og innloggingen går ut 30 dager etter siste bruk.
 async function hentOkt(req, url) {
   const id = lesKake(req, url, 'kd');
   const okt = await lesOkt(id);
@@ -86,6 +89,7 @@ async function hentOkt(req, url) {
         okt.idToken = t.id_token || okt.idToken;
         okt.sjekket = Date.now();
         await lagreOkt(id, okt);
+        return { okt, forny: kake(url, 'kd', id, OKT_DAGER * 86400) };
       }
     } else if (t && !t.ok && t.status < 500) {
       // Innloggingen hos Shopify er utløpt eller trukket tilbake
@@ -181,6 +185,21 @@ async function tilbake(req, url) {
   return new Response(null, { status: 302, headers: h });
 }
 
+// Rutene som krever innlogging
+async function innlogget(req, sti, okt) {
+  if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
+  if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
+  const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
+  if (m && req.method === 'POST') {
+    if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
+    const args = await req.json().catch(() => null);
+    if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
+    const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
+    return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
+  }
+  return json({ feil: 'Ikke funnet' }, 404);
+}
+
 export async function dashboard(req) {
   const url = new URL(req.url);
   const sti = url.pathname;
@@ -198,19 +217,11 @@ export async function dashboard(req) {
       const videre = url.protocol === 'https:' ? utloggingsUrl(okt?.idToken, `${url.origin}/`) : null;
       return json({ innlogget: false, videre }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
     }
-    const { okt, svar } = await hentOkt(req, url);
+    const { okt, svar, forny } = await hentOkt(req, url);
     if (svar) return svar;
-    if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
-    if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
-    const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
-    if (m && req.method === 'POST') {
-      if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
-      const args = await req.json().catch(() => null);
-      if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
-      const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
-      return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
-    }
-    return json({ feil: 'Ikke funnet' }, 404);
+    const res = await innlogget(req, sti, okt);
+    if (forny) res.headers.append('Set-Cookie', forny);
+    return res;
   } catch (e) {
     console.error('dashboard', sti, e?.stack || e);
     return json({ feil: 'Noe gikk galt i Kløver. Prøv igjen om litt.' }, 500);
