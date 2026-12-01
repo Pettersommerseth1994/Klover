@@ -996,7 +996,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 }
 
 /* ---------- Eiersøk på forsiden: mørkt panel med søket i midten ---------- */
-.es3-p{position:relative;z-index:3;border-radius:16px;padding:72px 56px 0;color:#F4F1EA;background:radial-gradient(110% 70% at 90% 0%,rgba(235,236,160,.34),transparent 60%),linear-gradient(165deg,#74755f 0%,#5a5b4d 100%)}
+.es3-p{position:relative;z-index:3;border-radius:16px;padding:72px 56px 0;color:#F4F1EA;background:radial-gradient(110% 70% at 90% 0%,rgba(235,236,160,.26),transparent 60%),linear-gradient(165deg,#63644f 0%,#4a4b3f 100%)}
 .es3-p:before{content:'';position:absolute;inset:0;border-radius:inherit;background-image:radial-gradient(circle,rgba(244,241,234,.55) 1px,transparent 1.4px);background-size:26px 26px;opacity:.3;pointer-events:none}
 .es3-in{position:relative;z-index:2;max-width:760px;margin:0 auto;text-align:center}
 .es3-lab{justify-content:center;color:rgba(244,241,234,.75)}
@@ -1246,3 +1246,18 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .rrow .sg-kt i{font-style:normal;font-size:11px;padding:1px 6px;border-radius:4px;background:var(--bg2);color:#555}
 
 @media(max-width:900px){.sg-fp{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}}
+/* Overskriften på segmenteringen: området står i samme størrelse, bare i grått */
+#sg-h1 .muted{font-size:inherit;font-weight:inherit;letter-spacing:inherit}
+.sg-ph{padding-bottom:18px!important}
+/* E-post, telefon og nettside øverst på selskapssiden: litt mindre enn vanlige brikker */
+.co-top .chips{gap:6px}
+.co-top .chips .chip{font-size:11px;padding:4px 10px;gap:6px;min-height:0}
+.co-top .chips .chip svg.i{width:12px;height:12px}
+.co-top .chips .kt-ep{padding-right:3px}
+.kt-ep a{display:inline-flex;align-items:center;gap:6px;color:inherit}
+.kt-kopi{display:inline-grid;place-items:center;align-self:stretch;margin-left:1px;padding:0 6px 0 7px;border-left:1px solid var(--ln);color:var(--mut);position:relative;transition:color .2s}
+.kt-kopi:after{content:'';position:absolute;inset:-6px -4px}
+.kt-kopi:hover{color:var(--ink)}
+@media(max-width:900px){.co-top .chips .chip{min-height:30.5px;padding:4.5px 11.5px}.co-top .chips .kt-ep{padding-right:3px}.kt-kopi{padding:0 8px 0 9px}}
+/* Samtykketeksten står alltid på én linje: skriften blir mindre når kolonnen blir smalere */
+.cl-samtykke{white-space:nowrap;font-size:min(13px,3.45cqi)}
