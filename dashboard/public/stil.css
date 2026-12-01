@@ -98,3 +98,88 @@ button,input{font:inherit;color:inherit}
 /* På mobil kommer innloggingen først, og den grønne flaten under */
 .inn-logo{display:none}
 @media (max-width:700px){.innhold{padding:18px 16px 40px}.felt{grid-template-columns:1fr}.inn-side{padding:32px 24px}.inn-hoved{order:-1;padding:28px 20px}.inn-logo{display:flex}}
+
+/* ---------- Fase 2: søkelisten, selskapssiden og overvåkingen ---------- */
+.sokvegg{position:relative;z-index:20}
+.sokliste{position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:min(70vh,560px);overflow:auto;padding:8px 16px 12px;border-radius:14px;background:#fff;border:1px solid var(--ln);box-shadow:0 24px 60px rgba(10,20,30,.16)}
+.sokliste a,.rad{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #efefef}
+.sokliste a:first-of-type,.rader>.rad:first-child{border-top:0}
+.sokliste a:hover b,.rad:hover b,a.rad:focus-visible b{text-decoration:underline;text-underline-offset:3px}
+.rad .t{display:flex;flex-direction:column;flex:1;min-width:0}
+.rad .s,.sokliste .s{font-size:13px;color:var(--mut)}
+.sokliste .t{display:flex;flex-direction:column;flex:1;min-width:0}
+.rad.enkel{justify-content:space-between;gap:16px}
+.rad.enkel a{font-weight:600}
+.rader{display:flex;flex-direction:column}
+.mer{align-self:flex-start;font-size:14px;font-weight:500;margin-top:4px}
+.mer:hover{text-decoration:underline;text-underline-offset:3px}
+.sti{font-size:13px;color:var(--mut)}
+.sti a:hover{text-decoration:underline}
+.liten-gap{gap:12px}
+.selskap-topp{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.selskap-topp h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.04em;line-height:1.02}
+.knapper{display:flex;gap:8px;flex-wrap:wrap}
+.knapp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.knapp.liten{padding:7px 12px;font-size:13px}
+.knapp:disabled{opacity:.6;cursor:default}
+.faner{display:flex;gap:22px;font-size:14.5px;border-bottom:1px solid var(--ln);overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+.faner a{padding:10px 0;color:#444;border-bottom:2px solid transparent;margin-bottom:-1px}
+.faner a:hover{color:var(--ink)}
+.faner a[aria-current]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.rutenett{display:grid;gap:14px;align-items:start}
+.rutenett.to{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rutenett.tre{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rutenett.fire{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rutenett>:empty{display:none}
+.spenn2{grid-column:span 2}
+.kort h3{font-size:14px;font-weight:600;margin-top:6px}
+.kort-topp{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.kort.tall{gap:4px;padding:18px}
+.kort.tall b{font-size:28px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.kort.tall .mut{font-size:13px}
+.opp,.ned{font-size:13px}
+.opp{color:var(--up)}
+.ned{color:var(--down)}
+.stort{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.merk{font-size:13px;padding:10px 12px;border-radius:10px;background:var(--bg2);color:#444}
+.soyler{width:100%;max-width:560px;height:auto;display:block}
+.soyler rect{fill:var(--ink)}
+.soyler .sv{font-size:12px;fill:var(--ink)}
+.soyler .sa{font-size:13px;fill:var(--mut)}
+.stolpe{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.stolpe>div{display:flex;justify-content:space-between;gap:12px}
+.stolpe>div a{text-decoration:none}
+.stolpe>div a:hover{text-decoration:underline}
+.stolpe b{font-weight:600;white-space:nowrap}
+.stolpe progress{appearance:none;-webkit-appearance:none;width:100%;height:6px;border:0;border-radius:3px;background:#efefef;overflow:hidden}
+.stolpe progress::-webkit-progress-bar{background:#efefef;border-radius:3px}
+.stolpe progress::-webkit-progress-value{background:var(--ink);border-radius:3px}
+.stolpe progress::-moz-progress-bar{background:var(--ink);border-radius:3px}
+.felt .hel{grid-column:1/-1}
+.felt dd a{text-decoration:underline;text-underline-offset:3px}
+.tabellboks{overflow-x:auto;border:1px solid #efefef;border-radius:10px}
+.tabellboks table{width:100%;border-collapse:collapse;font-size:14px}
+.tabellboks th,.tabellboks td{padding:9px 12px;text-align:left;border-top:1px solid #efefef;vertical-align:top}
+.tabellboks thead th{border-top:0;font-size:12.5px;font-weight:500;color:var(--mut);background:var(--bg);white-space:nowrap}
+.tabellboks td a{font-weight:500}
+.tabellboks td a:hover{text-decoration:underline}
+table.tall td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.tall thead th:not(:first-child){text-align:right}
+table.tall tbody th{font-weight:400;white-space:nowrap}
+table.tall tr.sum th,table.tall tr.sum td{font-weight:600}
+.bryter{display:flex;padding:3px;border-radius:999px;background:#fff;border:1px solid var(--ln)}
+.bryter button{padding:6px 14px;border-radius:999px;border:0;background:none;font-size:13px;cursor:pointer}
+.bryter button[aria-pressed=true]{background:var(--ink);color:#fff}
+.velg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.velg select{font:inherit;font-size:14px;color:var(--ink);padding:7px 10px;border-radius:8px;border:1px solid var(--ln);background:#fff}
+.punkter{list-style:disc;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.tidslinje{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.endr{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid #efefef}
+.endr:first-of-type{border-top:0;padding-top:0}
+.endr ul{list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.endr b a:hover{text-decoration:underline}
+.merke.rod{background:#fbe3e0;color:#8a2a20}
+.aarliste{display:flex;gap:8px;flex-wrap:wrap}
+.bla{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+@media (max-width:1100px){.rutenett.tre{grid-template-columns:repeat(2,minmax(0,1fr))}.rutenett.fire{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.rutenett.to,.rutenett.tre{grid-template-columns:1fr}.spenn2{grid-column:auto}.kort.tall b{font-size:22px}}
