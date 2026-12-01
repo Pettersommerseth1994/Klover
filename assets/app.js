@@ -406,7 +406,8 @@ function aggregate(nodes, map = new Map()) {
 const RK = 'klover.recent';
 const recent = {
   // Eldre oppføringer ble lagret med «f. 1977»
-  get() { try { return (JSON.parse(localStorage.getItem(RK)) || []).map(x => ({ ...x, sub: x.sub?.replace(/^f\. /, 'Født ') })); } catch (e) { return []; } },
+  // Personlenker med de gamle nøklene (ti tegn, før 1. desember 2026) virker ikke lenger, så de tas ut
+  get() { try { return (JSON.parse(localStorage.getItem(RK)) || []).filter(x => !/^#\/person\/[pf][0-9a-f]{10}$/.test(x.href || '')).map(x => ({ ...x, sub: x.sub?.replace(/^f\. /, 'Født ') })); } catch (e) { return []; } },
   add(x) { try { localStorage.setItem(RK, JSON.stringify([x, ...recent.get().filter(y => y.href !== x.href)].slice(0, 6))); } catch (e) { /* privat modus */ } },
 };
 
@@ -525,7 +526,7 @@ async function route() {
   else if (seg[0] === 'lister') await listIdeas();
   else if (seg[0] === 'selskap' && seg[1]) await company(seg[1]);
   else if (seg[0] === 'person' && seg[1]) await person(seg[1]);
-  else if (seg[0] === 'eiere') await owners();
+  else if (seg[0] === 'eiere') { history.replaceState(null, '', '#/?til=eiersok'); await home(new URLSearchParams('til=eiersok')); } // den gamle Eiersøk-siden er fjernet
   else if (seg[0] === 'om') await about();
   else if (seg[0] === 'personvern') privacy();
   else if (seg[0] === 'claude') claudePage(q);
@@ -1827,19 +1828,30 @@ function ovMap(tree, agg, pname, tid) {
     <p class="ov-n">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(fn)}.</p>${more}</div>`;
 }
 
+// Finnes ikke eieren (eller lenken er gammel), vises en melding med søket, så man kan finne personen igjen
+function personIkkeFunnet(tekst) {
+  document.title = 'Fant ikke eieren – Kløver';
+  V.innerHTML = `<section class="ph"><div class="wrap"><div class="crumb"><a href="#/?til=eiersok">Eiersøk</a></div><h1 class="h2">Fant ikke eieren</h1><p class="lead" style="margin-top:16px">${esc(tekst)}</p><div id="pf-sok" style="max-width:620px;margin-top:28px"></div></div></section>`;
+  $('#pf-sok').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
+}
+
 async function person(id) {
   skeleton();
   let p, tree, src;
-  if (isRegKey(id) && await regMeta()) {
+  if (isRegKey(id) && !(await regMeta())) { personIkkeFunnet('Klarte ikke å hente aksjonærregisteret akkurat nå. Prøv igjen om litt.'); return; }
+  if (isRegKey(id)) {
     const h = await regHold(id);
-    if (!h) { V.innerHTML = `<section class="ph"><div class="wrap"><div class="crumb"><a href="#/eiere">Eiersøk</a></div><h1 class="h2">Fant ikke eieren</h1><p class="lead" style="margin-top:16px">Denne eieren finnes ikke i aksjonærregisteret for ${REG.meta.år}.</p></div></section>`; return; }
+    if (!h) { personIkkeFunnet(`Denne eieren finnes ikke i aksjonærregisteret for ${REG.meta.år}. Søk etter personen eller selskapet her.`); return; }
     const [, navn, yr, place] = h.i || [];
     p = { navn: nice(navn || 'Ukjent eier'), sted: nice(place || ''), yr };
     tree = await regTree(id); src = 'reg';
   } else {
     await loadOwn();
     const e = E(id);
-    if (!e || e.type !== 'person') { location.hash = '#/eiere'; return; }
+    if (!e || e.type !== 'person') {
+      personIkkeFunnet(/^[pf][0-9a-f]{10}$/.test(id) ? 'Lenken er gammel. Personene i Kløver fikk nye adresser 1. desember 2026. Søk etter personen her.' : 'Fant ingen eier med denne adressen. Søk etter personen eller selskapet her.');
+      return;
+    }
     p = { navn: e.navn, sted: e.sted }; tree = buildTree(id); src = 'demo';
   }
   document.title = `${p.navn} – Kløver`;
@@ -1855,7 +1867,7 @@ async function person(id) {
   const all = (nodes, f) => nodes.forEach(n => { f(n); all(n.kids, f); });
   V.innerHTML = `
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
-    <div class="crumb"><a href="#/eiere">Eiersøk</a><span>/</span><span>Person</span></div>
+    <div class="crumb"><a href="#/?til=eiersok">Eiersøk</a><span>/</span><span>Person</span></div>
     <h1 class="h1" style="font-size:clamp(40px,5.8vw,88px)">${esc(p.navn)}</h1>
     <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b>, ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
     ${skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:640px">${nf.format(skjultN)} datterselskaper er ikke tatt med: de som eies av allmennaksjeselskaper (ASA), og de som ligger under selskaper der ${esc(first(p.navn))} eier under 1 %.</p>` : ''}
@@ -2142,26 +2154,6 @@ async function endringerSeksjon(org) {
     <div class="glass card"><table class="mini"><tbody>${d.endringer.map(rad).join('')}</tbody></table></div>
   </div>`;
   el.addEventListener('click', e => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; });
-}
-
-async function owners() {
-  await loadOwn();
-  document.title = 'Eiersøk – Kløver';
-  const reg = await regMeta();
-  V.innerHTML = `
-  <section class="ph" style="padding-bottom:80px"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
-    <div class="lab nl">Eiersøk</div><h1 class="h1" style="font-size:clamp(40px,6vw,92px)">Hvem eier<br><span style="color:var(--mut)">hva</span>?</h1>
-    <p class="lead" style="margin:22px 0 30px">${reg ? `Søk blant ${nf.format(reg.personer)} personer og ${nf.format(reg.selskaper)} selskaper i aksjonærregisteret for ${reg.år}. Vi følger eierskapet gjennom holdingselskapene og regner ut den reelle andelen.` : 'Søk på en person og se alt de eier, direkte og gjennom holdingselskaper. Vi regner ut den reelle andelen for deg.'}</p>
-    <div id="os" style="max-width:620px"></div></div></section>
-  <section class="sec alt"><div class="wrap">
-    <div class="lab">Slik regner vi</div>
-    <div class="sv">
-      <div class="rv"><span>01</span><h3>Direkte eierskap</h3><p>Personen eier aksjer i selskapet selv. Andelen er antall aksjer delt på alle aksjene.</p></div>
-      <div class="rv"><span>02</span><h3>Indirekte eierskap</h3><p>Eier du 50 % av Selskap A, og A eier 50 % av Selskap B, eier du 50 % × 50 % = 25 % av B.</p></div>
-      <div class="rv"><span>03</span><h3>Samlet eierskap</h3><p>Eier du det samme selskapet gjennom flere veier, legger vi sammen alle veiene til én total andel.</p></div>
-    </div></div></section>`;
-  constellation($('.ph .field'));
-  $('#os').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
 }
 
 // ---------- Kløver for Claude ----------
