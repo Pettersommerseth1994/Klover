@@ -142,6 +142,10 @@ function visInnlogging(melding) {
       </div>
     </main>
   </div>`;
+  // Siden man ville til (for eksempel et selskap fra kløver.com) huskes gjennom innloggingen hos Shopify
+  $('.knapp.gul', app).addEventListener('click', () => {
+    try { if (/^#\/(selskap|person|overvaking)/.test(location.hash)) sessionStorage.setItem('kd-til', location.hash); } catch { /* privat modus */ }
+  });
 }
 
 // ---------- Rammen: meny og søk ----------
@@ -539,6 +543,11 @@ async function visPerson(id, mitt) {
   if (!r) { app.innerHTML = '<p class="laster">Fikk ikke kontakt med Kløver. Prøv igjen om litt.</p>'; return; }
   if (r.status === 401) { const d = await r.json().catch(() => ({})); visInnlogging(FEIL[feil] || d.feil); return; }
   visRamme(await r.json());
+  try {
+    const til = sessionStorage.getItem('kd-til');
+    sessionStorage.removeItem('kd-til');
+    if (til && /^#\/(selskap|person|overvaking)/.test(til) && !location.hash.replace(/^#\/?/, '')) history.replaceState(null, '', '/' + til);
+  } catch { /* privat modus */ }
   window.addEventListener('hashchange', rute);
   rute();
 })();
