@@ -57,7 +57,7 @@ ${test ? '<p class="merk">Testinnlogging: virker bare på din egen maskin.</p>' 
 async function authorize(req, env) {
   const oauth = env.OAUTH_PROVIDER, test = env.TESTINNLOGGING === '1';
   if (!test && !shopifyKlar()) {
-    return side('Ikke klar ennå', '<h1>Innloggingen er ikke klar ennå</h1><p>Kløver for Claude åpner snart.</p>', 503);
+    return side('Ikke klar ennå', '<h1>Innloggingen er ikke klar ennå</h1><p>Kløver åpner snart.</p>', 503);
   }
   if (req.method === 'GET') {
     const request = await oauth.parseAuthRequest(req);
@@ -115,9 +115,9 @@ async function shopifyTilbake(req, env) {
     return feilside('Vi fikk ikke sjekket abonnementet ditt hos Shopify. Prøv å koble til på nytt om litt.', 502);
   }
   if (!ab.aktiv) {
-    const kjop = env.KJOP_URL ? `<p><a href="${esc(env.KJOP_URL)}">Kjøp abonnement på kløver.com</a></p>` : '';
+    const kjop = env.KJOP_URL ? `<p><a href="${esc(env.KJOP_URL)}">Kjøp abonnement</a></p>` : '';
     return side('Ingen aktivt abonnement', `<h1>Fant ikke et aktivt abonnement</h1>
-<p>Kontoen du logget inn med, har ikke et aktivt abonnement på Kløver for Claude.</p>
+<p>Kontoen du logget inn med, har ikke et aktivt abonnement på Kløver.</p>
 <p>Logg inn med den samme e-posten som du brukte da du kjøpte, eller kjøp et abonnement først.</p>${kjop}`, 403);
   }
   // OAuth-pakken godtar ikke kolon i bruker-ID-en, så «gid://shopify/Customer/123» blir «shopify-123»
@@ -150,7 +150,7 @@ export async function innlogging(req, env) {
   }
   if (url.pathname === '/') {
     const mcp = esc(env.MCP_RESOURCE);
-    return side('Kløver for Claude', `<h1>Kløver for Claude</h1><p>Spør Claude om norske selskaper, regnskap, roller og eierskap.</p>
+    return side('Claude Kløver Connector', `<h1>Claude Kløver Connector</h1><p>Spør Claude om norske selskaper, regnskap, roller og eierskap.</p>
 <p class="merk">Legg til <b>${mcp}</b> som egen kobling i Claude.</p>`);
   }
   return new Response('Ikke funnet', { status: 404 });

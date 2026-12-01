@@ -72,6 +72,17 @@ async function token(params) {
   const d = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, ...d };
 }
+// Utlogging hos Shopify (end_session_endpoint i OpenID-oppsettet). Uten den husker Shopify innloggingen i nettleseren,
+// og neste «Logg inn» går rett inn på samme konto. Adressen kunden sendes tilbake til, må stå som utloggings-URL
+// i innstillingene for Customer Account API i Headless-kanalen.
+export function utloggingsUrl(idToken, tilbake) {
+  if (!idToken || !env.SHOPIFY_BUTIKK_ID) return null;
+  const u = new URL(`https://shopify.com/authentication/${env.SHOPIFY_BUTIKK_ID}/logout`);
+  u.searchParams.set('id_token_hint', idToken);
+  u.searchParams.set('post_logout_redirect_uri', tilbake);
+  return u.toString();
+}
+
 export const byttKode = ({ code, verifier, callback }) => token({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: callback });
 export const fornyToken = refresh => token({ grant_type: 'refresh_token', refresh_token: refresh });
 

@@ -61,3 +61,8 @@ test('siste betaling teller, ikke den første', () => {
   const k = kontrakt('CANCELLED', '2026-12-01T10:00:00Z'); // har også en ordre fra september
   assert.equal(vurderAbonnement([k], 'Kløver for Claude', naa).til, '2027-01-01T10:00:00.000Z');
 });
+
+test('produktnavnet Kløver gjelder både gamle («Kløver for Claude») og nye abonnementer', () => {
+  assert.equal(vurderAbonnement([kontrakt('ACTIVE', '2026-12-01T10:00:00Z', 'Kløver for Claude')], 'Kløver', naa).aktiv, true);
+  assert.equal(vurderAbonnement([kontrakt('ACTIVE', '2026-12-01T10:00:00Z', 'Kløver')], 'Kløver', naa).aktiv, true);
+});

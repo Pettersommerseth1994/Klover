@@ -30,7 +30,7 @@ async function sjekkAbonnement({ grantType, props }) {
   }
   const ab = await abonnement(t.access_token).catch(() => null);
   if (!ab) throw new OAuthError('temporarily_unavailable', { description: 'Shopify svarte ikke. Prøv igjen om litt.', statusCode: 503 });
-  if (!ab.aktiv) throw new OAuthError('invalid_grant', { description: 'Abonnementet på Kløver for Claude er ikke aktivt.' });
+  if (!ab.aktiv) throw new OAuthError('invalid_grant', { description: 'Abonnementet på Kløver er ikke aktivt.' });
   return { newProps: { ...props, shopify: t.refresh_token || props.shopify, sjekket: Date.now() } };
 }
 

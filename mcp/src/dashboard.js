@@ -6,15 +6,15 @@
 //   GET  /api/inn           innloggingen hos Shopify (lokalt med TESTINNLOGGING=1: testinnlogging)
 //   GET  /api/tilbake       Shopify sender kunden hit; lager økten og sender kunden til dashboardet
 //   GET  /api/meg           hvem som er logget inn, eller 401
-//   POST /api/ut            logger ut
+//   POST /api/ut            logger ut, og gir adressen som logger ut hos Shopify også
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen)
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
-// Shopify-tokenet) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
+// Shopify-tokenene) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
 // Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en.
 import { env } from 'cloudflare:workers';
-import { shopifyKlar, innloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig } from './shopify.js';
+import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig } from './shopify.js';
 import { dashboardFunksjon } from './verktoy.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
@@ -83,6 +83,7 @@ async function hentOkt(req, url) {
       }
       if (ab) {
         okt.shopify = t.refresh_token || okt.shopify;
+        okt.idToken = t.id_token || okt.idToken;
         okt.sjekket = Date.now();
         await lagreOkt(id, okt);
       }
@@ -172,7 +173,8 @@ async function tilbake(req, url) {
   }
   if (!ab.aktiv) return videre(url, '/?feil=abonnement', ryddInn);
   const id = tilfeldig();
-  await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, sjekket: Date.now() });
+  // id-tokenet trengs for å logge ut hos Shopify (/api/ut)
+  await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, idToken: t.id_token || null, sjekket: Date.now() });
   const h = new Headers({ Location: new URL('/', url.origin).href, 'Cache-Control': 'no-store' });
   h.append('Set-Cookie', kake(url, 'kd', id, OKT_DAGER * 86400));
   h.append('Set-Cookie', kake(url, 'kd_inn', '', 0));
@@ -189,8 +191,12 @@ export async function dashboard(req) {
     const opphav = req.headers.get('Origin');
     if (req.method !== 'GET' && opphav && opphav !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);
     if (sti === '/api/ut' && req.method === 'POST') {
-      await slettOkt(lesKake(req, url, 'kd'));
-      return json({ innlogget: false }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
+      const id = lesKake(req, url, 'kd');
+      const okt = await lesOkt(id);
+      await slettOkt(id);
+      // Logg ut hos Shopify også, så neste innlogging i samme nettleser ber om e-post og kode igjen
+      const videre = url.protocol === 'https:' ? utloggingsUrl(okt?.idToken, `${url.origin}/`) : null;
+      return json({ innlogget: false, videre }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
     }
     const { okt, svar } = await hentOkt(req, url);
     if (svar) return svar;

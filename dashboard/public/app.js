@@ -8,7 +8,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const nf = new Intl.NumberFormat('nb-NO');
 const nf1 = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 1 });
 const app = $('#app');
-const KJOP = 'https://xn--klver-wua.com/#/claude';
+// Rett til kassen hos Shopify: legger abonnementet (variant og abonnementsplan) i kurven og går videre til kassen
+const KJOP = 'https://1j6h7k-qz.myshopify.com/cart/add?id=51077590319296&quantity=1&selling_plan=6866436288&return_to=/checkout';
 const NETTSIDE = 'https://xn--klver-wua.com';
 const PDF = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
@@ -143,6 +144,7 @@ function visInnlogging(melding) {
             <li>${HAKE}Samme e-post begge steder</li>
           </ul>
           <a class="knapp stor" href="${KJOP}">Kjøp abonnement →</a>
+          <p class="mut liten">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
         </div>
         <p class="mut liten">Ved å logge inn godtar du <a href="${NETTSIDE}/#/vilkar">vilkår for bruk</a> og <a href="${NETTSIDE}/#/personvern">personvernerklæringen</a>.</p>
       </div>
@@ -183,8 +185,10 @@ function visRamme(meg) {
     </main>
   </div>`;
   $('#ut').addEventListener('click', async () => {
-    await fetch('/api/ut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+    const d = await fetch('/api/ut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => ({}));
     minne.clear();
+    // Logger ut hos Shopify også, som sender tilbake til forsiden av dashboardet
+    if (typeof d.videre === 'string' && d.videre.startsWith('https://shopify.com/')) { location.href = d.videre; return; }
     history.replaceState(null, '', '/');
     visInnlogging();
   });

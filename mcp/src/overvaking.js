@@ -71,7 +71,7 @@ export async function overvaking(env, kunde, a) {
     handling: a.handling || 'vis', resultat: melding,
     antall: rader.length, plass_til: MAKS_LISTE,
     selskaper: rader.map(r => ({ orgnr: r.orgnr, navn: sel.get(r.orgnr)?.navn, kommune: sel.get(r.orgnr)?.kommune, status: sel.get(r.orgnr)?.status, lagt_til: r.lagt_til })),
-    merknad: 'Listen er lagret på kontoen din i Kløver for Claude og slettes hvis du ikke bruker den på 90 dager. Bruk verktøyet endringer for å se hva som har skjedd med selskapene.',
+    merknad: 'Listen er lagret på kontoen din i Kløver, er den samme i Kløver Dashboard, og slettes hvis du ikke bruker den på 90 dager. Bruk verktøyet endringer for å se hva som har skjedd med selskapene.',
   });
 }
 

@@ -68,7 +68,7 @@ async function dognGrense(kunde, tung) {
     const r = await env.MCP_DB.prepare('INSERT INTO bruk VALUES (?, ?, 1, ?) ON CONFLICT (kunde, dag) DO UPDATE SET kall = kall + 1, tunge = tunge + excluded.tunge RETURNING kall, tunge')
       .bind(kunde, norskDato(), tung ? 1 : 0).first();
     if (r.kall === 1) await env.MCP_DB.prepare('DELETE FROM bruk WHERE dag < ?').bind(norskDato(new Date(Date.now() - 7 * 86400000))).run();
-    if (r.kall > KALL_PER_DOGN) return 'Du har nådd grensen på 5 000 oppslag i døgnet i Kløver for Claude. Grensen nullstilles ved midnatt.';
+    if (r.kall > KALL_PER_DOGN) return 'Du har nådd grensen på 5 000 oppslag i døgnet. Grensen gjelder abonnementet, i Claude og Kløver Dashboard til sammen, og nullstilles ved midnatt.';
     if (tung && r.tunge > TUNGE_PER_DOGN) return `Du har nådd grensen på ${TUNGE_PER_DOGN} søk i døgnet med segmentering, topplister og andre søk i hele registre. Grensen nullstilles ved midnatt. Oppslag på enkeltselskaper virker som før.`;
   } catch (e) {
     // En feil i telleren skal ikke stoppe kunden
@@ -456,7 +456,7 @@ export function lagServer() {
 
   const ORGNR_LISTE = z.array(z.string()).max(200).optional().describe('Organisasjonsnumre (ni siffer)');
   verktoy(server, 'overvaking', 'Overvåkingsliste',
-    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver for Claude (høyst 200 selskaper). Vis listen, legg til eller fjern selskaper, eller tøm listen. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
+    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (høyst 200 selskaper). Vis listen, legg til eller fjern selskaper, eller tøm listen. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
     {
       handling: z.enum(['vis', 'legg_til', 'fjern', 'tom']).optional().describe('Standard: vis'),
       orgnr: ORGNR_LISTE,

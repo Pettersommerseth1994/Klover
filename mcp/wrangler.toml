@@ -19,9 +19,11 @@ SHOPIFY_BUTIKK = "1j6h7k-qz.myshopify.com"
 SHOPIFY_BUTIKK_ID = "79752495296"
 SHOPIFY_API_VERSJON = "2026-10"
 SHOPIFY_KLIENT_ID = "eb1925e6-f0f9-464c-ad77-8dedf0f2190e"
-# Abonnementsproduktet: produkt-ID (gid://shopify/Product/...) eller navnet
-SHOPIFY_PRODUKT = "Kløver for Claude"
-KJOP_URL = "https://xn--klver-wua.com/"
+# Abonnementsproduktet: produkt-ID (gid://shopify/Product/...) eller navnet. Navnet sammenlignes med «inneholder», så
+# «Kløver» gjelder både abonnementene kjøpt før produktet byttet navn («Kløver for Claude») og de nye («Kløver»).
+SHOPIFY_PRODUKT = "Kløver"
+# Rett til kassen: legger abonnementet (variant og abonnementsplan) i kurven og går videre til kassen
+KJOP_URL = "https://1j6h7k-qz.myshopify.com/cart/add?id=51077590319296&quantity=1&selling_plan=6866436288&return_to=/checkout"
 # Den hemmelige nøkkelen for verv_id (scripts/personnokkel.py) er hemmeligheten ID_NOKKEL, satt med
 # «npx wrangler secret put ID_NOKKEL -c mcp/wrangler.toml», aldri her. Den må være lik nøkkelen i nøkkelringen og i GitHub.
 
