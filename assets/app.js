@@ -2440,7 +2440,7 @@ function claudePage(q) {
     <div class="sv">
       <div class="rv"><span>01</span><h3>Kjøp abonnementet</h3><p>Kjøp i Kløver-butikken. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.</p></div>
       <div class="rv"><span>02</span><h3>Legg til Kløver i Claude</h3>${clSteg2()}</div>
-      <div class="rv"><span>03</span><h3>Logg inn</h3><p>Trykk «Koble til / Connect» på Kløver. Trykk «Fortsett med Shopify», og logg inn med e-posten fra kjøpet og koden du får på e-post. Det gjør du bare én gang.</p></div>
+      <div class="rv"><span>03</span><h3>Logg inn og gi tilgang</h3><p>Trykk «Koble til / Connect» på Kløver. Trykk «Fortsett med Shopify», og logg inn med e-posten fra kjøpet og koden du får på e-post. Åpne så «Tillatelser / Permissions» for Kløver, og velg «Tillat alltid / Always allow» for de skrivebeskyttede verktøyene, så Claude kan bruke dem uten å spørre hver gang. Det gjør du bare én gang.</p></div>
       <div class="rv"><span>04</span><h3>Spør Claude</h3><p>Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.</p></div>
     </div>
   </div></section>
