@@ -15,6 +15,20 @@ const PDF = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kop
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 const HAKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 const SOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+// Ikonene i menyen (strek, farge fra teksten)
+const ikon = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IKON = {
+  oversikt: ikon('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>'),
+  overvaking: ikon('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  kundekontroll: ikon('<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>'),
+  sanksjonssjekk: ikon('<path d="M5.5 21V4"/><path d="M5.5 4.5h12l-2.2 4 2.2 4h-12"/>'),
+  segmentering: ikon('<path d="M3.5 5h17l-6.5 7.8V19l-4 1.5v-7.7z"/>'),
+  regnskapsforere: ikon('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>'),
+  nyetableringer: ikon('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+  bransjetall: ikon('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16V9"/>'),
+  nettside: ikon('<path d="M14 4h6v6"/><path d="M20 4l-9.5 9.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>'),
+  ut: ikon('<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 16.5 14.5 12 10 7.5"/><path d="M14.5 12H4"/>'),
+};
 const PLUSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
 // ---------- Formatering ----------
@@ -157,23 +171,43 @@ function visInnlogging(melding) {
 }
 
 // ---------- Rammen: meny og søk ----------
+const menyPunkt = (sti, navn, tekst, ekstra = '') => `<a href="#/${sti}" data-meny="${navn}">${IKON[navn]}<span>${esc(tekst)}</span>${ekstra}</a>`;
+// «petter.sommerseth@…» blir «PS»
+function epostInitialer(epost) {
+  const deler = String(epost).split('@')[0].split(/[._+-]+/).filter(Boolean);
+  return (deler.length > 1 ? deler[0][0] + deler[1][0] : (deler[0] || '?').slice(0, 2)).toUpperCase();
+}
+// Antall selskaper man følger, ved Overvåking i menyen
+function oppdaterTeller() {
+  api('overvaking', {}).then(ov => {
+    const t = $('#teller');
+    if (!t) return;
+    t.textContent = ov.antall ? nf.format(ov.antall) : '';
+    t.hidden = !ov.antall;
+    t.setAttribute('aria-label', `Du følger ${ov.antall || 0} selskaper`);
+  }).catch(() => {});
+}
 function visRamme(meg) {
   app.innerHTML = `<div class="ramme">
     <aside class="meny">
       <a class="logo" href="#/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
       <nav aria-label="Dashboard">
-        <a href="#/" data-meny="oversikt">Oversikt</a>
-        <a href="#/overvaking" data-meny="overvaking">Overvåking</a>
-        <a href="#/segmentering" data-meny="segmentering">Segmentering</a>
-        <a href="#/kundekontroll" data-meny="kundekontroll">Kundekontroll</a>
-        <a href="#/sanksjonssjekk" data-meny="sanksjonssjekk">Sanksjonssjekk</a>
-        <a href="#/regnskapsforere" data-meny="regnskapsforere">Regnskapsførere</a>
-        <a href="#/nyetableringer" data-meny="nyetableringer">Nyetableringer</a>
-        <a href="#/bransjetall" data-meny="bransjetall">Bransjetall</a>
+        ${menyPunkt('', 'oversikt', 'Oversikt')}
+        <p class="meny-h">Oppfølging</p>
+        ${menyPunkt('overvaking', 'overvaking', 'Overvåking', '<b class="teller" id="teller" hidden></b>')}
+        <p class="meny-h">Kontroll</p>
+        ${menyPunkt('kundekontroll', 'kundekontroll', 'Kundekontroll')}
+        ${menyPunkt('sanksjonssjekk', 'sanksjonssjekk', 'Sanksjonssjekk')}
+        <p class="meny-h">Analyse</p>
+        ${menyPunkt('segmentering', 'segmentering', 'Segmentering')}
+        ${menyPunkt('regnskapsforere', 'regnskapsforere', 'Regnskapsførere')}
+        ${menyPunkt('nyetableringer', 'nyetableringer', 'Nyetableringer')}
+        ${menyPunkt('bransjetall', 'bransjetall', 'Bransjetall')}
       </nav>
       <div class="meny-bunn">
-        ${meg.epost ? `<span class="epost">${esc(meg.epost)}</span>` : ''}
-        <button type="button" id="ut">Logg ut</button>
+        <a class="meny-lenke ekstern" href="${NETTSIDE}/">${IKON.nettside}<span>Til kløver.com</span></a>
+        <button type="button" class="meny-lenke" id="ut">${IKON.ut}<span>Logg ut</span></button>
+        ${meg.epost ? `<div class="bruker"><span class="av">${esc(epostInitialer(meg.epost))}</span><span class="t"><b title="${esc(meg.epost)}">${esc(meg.epost)}</b><span>Aktivt abonnement</span></span></div>` : ''}
       </div>
     </aside>
     <main class="innhold">
@@ -184,6 +218,7 @@ function visRamme(meg) {
       <div id="vis"></div>
     </main>
   </div>`;
+  oppdaterTeller();
   $('#ut').addEventListener('click', async () => {
     const d = await fetch('/api/ut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => ({}));
     minne.clear();
@@ -283,6 +318,7 @@ async function visOvervaking(mitt) {
     b.disabled = true;
     await api('overvaking', { handling: 'fjern', orgnr: [b.dataset.fjern] }, { husk: false }).catch(() => {});
     glem('overvaking'); glem('endringer');
+    oppdaterTeller();
     visOvervaking(++ruteNr);
   };
   const velg = `<label class="velg">Periode <select id="periode"><option value="7">Siste 7 dager</option><option value="30">Siste 30 dager</option><option value="90">Siste 90 dager</option><option value="365">Siste år</option></select></label>`;
@@ -355,6 +391,7 @@ async function oppdaterFolg(orgnr) {
     try {
       await api('overvaking', { handling: folger ? 'fjern' : 'legg_til', orgnr: [orgnr] }, { husk: false });
       glem('overvaking'); glem('endringer');
+      oppdaterTeller();
       settKnapp(!folger);
     } catch (e) { b.disabled = false; alert(e.message); }
   };
@@ -537,7 +574,14 @@ const FORMER = [['AS', 'Aksjeselskap'], ['ASA', 'Allmennaksjeselskap'], ['ENK', 
   ['DA', 'Delt ansvar'], ['SA', 'Samvirkeforetak'], ['STI', 'Stiftelse'], ['FLI', 'Forening, lag eller innretning'], ['BRL', 'Borettslag'], ['ESEK', 'Eierseksjonssameie']];
 const valg = (navn, liste, tom = 'Alle') => `<select name="${navn}">${tom === null ? '' : `<option value="">${esc(tom)}</option>`}${liste.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
 const felt = (etikett_, innhold) => `<label class="sfelt"><span>${esc(etikett_)}</span>${innhold}</label>`;
-const tallfelt = (navn, ph = '') => `<input type="number" name="${navn}" inputmode="numeric" placeholder="${esc(ph)}">`;
+// Fødselsår: et vanlig tekstfelt med tall-tastatur, uten pilene i tallfelt
+const aarfelt = (navn, ph = '') => `<input type="text" name="${navn}" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="${esc(ph)}">`;
+// Faste valg for beløp, ansatte og år, de samme som i segmenteringen på kløver.com
+const KR_VALG = [[1e5, '100 000 kr'], [5e5, '500 000 kr'], [1e6, '1 mill.'], [5e6, '5 mill.'], [1e7, '10 mill.'], [5e7, '50 mill.'], [1e8, '100 mill.'], [5e8, '500 mill.'], [1e9, '1 mrd.'], [1e10, '10 mrd.']];
+const RES_VALG = [[-1e8, 'Minus 100 mill.'], [-1e7, 'Minus 10 mill.'], [-1e6, 'Minus 1 mill.'], [0, '0 kr'], [1e6, '1 mill.'], [1e7, '10 mill.'], [1e8, '100 mill.'], [1e9, '1 mrd.']];
+const ANS_VALG = [0, 1, 5, 10, 20, 50, 100, 250, 500, 1000].map(n => [n, nf.format(n)]);
+const AAR_VALG = [...Array.from({ length: new Date().getFullYear() - 1999 }, (_, i) => String(new Date().getFullYear() - i)), '1990', '1980', '1970', '1960', '1950', '1900'].map(y => [y, y]);
+const fraTil = (etikett_, navn, liste) => felt(`${etikett_} fra`, valg(`min_${navn}`, liste, 'Ingen grense')) + felt(`${etikett_} til`, valg(`maks_${navn}`, liste, 'Ingen grense'));
 const tekstfelt = (navn, ph = '', krav = false) => `<input type="text" name="${navn}" placeholder="${esc(ph)}"${krav ? ' required' : ''}>`;
 const datofelt = navn => `<input type="date" name="${navn}">`;
 const sidehode = (tittel, ingress) => `<div class="stabel liten-gap"><h1>${esc(tittel)}</h1>${ingress ? `<p class="mut">${esc(ingress)}</p>` : ''}</div>`;
@@ -596,16 +640,15 @@ const VERKTOY = {
             ${felt('Kommune', tekstfelt('kommune', 'For eksempel Bergen'))}
             ${felt('Selskapsform', valg('form', FORMER.map(([k, t]) => [k, `${k} ${t}`])))}
             ${felt('Status', valg('status', [['alle', 'Alle'], ['konkurs_eller_avvikling', 'Konkurs eller avvikling']], 'Aktive'))}
-            ${felt('Ansatte fra', tallfelt('min_ansatte'))}${felt('Ansatte til', tallfelt('maks_ansatte'))}
-            ${felt('Omsetning fra (kr)', tallfelt('min_omsetning'))}${felt('Omsetning til (kr)', tallfelt('maks_omsetning'))}
-            ${felt('Driftsresultat fra (kr)', tallfelt('min_driftsresultat'))}${felt('Driftsresultat til (kr)', tallfelt('maks_driftsresultat'))}
-            ${felt('Stiftet fra (år)', tallfelt('stiftet_fra', '2015'))}${felt('Stiftet til (år)', tallfelt('stiftet_til'))}
+            ${fraTil('Ansatte', 'ansatte', ANS_VALG)}
+            ${fraTil('Omsetning', 'omsetning', KR_VALG)}
+            ${fraTil('Driftsresultat', 'driftsresultat', RES_VALG)}
+            ${felt('Stiftet fra', valg('stiftet_fra', AAR_VALG, 'Ingen grense'))}${felt('Stiftet til', valg('stiftet_til', AAR_VALG, 'Ingen grense'))}
             ${felt('Sorter', valg('sorter', [['driftsresultat', 'Størst driftsresultat'], ['ansatte', 'Flest ansatte'], ['nyeste', 'Nyeste'], ['navn', 'Navn']], 'Størst omsetning'))}
           </div>
           <fieldset class="avkrysning"><legend>Bare de som har</legend>
-            <label><input type="checkbox" name="har_telefon">Telefon</label><label><input type="checkbox" name="har_epost">E-post</label>
-            <label><input type="checkbox" name="har_nettside">Nettside</label><label><input type="checkbox" name="har_postadresse">Postadresse</label>
-            <label><input type="checkbox" name="bare_med_regnskap">Regnskap</label>
+            ${[['har_telefon', 'Telefon'], ['har_epost', 'E-post'], ['har_nettside', 'Nettside'], ['har_postadresse', 'Postadresse'], ['bare_med_regnskap', 'Regnskap']]
+              .map(([n, t]) => `<label class="chip"><input type="checkbox" class="sr" name="${n}">${t}</label>`).join('')}
           </fieldset>
           <div class="knapper"><button type="submit" class="knapp svart">Søk</button><button type="button" class="knapp" id="seg-null">Nullstill</button></div>
         </form>
@@ -674,7 +717,7 @@ const VERKTOY = {
   async sanksjonssjekk() {
     document.title = 'Sanksjonssjekk – Kløver Dashboard';
     $('#vis').innerHTML = `<div class="stabel">${sidehode('Sanksjonssjekk', 'Sjekk et navn mot sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA. For et selskap med alle roller og eiere: åpne selskapet og fanen Sanksjoner.')}
-      <form class="kort skjema" id="sk-f"><div class="skjema-rad">${felt('Navn', tekstfelt('navn', 'Person eller selskap', true))}${felt('Fødselsår', tallfelt('fodselsaar', 'Gjør sjekken av personer sikrere'))}
+      <form class="kort skjema" id="sk-f"><div class="skjema-rad">${felt('Navn', tekstfelt('navn', 'Person eller selskap', true))}${felt('Fødselsår', aarfelt('fodselsaar', 'Gjør sjekken sikrere'))}
         ${felt('Type', valg('type', [['person', 'Person'], ['selskap', 'Selskap']], 'Begge'))}</div>
         <div class="knapper"><button type="submit" class="knapp svart">Sjekk navnet</button></div></form>
       <div id="sk-res"></div></div>`;
