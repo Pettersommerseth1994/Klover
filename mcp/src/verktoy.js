@@ -4,11 +4,12 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { getMcpAuthContext } from 'agents/mcp/server';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
-import { Kildefeil, BRANSJER, kommunenummer, nice, rensk } from './felles.js';
+import { Kildefeil, BRANSJER, kommunenummer, kommunenavn, nice, rensk } from './felles.js';
 import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf } from './brreg.js';
 import { aksjonaerer, eierskap, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
 import { hentTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
+import { segment } from '../../proxy/segment.js';
 import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
 import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
@@ -25,7 +26,8 @@ Verktøyene:
 - overvaking og endringer: en liste over selskaper brukeren følger, og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år)
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
-- topplister: rangere og finne selskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
+- topplister: rangere aksjeselskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
+- segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
 - anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått
 - sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML)
@@ -142,7 +144,7 @@ export function lagServer() {
     });
 
   verktoy(server, 'topplister', 'Topplister og segmentering',
-    'Ranger aksjeselskaper etter regnskapstall: omsetning, resultat, lønnsomhet, egenkapital, vekst eller ansatte, og filtrer på år, fylke, kommune, bransje, næringskode, antall ansatte og minste omsetning. Brukes også til å finne selskaper som oppfyller kriterier (segmentering).',
+    'Ranger aksjeselskaper etter regnskapstall: omsetning, resultat, lønnsomhet, egenkapital, vekst eller ansatte, og filtrer på år, fylke, kommune, bransje, næringskode, antall ansatte og minste omsetning. For å finne alle virksomheter som oppfyller kriterier, også andre selskapsformer og med kontaktinformasjon, bruk segmentering.',
     {
       liste: z.enum(Object.keys(LISTER)).describe('lonnsom: høyest driftsmargin (selskaper med ansatte). tjente: høyest årsresultat. tapte: størst underskudd. ek: størst egenkapital. oms: størst omsetning. vekst: størst vekst i omsetning. solid: høyest egenkapitalandel (med ansatte). ansatte: flest ansatte. drift_per_ansatt, resultat_per_ansatt og oms_per_ansatt: per ansatt.'),
       aar: z.number().int().min(2023).max(2025).optional().describe('Regnskapsår, standard 2025'),
@@ -184,6 +186,70 @@ export function lagServer() {
         })),
         lenke: 'https://kløver.com/#/topplister',
         kilde: 'Regnskapsregisteret, Brønnøysundregistrene (årsregnskap for aksjeselskaper)',
+      });
+    });
+
+  verktoy(server, 'segmentering', 'Segmentering av alle virksomheter',
+    'Finn virksomheter som oppfyller kriterier blant alle hovedenhetene i Enhetsregisteret, også enkeltpersonforetak, foreninger og andre selskapsformer: bransje, næringskode, fylke, kommune, selskapsform, stiftelsesdato, antall ansatte, omsetning og driftsresultat fra siste årsregnskap, og om virksomheten har registrert telefon, e-post, nettside eller postadresse. Gir antall treff og én side med virksomheter. Listen viser om kontaktopplysningene finnes; selve opplysningene for en virksomhet står i verktøyet selskap. Flere verdier i samme filter betyr «eller».',
+    {
+      bransje: z.array(z.enum(Object.keys(BRANSJER))).optional().describe(Object.entries(BRANSJER).map(([k, v]) => `${k}: ${v}`).join('. ')),
+      naeringskode: z.array(z.string().regex(/^\d{2}(\.\d{1,3})?$/)).max(20).optional().describe('Næringskoder eller starten på dem, for eksempel ["56.101"] for restauranter eller ["62"] for IT-tjenester'),
+      fylke: z.array(z.enum(FYLKER)).optional(),
+      kommune: z.array(z.string()).max(50).optional().describe('Kommunenavn eller kommunenummer'),
+      form: z.array(z.string().regex(/^[A-ZÆØÅ]{2,5}$/)).max(20).optional().describe('Organisasjonsform, for eksempel AS, ASA, ENK, NUF, DA, ANS, SA, FLI, STI, BA, KS eller IKS. Standard: alle'),
+      stiftet_fra: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).optional().describe('Stiftet denne datoen eller senere: år, år-måned eller dato (2020, 2020-06 eller 2020-06-15)'),
+      stiftet_til: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).optional().describe('Stiftet denne datoen eller tidligere. Et år eller en måned tar med hele perioden'),
+      min_ansatte: z.number().int().min(0).optional(),
+      maks_ansatte: z.number().int().min(0).optional().describe('Virksomheter uten registrerte ansatte regnes som 0'),
+      min_omsetning: z.number().int().optional().describe('Driftsinntekter i kroner, siste årsregnskap'),
+      maks_omsetning: z.number().int().optional(),
+      min_driftsresultat: z.number().int().optional().describe('Kroner, kan være negativt'),
+      maks_driftsresultat: z.number().int().optional(),
+      bare_med_regnskap: z.boolean().optional().describe('Bare virksomheter med årsregnskap i Regnskapsregisteret'),
+      har_telefon: z.boolean().optional(),
+      har_epost: z.boolean().optional(),
+      har_nettside: z.boolean().optional(),
+      har_postadresse: z.boolean().optional(),
+      status: z.enum(['aktive', 'alle', 'konkurs_eller_avvikling']).optional().describe('Standard: aktive (ikke konkurs, tvangsavvikling eller avvikling)'),
+      sorter: z.enum(['omsetning', 'driftsresultat', 'ansatte', 'nyeste', 'navn']).optional().describe('Standard: omsetning. nyeste: sist stiftet først'),
+      antall: z.number().int().min(1).max(50).optional().describe('Virksomheter per side, standard 25'),
+      side: z.number().int().min(0).max(39).optional().describe('Side, fra 0. Bare de 40 første sidene kan hentes, så avgrens søket ved mange treff'),
+    },
+    async a => {
+      const q = new URLSearchParams();
+      const settListe = (k, v) => { if (v?.length) q.set(k, v.join(',')); };
+      settListe('bransje', a.bransje);
+      settListe('nace', a.naeringskode);
+      settListe('fylke', a.fylke);
+      if (a.kommune?.length) settListe('kommune', await Promise.all(a.kommune.map(kommunenummer)));
+      settListe('form', a.form);
+      if (a.stiftet_fra) q.set('stiftet_min', a.stiftet_fra);
+      if (a.stiftet_til) q.set('stiftet_max', a.stiftet_til);
+      for (const [k, v] of [['ans_min', a.min_ansatte], ['ans_max', a.maks_ansatte], ['rev_min', a.min_omsetning], ['rev_max', a.maks_omsetning], ['op_min', a.min_driftsresultat], ['op_max', a.maks_driftsresultat]])
+        if (v != null) q.set(k, v);
+      for (const [k, v] of [['regnskap', a.bare_med_regnskap], ['tlf', a.har_telefon], ['epost', a.har_epost], ['web', a.har_nettside], ['post', a.har_postadresse]])
+        if (v) q.set(k, '1');
+      q.set('aktiv', a.status === 'alle' ? '0' : a.status === 'konkurs_eller_avvikling' ? 'inaktiv' : '1');
+      q.set('sort', { omsetning: 'rev', driftsresultat: 'op', ansatte: 'ans', nyeste: 'nyeste', navn: 'navn' }[a.sorter || 'omsetning']);
+      q.set('n', a.antall ?? 25);
+      q.set('side', a.side ?? 0);
+      const [d, knavn] = await Promise.all([segment(q, env), kommunenavn()]);
+      if (d.feil) throw new Kildefeil(d.feil);
+      const sider = Math.ceil(d.total / d.n);
+      const STATUS = { K: 'Konkurs', T: 'Tvangsavvikling', A: 'Avvikling' };
+      return rensk({
+        treff_totalt: d.total,
+        side: d.side, sider: Math.min(sider, d.maks_sider),
+        merknad: sider > d.maks_sider ? `Treffene fordeler seg på ${sider} sider, men bare de ${d.maks_sider} første kan hentes. Avgrens søket for å se resten.` : null,
+        virksomheter: d.rader.map((r, i) => ({
+          plass: d.side * d.n + i + 1, orgnr: r.orgnr, navn: nice(r.navn), form: r.form,
+          kommune: knavn.get(r.knr) || r.knr, fylke: r.fylke, bransje: BRANSJER[r.seksjon], naeringskode: r.nace, ansatte: r.ans, stiftet: r.stiftet,
+          status: STATUS[r.status] || null,
+          siste_regnskap: r.ar ? { aar: r.ar, omsetning: r.rev, driftsresultat: r.op } : null,
+          har_registrert: [r.tlf && 'telefon', r.epost && 'e-post', r.web && 'nettside', r.post && 'postadresse'].filter(Boolean),
+        })),
+        lenke: 'https://kløver.com/#/segmenter',
+        kilde: `Enhetsregisteret og Regnskapsregisteret, Brønnøysundregistrene${d.meta?.hentet ? `. Oppdatert ${d.meta.hentet}` : ''}`,
       });
     });
 

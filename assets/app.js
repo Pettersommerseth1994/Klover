@@ -2124,7 +2124,7 @@ const CL_EVNER = [
   ['tree', 'Eiere og endelige eiere', 'Aksjonærer, alt en person eier og den reelle andelen gjennom holdingselskaper.', 'Hvem er de endelige eierne av Strawberry Forever AS?'],
   ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, Storbritannia og USA. EU-listen har også FNs sanksjoner.', 'Gjør en kundekontroll av Fiken AS.'],
   ['users', 'Stat og kommune', 'Hvor mye staten og kommunene eier, direkte og gjennom andre selskaper.', 'Hvor mye eier staten i Telenor?'],
-  ['grid', 'Topplister og bransjetall', 'Ranger og finn selskaper etter regnskapstall, og sammenlign med SSBs bransjestatistikk.', 'Hvilke byggefirmaer i Trondheim er mest lønnsomme?'],
+  ['grid', 'Topplister og segmentering', 'Ranger selskaper etter regnskapstall, og finn alle virksomheter etter bransje, område, størrelse og om de har telefon eller e-post.', 'Hvilke restauranter i Bergen har minst 10 ansatte og registrert e-post?'],
   ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke offentlige kontrakter har DNV vunnet i år?'],
   ['clock', 'Nyetableringer og konkurser', 'Nye selskaper, konkurser og avviklinger i en periode, per kommune eller bransje.', 'Hvor mange selskaper i Bergen gikk konkurs i november?'],
   ['user', 'Verv og nettverk', 'Alle verv en person har, og hvem hen sitter i flest styrer sammen med.', 'Hvilke styreverv har Petter Stordalen, og hvem sitter han oftest sammen med?'],

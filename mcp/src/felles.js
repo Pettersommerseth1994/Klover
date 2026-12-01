@@ -66,7 +66,8 @@ export async function kommunenummer(s) {
   const liste = await kommuner(), n = normer(v);
   const lik = liste.filter(k => normer(k.navn) === n);
   if (lik.length === 1) return lik[0].nummer;
-  const delvis = liste.filter(k => normer(k.navn).startsWith(n) || normer(k.navn).includes(n));
+  // Starten på navnet, eller starten på et ord i det («Høland» gir Aurskog-Høland), men ikke midt i et ord («Fjell» er ikke Hattfjelldal)
+  const delvis = liste.filter(k => normer(k.navn).startsWith(n) || normer(k.navn).includes(' ' + n) || normer(k.navn).includes('-' + n));
   if (delvis.length === 1) return delvis[0].nummer;
   const forslag = (lik.length ? lik : delvis).slice(0, 8).map(k => `${k.navn} (${k.nummer})`);
   throw new Kildefeil(forslag.length ? `Flere kommuner passer: ${forslag.join(', ')}. Oppgi kommunenummeret.` : `Fant ingen kommune som heter «${v}».`);
