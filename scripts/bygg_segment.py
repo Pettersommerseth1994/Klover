@@ -14,7 +14,7 @@ Kjør mot lokal kopi:   python3 scripts/bygg_segment.py --lokal  (regnskapet les
 Importer lokalt (fra rotmappen):
     for f in data/roller/segment/*.sql; do npx wrangler d1 execute klover-mcp --local -c mcp/wrangler.dev.toml --persist-to proxy/.wrangler/state --file "$f"; done
 """
-import datetime, json, os, sqlite3, sys, time
+import collections, datetime, json, os, sqlite3, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from enheter_kompakt import stream
@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS segment (orgnr TEXT PRIMARY KEY, navn TEXT NOT NULL, 
 CREATE INDEX IF NOT EXISTS segment_fylke ON segment (fylke, seksjon, rev);
 CREATE INDEX IF NOT EXISTS segment_seksjon ON segment (seksjon, rev);
 CREATE INDEX IF NOT EXISTS segment_rev ON segment (rev);
+CREATE INDEX IF NOT EXISTS segment_fylke_rev ON segment (fylke, rev);
+CREATE INDEX IF NOT EXISTS segment_knr ON segment (knr, rev);
+CREATE INDEX IF NOT EXISTS segment_form ON segment (form, rev);
+CREATE INDEX IF NOT EXISTS segment_nace ON segment (nace);
+CREATE INDEX IF NOT EXISTS segment_ans ON segment (ans);
+CREATE INDEX IF NOT EXISTS segment_op ON segment (op);
+CREATE INDEX IF NOT EXISTS segment_stiftet ON segment (stiftet);
+CREATE INDEX IF NOT EXISTS segment_navn ON segment (navn);
+CREATE INDEX IF NOT EXISTS segment_inaktiv ON segment (rev) WHERE status IS NOT NULL;
 CREATE TABLE IF NOT EXISTS segment_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 """
 
@@ -52,6 +61,34 @@ def seksjon(nace):
     except ValueError:
         return None
     return next((k for k, a, b in SEKSJONER if a <= n <= b), None)
+
+
+# D1 tar betalt per lest rad. Indeksene over gjør at hvert filter og hver sortering kan bruke en indeks, så et søk
+# ikke leser hele tabellen. Nattjobben lager dem hvis de mangler, men en ny indeks bør legges til for hånd først
+# (npx wrangler d1 execute klover-mcp --remote --command "CREATE INDEX ..."), siden det tar tid på over en million rader.
+
+
+def antall_aktive(ny):
+    """Antall aktive virksomheter i hele landet, per fylke, bransje, fylke og bransje, og kommune (med og uten fylke).
+    proxy/segment.js bruker dem når søket bare har disse filtrene, så de vanligste visningene får nøyaktig antall uten
+    å telle i databasen. Nøkkelen er delene i fast rekkefølge, for eksempel «b:I|f:Vestland» eller «f:Vestland|k:4601».
+    Antallet per selskapsform («o:ENK») og med telefon, e-post, postadresse og nettside («x:tlf») brukes til å anslå
+    hvor mange treff et søk får, så segment.js kan velge den billigste måten å sortere på."""
+    ut = collections.Counter()
+    for _, r in ny.values():
+        if r[9] is not None:  # status: konkurs, tvangsavvikling eller avvikling
+            continue
+        knr, fylke, seksjon = r[3], r[4], r[5]
+        b, f, k = seksjon and f"b:{seksjon}", fylke and f"f:{fylke}", knr and f"k:{knr}"
+        for deler in ((), (b,), (f,), (b, f), (k,), (f, k)):
+            if all(deler):
+                ut["|".join(deler)] += 1
+        if r[2]:
+            ut[f"o:{r[2]}"] += 1
+        for i, x in ((10, "tlf"), (11, "epost"), (12, "post"), (13, "web")):
+            if r[i]:
+                ut[f"x:{x}"] += 1
+    return dict(sorted(ut.items()))
 
 
 def regnskap(lokal):
@@ -104,6 +141,7 @@ def main():
     s.slett("segment", ["orgnr"], fjernet)
     s.sett_inn("segment", [ny[k][1] for k in nye + endret])
     s.sql(f"INSERT OR REPLACE INTO segment_meta VALUES ('meta', {sql_val(json.dumps(meta))});")
+    s.sql(f"INSERT OR REPLACE INTO segment_meta VALUES ('antall', {sql_val(json.dumps(antall_aktive(ny), separators=(',', ':')))});")
     filer = s.lukk()
     print(f"Ferdig: {meta}. Skrev {filer} SQL-filer til {SQLDIR} ({time.time() - t0:.0f} s)")
 

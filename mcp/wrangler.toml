@@ -53,3 +53,11 @@ namespace_id = "1003"
   [ratelimits.simple]
   limit = 120
   period = 60
+
+# Grense per IP-adresse på registrering av klienter og innloggingssidene: 30 i minuttet per side (index.js)
+[[ratelimits]]
+name = "INNLOGGING_GRENSE"
+namespace_id = "1007"
+  [ratelimits.simple]
+  limit = 30
+  period = 60

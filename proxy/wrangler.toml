@@ -15,13 +15,14 @@ binding = "EIERE"
 database_name = "klover-eiere"
 database_id = "09eb44e6-1a4e-4f0c-ba5e-675f42993cf0"
 
-# Grense på oppslag i eierdataene: 300 per minutt per IP-adresse, gjelder per Cloudflare-lokasjon (en personside med mange selskaper gjør over 100 oppslag)
 # Vervene til personer (scripts/bygg_verv.py), til personsiden. Samme database som klover-mcp.
 [[d1_databases]]
 binding = "MCP_DB"
 database_name = "klover-mcp"
 database_id = "e64ba2f8-9021-4865-a863-b0a8bc2bf879"
 
+# Grensene gjelder per Cloudflare-lokasjon. IPv6-adresser regnes per /64-nett (proxy/grenser.js).
+# Grense på oppslag i eierdataene: 300 per minutt per IP-adresse (en personside med mange selskaper gjør over 100 oppslag)
 [[ratelimits]]
 name = "EIER_GRENSE"
 namespace_id = "1001"
@@ -35,4 +36,30 @@ name = "GRENSE"
 namespace_id = "1002"
   [ratelimits.simple]
   limit = 300
+  period = 60
+
+# Søk som ikke ligger i mellomlageret (segmentering, topplister og personsøk) går til databasen, og D1 tar betalt
+# per lest rad. Grensene teller enheter på 50 000 leste rader (worker.js): et vanlig søk er én enhet, et tungt
+# opptil 20. Grense per IP-adresse: 60 enheter i minuttet
+[[ratelimits]]
+name = "TUNG_GRENSE"
+namespace_id = "1004"
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+# Samlet grense for alle besøkende fra Norge: 300 enheter i minuttet per lokasjon (høyst 15 millioner rader)
+[[ratelimits]]
+name = "TUNG_NORGE"
+namespace_id = "1005"
+  [ratelimits.simple]
+  limit = 300
+  period = 60
+
+# Samlet grense for alle besøkende fra utlandet: 60 enheter i minuttet per lokasjon (høyst 3 millioner rader)
+[[ratelimits]]
+name = "TUNG_UTLAND"
+namespace_id = "1006"
+  [ratelimits.simple]
+  limit = 60
   period = 60

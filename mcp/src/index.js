@@ -10,6 +10,7 @@ import { env } from 'cloudflare:workers';
 import { lagServer } from './verktoy.js';
 import { innlogging } from './innlogging.js';
 import { fornyToken, abonnement } from './shopify.js';
+import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 // Én ny MCP-server per forespørsel (ingen tilstand mellom kallene)
 const mcp = createMcpHandler(lagServer);
@@ -30,7 +31,7 @@ async function sjekkAbonnement({ grantType, props }) {
   return { newProps: { ...props, shopify: t.refresh_token || props.shopify, sjekket: Date.now() } };
 }
 
-export default new OAuthProvider({
+const oauth = new OAuthProvider({
   apiRoute: '/mcp',
   // OAuth-pakken trenger et objekt med fetch, ikke funksjonen direkte
   apiHandler: { fetch: (req, env, ctx) => mcp(req, env, ctx) },
@@ -47,3 +48,18 @@ export default new OAuthProvider({
   refreshTokenIdleTTL: 30 * 86400,
   tokenExchangeCallback: sjekkAbonnement,
 });
+
+// Registrering av klienter og innloggingssidene skriver til KV for hvert kall, så de har en grense per IP-adresse
+// (INNLOGGING_GRENSE, 30 i minuttet per side). /mcp og /oauth/token har ingen slik grense: de kalles fra Anthropics
+// servere for alle kundene samlet, og kundegrensene ligger i verktøyene (verktoy.js).
+const BEGRENSET = new Set(['/oauth/register', '/authorize', '/shopify/callback']);
+
+export default {
+  async fetch(req, env, ctx) {
+    const sti = new URL(req.url).pathname;
+    if (BEGRENSET.has(sti) && !(await innenfor(env.INNLOGGING_GRENSE, `${sti} ${ipNokkel(req)}`)))
+      return new Response(JSON.stringify({ error: 'rate_limited', error_description: 'For mange forsøk. Vent et minutt og prøv igjen.' }),
+        { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60' } });
+    return oauth.fetch(req, env, ctx);
+  },
+};

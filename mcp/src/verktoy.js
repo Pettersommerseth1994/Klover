@@ -8,8 +8,9 @@ import { Kildefeil, BRANSJER, kommunenummer, kommunenavn, nice, rensk } from './
 import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf } from './brreg.js';
 import { aksjonaerer, eierskap, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
-import { hentTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
-import { segment } from '../../proxy/segment.js';
+import { hentTopp, normaliserTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
+import { segment, normaliser } from '../../proxy/segment.js';
+import { innenfor } from '../../proxy/grenser.js';
 import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
 import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
@@ -31,6 +32,7 @@ Verktøyene:
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
 - anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått
 - sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML)
+- flere_funksjoner: funksjoner som er lagt til etter at koblingen ble satt opp. Sjekk den når ingen av de andre verktøyene passer
 Regler:
 - Bruk bare tallene verktøyene gir. Ikke anslå, regn ut på egen hånd eller fyll inn tall som mangler. Si fra når noe ikke finnes.
 - Spør brukeren om utbytte, les helst det faktisk avsatte utbyttet i aarsregnskap_pdf (disponering av årsresultatet). Det eneste anslaget Kløver gir, er anslått utbytte i regnskap. Når du nevner det, si alltid at det er et anslag og ta med forbeholdet som følger med. Ikke lag andre anslag selv. Gjør du en egen tolkning, si tydelig at det er en tolkning.
@@ -52,22 +54,78 @@ const svar = o => {
 };
 const feil = melding => ({ content: [{ type: 'text', text: melding }], isError: true });
 
-function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES) {
-  server.registerTool(navn, { title: tittel, description: beskrivelse, inputSchema: z.object(input), annotations }, async args => {
-    const kunde = String(getMcpAuthContext()?.props?.kunde || 'ukjent');
-    if (env.KUNDE_GRENSE) {
-      const { success } = await env.KUNDE_GRENSE.limit({ key: kunde });
-      if (!success) return feil('For mange oppslag på kort tid. Vent et minutt og prøv igjen.');
-    }
-    try {
-      return svar(await fn(args, kunde));
-    } catch (e) {
-      if (e instanceof Kildefeil) return feil(e.message);
-      console.error('verktøy', navn, e?.stack || e);
-      return feil('Noe gikk galt i Kløver. Prøv igjen om litt.');
-    }
-  });
+// Grenser per kunde per døgn (norsk tid), i tillegg til 120 kall i minuttet (KUNDE_GRENSE). De tunge verktøyene søker
+// gjennom hele registre, og D1 tar betalt per lest rad, så de har en egen, lavere grense. Tellerne slettes etter sju dager.
+const KALL_PER_DOGN = 5000, TUNGE_PER_DOGN = 300;
+const TUNGE = new Set(['segmentering', 'topplister', 'storste_regnskapsforere', 'regnskapsforer_kunder', 'rolleendringer']);
+const norskDato = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+let brukTabell = null;
+async function dognGrense(kunde, tung) {
+  if (!env.MCP_DB) return null;
+  try {
+    brukTabell ??= env.MCP_DB.prepare('CREATE TABLE IF NOT EXISTS bruk (kunde TEXT NOT NULL, dag TEXT NOT NULL, kall INTEGER NOT NULL, tunge INTEGER NOT NULL, PRIMARY KEY (kunde, dag)) WITHOUT ROWID').run();
+    await brukTabell;
+    const r = await env.MCP_DB.prepare('INSERT INTO bruk VALUES (?, ?, 1, ?) ON CONFLICT (kunde, dag) DO UPDATE SET kall = kall + 1, tunge = tunge + excluded.tunge RETURNING kall, tunge')
+      .bind(kunde, norskDato(), tung ? 1 : 0).first();
+    if (r.kall === 1) await env.MCP_DB.prepare('DELETE FROM bruk WHERE dag < ?').bind(norskDato(new Date(Date.now() - 7 * 86400000))).run();
+    if (r.kall > KALL_PER_DOGN) return 'Du har nådd grensen på 5 000 oppslag i døgnet i Kløver for Claude. Grensen nullstilles ved midnatt.';
+    if (tung && r.tunge > TUNGE_PER_DOGN) return `Du har nådd grensen på ${TUNGE_PER_DOGN} søk i døgnet med segmentering, topplister og andre søk i hele registre. Grensen nullstilles ved midnatt. Oppslag på enkeltselskaper virker som før.`;
+  } catch (e) {
+    // En feil i telleren skal ikke stoppe kunden
+    brukTabell = null;
+    console.error('døgngrense', e?.message || e);
+  }
+  return null;
 }
+
+// Svarene fra segmenteringen og topplistene caches som på nettsiden, med det normaliserte søket som nøkkel
+async function mellomlagret(sti, sekunder, fn) {
+  const key = new Request(new URL(`/_mellomlager/${sti}`, env.MCP_RESOURCE || 'http://localhost/').href);
+  const hit = await caches.default.match(key).catch(() => null);
+  if (hit) return hit.json();
+  const d = await fn();
+  if (!d.feil) await caches.default.put(key, new Response(JSON.stringify(d), { headers: { 'Cache-Control': `max-age=${sekunder}` } })).catch(() => {});
+  return d;
+}
+
+// Verktøyene som bare leser, så de også kan kalles gjennom flere_funksjoner. Verktøy som lagrer noe, må kalles direkte.
+const KATALOG = new Map(), SKRIVENDE = new Set();
+
+async function kjor(navn, fn, args) {
+  const kunde = String(getMcpAuthContext()?.props?.kunde || 'ukjent');
+  if (!(await innenfor(env.KUNDE_GRENSE, kunde))) return feil('For mange oppslag på kort tid. Vent et minutt og prøv igjen.');
+  const stopp = await dognGrense(kunde, TUNGE.has(navn));
+  if (stopp) return feil(stopp);
+  try {
+    return svar(await fn(args, kunde));
+  } catch (e) {
+    if (e instanceof Kildefeil) return feil(e.message);
+    console.error('verktøy', navn, e?.stack || e);
+    return feil('Noe gikk galt i Kløver. Prøv igjen om litt.');
+  }
+}
+
+function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES) {
+  if (annotations === LES) KATALOG.set(navn, { tittel, beskrivelse, input, fn });
+  else SKRIVENDE.add(navn);
+  server.registerTool(navn, { title: tittel, description: beskrivelse, inputSchema: z.object(input), annotations }, args => kjor(navn, fn, args));
+}
+
+// Nye funksjoner etter lanseringen. Claude lagrer verktøylisten når koblingen legges til, og nye verktøy, nye
+// argumenter og nye beskrivelser når ikke kundene før de oppdaterer listen. Nye funksjoner legges derfor inn her og
+// kalles gjennom flere_funksjoner, som alltid finnes. Nye argumenter i et vanlig verktøy virker også der, siden
+// flere_funksjoner alltid bruker de nyeste argumentene.
+// Format: navn: { tittel, beskrivelse, input: { argument: zod-skjema }, fn: (args, kunde) => svar }
+const NYE = {};
+// Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
+const NYHETER = [];
+
+const oversikt = () => rensk({
+  nye_funksjoner: Object.entries(NYE).map(([navn, f]) => ({ navn, tittel: f.tittel, beskrivelse: f.beskrivelse, argumenter: z.toJSONSchema(z.object(f.input)) })),
+  nyheter: NYHETER.length ? NYHETER : null,
+  merknad: Object.keys(NYE).length ? null : 'Ingen nye funksjoner ennå. Alt Kløver kan, finnes som egne verktøy.',
+  andre_verktoy: 'Alle de andre verktøyene unntatt overvaking kan også kalles her, med verktøynavnet som funksjon og de samme argumentene.',
+});
 
 const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er greit)');
 
@@ -78,7 +136,7 @@ export function lagServer() {
     { src: new URL('/ikon-512.png', env.MCP_RESOURCE).href, mimeType: 'image/png', sizes: ['512x512'] },
     { src: new URL('/ikon.svg', env.MCP_RESOURCE).href, mimeType: 'image/svg+xml', sizes: ['any'] },
   ] : undefined;
-  const server = new McpServer({ name: 'Kløver', title: 'Kløver', version: '0.2.0', websiteUrl: 'https://xn--klver-wua.com', icons: ikoner }, { instructions: INSTRUKSJONER });
+  const server = new McpServer({ name: 'Kløver', title: 'Kløver', version: '0.3.0', websiteUrl: 'https://xn--klver-wua.com', icons: ikoner }, { instructions: INSTRUKSJONER });
 
   verktoy(server, 'sok_selskap', 'Søk etter selskaper',
     'Søk i Enhetsregisteret etter navn eller organisasjonsnummer, og filtrer på kommune, næringskode, organisasjonsform, antall ansatte, stiftelsesdato og status. Gir organisasjonsnummeret som de andre verktøyene trenger. For å rangere selskaper etter omsetning, resultat eller vekst: bruk topplister.',
@@ -172,12 +230,13 @@ export function lagServer() {
       if (a.form) q.set('form', a.form === 'alle' ? 'alle' : a.form);
       if (a.min_ansatte) q.set('minans', a.min_ansatte);
       if (a.min_omsetning) q.set('min', a.min_omsetning);
-      const d = await hentTopp(q, env);
+      const nq = normaliserTopp(q);
+      const d = await mellomlagret(`topp?${nq}`, 21600, () => hentTopp(nq, env));
       if (d.feil) throw new Kildefeil(d.feil);
       let rader = d.rader;
       if (a.maks_ansatte != null) rader = rader.filter(r => r.ans <= a.maks_ansatte);
       return rensk({
-        liste: a.liste, aar: d.ar, treff_totalt: d.total,
+        liste: a.liste, aar: d.ar, treff_totalt: d.over ? 'over 10 000' : d.total,
         merknad: a.maks_ansatte != null ? 'maks_ansatte er brukt på listen etter rangeringen, så den kan bli kortere enn antall.' : null,
         selskaper: rader.map((r, i) => ({
           plass: i + 1, orgnr: r.org, navn: nice(r.navn), kommune: r.kommune, bransje: r.bransje, form: r.form, ansatte: r.ans,
@@ -233,14 +292,16 @@ export function lagServer() {
       q.set('sort', { omsetning: 'rev', driftsresultat: 'op', ansatte: 'ans', nyeste: 'nyeste', navn: 'navn' }[a.sorter || 'omsetning']);
       q.set('n', a.antall ?? 25);
       q.set('side', a.side ?? 0);
-      const [d, knavn] = await Promise.all([segment(q, env), kommunenavn()]);
+      const nq = normaliser(q);
+      const [d, knavn] = await Promise.all([mellomlagret(`segment?${nq}`, 600, () => segment(nq, env)), kommunenavn()]);
       if (d.feil) throw new Kildefeil(d.feil);
       const sider = Math.ceil(d.total / d.n);
       const STATUS = { K: 'Konkurs', T: 'Tvangsavvikling', A: 'Avvikling' };
       return rensk({
-        treff_totalt: d.total,
+        treff_totalt: d.over ? 'over 10 000' : d.total,
         side: d.side, sider: Math.min(sider, d.maks_sider),
-        merknad: sider > d.maks_sider ? `Treffene fordeler seg på ${sider} sider, men bare de ${d.maks_sider} første kan hentes. Avgrens søket for å se resten.` : null,
+        merknad: d.over ? `Over 10 000 treff. Bare de ${d.maks_sider} første sidene kan hentes, så avgrens søket for å se resten.`
+          : sider > d.maks_sider ? `Treffene fordeler seg på ${sider} sider, men bare de ${d.maks_sider} første kan hentes. Avgrens søket for å se resten.` : null,
         virksomheter: d.rader.map((r, i) => ({
           plass: d.side * d.n + i + 1, orgnr: r.orgnr, navn: nice(r.navn), form: r.form,
           kommune: knavn.get(r.knr) || r.knr, fylke: r.fylke, bransje: BRANSJER[r.seksjon], naeringskode: r.nace, ansatte: r.ans, stiftet: r.stiftet,
@@ -393,6 +454,24 @@ export function lagServer() {
       til_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: i dag'),
     },
     (a, kunde) => endringer(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }));
+
+  server.registerTool('flere_funksjoner', {
+    title: 'Flere funksjoner',
+    description: 'Funksjoner i Kløver som er lagt til etter at koblingen ble satt opp, og de nyeste argumentene i de andre verktøyene. Kall uten funksjon for å se hva som finnes, med beskrivelse og argumenter. Kall med funksjon og argumenter for å bruke en av dem. Alle de andre verktøyene unntatt overvaking kan også kalles her, med verktøynavnet som funksjon. Sjekk her når ingen av de andre verktøyene passer, eller når et verktøy mangler et argument du trenger.',
+    inputSchema: z.object({
+      funksjon: z.string().optional().describe('Navnet på funksjonen eller verktøyet. Uten: oversikten over funksjonene'),
+      argumenter: z.record(z.string(), z.unknown()).optional().describe('Argumentene, som et objekt, for eksempel {"orgnr": "923609016"}'),
+    }),
+    annotations: LES,
+  }, async ({ funksjon, argumenter }) => {
+    if (!funksjon) return svar(oversikt());
+    const f = NYE[funksjon] || KATALOG.get(funksjon);
+    if (SKRIVENDE.has(funksjon)) return feil(`${funksjon} lagrer noe og kan ikke kalles her. Bruk verktøyet ${funksjon} direkte.`);
+    if (!f) return feil(`Fant ingen funksjon som heter «${funksjon}». Kall flere_funksjoner uten funksjon for å se hva som finnes.`);
+    const p = z.object(f.input).safeParse(argumenter ?? {});
+    if (!p.success) return feil(`Feil i argumentene til ${funksjon}:\n${z.prettifyError(p.error)}`);
+    return kjor(funksjon, f.fn, p.data);
+  });
 
   return server;
 }

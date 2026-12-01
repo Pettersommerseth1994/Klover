@@ -568,7 +568,7 @@ async function rankRows(o) {
   const p = PRESETS.find(x => x.k === o.liste) || PRESETS[0];
   const d = await topp({ ...o, liste: p.k, minans: o.minans ?? p.minans });
   if (!d) return { p, rows: [], total: 0, feil: true };
-  return { p, total: d.total, rows: d.rader.map(r => ({ c: { org: r.org, navn: r.navn, kommune: r.kommune || '', bransje: r.bransje || '', ansatte: r.ans }, y: r, v: r.v })) };
+  return { p, total: d.total, over: d.over, rows: d.rader.map(r => ({ c: { org: r.org, navn: r.navn, kommune: r.kommune || '', bransje: r.bransje || '', ansatte: r.ans }, y: r, v: r.v })) };
 }
 const sel = (name, opts, cur, label) => `<span class="sel"><select data-f="${name}" aria-label="${esc(label)}">${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></span>`;
 
@@ -808,7 +808,9 @@ async function segmentering(q) {
   const st = { ...SEG_TOM };
   for (const k of Object.keys(SEG_TOM)) if (q.has(k)) st[k] = q.get(k);
   if (st.nace) await lastNk();
-  let open = SEG_EKSTRA.some(k => st[k]) || st.aktiv === '0', side = 0, rader = [], total = 0, tok = 0, kNy = false;
+  let open = SEG_EKSTRA.some(k => st[k]) || st.aktiv === '0', side = 0, rader = [], total = 0, over = false, tok = 0, kNy = false;
+  // Tellingen stopper ved 10 000 (proxy/segment.js), og da står det «Over 10 000»
+  const antallTekst = () => `${over ? 'Over ' : ''}${nf.format(total)} virksomheter`;
   V.innerHTML = `<div class="tl-page sg-page">
   <section class="ph sg-ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><h1 class="h1" id="sg-h1">Virksomheter</h1></div></section>
   <div class="wrap" style="padding-bottom:80px">
@@ -927,7 +929,7 @@ async function segmentering(q) {
       ${st.fylke ? `<label class="tl-f tl-kom${kNy ? ' ny' : ''}">Kommune${sel('kommune', [['', `Hele ${st.fylke}`], ...kommuner.map(k => [k[0], k[1]])], st.kommune, 'Kommune')}</label>` : ''}
       <label class="tl-f">Bransje${sel('bransje', [['', 'Alle bransjer'], ...SECTIONS.map(s => [s[0], s[3]])], st.bransje, 'Bransje')}</label>
       <label class="tl-f">Selskapsform${sel('form', [['', 'Alle selskapsformer'], ...SEG_FORMER.map(([k, t]) => [k, `${k} · ${t}`])], st.form, 'Selskapsform')}</label>
-      <button class="btn ghost" data-sg="open" aria-expanded="${open}" aria-controls="sg-fp">${ic('filter')} Flere filtre</button><span class="sp"></span><span class="muted num" style="font-size:14px" id="sg-tot">${total ? `${nf.format(total)} virksomheter` : ''}</span>`;
+      <button class="btn ghost" data-sg="open" aria-expanded="${open}" aria-controls="sg-fp">${ic('filter')} Flere filtre</button><span class="sp"></span><span class="muted num" style="font-size:14px" id="sg-tot">${total ? antallTekst() : ''}</span>`;
     kNy = false;
     const grense = [['', 'Ingen grense']];
     $('#sg-fp').hidden = !open;
@@ -961,9 +963,9 @@ async function segmentering(q) {
       $('#sg-rows').innerHTML = '<div class="empty">Klarte ikke å hente listen akkurat nå. <button class="lnk" data-sg="retry">Prøv igjen</button></div>';
       $('#sg-tot').textContent = ''; $('#sg-more').innerHTML = ''; return;
     }
-    total = d.total; rader = mer ? [...rader, ...d.rader] : d.rader;
-    $('#sg-tot').textContent = `${nf.format(total)} virksomheter`;
-    $('#sg-cnt').textContent = `${nf.format(total)} virksomheter passer filtrene`;
+    total = d.total; over = !!d.over; rader = mer ? [...rader, ...d.rader] : d.rader;
+    $('#sg-tot').textContent = antallTekst();
+    $('#sg-cnt').textContent = `${antallTekst()} passer filtrene`;
     const max = Math.max(...rader.map(r => Math.abs(verdi(r)[2] || 0)), 1);
     $('#sg-rows').innerHTML = rader.length ? rader.map((r, i) => radHtml(r, i, max)).join('')
       : '<div class="empty">Ingen virksomheter passer filtrene. <button class="lnk" data-sg="reset">Nullstill filtrene</button></div>';
@@ -1042,12 +1044,12 @@ async function listIdeas() {
   const load = async k => {
     const want = st[k], body = $(`#${ids[k]} .idea-b`);
     if (!body) return;
-    const job = topp({ ...Q[k](), år: Y }).then(d => ({ rows: R[k](d), total: d?.total }));
+    const job = topp({ ...Q[k](), år: Y }).then(d => ({ rows: R[k](d), total: d?.total, over: d?.over }));
     const res = await slow(job, 120, () => { if (st[k] === want) body.innerHTML = skelRows(10); });
     if (st[k] !== want || !body.isConnected) return;
     body.innerHTML = hlRows(res.rows);
     const tot = $(`[data-tot="${k}"]`);
-    if (tot && res.total != null) tot.textContent = `${nf.format(res.total)} selskaper med regnskap.`;
+    if (tot && res.total != null) tot.textContent = `${res.over ? 'Over ' : ''}${nf.format(res.total)} selskaper med regnskap.`;
   };
   ['kons', 'adv', 'regn'].forEach(load);
   onV('click', e => {
@@ -1170,11 +1172,11 @@ async function toplists(q) {
     $('#af').innerHTML = af.length ? af.map(([k, t]) => `<button class="chip ex" data-rm="${k}" aria-label="Fjern filter ${esc(t)}">${esc(t)}<span class="x" aria-hidden="true">✕</span></button>`).join('') + '<button class="lnk" data-a="reset" style="font-size:13px;margin-left:6px">Nullstill</button>' : '';
     sync();
     // Kontrollene tegnes med en gang, radene når databasen har svart
-    const { rows, total, feil } = await slow(rankRows(st), 120, () => { if (my === tok && $('#rows')) { $('#rows').innerHTML = skelRrows(10); $('#more').innerHTML = ''; } });
+    const { rows, total, over, feil } = await slow(rankRows(st), 120, () => { if (my === tok && $('#rows')) { $('#rows').innerHTML = skelRrows(10); $('#more').innerHTML = ''; } });
     if (my !== tok || !$('#rows')) return;
     const max = Math.max(...rows.map(r => Math.abs(r.v)), 1);
-    $('#tot').textContent = feil ? '' : `${nf.format(total)} selskaper`;
-    $('#cnt').textContent = feil ? 'Klarte ikke å hente topplisten' : `${nf.format(total)} selskaper passer filtrene`;
+    $('#tot').textContent = feil ? '' : `${over ? 'Over ' : ''}${nf.format(total)} selskaper`;
+    $('#cnt').textContent = feil ? 'Klarte ikke å hente topplisten' : `${over ? 'Over ' : ''}${nf.format(total)} selskaper passer filtrene`;
     $('#rows').innerHTML = rows.length ? rows.map((r, i) => `<a class="rrow" href="#/selskap/${r.c.org}"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
       <div style="min-width:0"><b>${esc(nice(r.c.navn))}</b><span class="s">${esc(r.c.kommune)} · ${esc(r.c.bransje)}</span></div>
       <div class="val"><strong class="num">${p.f(r.v)}</strong><span class="s">${esc(p.sub(r.y) || '')}</span><div class="bar"><i style="width:${Math.max(2, Math.abs(r.v) / max * 100)}%"></i></div></div></a>`).join('')
@@ -2503,7 +2505,7 @@ function privacy() {
         <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver for Claude kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Kløver for Claude gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
-      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde i Kløver for Claude, så registeret ikke kan hentes ut automatisk.</li><li>Personer som har bedt om det, er skjult både på nettsiden og i Kløver for Claude.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
+      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde i Kløver for Claude, for å gjøre det vanskelig å hente ut registeret automatisk.</li><li>Personer som har bedt om det, er skjult både på nettsiden og i Kløver for Claude.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
       jSec('Når du kjøper Kløver for Claude', `<p><b>Kjøp og betaling.</b> Abonnementet kjøpes i Kløver-butikken hos Shopify. Shopify behandler navn, e-post, faktureringsadresse, telefonnummer og betalingsopplysninger for oss. Vi bruker opplysningene til å levere abonnementet, sende kvitteringer og oppfylle regnskapsplikten.</p>
         <p><b>Innlogging.</b> Når du kobler Claude til Kløver, logger du inn med Shopify-kundekontoen din. Vi lagrer kundenummeret ditt hos Shopify og en innloggingsnøkkel, kryptert, slik at vi kan sjekke at abonnementet er aktivt. Vi lagrer ikke navnet eller e-posten din i Kløver.</p>
         <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>
