@@ -1,0 +1,14 @@
+# Kløver Dashboard på dashboard.kløver.com: Cloudflare Pages-prosjektet «klover-dashboard».
+# Sidene ligger i public/, og alt under /api/ sendes til klover-mcp (functions/api/[[sti]].js).
+# Lokalt (fra denne mappen, med klover-mcp kjørende lokalt på port 8788):  npx wrangler pages dev --port 8790
+# Publisering (fra denne mappen):                                          npx wrangler pages deploy
+name = "klover-dashboard"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-11-01"
+
+# Innloggingen, øktene og dataene ligger i klover-mcp, i klassen Dashboard (mcp/src/index.js og mcp/src/dashboard.js).
+# Den kan bare nås gjennom denne bindingen, ikke fra nettet.
+[[services]]
+binding = "MCP"
+service = "klover-mcp"
+entrypoint = "Dashboard"

@@ -1,0 +1,96 @@
+/* Kløver Dashboard. Samme farger og skrift som kløver.com (assets/styles.css). */
+:root{
+  --ac:#EBECA0;--ac-d:#C8C95E;--ink:#111;--mut:#6b6f76;--ln:#e3e3e3;--bg:#FEFDFA;--bg2:#F7F6F1;--peach:#F5F6D0;
+  --up:#1b6b3c;--down:#b3372b;--oliven:linear-gradient(165deg,#63644f 0%,#4a4b3f 100%);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter Tight',system-ui,sans-serif;font-size:15px;line-height:1.5;color:var(--ink);background:var(--bg2);-webkit-font-smoothing:antialiased;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+.laster{padding:40px;color:var(--mut)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Logo */
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px;letter-spacing:-.03em}
+.logo svg{width:20px;height:20px;fill:currentColor}
+.merke{font-size:11px;font-weight:600;letter-spacing:0;padding:2px 8px;border-radius:999px;background:var(--ac);color:var(--ink)}
+
+/* Knapper */
+.knapp{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:999px;border:1px solid var(--ink);background:#fff;font-size:14px;font-weight:500;cursor:pointer}
+.knapp.gul{background:var(--ac);border-color:var(--ac);font-weight:600}
+.knapp.svart{background:var(--ink);color:#fff}
+.knapp.stor{height:52px;font-size:15px;width:100%}
+
+/* Innlogging */
+.inn{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg)}
+.inn-side{flex:1 1 440px;position:relative;padding:44px 52px;color:#F4F1EA;background:radial-gradient(110% 70% at 90% 0%,rgba(235,236,160,.26),transparent 60%),var(--oliven);display:flex;flex-direction:column;gap:28px}
+.inn-side:before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,rgba(244,241,234,.55) 1px,transparent 1.4px);background-size:26px 26px;opacity:.3;pointer-events:none}
+.inn-side>*{position:relative}
+.inn-side .logo{color:#fff;font-size:21px}
+.inn-side h1{font-size:clamp(38px,5vw,56px);font-weight:500;letter-spacing:-.045em;line-height:1;color:#fff;margin-top:auto}
+.inn-side h1 span{color:rgba(244,241,234,.72)}
+.inn-side p{font-size:17px;color:rgba(244,241,234,.85);max-width:44ch}
+.inn-side ul{list-style:none;display:flex;flex-direction:column;gap:10px;margin-bottom:auto}
+.inn-side li{display:flex;gap:10px}
+.inn-side li svg{flex:none;width:18px;height:18px;margin-top:3px;fill:none;stroke:var(--ac);stroke-width:2.2}
+.inn-hoved{flex:1 1 480px;display:flex;align-items:center;justify-content:center;padding:44px 24px}
+.inn-boks{width:100%;max-width:420px;display:flex;flex-direction:column;gap:20px}
+.inn-boks h2{font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
+.inn-boks .mut,.mut{color:var(--mut)}
+.liten{font-size:13px}
+/* Abonnementet: grå flate, stor pris og en rund knapp */
+.kjop{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:14px;background:var(--bg2);border:1px solid var(--ln)}
+.kjop-lab{font-size:13px;font-weight:500;color:var(--mut)}
+.kjop-pris{display:flex;align-items:baseline;gap:6px}
+.kjop-pris b{font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1}
+.kjop-pris span{font-size:14px;color:#444}
+.kjop p{font-size:14px;color:#333}
+.kjop ul{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.kjop li{display:flex;gap:8px}
+.kjop li svg{flex:none;width:16px;height:16px;margin-top:2px;fill:none;stroke:#1E8E4E;stroke-width:2.2}
+.kjop .knapp{margin-top:4px;height:48px;background:#fff}
+.varsel{padding:12px 14px;border-radius:10px;background:#fff6e0;color:#7a4f00;font-size:14px}
+
+/* Dashboardet */
+.ramme{display:flex;flex-wrap:wrap;min-height:100vh}
+.meny{flex:1 1 232px;max-width:100%;padding:22px 16px;background:var(--bg);border-right:1px solid var(--ln);display:flex;flex-direction:column;gap:22px}
+.meny .logo{padding:0 8px}
+.meny nav{display:flex;flex-direction:column;gap:2px;font-size:14.5px}
+.meny nav a,.meny nav span{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px}
+.meny nav a[aria-current]{background:var(--peach);font-weight:600}
+.meny nav span{color:var(--mut)}
+.meny nav span small{font-size:11px}
+.meny-bunn{margin-top:auto;padding-top:14px;border-top:1px solid var(--ln);display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.meny-bunn button{align-self:flex-start;background:none;border:0;padding:6px 10px;cursor:pointer;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.meny-bunn .epost{padding:0 10px;color:var(--mut);overflow-wrap:anywhere}
+.innhold{flex:999 1 560px;min-width:0;padding:22px 32px 48px;display:flex;flex-direction:column;gap:22px}
+.innhold h1{font-size:34px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
+.sok{display:flex;align-items:center;gap:10px;height:50px;padding:0 16px;border-radius:999px;background:#fff;border:1px solid var(--ln)}
+.sok svg{width:18px;height:18px;fill:none;stroke:var(--mut);stroke-width:2;flex:none}
+.sok input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:15px}
+.kort{padding:22px;border-radius:14px;background:#fff;border:1px solid var(--ln);display:flex;flex-direction:column;gap:12px}
+.kort h2{font-size:17px;font-weight:600}
+.treff{display:flex;flex-direction:column}
+.treff button{display:flex;align-items:center;gap:14px;padding:11px 0;border:0;border-top:1px solid #efefef;background:none;text-align:left;cursor:pointer;width:100%}
+.treff button:first-child{border-top:0}
+.treff button:hover b{text-decoration:underline;text-underline-offset:3px}
+.av{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;border:1px solid var(--ln);font-size:12px;font-weight:600}
+.av.pe{border-radius:50%;background:var(--ac);border-color:var(--ac)}
+.treff span.t{display:flex;flex-direction:column;flex:1;min-width:0}
+.treff span.s{font-size:13px;color:var(--mut)}
+.sek{font-size:12px;color:var(--mut);margin-top:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+.chips span{padding:4px 10px;border-radius:999px;border:1px solid var(--ln);background:#fff}
+.chips span.aktiv{background:#e3f3e8;border-color:#e3f3e8;color:var(--up)}
+.chips span.stopp{background:#fbe3e0;border-color:#fbe3e0;color:#8a2a20}
+.felt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.felt div{display:flex;flex-direction:column;padding-top:8px;border-top:1px solid #efefef}
+.felt dt{font-size:13px;color:var(--mut)}
+.felt dd{overflow-wrap:anywhere}
+.tilbake{align-self:flex-start;background:none;border:0;cursor:pointer;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
+.kilde{font-size:12px;color:var(--mut)}
+.tom{color:var(--mut);padding:8px 0}
+/* På mobil kommer innloggingen først, og den grønne flaten under */
+.inn-logo{display:none}
+@media (max-width:700px){.innhold{padding:18px 16px 40px}.felt{grid-template-columns:1fr}.inn-side{padding:32px 24px}.inn-hoved{order:-1;padding:28px 20px}.inn-logo{display:flex}}

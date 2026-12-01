@@ -89,23 +89,41 @@ async function mellomlagret(sti, sekunder, fn) {
 }
 
 // Verktøyene som bare leser, så de også kan kalles gjennom flere_funksjoner. Verktøy som lagrer noe, må kalles direkte.
-const KATALOG = new Map(), SKRIVENDE = new Set();
+// ALLE har alle verktøyene, også de som lagrer noe, og brukes av Kløver Dashboard (dashboard.js).
+const KATALOG = new Map(), SKRIVENDE = new Set(), ALLE = new Map();
 
-async function kjor(navn, fn, args) {
-  const kunde = String(getMcpAuthContext()?.props?.kunde || 'ukjent');
-  if (!(await innenfor(env.KUNDE_GRENSE, kunde))) return feil('For mange oppslag på kort tid. Vent et minutt og prøv igjen.');
+// Kjører et verktøy for en kunde, med grensene per minutt og per døgn. Gir { data } eller { feil }.
+// Brukes av MCP-en (kjor) og av dashboardet (dashboardFunksjon), så begge får de samme tallene og grensene.
+async function utfor(navn, fn, args, kunde) {
+  if (!(await innenfor(env.KUNDE_GRENSE, kunde))) return { feil: 'For mange oppslag på kort tid. Vent et minutt og prøv igjen.', status: 429 };
   const stopp = await dognGrense(kunde, TUNGE.has(navn));
-  if (stopp) return feil(stopp);
+  if (stopp) return { feil: stopp, status: 429 };
   try {
-    return svar(await fn(args, kunde));
+    return { data: await fn(args, kunde) };
   } catch (e) {
-    if (e instanceof Kildefeil) return feil(e.message);
+    if (e instanceof Kildefeil) return { feil: e.message, status: 422 };
     console.error('verktøy', navn, e?.stack || e);
-    return feil('Noe gikk galt i Kløver. Prøv igjen om litt.');
+    return { feil: 'Noe gikk galt i Kløver. Prøv igjen om litt.', status: 500 };
   }
 }
 
+async function kjor(navn, fn, args) {
+  const r = await utfor(navn, fn, args, String(getMcpAuthContext()?.props?.kunde || 'ukjent'));
+  return r.feil ? feil(r.feil) : svar(r.data);
+}
+
+// Kløver Dashboard: kjør et verktøy med navn og argumenter for en innlogget kunde (se dashboard.js)
+export async function dashboardFunksjon(navn, args, kunde) {
+  if (!ALLE.size) lagServer(); // fyller katalogen første gang
+  const f = NYE[navn] || ALLE.get(navn);
+  if (!f) return { feil: `Fant ingen funksjon som heter «${navn}».`, status: 404 };
+  const p = z.object(f.input).safeParse(args ?? {});
+  if (!p.success) return { feil: `Feil i argumentene til ${navn}: ${z.prettifyError(p.error)}`, status: 400 };
+  return utfor(navn, f.fn, p.data, kunde);
+}
+
 function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES) {
+  ALLE.set(navn, { tittel, beskrivelse, input, fn });
   if (annotations === LES) KATALOG.set(navn, { tittel, beskrivelse, input, fn });
   else SKRIVENDE.add(navn);
   server.registerTool(navn, { title: tittel, description: beskrivelse, inputSchema: z.object(input), annotations }, args => kjor(navn, fn, args));

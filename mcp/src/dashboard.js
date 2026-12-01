@@ -1,0 +1,177 @@
+// Kløver Dashboard (dashboard.kløver.com): innlogging med Shopify-kontoen, økter og API-et.
+// Pages-prosjektet i dashboard/ sender alt under /api/ hit gjennom en service-binding til klassen Dashboard i index.js.
+// Den kan ikke nås direkte fra nettet. Ett abonnement gir både Claude Kløver Connector og dashboardet, med samme kunde,
+// samme overvåkingsliste og de samme grensene (verktoy.js).
+//
+//   GET  /api/inn           innloggingen hos Shopify (lokalt med TESTINNLOGGING=1: testinnlogging)
+//   GET  /api/tilbake       Shopify sender kunden hit; lager økten og sender kunden til dashboardet
+//   GET  /api/meg           hvem som er logget inn, eller 401
+//   POST /api/ut            logger ut
+//   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON
+//
+// Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
+// Shopify-tokenet) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
+// Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en.
+import { env } from 'cloudflare:workers';
+import { shopifyKlar, innloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig } from './shopify.js';
+import { dashboardFunksjon } from './verktoy.js';
+import { ipNokkel, innenfor } from '../../proxy/grenser.js';
+
+const OKT_DAGER = 30, SJEKK_MS = 3600_000;
+const tekst = s => new TextEncoder().encode(s);
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const fraB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// Kakene: med https «__Host-», Secure og bare for dette domenet; lokalt (http) uten
+const kakenavn = (url, navn) => (url.protocol === 'https:' ? `__Host-${navn}` : navn);
+function kake(url, navn, verdi, maksAlder) {
+  const sikker = url.protocol === 'https:' ? '; Secure' : '';
+  return `${kakenavn(url, navn)}=${verdi}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maksAlder}${sikker}`;
+}
+function lesKake(req, url, navn) {
+  const n = kakenavn(url, navn) + '=';
+  return (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(n))?.slice(n.length) || null;
+}
+
+// ---------- Øktene ----------
+const kvNokkel = async id => 'kd:' + hex(await crypto.subtle.digest('SHA-256', tekst(id)));
+const aesNokkel = async id => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', tekst(`klover-dashboard|${id}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+async function lagreOkt(id, data) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const kryptert = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesNokkel(id), tekst(JSON.stringify(data)));
+  await env.OAUTH_KV.put(await kvNokkel(id), JSON.stringify({ iv: b64(iv), d: b64(kryptert) }), { expirationTtl: OKT_DAGER * 86400 });
+}
+async function lesOkt(id) {
+  if (!id || !/^[A-Za-z0-9_-]{40,}$/.test(id)) return null;
+  const lagret = await env.OAUTH_KV.get(await kvNokkel(id));
+  if (!lagret) return null;
+  try {
+    const { iv, d } = JSON.parse(lagret);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fraB64(iv) }, await aesNokkel(id), fraB64(d))));
+  } catch {
+    return null;
+  }
+}
+const slettOkt = async id => { if (id) await env.OAUTH_KV.delete(await kvNokkel(id)); };
+
+// E-posten står i id-tokenet fra Shopify (kommer rett fra token-endepunktet over TLS, så det trengs ingen signatursjekk her)
+function epostFra(idToken) {
+  try {
+    const del = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(new TextDecoder().decode(fraB64(del + '='.repeat((4 - (del.length % 4)) % 4)))).email || null;
+  } catch {
+    return null;
+  }
+}
+
+// Økten til den som spør, med abonnementet sjekket hos Shopify hvis det er over en time siden sist.
+// Gir { okt } eller { svar } (et ferdig svar når kunden ikke er logget inn eller abonnementet er slutt).
+async function hentOkt(req, url) {
+  const id = lesKake(req, url, 'kd');
+  const okt = await lesOkt(id);
+  if (!okt) return { svar: json({ innlogget: false }, 401) };
+  if (okt.shopify && Date.now() - (okt.sjekket || 0) > SJEKK_MS) {
+    const t = await fornyToken(okt.shopify).catch(() => null);
+    if (t?.ok && t.access_token) {
+      const ab = await abonnement(t.access_token).catch(() => null);
+      if (ab && !ab.aktiv) {
+        await slettOkt(id);
+        return { svar: json({ innlogget: false, feil: 'Abonnementet er ikke aktivt lenger.' }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }) };
+      }
+      if (ab) {
+        okt.shopify = t.refresh_token || okt.shopify;
+        okt.sjekket = Date.now();
+        await lagreOkt(id, okt);
+      }
+    } else if (t && !t.ok && t.status < 500) {
+      // Innloggingen hos Shopify er utløpt eller trukket tilbake
+      await slettOkt(id);
+      return { svar: json({ innlogget: false, feil: 'Innloggingen er utløpt. Logg inn på nytt.' }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }) };
+    }
+    // Svarer ikke Shopify, får kunden fortsette, og sjekken prøves igjen ved neste kall
+  }
+  return { okt };
+}
+
+const json = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
+const videre = (url, sti, headers = {}) => new Response(null, { status: 302, headers: { Location: new URL(sti, url.origin).href, 'Cache-Control': 'no-store', ...headers } });
+
+// ---------- Rutene ----------
+async function inn(req, url) {
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`))) return videre(url, '/?feil=grense');
+  if (env.TESTINNLOGGING === '1') {
+    const id = tilfeldig();
+    await lagreOkt(id, { kunde: 'test', epost: 'test@kløver.lokal', sjekket: Date.now() });
+    return videre(url, '/', { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
+  }
+  if (!shopifyKlar()) return videre(url, '/?feil=ikke-klar');
+  const state = tilfeldig(), verifier = tilfeldig();
+  await env.OAUTH_KV.put(`kd-inn:${state}`, JSON.stringify({ verifier }), { expirationTtl: 600 });
+  const location = await innloggingsUrl({ state, verifier, callback: `${url.origin}/api/tilbake` });
+  // Kaken binder innloggingen til denne nettleseren, så ingen kan logge deg inn på en annen konto
+  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store', 'Set-Cookie': kake(url, 'kd_inn', state, 600) } });
+}
+
+async function tilbake(req, url) {
+  const state = url.searchParams.get('state') || '';
+  const ryddInn = { 'Set-Cookie': kake(url, 'kd_inn', '', 0) };
+  if (!state || state !== lesKake(req, url, 'kd_inn')) return videre(url, '/?feil=utlopt', ryddInn);
+  const lagret = await env.OAUTH_KV.get(`kd-inn:${state}`);
+  await env.OAUTH_KV.delete(`kd-inn:${state}`);
+  if (!lagret) return videre(url, '/?feil=utlopt', ryddInn);
+  if (url.searchParams.get('error') || !url.searchParams.get('code')) return videre(url, '/?feil=avbrutt', ryddInn);
+  const { verifier } = JSON.parse(lagret);
+  const t = await byttKode({ code: url.searchParams.get('code'), verifier, callback: `${url.origin}/api/tilbake` });
+  if (!t.ok || !t.access_token) {
+    console.error('dashboard shopify token', t.status, t.error);
+    return videre(url, '/?feil=shopify', ryddInn);
+  }
+  let ab;
+  try {
+    ab = await abonnement(t.access_token);
+  } catch (e) {
+    console.error('dashboard abonnement', e?.message || e);
+    return videre(url, '/?feil=shopify', ryddInn);
+  }
+  if (!ab.aktiv) return videre(url, '/?feil=abonnement', ryddInn);
+  const id = tilfeldig();
+  await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, sjekket: Date.now() });
+  const h = new Headers({ Location: new URL('/', url.origin).href, 'Cache-Control': 'no-store' });
+  h.append('Set-Cookie', kake(url, 'kd', id, OKT_DAGER * 86400));
+  h.append('Set-Cookie', kake(url, 'kd_inn', '', 0));
+  return new Response(null, { status: 302, headers: h });
+}
+
+export async function dashboard(req) {
+  const url = new URL(req.url);
+  const sti = url.pathname;
+  try {
+    if (sti === '/api/inn' && req.method === 'GET') return await inn(req, url);
+    if (sti === '/api/tilbake' && req.method === 'GET') return await tilbake(req, url);
+    // Alt annet er kall fra dashboardet selv: bare fra samme opphav (vern mot forfalskede forespørsler fra andre sider)
+    const opphav = req.headers.get('Origin');
+    if (req.method !== 'GET' && opphav && opphav !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);
+    if (sti === '/api/ut' && req.method === 'POST') {
+      await slettOkt(lesKake(req, url, 'kd'));
+      return json({ innlogget: false }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
+    }
+    const { okt, svar } = await hentOkt(req, url);
+    if (svar) return svar;
+    if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
+    const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
+    if (m && req.method === 'POST') {
+      if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
+      const args = await req.json().catch(() => null);
+      if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
+      const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
+      return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
+    }
+    return json({ feil: 'Ikke funnet' }, 404);
+  } catch (e) {
+    console.error('dashboard', sti, e?.stack || e);
+    return json({ feil: 'Noe gikk galt i Kløver. Prøv igjen om litt.' }, 500);
+  }
+}

@@ -3,12 +3,15 @@
 //   /authorize         Innloggingen og samtykket (innlogging.js).
 //   /shopify/callback  Shopify sender kunden hit etter innloggingen (innlogging.js).
 //   /oauth/*           Tokener og registrering av klienter, håndteres av OAuth-pakken.
+// Klassen Dashboard er API-et til Kløver Dashboard (dashboard.js). Den nås bare gjennom service-bindingen fra
+// Pages-prosjektet klover-dashboard, ikke fra nettet.
 // Verktøyene ligger i verktoy.js. Lokalt: «npm run dev» i mcp/, se wrangler.dev.toml. Drift: wrangler.toml.
 import { OAuthProvider, OAuthError } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from 'agents/mcp/server';
-import { env } from 'cloudflare:workers';
+import { env, WorkerEntrypoint } from 'cloudflare:workers';
 import { lagServer } from './verktoy.js';
 import { innlogging } from './innlogging.js';
+import { dashboard } from './dashboard.js';
 import { fornyToken, abonnement } from './shopify.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
@@ -63,3 +66,10 @@ export default {
     return oauth.fetch(req, env, ctx);
   },
 };
+
+// Kløver Dashboard: Pages-prosjektet sender /api/ hit gjennom service-bindingen (entrypoint «Dashboard»)
+export class Dashboard extends WorkerEntrypoint {
+  fetch(req) {
+    return dashboard(req);
+  }
+}
