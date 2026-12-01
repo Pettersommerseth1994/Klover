@@ -50,14 +50,20 @@ const ETIKETT = {
   driftsinntekter: 'Driftsinntekter', aarsresultat: 'Årsresultat', egenkapital: 'Egenkapital', sum_eiendeler: 'Sum eiendeler',
   egenkapitalandel_prosent: 'Egenkapitalandel', revisjon: 'Revisjon', statens_andel_prosent: 'Statens andel', kommunenes_andel_prosent: 'Kommunenes andel',
   i_konsern: 'I konsern', registrert: 'Registrert', hva: 'Hva', fra: 'Fra', til: 'Til', treff: 'Treff', liste: 'Liste', person_id: 'Person',
+  plass: 'Plass', kunder: 'Kunder', godkjenning: 'Godkjenning', sjekket_navn: 'Sjekket navn', styrke: 'Treff', navn_paa_listen: 'Navn på listen',
+  fodt: 'Født', program: 'Program', oppfort: 'Oppført', referanse: 'Referanse', foretak: 'Foretak', sysselsatte: 'Sysselsatte',
+  netto_omsetning_mill_kr: 'Netto omsetning', standard: 'Standard', kode: 'Kode', naeringskode: 'Næringskode',
+  har_registrert: 'Har registrert', driftsresultat: 'Driftsresultat', aarsverk: 'Årsverk', bedrifter: 'Bedrifter',
+  omsetning_mill_kr: 'Omsetning', produksjonsverdi_mill_kr: 'Produksjonsverdi', bearbeidingsverdi_mill_kr: 'Bearbeidingsverdi',
+  brutto_driftsresultat_mill_kr: 'Brutto driftsresultat', lonnskostnader_mill_kr: 'Lønnskostnader', bruttoinvesteringer_mill_kr: 'Bruttoinvesteringer', lonn_mill_kr: 'Lønn',
 };
 const SKJUL = new Set(['lenke', 'kilde', 'person_id', 'verv_id', 'id', 'giver_orgnr', 'forbehold', 'merknad']);
 const etikett = k => ETIKETT[k] || (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_prosent$/, '').replace(/_/g, ' ');
-const BELOP = /(belop|^sum|omsetning$|driftsinntekter|aarsresultat|egenkapital$|eiendeler|kapital$)/;
+const BELOP = /(belop|^sum|omsetning$|driftsinntekter|driftsresultat|aarsresultat|egenkapital$|eiendeler|kapital$)/;
 function verdi(k, v, rad = {}) {
   if (v == null || v === '') return '';
   if (typeof v === 'boolean') return v ? 'Ja' : 'Nei';
-  if (typeof v === 'number') return /prosent|^andel/.test(k) ? pst(v) : BELOP.test(k) ? kr(v) : nf.format(v);
+  if (typeof v === 'number') return /^(aar|fodselsaar)$/.test(k) ? String(v) : /_mill_kr$/.test(k) ? nf.format(v) : /prosent|^andel/.test(k) ? pst(v) : BELOP.test(k) ? kr(v) : nf.format(v);
   if (Array.isArray(v)) return v.every(x => typeof x !== 'object') ? v.map(esc).join(', ') : tabell(v);
   if (typeof v === 'object') return k === 'kapital' && v.belop != null ? `${kr(v.belop)}${v.antall_aksjer ? `, ${nf.format(v.antall_aksjer)} aksjer` : ''}` : liste(v);
   if (k === 'navn' && rad.orgnr) return lenkeSelskap(rad.orgnr, v);
@@ -156,10 +162,12 @@ function visRamme(meg) {
       <nav aria-label="Dashboard">
         <a href="#/" data-meny="oversikt">Oversikt</a>
         <a href="#/overvaking" data-meny="overvaking">Overvåking</a>
-        <span>Segmentering <small>Kommer</small></span>
-        <span>Kundekontroll <small>Kommer</small></span>
-        <span>Sanksjonssjekk <small>Kommer</small></span>
-        <span>Regnskapsførere <small>Kommer</small></span>
+        <a href="#/segmentering" data-meny="segmentering">Segmentering</a>
+        <a href="#/kundekontroll" data-meny="kundekontroll">Kundekontroll</a>
+        <a href="#/sanksjonssjekk" data-meny="sanksjonssjekk">Sanksjonssjekk</a>
+        <a href="#/regnskapsforere" data-meny="regnskapsforere">Regnskapsførere</a>
+        <a href="#/nyetableringer" data-meny="nyetableringer">Nyetableringer</a>
+        <a href="#/bransjetall" data-meny="bransjetall">Bransjetall</a>
       </nav>
       <div class="meny-bunn">
         ${meg.epost ? `<span class="epost">${esc(meg.epost)}</span>` : ''}
@@ -211,12 +219,16 @@ let ruteNr = 0;
 async function rute() {
   const deler = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const mitt = ++ruteNr;
-  const meny = deler[0] === 'overvaking' ? 'overvaking' : !deler.length ? 'oversikt' : '';
+  const meny = !deler.length ? 'oversikt' : VERKTOY[deler[0]] || deler[0] === 'overvaking' ? deler[0] : '';
   document.querySelectorAll('[data-meny]').forEach(a => (a.dataset.meny === meny ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  // På mobil er menyen en vannrett rad: vis punktet man står på
+  const nav = $('.meny nav'), valgt = nav?.querySelector('[aria-current]');
+  if (valgt && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += valgt.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
   window.scrollTo(0, 0);
   if (deler[0] === 'selskap' && /^\d{9}$/.test(deler[1] || '')) await visSelskap(deler[1], deler[2] || 'oversikt', mitt);
   else if (deler[0] === 'person' && deler[1]) await visPerson(deler[1], mitt);
   else if (deler[0] === 'overvaking') await visOvervaking(mitt);
+  else if (VERKTOY[deler[0]]) await VERKTOY[deler[0]](mitt, deler[1]);
   else await visOversikt(mitt);
 }
 const gjeldende = mitt => mitt === ruteNr;
@@ -506,6 +518,244 @@ const FANE_ETTER = {
       mal.querySelectorAll('[data-side]').forEach(b => (b.onclick = () => { side = Math.max(0, side + +b.dataset.side); vis(); }));
     };
     vis();
+  },
+};
+
+// ---------- Verktøysidene ----------
+const BRANSJER = {
+  A: 'Jordbruk, skogbruk og fiske', B: 'Bergverk og utvinning', C: 'Industri', D: 'Kraftforsyning', E: 'Vann, avløp og renovasjon',
+  F: 'Bygg og anlegg', G: 'Varehandel', H: 'Transport og lagring', I: 'Overnatting og servering', J: 'Informasjon og kommunikasjon',
+  K: 'Finans og forsikring', L: 'Eiendom', M: 'Faglig og teknisk tjenesteyting', N: 'Forretningsmessig tjenesteyting',
+  O: 'Offentlig administrasjon', P: 'Undervisning', Q: 'Helse og sosial', R: 'Kultur og fritid', S: 'Annen tjenesteyting',
+};
+const FYLKER = ['Oslo', 'Akershus', 'Østfold', 'Buskerud', 'Vestfold', 'Telemark', 'Agder', 'Rogaland', 'Vestland', 'Møre og Romsdal', 'Trøndelag', 'Nordland', 'Troms', 'Finnmark', 'Innlandet'];
+const FORMER = [['AS', 'Aksjeselskap'], ['ASA', 'Allmennaksjeselskap'], ['ENK', 'Enkeltpersonforetak'], ['NUF', 'Utenlandsk foretak'], ['ANS', 'Ansvarlig selskap'],
+  ['DA', 'Delt ansvar'], ['SA', 'Samvirkeforetak'], ['STI', 'Stiftelse'], ['FLI', 'Forening, lag eller innretning'], ['BRL', 'Borettslag'], ['ESEK', 'Eierseksjonssameie']];
+const valg = (navn, liste, tom = 'Alle') => `<select name="${navn}">${tom === null ? '' : `<option value="">${esc(tom)}</option>`}${liste.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
+const felt = (etikett_, innhold) => `<label class="sfelt"><span>${esc(etikett_)}</span>${innhold}</label>`;
+const tallfelt = (navn, ph = '') => `<input type="number" name="${navn}" inputmode="numeric" placeholder="${esc(ph)}">`;
+const tekstfelt = (navn, ph = '', krav = false) => `<input type="text" name="${navn}" placeholder="${esc(ph)}"${krav ? ' required' : ''}>`;
+const datofelt = navn => `<input type="date" name="${navn}">`;
+const sidehode = (tittel, ingress) => `<div class="stabel liten-gap"><h1>${esc(tittel)}</h1>${ingress ? `<p class="mut">${esc(ingress)}</p>` : ''}</div>`;
+function lesSkjema(f) {
+  const o = {};
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    if (el.type === 'checkbox') { if (el.checked) o[el.name] = true; } else if (el.value.trim() !== '') o[el.name] = el.value.trim();
+  }
+  return o;
+}
+function fyllSkjema(f, o) {
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    if (el.type === 'checkbox') el.checked = !!o[el.name]; else el.value = o[el.name] ?? '';
+  }
+}
+const listeAv = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+// Knapper for å bla mellom sidene i et resultat
+const blaKnapper = (side, sider) => (sider > 1 ? `<div class="bla">${side > 0 ? '<button type="button" class="knapp liten" data-bla="-1">← Forrige</button>' : ''}<span class="mut liten">Side ${side + 1} av ${nf.format(sider)}</span>${side + 1 < sider ? '<button type="button" class="knapp liten" data-bla="1">Neste →</button>' : ''}</div>` : '');
+
+// Lagrede segmenter (/api/segmenter i mcp/src/dashboard.js)
+async function segApi(body) {
+  const r = await fetch('/api/segmenter', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (r.status === 401) { visInnlogging(); throw new Error('Du er logget ut.'); }
+  const d = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok) throw new Error(d.feil || 'Noe gikk galt.');
+  return d.segmenter || [];
+}
+// Skjemaet om til argumentene til segmentering (samme som i Claude)
+function segArgs(o) {
+  const a = {};
+  if (o.bransje) a.bransje = [o.bransje];
+  if (o.naeringskode) a.naeringskode = listeAv(o.naeringskode);
+  if (o.fylke) a.fylke = [o.fylke];
+  if (o.kommune) a.kommune = listeAv(o.kommune);
+  if (o.form) a.form = [o.form];
+  for (const k of ['min_ansatte', 'maks_ansatte', 'min_omsetning', 'maks_omsetning', 'min_driftsresultat', 'maks_driftsresultat']) if (o[k] != null && isFinite(+o[k])) a[k] = Math.trunc(+o[k]);
+  for (const k of ['stiftet_fra', 'stiftet_til']) if (/^\d{4}$/.test(o[k] || '')) a[k] = o[k];
+  for (const k of ['har_telefon', 'har_epost', 'har_nettside', 'har_postadresse', 'bare_med_regnskap']) if (o[k]) a[k] = true;
+  if (o.status) a.status = o.status;
+  if (o.sorter) a.sorter = o.sorter;
+  return a;
+}
+
+const VERKTOY = {
+  async segmentering() {
+    document.title = 'Segmentering – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Segmentering', 'Finn alle virksomheter som passer filtrene, blant alle hovedenhetene i Enhetsregisteret. Lagre filtrene du bruker ofte.')}
+      <div class="rutenett seg">
+        <form class="kort skjema" id="seg-f">
+          <div class="skjema-rad">
+            ${felt('Bransje', valg('bransje', Object.entries(BRANSJER).map(([k, v]) => [k, `${k} ${v}`])))}
+            ${felt('Næringskode', tekstfelt('naeringskode', 'For eksempel 56.1 eller 62'))}
+            ${felt('Fylke', valg('fylke', FYLKER.map(f => [f, f]), 'Hele landet'))}
+            ${felt('Kommune', tekstfelt('kommune', 'For eksempel Bergen'))}
+            ${felt('Selskapsform', valg('form', FORMER.map(([k, t]) => [k, `${k} ${t}`])))}
+            ${felt('Status', valg('status', [['alle', 'Alle'], ['konkurs_eller_avvikling', 'Konkurs eller avvikling']], 'Aktive'))}
+            ${felt('Ansatte fra', tallfelt('min_ansatte'))}${felt('Ansatte til', tallfelt('maks_ansatte'))}
+            ${felt('Omsetning fra (kr)', tallfelt('min_omsetning'))}${felt('Omsetning til (kr)', tallfelt('maks_omsetning'))}
+            ${felt('Driftsresultat fra (kr)', tallfelt('min_driftsresultat'))}${felt('Driftsresultat til (kr)', tallfelt('maks_driftsresultat'))}
+            ${felt('Stiftet fra (år)', tallfelt('stiftet_fra', '2015'))}${felt('Stiftet til (år)', tallfelt('stiftet_til'))}
+            ${felt('Sorter', valg('sorter', [['driftsresultat', 'Størst driftsresultat'], ['ansatte', 'Flest ansatte'], ['nyeste', 'Nyeste'], ['navn', 'Navn']], 'Størst omsetning'))}
+          </div>
+          <fieldset class="avkrysning"><legend>Bare de som har</legend>
+            <label><input type="checkbox" name="har_telefon">Telefon</label><label><input type="checkbox" name="har_epost">E-post</label>
+            <label><input type="checkbox" name="har_nettside">Nettside</label><label><input type="checkbox" name="har_postadresse">Postadresse</label>
+            <label><input type="checkbox" name="bare_med_regnskap">Regnskap</label>
+          </fieldset>
+          <div class="knapper"><button type="submit" class="knapp svart">Søk</button><button type="button" class="knapp" id="seg-null">Nullstill</button></div>
+        </form>
+        <aside id="seg-lagret">${laster()}</aside>
+      </div>
+      <div id="seg-res"></div></div>`;
+    const f = $('#seg-f'), res = $('#seg-res'), lagret = $('#seg-lagret');
+    let side = 0, filter = {};
+    const visLagret = liste => {
+      lagret.innerHTML = kort('Lagrede segmenter', liste.length ? `<div class="rader">${liste.map(x => `<div class="rad enkel"><button type="button" class="lenke" data-bruk="${esc(x.id)}">${esc(x.navn)}</button><button type="button" class="knapp liten" data-slett="${esc(x.id)}" aria-label="Slett ${esc(x.navn)}">Slett</button></div>`).join('')}</div>`
+        : '<p class="tom">Ingen ennå. Søk, og trykk «Lagre segmentet» over treffene.</p>');
+      lagret.onclick = async e => {
+        const bruk = e.target.closest('[data-bruk]'), slett = e.target.closest('[data-slett]');
+        if (bruk) { const x = liste.find(y => y.id === bruk.dataset.bruk); if (x) { fyllSkjema(f, x.filter); filter = x.filter; side = 0; kjor(); } }
+        if (slett) { slett.disabled = true; visLagret(await segApi({ slett: slett.dataset.slett }).catch(() => liste)); }
+      };
+    };
+    segApi().then(visLagret).catch(e => { lagret.innerHTML = feilKort(e); });
+    const kjor = async () => {
+      res.innerHTML = laster('Søker …');
+      let d;
+      try { d = await api('segmentering', { ...segArgs(filter), antall: 25, side }); } catch (e) { res.innerHTML = feilKort(e); return; }
+      const rader = (d.virksomheter || []).map(v => ({ navn: v.navn, orgnr: v.orgnr, form: v.form, kommune: v.kommune, naeringskode: v.naeringskode, ansatte: v.ansatte,
+        omsetning: v.siste_regnskap?.omsetning, driftsresultat: v.siste_regnskap?.driftsresultat, har_registrert: (v.har_registrert || []).join(', '), status: v.status }));
+      const antall = typeof d.treff_totalt === 'number' ? nf.format(d.treff_totalt) : String(d.treff_totalt || 0);
+      res.innerHTML = `<section class="kort"><div class="kort-topp"><h2>${esc(antall)} treff</h2>
+          <form class="lagre" id="seg-lagre"><label class="sr" for="seg-navn">Navn på segmentet</label><input id="seg-navn" type="text" maxlength="80" placeholder="Navn på segmentet" required><button type="submit" class="knapp liten">Lagre segmentet</button></form></div>
+        ${tabell(rader, ['navn', 'form', 'kommune', 'naeringskode', 'ansatte', 'omsetning', 'driftsresultat', 'har_registrert', ...(filter.status ? ['status'] : [])])}
+        ${blaKnapper(d.side || 0, d.sider || 0)}${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</section>`;
+      res.querySelectorAll('[data-bla]').forEach(b => (b.onclick = () => { side += +b.dataset.bla; kjor(); window.scrollTo(0, res.offsetTop - 20); }));
+      $('#seg-lagre').onsubmit = async e => {
+        e.preventDefault();
+        const navn = $('#seg-navn').value.trim();
+        if (!navn) return;
+        try { visLagret(await segApi({ navn, filter })); $('#seg-navn').value = ''; $('#seg-navn').placeholder = 'Lagret'; } catch (x) { alert(x.message); }
+      };
+    };
+    f.onsubmit = e => { e.preventDefault(); filter = lesSkjema(f); side = 0; kjor(); };
+    $('#seg-null').onclick = () => { f.reset(); filter = {}; res.innerHTML = ''; };
+  },
+
+  async kundekontroll(mitt, orgnr) {
+    document.title = 'Kundekontroll – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontroll', 'Grunnlaget for kundekontroll (KYC og hvitvasking) av et selskap i ett oppslag: grunndata, ledelse, eiere over 5 og 25 %, konsern, offentlig eierskap, siste regnskap og sanksjonssjekk.')}
+      <form class="kort skjema rad-skjema" id="kk-f">${felt('Selskap', tekstfelt('q', 'Navn eller organisasjonsnummer', true))}<button type="submit" class="knapp svart">Finn selskapet</button></form>
+      <div id="kk-res"></div></div>`;
+    const res = $('#kk-res');
+    $('#kk-f').onsubmit = async e => {
+      e.preventDefault();
+      const q = lesSkjema(e.target).q || '';
+      res.innerHTML = laster('Søker …');
+      const d = await api('sok_selskap', { navn: /^\d[\d\s]{8,10}$/.test(q) ? q.replace(/\s/g, '') : q, antall: 10 }).catch(x => ({ feil: x.message }));
+      if (d.feil) { res.innerHTML = feilKort(d.feil); return; }
+      if (d.selskaper?.length === 1) { location.hash = `#/kundekontroll/${d.selskaper[0].orgnr}`; return; }
+      res.innerHTML = kort('Velg selskapet', d.selskaper?.length ? `<div class="rader">${d.selskaper.map(x => `<a class="rad" href="#/kundekontroll/${esc(x.orgnr)}"><span class="av">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${[orgnrTekst(x.orgnr), x.form, x.kommune, x.status].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('')}</div>` : `<p class="tom">Ingen treff på «${esc(q)}».</p>`);
+    };
+    if (/^\d{9}$/.test(orgnr || '')) {
+      res.innerHTML = laster('Henter grunnlaget …');
+      try {
+        const [s, html] = await Promise.all([api('selskap', { orgnr }), FANE.kundekontroll(orgnr)]);
+        if (gjeldende(mitt)) res.innerHTML = `<div class="stabel"><div class="kort-topp"><h2>${esc(s.navn)} <span class="mut">${esc(orgnrTekst(orgnr))}</span></h2><a class="knapp liten" href="#/selskap/${esc(orgnr)}">Åpne selskapet</a></div>${html}</div>`;
+      } catch (x) { if (gjeldende(mitt)) res.innerHTML = feilKort(x); }
+    }
+  },
+
+  async sanksjonssjekk() {
+    document.title = 'Sanksjonssjekk – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Sanksjonssjekk', 'Sjekk et navn mot sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA. For et selskap med alle roller og eiere: åpne selskapet og fanen Sanksjoner.')}
+      <form class="kort skjema" id="sk-f"><div class="skjema-rad">${felt('Navn', tekstfelt('navn', 'Person eller selskap', true))}${felt('Fødselsår', tallfelt('fodselsaar', 'Gjør sjekken av personer sikrere'))}
+        ${felt('Type', valg('type', [['person', 'Person'], ['selskap', 'Selskap']], 'Begge'))}</div>
+        <div class="knapper"><button type="submit" class="knapp svart">Sjekk navnet</button></div></form>
+      <div id="sk-res"></div></div>`;
+    $('#sk-f').onsubmit = async e => {
+      e.preventDefault();
+      const o = lesSkjema(e.target), res = $('#sk-res');
+      res.innerHTML = laster('Sjekker …');
+      let d;
+      try { d = await api('sanksjonssjekk', { navn: o.navn, ...(o.fodselsaar ? { fodselsaar: +o.fodselsaar } : {}), ...(o.type ? { type: o.type } : {}) }); } catch (x) { res.innerHTML = feilKort(x); return; }
+      res.innerHTML = kort(d.resultat || 'Resultat', `${d.treff?.length ? tabell(d.treff, ['navn_paa_listen', 'styrke', 'liste', 'type', 'fodt', 'program', 'oppfort']) : '<p class="tom">Ingen navnetreff.</p>'}
+        ${d.lister ? `<p class="mut liten">Listene hentet ${esc(dato(d.lister.hentet))}: ${Object.entries(d.lister.antall_oppforinger || {}).map(([l, a]) => `${esc(l)} ${nf.format(a)}`).join(', ')} oppføringer.</p>` : ''}`, { forbehold: d.forbehold, kilde: d.kilde });
+    };
+  },
+
+  async regnskapsforere() {
+    document.title = 'Regnskapsførere – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Regnskapsførere og revisorer', 'Byråene med flest kunder i Enhetsregisteret. Avgrens til kunder i en kommune, en bransje eller en selskapsform, eller til byråer i en kommune.')}
+      <form class="kort skjema" id="rf-f"><div class="skjema-rad">
+        ${felt('Rolle', valg('rolle', [['regnskapsforer', 'Regnskapsfører'], ['revisor', 'Revisor']], null))}
+        ${felt('Kundenes kommune', tekstfelt('kommune', 'For eksempel Bodø'))}${felt('Kundenes næringskode', tekstfelt('naeringskode', 'For eksempel 62'))}
+        ${felt('Kundenes selskapsform', valg('organisasjonsform', FORMER.map(([k, t]) => [k, `${k} ${t}`])))}${felt('Byråets kommune', tekstfelt('byraa_kommune', 'For eksempel Oslo'))}
+        ${felt('Antall', valg('antall', [['20', '20'], ['50', '50']], null))}</div>
+        <div class="knapper"><button type="submit" class="knapp svart">Vis byråene</button></div></form>
+      <div id="rf-res"></div></div>`;
+    const kjor = async o => {
+      const res = $('#rf-res');
+      res.innerHTML = laster();
+      let d;
+      try { d = await api('storste_regnskapsforere', { ...o, antall: +(o.antall || 20) }); } catch (x) { res.innerHTML = feilKort(x); return; }
+      const rader = d.byraaer || [];
+      res.innerHTML = kort(`${nf.format(d.antall_byraaer || 0)} byråer, ${nf.format(d.kundeforhold_totalt || 0)} kundeforhold`, `<div class="tabellboks"><table><thead><tr><th scope="col">Plass</th><th scope="col">Byrå</th><th scope="col">Kommune</th><th scope="col">Godkjenning</th><th scope="col">Kunder</th></tr></thead>
+        <tbody>${rader.map(b => `<tr><td>${nf.format(b.plass)}</td><td><a href="#/selskap/${esc(b.orgnr)}/kunder">${esc(b.navn)}</a></td><td>${esc(b.kommune || '')}</td><td>${esc(b.godkjenning || '')}</td><td>${nf.format(b.kunder || 0)}</td></tr>`).join('')}</tbody></table></div>`, { merknad: d.merknad, kilde: d.kilde });
+    };
+    $('#rf-f').onsubmit = e => { e.preventDefault(); kjor(lesSkjema(e.target)); };
+    kjor({ rolle: 'regnskapsforer' });
+  },
+
+  async nyetableringer() {
+    document.title = 'Nyetableringer og avviklinger – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Nyetableringer og avviklinger', 'Nye selskaper, konkurser, avviklinger og slettede enheter i en periode, fra Enhetsregisteret.')}
+      <form class="kort skjema" id="ny-f"><div class="skjema-rad">
+        ${felt('Hva', valg('type', [['nye', 'Nye selskaper'], ['konkurser', 'Konkurser'], ['avvikling', 'Frivillig avvikling'], ['tvangsavvikling', 'Tvangsavvikling'], ['slettet', 'Slettet']], null))}
+        ${felt('Fra', datofelt('fra_dato'))}${felt('Til', datofelt('til_dato'))}
+        ${felt('Kommune', tekstfelt('kommune', 'For eksempel Tromsø'))}${felt('Næringskode', tekstfelt('naeringskode', 'For eksempel 56'))}
+        ${felt('Selskapsform', valg('organisasjonsform', FORMER.map(([k, t]) => [k, `${k} ${t}`])))}</div>
+        <p class="mut liten">Uten datoer vises de siste 30 dagene.</p>
+        <div class="knapper"><button type="submit" class="knapp svart">Vis</button></div></form>
+      <div id="ny-res"></div></div>`;
+    let o = { type: 'nye' }, side = 0;
+    const kjor = async () => {
+      const res = $('#ny-res');
+      res.innerHTML = laster();
+      let d;
+      try { d = await api('nyetableringer_og_avviklinger', { ...o, antall: 50, side }); } catch (x) { res.innerHTML = feilKort(x); return; }
+      const sider = Math.ceil((d.treff_totalt || 0) / 50);
+      res.innerHTML = kort(`${nf.format(d.treff_totalt || 0)} treff${d.periode ? ` fra ${dato(d.periode.fra)} til ${dato(d.periode.til)}` : ''}`,
+        `${tabell(d.selskaper, ['dato', 'navn', 'form', 'kommune', 'naering', 'ansatte', 'stiftet'])}${blaKnapper(side, sider)}`, { merknad: d.merknad, kilde: d.kilde });
+      res.querySelectorAll('[data-bla]').forEach(b => (b.onclick = () => { side += +b.dataset.bla; kjor(); }));
+    };
+    $('#ny-f').onsubmit = e => { e.preventDefault(); o = lesSkjema(e.target); side = 0; kjor(); };
+    kjor();
+  },
+
+  async bransjetall() {
+    document.title = 'Bransjetall – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Bransjetall fra SSB', 'Offisiell statistikk for en hel bransje: antall foretak, sysselsatte og omsetning, og hovedtallene for de siste årene. Kan også gi tall for ett fylke.')}
+      <form class="kort skjema" id="br-f"><div class="skjema-rad">${felt('Næringskode', tekstfelt('naeringskode', 'For eksempel 62, 56.101 eller bokstaven F', true))}
+        ${felt('Fylke', valg('fylke', FYLKER.map(f => [f, f]), 'Hele landet'))}</div>
+        <div class="knapper"><button type="submit" class="knapp svart">Vis bransjetall</button></div></form>
+      <div id="br-res"></div></div>`;
+    $('#br-f').onsubmit = async e => {
+      e.preventDefault();
+      const o = lesSkjema(e.target), res = $('#br-res');
+      res.innerHTML = laster();
+      let d;
+      try { d = await api('bransjetall_ssb', o); } catch (x) { res.innerHTML = feilKort(x); return; }
+      const h = d.hovedtall, fy = d.fylke, mill = '<p class="mut liten">Beløp i millioner kroner.</p>';
+      const kol = rader => [...new Set((rader || []).flatMap(r => Object.keys(r)))];
+      res.innerHTML = `<div class="stabel">
+        ${d.siste_aar_foreloepig?.length ? kort('Siste år, foreløpige tall', `${tabell(d.siste_aar_foreloepig, ['aar', 'kode', 'bransje', 'foretak', 'sysselsatte', 'netto_omsetning_mill_kr'])}${mill}`) : ''}
+        ${h?.aar?.length ? kort(`Hovedtall: ${h.bransje} (${h.standard} ${h.kode})`, `${tabell(h.aar, kol(h.aar))}<p class="mut liten">Beløp i millioner kroner.${h.oppdatert ? ` Oppdatert ${esc(dato(h.oppdatert))}.` : ''}</p>`) : ''}
+        ${fy ? kort(`${fy.fylke}: ${fy.bransje} (${fy.standard} ${fy.kode})`, `${tabell([fy], ['aar', 'bedrifter', 'sysselsatte', 'omsetning_mill_kr', 'lonn_mill_kr'])}${mill}`) : ''}
+        ${!d.siste_aar_foreloepig?.length && !h && !fy ? '<div class="kort"><p class="tom">Fant ingen tall for næringskoden.</p></div>' : ''}
+        ${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</div>`;
+    };
   },
 };
 

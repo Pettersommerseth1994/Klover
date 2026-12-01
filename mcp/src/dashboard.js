@@ -8,6 +8,7 @@
 //   GET  /api/meg           hvem som er logget inn, eller 401
 //   POST /api/ut            logger ut
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON
+//   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen)
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
 // Shopify-tokenet) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
@@ -99,6 +100,39 @@ const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
 const videre = (url, sti, headers = {}) => new Response(null, { status: 302, headers: { Location: new URL(sti, url.origin).href, 'Cache-Control': 'no-store', ...headers } });
 
+// ---------- Lagrede segmenter ----------
+// Filtrene kunden har lagret i segmenteringen, per kunde i klover-mcp (som overvåkingslisten). Høyst 50 per kunde.
+//   GET  /api/segmenter                          listen
+//   POST /api/segmenter {navn, filter}           lagre et nytt
+//   POST /api/segmenter {slett: id}              slette et
+const MAKS_SEGMENTER = 50;
+let segmentTabell = null;
+async function segmenter(req, kunde) {
+  const db = env.MCP_DB;
+  segmentTabell ??= db.prepare('CREATE TABLE IF NOT EXISTS segmenter (kunde TEXT NOT NULL, id TEXT NOT NULL, navn TEXT NOT NULL, filter TEXT NOT NULL, lagret TEXT NOT NULL, PRIMARY KEY (kunde, id)) WITHOUT ROWID').run()
+    .catch(e => { segmentTabell = null; throw e; });
+  await segmentTabell;
+  const liste = async () => (await db.prepare('SELECT id, navn, filter, lagret FROM segmenter WHERE kunde = ? ORDER BY lagret DESC').bind(kunde).all()).results
+    .map(r => ({ id: r.id, navn: r.navn, filter: JSON.parse(r.filter), lagret: r.lagret }));
+  if (req.method === 'GET') return json({ segmenter: await liste() });
+  if (req.method !== 'POST') return json({ feil: 'Ikke tillatt' }, 405);
+  if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b !== 'object') return json({ feil: 'Ugyldig forespørsel' }, 400);
+  if (b.slett) {
+    await db.prepare('DELETE FROM segmenter WHERE kunde = ? AND id = ?').bind(kunde, String(b.slett)).run();
+    return json({ segmenter: await liste() });
+  }
+  const navn = String(b.navn || '').trim().slice(0, 80);
+  const filter = JSON.stringify(b.filter ?? null);
+  if (!navn) return json({ feil: 'Gi segmentet et navn.' }, 400);
+  if (!b.filter || typeof b.filter !== 'object' || Array.isArray(b.filter) || filter.length > 4000) return json({ feil: 'Ugyldige filtre.' }, 400);
+  const antall = (await db.prepare('SELECT count(*) AS n FROM segmenter WHERE kunde = ?').bind(kunde).first())?.n || 0;
+  if (antall >= MAKS_SEGMENTER) return json({ feil: `Du kan lagre høyst ${MAKS_SEGMENTER} segmenter. Slett et gammelt først.` }, 400);
+  await db.prepare('INSERT INTO segmenter VALUES (?, ?, ?, ?, ?)').bind(kunde, tilfeldig().slice(0, 12), navn, filter, new Date().toISOString()).run();
+  return json({ segmenter: await liste() });
+}
+
 // ---------- Rutene ----------
 async function inn(req, url) {
   if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`))) return videre(url, '/?feil=grense');
@@ -161,6 +195,7 @@ export async function dashboard(req) {
     const { okt, svar } = await hentOkt(req, url);
     if (svar) return svar;
     if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
+    if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
     const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
     if (m && req.method === 'POST') {
       if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
