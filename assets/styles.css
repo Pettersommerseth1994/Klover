@@ -1278,3 +1278,78 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .sg-nk-l li small{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 .sg-nk-l li.sg-nk-tom{display:block;cursor:default;color:var(--mut);background:none}
 @media(max-width:900px){.sg-nk-s input{height:42px;font-size:16px}.sg-nk-l li{grid-template-columns:56px minmax(0,1fr);font-size:15px}.sg-nk-l li small{display:none}}
+
+/* ---------- Produkter i headeren: to produktkort og abonnementet ---------- */
+.dd-mega{width:min(980px,calc(100vw - 48px));grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.hd nav .dd-mega a.pm-kort{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:10px}
+.pm-n{display:flex;flex-direction:column;gap:1px}
+.dd-mega .pm-n b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.dd-mega .pm-n span{font-size:13px}
+.pm-ikon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--peach)}
+.pm-ikon svg{width:20px;height:20px}
+.pm-ikon.mork{background:var(--ink)}
+.pm-ikon.mork svg{fill:none;stroke:var(--ac);stroke-width:1.8}
+.dd-mega span.pm-t{font-size:13.5px;color:#444;line-height:1.45}
+.dd-mega span.pm-l{display:flex;gap:8px;font-size:13px;color:var(--ink);line-height:1.4}
+.pm-l svg.i{width:15px;height:15px;flex:none;margin-top:1px;color:var(--up)}
+.dd-mega span.pm-mer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--ln);font-size:13px;color:var(--mut)}
+.pm-mer i{font-style:normal;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;gap:4px}
+.pm-mer svg.i{width:14px;height:14px}
+.pm-abo{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:10px;background:var(--bg2);border:1px solid var(--ln)}
+.dd-mega span.pm-lab{font-size:13px;font-weight:500;color:var(--mut)}
+.dd-mega span.pm-pris{font-size:14px;color:#444}
+.pm-pris b{font-size:34px;font-weight:600;letter-spacing:-.04em;color:var(--ink);margin-right:4px}
+.hd nav .dd-mega a.pm-kjop{display:inline-flex;flex-direction:row;justify-content:center;align-items:center;gap:8px;margin-top:auto;padding:11px 16px;border-radius:999px;color:#fff;font-size:14px}
+.hd nav .dd-mega a.pm-kjop:hover{background:var(--ac);color:var(--ink)}
+.pm-kjop svg.i{width:15px;height:15px}
+.hd nav .dd-mega a.pm-inn{padding:4px 0;font-size:13.5px;font-weight:500;text-align:center;align-items:center}
+.hd nav .dd-mega a.pm-inn:hover{background:none;text-decoration:underline;text-underline-offset:3px}
+
+/* «Logg inn» ved søket */
+.hd-inn{display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.08);font-size:14px;font-weight:500;white-space:nowrap;transition:border-color .25s,background .25s}
+.hd-inn:hover{background:#fff;border-color:var(--ink)}
+.mnav .mnav-inn{margin-top:8px;font-weight:600}
+@media(max-width:900px){.hd-inn{display:none}}
+
+/* ---------- «Utfyllende informasjon» nederst på selskapssiden (som eiersøket på forsiden) ---------- */
+.ukd-p{position:relative;display:flex;flex-wrap:wrap;gap:56px;align-items:center;padding:56px;border-radius:16px;color:#F4F1EA;background:radial-gradient(110% 70% at 90% 0%,rgba(235,236,160,.26),transparent 60%),linear-gradient(165deg,#63644f 0%,#4a4b3f 100%)}
+.ukd-p:before{content:'';position:absolute;inset:0;border-radius:inherit;background-image:radial-gradient(circle,rgba(244,241,234,.55) 1px,transparent 1.4px);background-size:26px 26px;opacity:.3;pointer-events:none}
+.ukd-v,.ukd-h{position:relative;min-width:0}
+.ukd-v{flex:1 1 420px;display:flex;flex-direction:column;gap:20px}
+.ukd-lab{display:flex;align-items:center;gap:10px;font-size:14px;color:rgba(244,241,234,.75)}
+.ukd-lab i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.ukd .h2{color:#fff}
+.ukd .h2 span{color:rgba(244,241,234,.72)}
+.ukd-v>p{font-size:17px;color:rgba(244,241,234,.85);max-width:46ch}
+.ukd-v ul{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;font-size:14.5px}
+.ukd-v li{display:flex;gap:8px;align-items:flex-start}
+.ukd-v li svg.i{width:16px;height:16px;flex:none;margin-top:3px;color:var(--ac)}
+.ukd-k{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.ukd-btn{display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:999px;background:var(--ac);color:var(--ink);font-size:15px;font-weight:600;transition:box-shadow .3s}
+.ukd-btn:hover{box-shadow:0 8px 24px rgba(235,236,160,.45)}
+.ukd-btn svg.i{width:16px;height:16px}
+.ukd-inn{color:#fff;font-size:15px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.ukd-v>p.ukd-f{font-size:13px;color:rgba(244,241,234,.75)}
+.ukd-h{flex:1 1 400px;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(20,22,10,.35)}
+.ukd-t{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ukd-t b{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ukd-t span{flex:none;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--peach)}
+.ukd-f2{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);border-bottom:1px solid var(--ln);padding-bottom:10px}
+.ukd-f2 .on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--ac-d);padding-bottom:8px;margin-bottom:-11px}
+.ukd-tall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ukd-tall div{display:flex;flex-direction:column;padding:14px;border:1px solid var(--ln);border-radius:10px;background:#fff}
+.ukd-tall span{font-size:12px;color:var(--mut)}
+.ukd-tall b{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.ukd-l{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:#fff;font-size:14px}
+.ukd-l span{width:120px;flex:none}
+.ukd-l i{flex:1;height:10px;border-radius:5px;background:#ececea}
+.ukd-l svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--mut);stroke-width:1.8}
+.ukd-h p{font-size:12px;color:var(--mut)}
+@media(max-width:700px){.ukd-p{padding:32px 22px;gap:32px}.ukd-v ul{grid-template-columns:1fr}.ukd-l span{width:96px}}
+/* Megamenyen sentreres under hele headeren, ikke under knappen, så den aldri går utenfor skjermen */
+.dd.dd-pr{position:static}
+.dd.dd-pr .dd-b{position:relative}
+/* Med «Logg inn» blir det trangt: «Se topplister» (som også står i menyen) skjules på mellomstore skjermer */
+@media(max-width:1240px){.cta2{display:none}}
+.ukd-v{flex-basis:380px}
+.ukd-h{flex-basis:340px}

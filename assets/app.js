@@ -1518,6 +1518,34 @@ function skeleton() {
   <div class="wrap" style="padding-bottom:110px"><div class="skel" style="height:50px;border-radius:999px;margin:30px 0 40px"></div><div class="kgrid">${'<div class="skel" style="height:150px"></div>'.repeat(6)}</div></div>`;
 }
 
+// «Utfyllende informasjon» nederst på selskapssiden: det samme som i Claude Kløver Connector, i Kløver Dashboard.
+// Knappen går rett til selskapet i dashboardet (innloggingen husker hvor man skulle).
+const LAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+function utfyllendeKD(id, name, ys, ent) {
+  const byraa = /^69\.2/.test(ent?.naeringskode1?.kode || '');
+  const L = ys.at(-1);
+  const tall = [L?.rev != null && [`Driftsinntekter ${L.y}`, kr(L.rev)], ent?.harRegistrertAntallAnsatte && ['Ansatte', nf.format(ent.antallAnsatte)], ent?.stiftelsesdato && ['Stiftet', ent.stiftelsesdato.slice(0, 4)]].filter(Boolean).slice(0, 2);
+  const punkter = ['Regnskap og nøkkeltall', 'Årsregnskap med noter', 'Signatur og prokura', 'Endelige eiere og konsern', 'Kundekontroll (KYC)', 'Sanksjonssjekk', byraa ? 'Kundene som regnskapsfører' : 'Anbud og offentlig støtte', 'Endringer i roller'];
+  const laast = byraa ? ['Signatur', 'Kundelisten', 'Sanksjonssjekk'] : ['Signatur', 'Endelige eiere', 'Sanksjonssjekk'];
+  return `<section class="block ukd" aria-labelledby="ukd-h"><div class="ukd-p">
+    <div class="ukd-v">
+      <div class="ukd-lab"><i></i>Utfyllende informasjon</div>
+      <h2 class="h2" id="ukd-h">Alt om ${esc(name)},<br><span>på én side.</span></h2>
+      <p>I Kløver Dashboard får du det samme som i Claude Kløver Connector: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
+      <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
+      <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
+      <p class="ukd-f">${CLAUDE_PRIS} kr i måneden for både dashboardet og Claude Kløver Connector. Ingen binding.</p>
+    </div>
+    <div class="ukd-h" aria-hidden="true">
+      <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
+      <div class="ukd-f2"><span class="on">Oversikt</span><span>Regnskap</span><span>Roller</span><span>Eiere</span><span>${byraa ? 'Kunder' : 'Kundekontroll'}</span></div>
+      ${tall.length ? `<div class="ukd-tall">${tall.map(([t, v]) => `<div><span>${esc(t)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
+      ${laast.map(t => `<div class="ukd-l"><span>${t}</span><i></i>${LAS}</div>`).join('')}
+      <p>Kilde: Brønnøysundregistrene</p>
+    </div>
+  </div></section>`;
+}
+
 async function company(id) {
   skeleton();
   await loadOwn();
@@ -1569,6 +1597,7 @@ async function company(id) {
     <section class="block" id="eiere">${ownershipBlock(own, name)}</section>
     ${!demo ? `<section class="block" id="roller">${rolesBlock(ro, roleLinks)}<div id="rendr"></div></section>` : ''}
     ${!demo ? `<section class="block" id="hendelser"><div class="block-h"><div><h2 class="h2">Kunngjøringer og endringer</h2><p>Henter endringene fra Brønnøysundregistrene …</p></div></div></section>` : ''}
+    ${!demo ? utfyllendeKD(id, name, ys, ent) : ''}
   </div></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
 
@@ -2304,7 +2333,8 @@ function oppsettNedtrekk(dd) {
   dd.addEventListener('mouseenter', () => { if (mus.matches) { clearTimeout(t); sett(true); } });
   dd.addEventListener('mouseleave', () => { if (mus.matches && !(dd.dataset.skjema && dd.contains(document.activeElement))) t = setTimeout(() => sett(false), 220); });
   knapp.addEventListener('click', () => {
-    if (!mus.matches) { sett(!dd.classList.contains('open')); return; }
+    // Uten egen side (data-href), som Produkter, åpner og lukker et klikk menyen
+    if (!mus.matches || !dd.dataset.href) { sett(!dd.classList.contains('open')); return; }
     sett(false);
     const mal = dd.dataset.href || '#/';
     if (location.hash.split('?')[0] === mal) rullTil('start'); else location.hash = mal;
@@ -2314,10 +2344,28 @@ function oppsettNedtrekk(dd) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.classList.contains('open')) { sett(false); knapp.focus(); } });
   dd.addEventListener('focusout', e => { if (e.relatedTarget && !dd.contains(e.relatedTarget)) sett(false); });
 }
-(function claudeMeny() {
-  const panel = $('#dd-claude');
+// Produkter i headeren: Claude Kløver Connector, Kløver Dashboard og abonnementet som gir begge
+const DASHBOARD = 'https://dashboard.xn--klver-wua.com';
+const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
+(function produktMeny() {
+  const panel = $('#dd-produkter');
   if (!panel) return;
-  panel.innerHTML = CL_MENY.map(([id, t, u]) => `<a href="#/claude?til=${id}"><b>${t}</b><span>${u}</span></a>`).join('');
+  panel.innerHTML = `
+    <a class="pm-kort" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span class="pm-n"><b>Claude Kløver Connector</b><span>For deg som bruker Claude</span></span>
+      <span class="pm-t">Spør Claude om alle norske selskaper, og få svar fra registrene med kilde på hvert tall.</span>
+      <span class="pm-l">${ic('check')}Alle verktøyene rett i samtalen</span><span class="pm-l">${ic('check')}Virker på alle Claude-planer</span>
+      <span class="pm-mer">Med i abonnementet <i>Les mer ${ic('arrow')}</i></span></a>
+    <a class="pm-kort" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span class="pm-n"><b>Kløver Dashboard</b><span>For deg som ikke bruker Claude</span></span>
+      <span class="pm-t">De samme tallene i nettleseren: regnskap, roller, eiere, kunder og kundekontroll.</span>
+      <span class="pm-l">${ic('check')}Utfyllende informasjon om hvert selskap</span><span class="pm-l">${ic('check')}Følg selskaper og se hva som endrer seg</span>
+      <span class="pm-mer">Med i abonnementet <i>Se dashboardet ${ic('arrow')}</i></span></a>
+    <div class="pm-abo"><span class="pm-lab">Ett abonnement, begge produktene</span>
+      <span class="pm-pris"><b>${CLAUDE_PRIS} kr</b> i måneden</span>
+      <span class="pm-t">Du får både Claude Kløver Connector og Kløver Dashboard. Bruk samme e-post begge steder.</span>
+      <span class="pm-l">${ic('check')}Ingen binding</span><span class="pm-l">${ic('check')}Betaling og oppsigelse hos Shopify</span>
+      <a class="btn solid pm-kjop" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
+      <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
+  panel.addEventListener('click', e => { kjopKlikk(e); });
   const mob = $('[data-cl-meny]');
   if (mob) mob.innerHTML = CL_MENY.map(([id, t]) => `<a href="#/claude?til=${id}">${t}</a>`).join('');
   panel.addEventListener('keydown', e => {
