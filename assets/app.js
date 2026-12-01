@@ -792,14 +792,22 @@ const SEG_SORT = [['rev', 'Størst omsetning'], ['op', 'Størst driftsresultat']
 const SEG_KR = [[1e5, '100 000 kr'], [5e5, '500 000 kr'], [1e6, '1 mill.'], [5e6, '5 mill.'], [1e7, '10 mill.'], [5e7, '50 mill.'], [1e8, '100 mill.'], [5e8, '500 mill.'], [1e9, '1 mrd.'], [1e10, '10 mrd.']];
 const SEG_RES = [[-1e8, 'Minus 100 mill.'], [-1e7, 'Minus 10 mill.'], [-1e6, 'Minus 1 mill.'], [0, '0 kr'], [1e6, '1 mill.'], [1e7, '10 mill.'], [1e8, '100 mill.'], [1e9, '1 mrd.']];
 const SEG_ANS = [[0, '0'], [1, '1'], [5, '5'], [10, '10'], [20, '20'], [50, '50'], [100, '100'], [250, '250'], [500, '500'], [1000, '1 000']];
-const SEG_TOM = { fylke: '', kommune: '', bransje: '', form: '', rev_min: '', rev_max: '', op_min: '', op_max: '', ans_min: '', ans_max: '', tlf: '', epost: '', post: '', web: '', aktiv: '1', sort: 'rev' };
-const SEG_EKSTRA = ['rev_min', 'rev_max', 'op_min', 'op_max', 'ans_min', 'ans_max', 'tlf', 'epost', 'post', 'web'];
+// Stiftelsesår: hvert år tilbake til 2000, deretter hvert tiår
+const SEG_AAR = [...Array.from({ length: new Date().getFullYear() - 1999 }, (_, i) => String(new Date().getFullYear() - i)), '1990', '1980', '1970', '1960', '1950', '1900'].map(y => [y, y]);
+const SEG_TOM = { fylke: '', kommune: '', bransje: '', nace: '', form: '', rev_min: '', rev_max: '', op_min: '', op_max: '', ans_min: '', ans_max: '', stiftet_min: '', stiftet_max: '', tlf: '', epost: '', post: '', web: '', aktiv: '1', sort: 'rev' };
+const SEG_EKSTRA = ['nace', 'rev_min', 'rev_max', 'op_min', 'op_max', 'ans_min', 'ans_max', 'stiftet_min', 'stiftet_max', 'tlf', 'epost', 'post', 'web'];
+// Næringskodene med navn og antall aktive virksomheter (data/naeringskoder.json, laget med scripts/bygg_naeringskoder.py)
+let NK = null;
+const lastNk = async () => NK || (NK = await getJSON('data/naeringskoder.json'));
+const seksjonAv = k => SECTIONS.find(s => +k.slice(0, 2) >= s[1] && +k.slice(0, 2) <= s[2])?.[0];
+const nkTekst = k => (k.length === 6 ? `${k} ${NK?.find(x => x[0] === k)?.[1] || ''}`.trim() : `Næringskoder som begynner på ${k}`);
 
 async function segmentering(q) {
   await loadMeta();
   document.title = 'Segmentering – Kløver';
   const st = { ...SEG_TOM };
   for (const k of Object.keys(SEG_TOM)) if (q.has(k)) st[k] = q.get(k);
+  if (st.nace) await lastNk();
   let open = SEG_EKSTRA.some(k => st[k]) || st.aktiv === '0', side = 0, rader = [], total = 0, tok = 0, kNy = false;
   V.innerHTML = `<div class="tl-page sg-page">
   <section class="ph sg-ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><h1 class="h1" id="sg-h1">Virksomheter</h1></div></section>
@@ -823,13 +831,15 @@ async function segmentering(q) {
     return o;
   };
   const kort = v => (Math.abs(v) >= 1e6 ? tabKr(v) : nf.format(v) + ' kr');
+  const naceListe = () => st.nace.split(',').filter(Boolean);
   const omrade = () => (st.kommune && kommuneNavn(st.kommune)) || st.fylke || 'hele Norge';
   const brikker = () => [
     st.fylke && ['fylke', st.fylke], st.kommune && ['kommune', kommuneNavn(st.kommune)],
-    st.bransje && ['bransje', SECTIONS.find(s => s[0] === st.bransje)?.[3]], st.form && ['form', st.form],
+    st.bransje && ['bransje', SECTIONS.find(s => s[0] === st.bransje)?.[3]], ...naceListe().map(k => ['nace:' + k, nkTekst(k)]), st.form && ['form', st.form],
     (st.rev_min || st.rev_max) && ['rev', `Driftsinntekter ${st.rev_min && st.rev_max ? `${kort(+st.rev_min)} til ${kort(+st.rev_max)}` : st.rev_min ? `over ${kort(+st.rev_min)}` : `under ${kort(+st.rev_max)}`}`],
     (st.op_min || st.op_max) && ['op', `Driftsresultat ${st.op_min && st.op_max ? `${kort(+st.op_min)} til ${kort(+st.op_max)}` : st.op_min ? `over ${kort(+st.op_min)}` : `under ${kort(+st.op_max)}`}`],
     (st.ans_min || st.ans_max) && ['ans', `${st.ans_min && st.ans_max ? `${st.ans_min} til ${st.ans_max}` : st.ans_min ? `Minst ${st.ans_min}` : `Høyst ${st.ans_max}`} ansatte`],
+    (st.stiftet_min || st.stiftet_max) && ['stiftet', st.stiftet_min && st.stiftet_min === st.stiftet_max ? `Stiftet i ${st.stiftet_min}` : st.stiftet_min && st.stiftet_max ? `Stiftet ${st.stiftet_min} til ${st.stiftet_max}` : st.stiftet_min ? `Stiftet ${st.stiftet_min} eller senere` : `Stiftet ${st.stiftet_max} eller tidligere`],
     ...SEG_KONTAKT.filter(([k]) => st[k]).map(([k, t]) => [k, `Med ${t.toLowerCase()}`]),
     st.aktiv === '0' && ['aktiv', 'Også konkurs og avvikling'],
   ].filter(Boolean);
@@ -846,6 +856,69 @@ async function segmentering(q) {
       <div style="min-width:0"><b>${esc(nice(r.navn))}</b><span class="s">${esc([r.knr ? kommuneNavn(r.knr) : '', SECTIONS.find(s => s[0] === r.seksjon)?.[3], r.form].filter(Boolean).join(' · '))}</span>${kt.length ? `<span class="sg-kt">${kt.map(t => `<i>${t}</i>`).join('')}</span>` : ''}</div>
       <div class="val"><strong class="num">${esc(v)}</strong><span class="s">${esc(sub)}</span>${tall != null && max ? `<div class="bar"><i style="width:${Math.max(2, Math.abs(tall) / max * 100)}%"></i></div>` : ''}</div></a>`;
   };
+
+  const nkBoks = document.createElement('div');
+  nkBoks.className = 'sg-nk';
+  nkBoks.innerHTML = `<label for="sg-nk-in">Næringskode</label>
+    <div class="sg-nk-s">${ic('search')}<input id="sg-nk-in" type="search" autocomplete="off" spellcheck="false" placeholder="Søk etter næring eller kode, for eksempel restaurant eller 56.1" role="combobox" aria-expanded="false" aria-controls="sg-nk-l" aria-autocomplete="list"></div>
+    <ul class="sg-nk-l" id="sg-nk-l" role="listbox" aria-label="Næringskoder" hidden></ul>`;
+  const nkInn = $('input', nkBoks), nkL = $('ul', nkBoks);
+  let nkValg = [], nkAktiv = -1;
+  // Forslag: kode eller starten på en kode («56», «56.1», «561»), eller ord i navnet. Mest brukte koder først.
+  const nkForslag = s => {
+    const q = s.trim().toLowerCase().replace(',', '.');
+    if (!q || !NK) return [];
+    const valgt = new Set(naceListe()), iBransje = k => !st.bransje || seksjonAv(k) === st.bransje;
+    let ut = [];
+    if (/^\d{2}(\.\d{0,3})?$/.test(q) || /^\d{3,5}$/.test(q)) {
+      const pre = /^\d{3,5}$/.test(q) ? q.slice(0, 2) + '.' + q.slice(2) : q.replace(/\.$/, '');
+      const treff = NK.filter(([k]) => k.startsWith(pre) && iBransje(k));
+      if (pre.length < 6 && treff.length > 1) ut.push([pre, `Alle som begynner på ${pre}`, treff.reduce((t, x) => t + x[2], 0), 1]);
+      ut.push(...treff);
+    } else {
+      // Ord som ikke gir treff, kortes ned til minst fire bokstaver («frisør» finner Frisering, «regnskapsfører» finner Regnskap)
+      let ord = q.split(/\s+/);
+      const finn = o => NK.filter(([k, n]) => iBransje(k) && o.every(w => n.toLowerCase().includes(w)));
+      ut = finn(ord);
+      for (let L = Math.max(...ord.map(o => o.length)) - 1; !ut.length && L >= 4; L--) ut = finn(ord = ord.map(o => o.slice(0, L)));
+      // Treff i starten av et ord først, deretter de mest brukte kodene
+      const iStart = n => ord.filter(o => new RegExp('(^|[^a-zæøå])' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n.toLowerCase())).length;
+      ut.sort((a, b) => iStart(b[1]) - iStart(a[1]) || b[2] - a[2]);
+    }
+    return ut.filter(x => !valgt.has(x[0])).slice(0, 8);
+  };
+  const nkMarker = () => {
+    $$('li[data-nk]', nkL).forEach((li, i) => li.setAttribute('aria-selected', i === nkAktiv));
+    if (nkAktiv >= 0) nkInn.setAttribute('aria-activedescendant', 'sg-nk-' + nkAktiv); else nkInn.removeAttribute('aria-activedescendant');
+  };
+  const nkLukk = () => { nkL.hidden = true; nkInn.setAttribute('aria-expanded', 'false'); nkInn.removeAttribute('aria-activedescendant'); };
+  const nkTegn = async () => {
+    if (!NK) { await lastNk(); if (!NK) { nkL.innerHTML = '<li class="sg-nk-tom">Klarte ikke å hente næringskodene</li>'; nkL.hidden = false; return; } }
+    nkValg = nkForslag(nkInn.value); nkAktiv = nkValg.length ? 0 : -1;
+    nkL.innerHTML = nkValg.map(([k, n, a, pre], i) => `<li role="option" id="sg-nk-${i}" data-nk="${esc(k)}"><b>${esc(pre ? k + '…' : k)}</b><span>${esc(n)}</span><small title="Aktive virksomheter">${nf.format(a)}</small></li>`).join('')
+      || (nkInn.value.trim() ? `<li class="sg-nk-tom">Ingen næringskoder passer${st.bransje ? ' i bransjen du har valgt' : ''}</li>` : '');
+    nkL.hidden = !nkL.innerHTML; nkInn.setAttribute('aria-expanded', String(!nkL.hidden)); nkMarker();
+  };
+  const nkVelg = k => {
+    const l = naceListe();
+    if (!l.includes(k) && l.length < 20) l.push(k);
+    st.nace = l.join(',');
+    // En næringskode i en annen bransje enn den som er valgt, ville gitt null treff
+    if (st.bransje && seksjonAv(k) !== st.bransje) st.bransje = '';
+    nkInn.value = ''; nkLukk(); hent(); nkInn.focus();
+  };
+  nkInn.addEventListener('focus', () => lastNk());
+  nkInn.addEventListener('input', nkTegn);
+  nkInn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (nkL.hidden) { nkTegn(); return; }
+      e.preventDefault(); nkAktiv = (nkAktiv + (e.key === 'ArrowDown' ? 1 : -1) + nkValg.length) % Math.max(nkValg.length, 1); nkMarker();
+    } else if (e.key === 'Enter') { e.preventDefault(); if (nkValg[nkAktiv]) nkVelg(nkValg[nkAktiv][0]); }
+    else if (e.key === 'Escape') nkLukk();
+  });
+  // mousedown, så valget skjer før feltet mister fokus
+  nkL.addEventListener('mousedown', e => { const li = e.target.closest('[data-nk]'); if (li) { e.preventDefault(); nkVelg(li.dataset.nk); } });
+  nkBoks.addEventListener('focusout', () => setTimeout(() => { if (!nkBoks.contains(document.activeElement)) nkLukk(); }, 0));
 
   const tegnKontroller = () => {
     $$('[data-sort]').forEach(b => { b.classList.toggle('on', b.dataset.sort === st.sort); b.setAttribute('aria-selected', b.dataset.sort === st.sort); });
@@ -864,8 +937,11 @@ async function segmentering(q) {
       <label>Driftsresultat til${sel('op_max', [...grense, ...SEG_RES], st.op_max, 'Driftsresultat til')}</label>
       <label>Ansatte fra${sel('ans_min', [...grense, ...SEG_ANS], st.ans_min, 'Ansatte fra')}</label>
       <label>Ansatte til${sel('ans_max', [...grense, ...SEG_ANS], st.ans_max, 'Ansatte til')}</label>
+      <label>Stiftet fra${sel('stiftet_min', [...grense, ...SEG_AAR], st.stiftet_min, 'Stiftet fra')}</label>
+      <label>Stiftet til${sel('stiftet_max', [...grense, ...SEG_AAR], st.stiftet_max, 'Stiftet til')}</label>
       <label>Vis${sel('aktiv', [['1', 'Bare aktive'], ['0', 'Også konkurs og avvikling']], st.aktiv, 'Vis')}</label>
       <div class="sg-kt-f"><span>Vis kun virksomheter med</span><div>${SEG_KONTAKT.map(([k, t]) => `<button type="button" class="chip${st[k] ? ' on' : ''}" data-kt="${k}" aria-pressed="${!!st[k]}">${t}</button>`).join('')}</div></div>`;
+    $('#sg-fp').prepend(nkBoks);
     const af = brikker();
     $('#sg-af').innerHTML = af.length ? af.map(([k, t]) => `<button class="chip ex" data-rm="${k}" aria-label="Fjern filter ${esc(t)}">${esc(t)}<span class="x" aria-hidden="true">✕</span></button>`).join('') + '<button class="lnk" data-sg="reset" style="font-size:13px">Nullstill</button>' : '';
   };
@@ -905,7 +981,8 @@ async function segmentering(q) {
     if (t.dataset.kt) st[t.dataset.kt] = st[t.dataset.kt] ? '' : '1';
     if (t.dataset.rm) {
       const k = t.dataset.rm;
-      if (['rev', 'op', 'ans'].includes(k)) { st[k + '_min'] = ''; st[k + '_max'] = ''; } else st[k] = SEG_TOM[k];
+      if (k.startsWith('nace:')) st.nace = naceListe().filter(x => x !== k.slice(5)).join(',');
+      else if (['rev', 'op', 'ans', 'stiftet'].includes(k)) { st[k + '_min'] = ''; st[k + '_max'] = ''; } else st[k] = SEG_TOM[k];
       if (k === 'fylke') st.kommune = '';
     }
     hent();
@@ -914,6 +991,8 @@ async function segmentering(q) {
     const f = e.target.dataset.f; if (!f || !(f in st)) return;
     st[f] = e.target.value;
     if (f === 'fylke') { st.kommune = ''; kNy = !!st.fylke; }
+    // Næringskoder utenfor den nye bransjen fjernes
+    if (f === 'bransje' && st.bransje) st.nace = naceListe().filter(k => seksjonAv(k) === st.bransje).join(',');
     hent();
   });
   hent();

@@ -1261,3 +1261,16 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 @media(max-width:900px){.co-top .chips .chip{min-height:30.5px;padding:4.5px 11.5px}.co-top .chips .kt-ep{padding-right:3px}.kt-kopi{padding:0 8px 0 9px}}
 /* Samtykketeksten står alltid på én linje: skriften blir mindre når kolonnen blir smalere */
 .cl-samtykke{white-space:nowrap;font-size:min(13px,3.45cqi)}
+/* Søk etter næringskode i segmenteringen */
+.sg-nk{grid-column:1/-1;position:relative;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mut)}
+.sg-nk-s{position:relative;display:flex;align-items:center}
+.sg-nk-s svg.i{position:absolute;left:12px;width:16px;height:16px;color:var(--mut);pointer-events:none}
+.sg-nk-s input{width:100%;height:34px;padding:0 12px 0 36px;border:1px solid var(--ln);border-radius:4px;background:rgba(255,255,255,.7);font:inherit;font-size:13px;color:var(--ink);transition:border-color .25s}
+.sg-nk-s input:hover,.sg-nk-s input:focus{border-color:var(--ink);outline:none}
+.sg-nk-l{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:6px;list-style:none;z-index:45;max-height:min(360px,50vh);overflow-y:auto;background:#fcfbf8;border:1px solid var(--ln);border-radius:6px;box-shadow:0 20px 50px rgba(10,20,30,.16)}
+.sg-nk-l li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 10px;border-radius:4px;font-size:14px;color:var(--ink);cursor:pointer}
+.sg-nk-l li[aria-selected="true"],.sg-nk-l li:hover{background:var(--bg2)}
+.sg-nk-l li b{font-weight:500;font-variant-numeric:tabular-nums}
+.sg-nk-l li small{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.sg-nk-l li.sg-nk-tom{display:block;cursor:default;color:var(--mut);background:none}
+@media(max-width:900px){.sg-nk-s input{height:42px;font-size:16px}.sg-nk-l li{grid-template-columns:56px minmax(0,1fr);font-size:15px}.sg-nk-l li small{display:none}}
