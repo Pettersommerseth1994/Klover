@@ -78,7 +78,8 @@ async function api(p) {
 // ---------- Ikoner og illustrasjoner ----------
 const P = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', left: '<path d="m15 18-6-6 6-6"/>',
-  ext: '<path d="M7 17 17 7M8 7h9v9"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+  ext: '<path d="M7 17 17 7M8 7h9v9"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2C10.7 20 4 13.3 4 5a2 2 0 0 1 2-2"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
   filter: '<path d="M3 5h18M6 12h12M10 19h4"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 5 5L20 7"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -520,6 +521,7 @@ async function route() {
   firstRoute = false;
   if (!seg.length) await home(q);
   else if (seg[0] === 'topplister') await toplists(q);
+  else if (seg[0] === 'segmenter') await segmentering(q);
   else if (seg[0] === 'lister') await listIdeas();
   else if (seg[0] === 'selskap' && seg[1]) await company(seg[1]);
   else if (seg[0] === 'person' && seg[1]) await person(seg[1]);
@@ -775,6 +777,149 @@ async function home(q) {
   onV('click', kjopKlikk); // kjøpsknappen i Claude-seksjonen
   clVeksle();
   if (q?.get('til')) rullTil(q.get('til'), false);
+}
+
+// ---------- Segmentering (#/segmenter) ----------
+// Samme oppsett som «Lag din egen liste» på topplistesiden, med filtrene Proff har i tillegg: selskapsform, driftsinntekter,
+// driftsresultat, antall ansatte og om virksomheten har registrert telefon, e-post, postadresse eller nettside.
+// Data fra /segment i Workeren (proxy/segment.js), som dekker alle hovedenheter i Enhetsregisteret.
+const SEG_FORMER = [['AS', 'Aksjeselskap'], ['ASA', 'Allmennaksjeselskap'], ['ENK', 'Enkeltpersonforetak'], ['NUF', 'Utenlandsk foretak (NUF)'],
+  ['ANS', 'Ansvarlig selskap'], ['DA', 'Selskap med delt ansvar'], ['SA', 'Samvirkeforetak'], ['STI', 'Stiftelse'],
+  ['FLI', 'Forening, lag eller innretning'], ['BRL', 'Borettslag'], ['ESEK', 'Eierseksjonssameie']];
+const SEG_KONTAKT = [['tlf', 'Telefon'], ['epost', 'E-post'], ['post', 'Postadresse'], ['web', 'Nettside']];
+const SEG_SORT = [['rev', 'Størst omsetning'], ['op', 'Størst driftsresultat'], ['ans', 'Flest ansatte'], ['nyeste', 'Nyeste'], ['navn', 'Navn']];
+const SEG_KR = [[1e5, '100 000 kr'], [5e5, '500 000 kr'], [1e6, '1 mill.'], [5e6, '5 mill.'], [1e7, '10 mill.'], [5e7, '50 mill.'], [1e8, '100 mill.'], [5e8, '500 mill.'], [1e9, '1 mrd.'], [1e10, '10 mrd.']];
+const SEG_RES = [[-1e8, 'Minus 100 mill.'], [-1e7, 'Minus 10 mill.'], [-1e6, 'Minus 1 mill.'], [0, '0 kr'], [1e6, '1 mill.'], [1e7, '10 mill.'], [1e8, '100 mill.'], [1e9, '1 mrd.']];
+const SEG_ANS = [[0, '0'], [1, '1'], [5, '5'], [10, '10'], [20, '20'], [50, '50'], [100, '100'], [250, '250'], [500, '500'], [1000, '1 000']];
+const SEG_TOM = { fylke: '', kommune: '', bransje: '', form: '', rev_min: '', rev_max: '', op_min: '', op_max: '', ans_min: '', ans_max: '', tlf: '', epost: '', post: '', web: '', aktiv: '1', sort: 'rev' };
+const SEG_EKSTRA = ['rev_min', 'rev_max', 'op_min', 'op_max', 'ans_min', 'ans_max', 'tlf', 'epost', 'post', 'web'];
+
+async function segmentering(q) {
+  await loadMeta();
+  document.title = 'Segmentering – Kløver';
+  const st = { ...SEG_TOM };
+  for (const k of Object.keys(SEG_TOM)) if (q.has(k)) st[k] = q.get(k);
+  let open = SEG_EKSTRA.some(k => st[k]) || st.aktiv === '0', side = 0, rader = [], total = 0, tok = 0, kNy = false, antallAlle = null;
+  V.innerHTML = `<div class="tl-page sg-page">
+  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">Segmentering</div>
+    <h1 class="h1">Segmentering</h1><p class="lead" id="sg-lead">Finn virksomhetene du leter etter blant alle i Enhetsregisteret: bransje, område, selskapsform, økonomi, ansatte og kontaktinformasjon.</p></div></section>
+  <div class="wrap" style="padding-bottom:80px">
+    <section class="tl-build" aria-labelledby="sg-h2">
+      <div class="tl-sh"><div><span class="lab">Lag ditt eget utvalg</span><h2 class="h2" id="sg-h2"></h2><p class="muted" id="sg-s"></p></div></div>
+      <div class="lists" role="tablist" aria-label="Sorter etter">${SEG_SORT.map(([k, t]) => `<button class="chip" role="tab" data-sort="${k}">${esc(t)}</button>`).join('')}</div>
+      <div class="tb glass" id="sg-tb"></div>
+      <div class="fpanel glass sg-fp" id="sg-fp" hidden></div>
+      <div class="active-f" id="sg-af"></div>
+      <p class="sr" aria-live="polite" id="sg-cnt"></p>
+      <div class="rows glass" id="sg-rows">${skelRrows(10)}</div>
+      <div id="sg-more" style="text-align:center;margin-top:16px"></div>
+      <p class="note">${ic('info')} <span>Segmenteringen omfatter alle hovedenheter i Enhetsregisteret og oppdateres hver natt. Omsetning og driftsresultat er fra siste regnskap i Regnskapsregisteret, så virksomheter uten regnskap, som de fleste enkeltpersonforetak, har ikke tall. Listen viser om telefon og e-post er registrert. Selve opplysningene står på selskapssiden.</span></p>
+    </section>
+  </div></div>`;
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+
+  const qs = () => {
+    const o = new URLSearchParams();
+    for (const [k, v] of Object.entries(st)) if (v !== '' && v !== SEG_TOM[k]) o.set(k, v);
+    return o;
+  };
+  const kort = v => (Math.abs(v) >= 1e6 ? tabKr(v) : nf.format(v) + ' kr');
+  const omrade = () => (st.kommune && kommuneNavn(st.kommune)) || st.fylke || 'hele Norge';
+  const brikker = () => [
+    st.fylke && ['fylke', st.fylke], st.kommune && ['kommune', kommuneNavn(st.kommune)],
+    st.bransje && ['bransje', SECTIONS.find(s => s[0] === st.bransje)?.[3]], st.form && ['form', st.form],
+    (st.rev_min || st.rev_max) && ['rev', `Driftsinntekter ${st.rev_min && st.rev_max ? `${kort(+st.rev_min)} til ${kort(+st.rev_max)}` : st.rev_min ? `over ${kort(+st.rev_min)}` : `under ${kort(+st.rev_max)}`}`],
+    (st.op_min || st.op_max) && ['op', `Driftsresultat ${st.op_min && st.op_max ? `${kort(+st.op_min)} til ${kort(+st.op_max)}` : st.op_min ? `over ${kort(+st.op_min)}` : `under ${kort(+st.op_max)}`}`],
+    (st.ans_min || st.ans_max) && ['ans', `${st.ans_min && st.ans_max ? `${st.ans_min} til ${st.ans_max}` : st.ans_min ? `Minst ${st.ans_min}` : `Høyst ${st.ans_max}`} ansatte`],
+    ...SEG_KONTAKT.filter(([k]) => st[k]).map(([k, t]) => [k, `Med ${t.toLowerCase()}`]),
+    st.aktiv === '0' && ['aktiv', 'Også konkurs og avvikling'],
+  ].filter(Boolean);
+
+  // Verdien til høyre i raden følger sorteringen, som i topplistene
+  const verdi = r => (st.sort === 'op' ? [r.op != null ? kr(r.op) : '–', r.rev != null ? 'Omsetning ' + kr(r.rev) : '', r.op]
+    : st.sort === 'ans' ? [r.ans != null ? nf.format(r.ans) + ' ansatte' : '–', r.rev != null ? 'Omsetning ' + kr(r.rev) : '', r.ans]
+    : st.sort === 'nyeste' ? [r.stiftet ? fmtDate(r.stiftet) : '–', 'Stiftet', null]
+    : [r.rev != null ? kr(r.rev) : '–', r.op != null ? 'Driftsresultat ' + kr(r.op) : st.sort === 'navn' ? 'Omsetning' : '', st.sort === 'navn' ? null : r.rev]);
+  const radHtml = (r, i, max) => {
+    const [v, sub, tall] = verdi(r);
+    const kt = [r.tlf && 'Tlf', r.epost && 'E-post', r.web && 'Web'].filter(Boolean);
+    return `<a class="rrow" href="#/selskap/${r.orgnr}"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
+      <div style="min-width:0"><b>${esc(nice(r.navn))}</b><span class="s">${esc([r.knr ? kommuneNavn(r.knr) : '', SECTIONS.find(s => s[0] === r.seksjon)?.[3], r.form].filter(Boolean).join(' · '))}</span>${kt.length ? `<span class="sg-kt">${kt.map(t => `<i>${t}</i>`).join('')}</span>` : ''}</div>
+      <div class="val"><strong class="num">${esc(v)}</strong><span class="s">${esc(sub)}</span>${tall != null && max ? `<div class="bar"><i style="width:${Math.max(2, Math.abs(tall) / max * 100)}%"></i></div>` : ''}</div></a>`;
+  };
+
+  const tegnKontroller = () => {
+    $$('[data-sort]').forEach(b => { b.classList.toggle('on', b.dataset.sort === st.sort); b.setAttribute('aria-selected', b.dataset.sort === st.sort); });
+    const kommuner = (TMETA?.kommuner || []).filter(k => k[2] === st.fylke);
+    $('#sg-tb').innerHTML = `<label class="tl-f">Fylke${sel('fylke', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], st.fylke, 'Fylke')}</label>
+      ${st.fylke ? `<label class="tl-f tl-kom${kNy ? ' ny' : ''}">Kommune${sel('kommune', [['', `Hele ${st.fylke}`], ...kommuner.map(k => [k[0], k[1]])], st.kommune, 'Kommune')}</label>` : ''}
+      <label class="tl-f">Bransje${sel('bransje', [['', 'Alle bransjer'], ...SECTIONS.map(s => [s[0], s[3]])], st.bransje, 'Bransje')}</label>
+      <label class="tl-f">Selskapsform${sel('form', [['', 'Alle selskapsformer'], ...SEG_FORMER.map(([k, t]) => [k, `${k} · ${t}`])], st.form, 'Selskapsform')}</label>
+      <button class="btn ghost" data-sg="open" aria-expanded="${open}" aria-controls="sg-fp">${ic('filter')} Flere filtre</button><span class="sp"></span><span class="muted num" style="font-size:14px" id="sg-tot">${total ? `${nf.format(total)} virksomheter` : ''}</span>`;
+    kNy = false;
+    const grense = [['', 'Ingen grense']];
+    $('#sg-fp').hidden = !open;
+    $('#sg-fp').innerHTML = `<label>Driftsinntekter fra${sel('rev_min', [...grense, ...SEG_KR], st.rev_min, 'Driftsinntekter fra')}</label>
+      <label>Driftsinntekter til${sel('rev_max', [...grense, ...SEG_KR], st.rev_max, 'Driftsinntekter til')}</label>
+      <label>Driftsresultat fra${sel('op_min', [...grense, ...SEG_RES], st.op_min, 'Driftsresultat fra')}</label>
+      <label>Driftsresultat til${sel('op_max', [...grense, ...SEG_RES], st.op_max, 'Driftsresultat til')}</label>
+      <label>Ansatte fra${sel('ans_min', [...grense, ...SEG_ANS], st.ans_min, 'Ansatte fra')}</label>
+      <label>Ansatte til${sel('ans_max', [...grense, ...SEG_ANS], st.ans_max, 'Ansatte til')}</label>
+      <label>Vis${sel('aktiv', [['1', 'Bare aktive'], ['0', 'Også konkurs og avvikling']], st.aktiv, 'Vis')}</label>
+      <div class="sg-kt-f"><span>Vis kun virksomheter med</span><div>${SEG_KONTAKT.map(([k, t]) => `<button type="button" class="chip${st[k] ? ' on' : ''}" data-kt="${k}" aria-pressed="${!!st[k]}">${t}</button>`).join('')}</div></div>`;
+    const af = brikker();
+    $('#sg-af').innerHTML = af.length ? af.map(([k, t]) => `<button class="chip ex" data-rm="${k}" aria-label="Fjern filter ${esc(t)}">${esc(t)}<span class="x" aria-hidden="true">✕</span></button>`).join('') + '<button class="lnk" data-sg="reset" style="font-size:13px">Nullstill</button>' : '';
+  };
+
+  const hent = async (mer = false) => {
+    const my = ++tok;
+    if (!mer) {
+      side = 0; rader = [];
+      history.replaceState(null, '', '#/segmenter' + (qs().toString() ? '?' + qs() : ''));
+      tegnKontroller();
+      $('#sg-h2').innerHTML = `Virksomheter <span class="muted">i ${esc(omrade())}</span>`;
+      $('#sg-s').textContent = [st.bransje ? SECTIONS.find(s => s[0] === st.bransje)?.[3] : 'Alle bransjer', st.form || 'alle selskapsformer', SEG_SORT.find(x => x[0] === st.sort)[1].toLowerCase()].join(' · ') + '.';
+    }
+    const o = qs(); o.set('side', side); o.set('n', 25);
+    const d = await slow(getJSON(`${TOPP_API}/segment?${o}`), 120, () => { if (my === tok && !mer) { $('#sg-rows').innerHTML = skelRrows(10); $('#sg-more').innerHTML = ''; } });
+    if (my !== tok || !$('#sg-rows')) return;
+    if (!d || d.feil) {
+      $('#sg-rows').innerHTML = '<div class="empty">Klarte ikke å hente listen akkurat nå. <button class="lnk" data-sg="retry">Prøv igjen</button></div>';
+      $('#sg-tot').textContent = ''; $('#sg-more').innerHTML = ''; return;
+    }
+    total = d.total; rader = mer ? [...rader, ...d.rader] : d.rader;
+    if (d.meta?.enheter && antallAlle == null) { antallAlle = d.meta.enheter; $('#sg-lead').textContent = `Finn virksomhetene du leter etter blant alle ${nf.format(antallAlle)} i Enhetsregisteret: bransje, område, selskapsform, økonomi, ansatte og kontaktinformasjon.`; }
+    $('#sg-tot').textContent = `${nf.format(total)} virksomheter`;
+    $('#sg-cnt').textContent = `${nf.format(total)} virksomheter passer filtrene`;
+    const max = Math.max(...rader.map(r => Math.abs(verdi(r)[2] || 0)), 1);
+    $('#sg-rows').innerHTML = rader.length ? rader.map((r, i) => radHtml(r, i, max)).join('')
+      : '<div class="empty">Ingen virksomheter passer filtrene. <button class="lnk" data-sg="reset">Nullstill filtrene</button></div>';
+    const igjen = total - rader.length, kan = side + 1 < (d.maks_sider || 40);
+    $('#sg-more').innerHTML = igjen > 0 && kan ? `<button class="btn" data-sg="more">Vis flere (${nf.format(Math.min(25, igjen))} til)</button>`
+      : igjen > 0 ? `<p class="muted" style="font-size:13px">Viser de ${nf.format(rader.length)} første. Snevre inn filtrene for å se flere.</p>` : '';
+  };
+
+  onV('click', e => {
+    const t = e.target.closest('[data-sort],[data-sg],[data-rm],[data-kt]'); if (!t) return;
+    if (t.dataset.sort) st.sort = t.dataset.sort;
+    if (t.dataset.sg === 'open') { open = !open; tegnKontroller(); return; }
+    if (t.dataset.sg === 'more') { side++; hent(true); return; }
+    if (t.dataset.sg === 'reset') Object.assign(st, SEG_TOM, { sort: st.sort });
+    if (t.dataset.kt) st[t.dataset.kt] = st[t.dataset.kt] ? '' : '1';
+    if (t.dataset.rm) {
+      const k = t.dataset.rm;
+      if (['rev', 'op', 'ans'].includes(k)) { st[k + '_min'] = ''; st[k + '_max'] = ''; } else st[k] = SEG_TOM[k];
+      if (k === 'fylke') st.kommune = '';
+    }
+    hent();
+  });
+  onV('change', e => {
+    const f = e.target.dataset.f; if (!f || !(f in st)) return;
+    st[f] = e.target.value;
+    if (f === 'fylke') { st.kommune = ''; kNy = !!st.fylke; }
+    hent();
+  });
+  hent();
 }
 
 // ---------- Topplister-side ----------
@@ -1270,6 +1415,17 @@ function rolesBlock(ro, links = new Map()) {
   return `<div class="block-h"><div><h2 class="h2">Hvem leder selskapet?</h2></div><span class="muted" style="font-size:12px">Kilde: Enhetsregisteret</span></div>${body}`;
 }
 
+// E-post og telefon slik virksomheten har registrert dem i Enhetsregisteret, som knapper ved siden av nettsiden
+function kontaktKnapper(ent) {
+  if (!ent) return '';
+  const epost = String(ent.epostadresse || '').replace(/\s+/g, '');
+  const tel = [ent.telefon, ent.mobil].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
+  return [
+    epost && `<a class="chip kt" href="mailto:${esc(epost)}" title="Send e-post">${ic('mail')}${esc(epost)}</a>`,
+    ...tel.map(t => `<a class="chip kt" href="tel:${esc(t.replace(/[^\d+]/g, ''))}" title="Ring">${ic('phone')}${esc(t)}</a>`),
+  ].filter(Boolean).join('');
+}
+
 function skeleton() {
   V.innerHTML = `<section class="ph"><div class="wrap"><div class="skel" style="height:12px;width:120px;margin-bottom:30px"></div><div class="skel" style="height:76px;width:min(680px,90%)"></div><div class="skel" style="height:18px;width:min(360px,70%);margin-top:22px"></div></div></section>
   <div class="wrap" style="padding-bottom:110px"><div class="skel" style="height:50px;border-radius:999px;margin:30px 0 40px"></div><div class="kgrid">${'<div class="skel" style="height:150px"></div>'.repeat(6)}</div></div>`;
@@ -1294,7 +1450,7 @@ async function company(id) {
   let si = ys.length - 1, metric = 'rev', cmp = true;
   try { cmp = localStorage.getItem('klover.cmp') !== '0'; } catch (e) { /* privat modus */ }
   const hn = (ent?.historiskeNavn || []).map(h => nice(h.navn));
-  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['innsikt', 'Innsikt', 'spark'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users']];
+  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['innsikt', 'Innsikt', 'spark'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock']];
   const dl = demo ? [['Type', 'Oppdiktet eksempelselskap'], ['Sted', E(id).sted]] : [
     ['Org.nr', `${fmtOrg(id)}<button class="copy" type="button" data-copy="${id}" aria-label="Kopier organisasjonsnummer">${ic('copy')}</button>`],
     ['Selskapsform', esc(ent.organisasjonsform?.beskrivelse || '')], ['Stiftet', fmtDate(ent.stiftelsesdato) || '–'],
@@ -1306,7 +1462,7 @@ async function company(id) {
     <div class="crumb"><a href="#/">Kløver</a><span>/</span><span>${demo ? 'Eksempelselskap' : esc(ent.naeringskode1?.beskrivelse || 'Selskap')}</span></div>
     <div class="co-top">
       <div><h1>${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
-        <div class="chips" style="margin-top:18px">${demo ? '<span class="demo">Eksempeldata</span>' : ''}${ent?.konkurs || ent?.underAvvikling || ent?.underTvangsavviklingEllerTvangsopplosning ? '<span class="chip ex">Konkurs eller avvikling</span>' : ''}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
+        <div class="chips" style="margin-top:18px">${demo ? '<span class="demo">Eksempeldata</span>' : ''}${ent?.konkurs || ent?.underAvvikling || ent?.underTvangsavviklingEllerTvangsopplosning ? '<span class="chip ex">Konkurs eller avvikling</span>' : ''}${kontaktKnapper(ent)}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
         ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}</div>
       <aside class="facts glass card" aria-label="Nøkkelinformasjon"><dl>${dl.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></aside>
     </div></div></section>
@@ -1325,6 +1481,7 @@ async function company(id) {
       </section>` : ''}
     <section class="block" id="eiere">${ownershipBlock(own, name)}</section>
     ${!demo ? `<section class="block" id="roller">${rolesBlock(ro, roleLinks)}<div id="rendr"></div></section>` : ''}
+    ${!demo ? `<section class="block" id="hendelser"><div class="block-h"><div><h2 class="h2">Kunngjøringer og endringer</h2><p>Henter endringene fra Brønnøysundregistrene …</p></div></div></section>` : ''}
   </div></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
 
@@ -1450,7 +1607,7 @@ async function company(id) {
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 150); }, { signal: pageAC.signal });
   draw();
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
-  if (!demo) endringerSeksjon(id);
+  if (!demo) { endringerSeksjon(id); hendelserSeksjon(id); }
 }
 
 // ---------- Person og eiertre ----------
@@ -1778,6 +1935,105 @@ async function vervSeksjon(id, p) {
 }
 const datoKort = d => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
+// ---------- Kunngjøringer og endringer (selskapssiden) ----------
+// Fra Brønnøysundregistrenes endringslogg (åpent API, fra 2018 for selskapet og fra mars 2022 for rollene) og Kløvers
+// egen logg over hvem som kom inn i og gikk ut av roller. Selve kunngjøringstekstene lenker vi til hos Brreg
+// (sidene der kan ikke hentes automatisk).
+const HN_KAT = ['Roller', 'Adresse og navn', 'Kapital og vedtekter', 'Regnskap', 'Status'];
+const hnJaNei = (ja, nei) => v => (v === true || v === 'true' ? ja : v === false || v === 'false' ? nei : null);
+const HN_FELT = [
+  [/^\/navn$/, 'Adresse og navn', v => `Nytt navn: ${nice(v)}`],
+  [/^\/konkurs$/, 'Status', hnJaNei('Konkurs', 'Ikke lenger konkurs')],
+  [/^\/underAvvikling$/, 'Status', hnJaNei('Under avvikling', 'Ikke lenger under avvikling')],
+  [/^\/underTvangsavviklingEllerTvangsopplosning$/, 'Status', hnJaNei('Under tvangsavvikling eller tvangsoppløsning', 'Ikke lenger under tvangsavvikling')],
+  [/^\/registrertIMvaregisteret$/, 'Status', hnJaNei('Registrert i Merverdiavgiftsregisteret', 'Slettet fra Merverdiavgiftsregisteret')],
+  [/^\/registrertIForetaksregisteret$/, 'Status', hnJaNei('Registrert i Foretaksregisteret', 'Slettet fra Foretaksregisteret')],
+  [/^\/organisasjonsform/, 'Status', v => (v?.beskrivelse ? `Ny organisasjonsform: ${v.beskrivelse}` : null)],
+  [/^\/erIKonsern$/, 'Status', hnJaNei('Ble en del av et konsern', 'Er ikke lenger en del av et konsern')],
+  [/^\/sisteInnsendteAarsregnskap$/, 'Regnskap', v => `Årsregnskapet for ${v} er sendt inn`],
+  [/^\/fravalgRevisjonDato$/, 'Regnskap', () => 'Har valgt bort revisjon'],
+  [/^\/vedtektsdato$/, 'Kapital og vedtekter', () => 'Nye vedtekter'],
+  [/^\/kapital/, 'Kapital og vedtekter', v => (v?.belop != null ? `Ny aksjekapital: ${nf.format(Math.round(v.belop))} kr` : typeof v === 'number' ? `Ny aksjekapital: ${nf.format(Math.round(v))} kr` : null)],
+  [/^\/(vedtektsfestetFormaal|aktivitet)/, 'Kapital og vedtekter', () => 'Nytt formål'],
+  [/^\/naeringskode1/, 'Status', v => (v?.beskrivelse ? `Ny bransje: ${v.beskrivelse}` : null)],
+];
+const hnAdresse = v => [...[].concat(v.adresse || []), [v.postnummer, nice(v.poststed || '')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+function hnTolk(e) {
+  if (e.endringstype === 'Ny') return [['Status', 'Registrert i Enhetsregisteret']];
+  if (e.endringstype === 'Sletting' || e.endringstype === 'Fjernet') return [['Status', 'Slettet fra Enhetsregisteret']];
+  const ut = [], adr = {};
+  for (const op of e.endringer || []) {
+    if (op.op === 'remove') continue;
+    const m = op.path.match(/^\/(forretningsadresse|postadresse)(\/(.*))?$/);
+    if (m) {
+      const a = adr[m[1]] || (adr[m[1]] = {});
+      if (!m[3]) Object.assign(a, op.value || {});
+      else { const k = m[3].split('/')[0]; if (k === 'adresse') a.adresse = [...[].concat(a.adresse || []), ...[].concat(op.value)]; else a[k] = op.value; }
+      continue;
+    }
+    const f = HN_FELT.find(([re]) => re.test(op.path));
+    const t = f ? f[2](op.value) : null;
+    if (t && !ut.some(x => x[1] === t)) ut.push([f[1], t]);
+  }
+  if (adr.forretningsadresse) ut.push(['Adresse og navn', `Ny forretningsadresse: ${hnAdresse(adr.forretningsadresse)}`]);
+  else if (adr.postadresse) ut.push(['Adresse og navn', `Ny postadresse: ${hnAdresse(adr.postadresse)}`]);
+  return ut;
+}
+const HN = new Map();
+function hentHendelser(org) {
+  if (!HN.has(org)) HN.set(org, (async () => {
+    const [enh, rol, egne] = await Promise.all([
+      api(`enhetsregisteret/api/oppdateringer/enheter?dato=2015-01-01T00:00:00.000Z&organisasjonsnummer=${org}&includeChanges=true&size=1000`),
+      api(`enhetsregisteret/api/oppdateringer/roller?afterTime=2015-01-01T00:00:00.000Z&organisasjonsnummer=${org}&size=1000`),
+      getJSON(`${REG_API}/endringer/${org}`),
+    ]);
+    const fra = egne?.historikk_fra || null, ut = [], sett = new Set();
+    const legg = (dato, kat, tekst, lenke) => { const k = `${dato}|${tekst}`; if (dato && !sett.has(k)) { sett.add(k); ut.push({ dato, kat, tekst, lenke }); } };
+    for (const e of enh?._embedded?.oppdaterteEnheter || []) for (const [kat, t] of hnTolk(e)) legg(e.dato?.slice(0, 10), kat, t);
+    // Hvem som kom inn og gikk ut, fra Kløvers logg. Før loggen startet: bare at rollene ble endret
+    for (const r of Array.isArray(rol) ? rol : []) { const d = r.time?.slice(0, 10); if (!fra || d < fra) legg(d, 'Roller', 'Endring i roller'); }
+    for (const x of egne?.endringer || []) {
+      const navn = x.orgnr ? nice(x.navn || x.orgnr) : x.navn;
+      legg(x.dato, 'Roller', `${endringTekst(x)}: ${navn}`, x.id ? `#/person/${x.id}` : x.orgnr ? `#/selskap/${x.orgnr}` : null);
+    }
+    return ut.sort((a, b) => (a.dato < b.dato ? 1 : a.dato > b.dato ? -1 : 0));
+  })().catch(() => null));
+  return HN.get(org);
+}
+const hnKatKlasse = k => 'k' + (HN_KAT.indexOf(k) + 1);
+const hnUrl = org => `https://w2.brreg.no/kunngjoring/hent_nr.jsp?orgnr=${org}`;
+const hnBrreg = org => `<a class="pv-lenke" href="${hnUrl(org)}" target="_blank" rel="noopener">Se de offisielle kunngjøringene hos Brønnøysundregistrene</a>`;
+// Tidslinjen: filter på type, år som mellomoverskrifter, og «Vis flere»
+function hnTidslinje(el, liste, org, start = 12) {
+  let kat = 'Alle', vis = start;
+  const tegn = () => {
+    const l = kat === 'Alle' ? liste : liste.filter(x => x.kat === kat);
+    let aar = '';
+    const rader = l.slice(0, vis).map(x => {
+      const y = x.dato.slice(0, 4), ny = y !== aar; aar = y;
+      return `${ny ? `<div class="hn-aar">${y}</div>` : ''}<a href="${hnUrl(org)}" target="_blank" rel="noopener" class="hn-rad" title="Åpne kunngjøringene hos Brønnøysundregistrene"><span class="hn-dato">${datoKort(x.dato).replace(/ \d{4}$/, '')}</span><span class="hn-prikk ${hnKatKlasse(x.kat)}" aria-hidden="true"></span><span class="hn-t"><b>${esc(x.tekst)}</b><span>${esc(x.kat)}</span></span><span class="hn-pil" aria-hidden="true">${ic('ext')}</span></a>`;
+    }).join('');
+    const antall = k => (k === 'Alle' ? liste.length : liste.filter(x => x.kat === k).length);
+    el.innerHTML = `<div class="hn-chips" role="tablist" aria-label="Type endring">${['Alle', ...HN_KAT].filter(k => antall(k)).map(k => `<button type="button" class="chip${k === kat ? ' on' : ''}" role="tab" aria-selected="${k === kat}" data-hk="${k}">${k}<span class="num">${antall(k)}</span></button>`).join('')}</div>
+      <div class="hn-liste glass">${rader || '<p class="muted" style="padding:16px 0">Ingen endringer av denne typen.</p>'}</div>
+      ${l.length > vis ? `<button class="btn ghost sm hn-mer" type="button">Vis flere (${l.length - vis} til)</button>` : ''}`;
+  };
+  el.addEventListener('click', e => {
+    const k = e.target.closest('[data-hk]');
+    if (k) { kat = k.dataset.hk; vis = start; tegn(); }
+    if (e.target.closest('.hn-mer')) { vis += 30; tegn(); }
+  });
+  tegn();
+}
+async function hendelserSeksjon(org) {
+  const liste = await hentHendelser(org);
+  const sek = $('#hendelser');
+  if (!sek?.isConnected) return;
+  if (!liste) { sek.querySelector('p').textContent = 'Klarte ikke å hente endringene akkurat nå.'; return; }
+  sek.innerHTML = `<div class="block-h"><div><h2 class="h2">Kunngjøringer og endringer</h2><p>Det som er endret i Enhetsregisteret siden 2018, og når rollene ble endret. Trykk på en rad for å se kunngjøringene hos Brønnøysundregistrene.</p></div><span class="muted" style="font-size:12px">Kilde: Brønnøysundregistrene</span></div><div id="hn-tl"></div>`;
+  if (liste.length) hnTidslinje($('#hn-tl'), liste, org); else $('#hn-tl').innerHTML = `<p class="muted">Ingen endringer registrert siden 2018. ${hnBrreg(org)}.</p>`;
+}
+
 // Endringer i ledelse, styre, regnskapsfører og revisor, under rollene på selskapssiden (proxy/vervdata.js).
 // Vises bare når Kløver har logget noe for selskapet.
 const NOYTRUM = new Set(['Styremedlem', 'Varamedlem']);
@@ -1959,39 +2215,40 @@ const CL_MENY = [
   ['faq', 'FAQ', 'Spørsmål og svar'],
 ];
 function lukkNedtrekk() {
-  const dd = $('[data-dd]');
-  if (!dd) return;
-  dd.classList.remove('open');
-  $('.dd-b', dd)?.setAttribute('aria-expanded', 'false');
+  $$('[data-dd]').forEach(dd => { dd.classList.remove('open'); $('.dd-b', dd)?.setAttribute('aria-expanded', 'false'); });
 }
-(function claudeMeny() {
-  const dd = $('[data-dd]');
-  if (!dd) return;
-  const knapp = $('.dd-b', dd), panel = $('.dd-p', dd);
-  panel.innerHTML = CL_MENY.map(([id, t, u]) => `<a href="#/claude?til=${id}"><b>${t}</b><span>${u}</span></a>`).join('');
-  const mob = $('[data-cl-meny]');
-  if (mob) mob.innerHTML = CL_MENY.map(([id, t]) => `<a href="#/claude?til=${id}">${t}</a>`).join('');
-  const mus = matchMedia('(hover: hover)');
-  const sett = o => { dd.classList.toggle('open', o); knapp.setAttribute('aria-expanded', o); };
+// Med mus: åpnes når du peker, og et klikk på knappen går til siden (data-href). Med berøring: trykk for å åpne.
+// Nedtrekk med skjema (data-skjema) lukkes ikke når musen forlater dem, bare ved klikk utenfor eller Esc.
+function oppsettNedtrekk(dd) {
+  const knapp = $('.dd-b', dd), panel = $('.dd-p', dd), mus = matchMedia('(hover: hover)');
+  const sett = o => { if (o) lukkNedtrekk(); dd.classList.toggle('open', o); knapp.setAttribute('aria-expanded', o); };
   let t;
-  // Med mus: åpnes når du peker, og et klikk på «Claude» går til Claude-siden. Med berøring: trykk for å åpne.
   dd.addEventListener('mouseenter', () => { if (mus.matches) { clearTimeout(t); sett(true); } });
-  dd.addEventListener('mouseleave', () => { if (mus.matches) t = setTimeout(() => sett(false), 200); });
+  dd.addEventListener('mouseleave', () => { if (mus.matches && !(dd.dataset.skjema && dd.contains(document.activeElement))) t = setTimeout(() => sett(false), 220); });
   knapp.addEventListener('click', () => {
     if (!mus.matches) { sett(!dd.classList.contains('open')); return; }
     sett(false);
-    if (parseHash().path === '/claude') rullTil('start'); else location.hash = '#/claude';
+    const mal = dd.dataset.href || '#/';
+    if (location.hash.split('?')[0] === mal) rullTil('start'); else location.hash = mal;
   });
-  knapp.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); sett(true); $('a', panel)?.focus(); } });
+  knapp.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); sett(true); $('a, button, select', panel)?.focus(); } });
+  document.addEventListener('click', e => { if (!dd.contains(e.target)) sett(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.classList.contains('open')) { sett(false); knapp.focus(); } });
+  dd.addEventListener('focusout', e => { if (e.relatedTarget && !dd.contains(e.relatedTarget)) sett(false); });
+}
+(function claudeMeny() {
+  const panel = $('#dd-claude');
+  if (!panel) return;
+  panel.innerHTML = CL_MENY.map(([id, t, u]) => `<a href="#/claude?til=${id}"><b>${t}</b><span>${u}</span></a>`).join('');
+  const mob = $('[data-cl-meny]');
+  if (mob) mob.innerHTML = CL_MENY.map(([id, t]) => `<a href="#/claude?til=${id}">${t}</a>`).join('');
   panel.addEventListener('keydown', e => {
     const l = $$('a', panel), i = l.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
     if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
   });
-  document.addEventListener('click', e => { if (!dd.contains(e.target)) sett(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.classList.contains('open')) { sett(false); knapp.focus(); } });
-  dd.addEventListener('focusout', e => { if (!dd.contains(e.relatedTarget)) sett(false); });
 })();
+$$('[data-dd]').forEach(oppsettNedtrekk);
 
 // Alt som er med, gruppert som hos Proff Premium, men bare det MCP-en faktisk kan i dag
 const CL_FUNK = [
@@ -2158,7 +2415,7 @@ function privacy() {
         <p>For personer med roller i selskaper, som styremedlem eller daglig leder, viser vi navn, fødselsår og rolle.</p>
         <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Kløver for Claude.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
-        <p>Roller, selskapsopplysninger og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Kløver for Claude bruker i tillegg sanksjonslistene til EU, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der. EU-listen har også personene på FNs sanksjonsliste.</p>
+        <p>Roller, selskapsopplysninger, kontaktinformasjon og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Selskapssiden viser e-post og telefon slik virksomheten har registrert dem i Enhetsregisteret, også for enkeltpersonforetak. Segmenteringen viser bare om en virksomhet har registrert telefon eller e-post, ikke selve opplysningene. Kløver for Claude bruker i tillegg sanksjonslistene til EU, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der. EU-listen har også personene på FNs sanksjonsliste.</p>
         <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver for Claude kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Kløver for Claude gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),

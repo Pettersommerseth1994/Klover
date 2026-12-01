@@ -73,9 +73,9 @@ def _mal(lokal):
     return ["--local", "-c", "mcp/wrangler.dev.toml", "--persist-to", "proxy/.wrangler/state"] if lokal else ["--remote", "-c", "mcp/wrangler.toml"]
 
 
-def sporring(sql, lokal=False):
+def sporring(sql, lokal=False, db="klover-mcp"):
     for forsok in range(1, 4):
-        r = subprocess.run(WRANGLER + ["d1", "execute", "klover-mcp", "--json", "--command", sql] + _mal(lokal),
+        r = subprocess.run(WRANGLER + ["d1", "execute", db, "--json", "--command", sql] + _mal(lokal),
                            cwd=ROOT, capture_output=True, text=True)
         if r.returncode == 0:
             return json.loads(r.stdout)[0]["results"]

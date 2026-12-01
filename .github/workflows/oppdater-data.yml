@@ -102,3 +102,18 @@ jobs:
               sleep 20
             done
           done
+
+      - name: Bygg segmenteringen
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: python3 scripts/bygg_segment.py
+
+      - name: Importer segmenteringen
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: |
+          for f in data/roller/segment/*.sql; do
+            for forsok in 1 2 3; do
+              npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file "$f" -y && break
+              [ "$forsok" = 3 ] && exit 1
+              sleep 20
+            done
+          done

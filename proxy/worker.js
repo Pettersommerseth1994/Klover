@@ -2,12 +2,14 @@
 //   GET /regnskap/{orgnr}  Regnskapsregisteret sender ikke CORS-headere, så nettleseren kan ikke kalle det direkte.
 //                          Svaret caches i ett døgn.
 //   GET /topp?liste=...    Topplister fra D1-databasen «klover» (bygget med scripts/bygg_database.py).
+//   GET /segment?...       Segmentering av alle virksomheter fra «klover-mcp» (scripts/bygg_segment.py).
 //   GET /eiere/meta, /eiere/{orgnr}, /eierskap/{id}, /personsok?q=..., /verv/{id}, /endringer/{orgnr}
 //                          Aksjonærregisteret fra D1-databasen «klover-eiere» (scripts/bygg_eierdatabase.py).
 //                          Bare når databasen er koblet til (binding EIERE); ellers svarer de 404 og siden bruker eksempeldata.
 //                          /verv/{id}: vervene og de nærmeste forbindelsene til en person, fra «klover-mcp» (binding MCP_DB).
 //                          /endringer/{orgnr}: endringer i ledelse, styre, regnskapsfører og revisor som Kløver har logget.
 import { hentTopp } from './topplister.js';
+import { segment } from './segment.js';
 import { eierePost, eierskapPost, personsok } from './eierdata.js';
 import { vervForEier, endringerForSelskap } from './vervdata.js';
 
@@ -83,12 +85,27 @@ export default {
     }
     const m = url.pathname.match(/^\/regnskap\/(\d{9})$/);
     // Grense per IP-adresse på topplister og regnskap (binding GRENSE): stopper skraping, ikke vanlig bruk
-    if ((m || url.pathname === '/topp') && env.GRENSE) {
+    if ((m || url.pathname === '/topp' || url.pathname === '/segment') && env.GRENSE) {
       const { success } = await env.GRENSE.limit({ key: req.headers.get('CF-Connecting-IP') || 'ukjent' });
       if (!success) return new Response(JSON.stringify({ feil: 'For mange oppslag. Vent et minutt og prøv igjen.' }),
         { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60', ...CORS } });
     }
     if (m) return regnskap(url, m[1], ctx);
+    if (url.pathname === '/segment') {
+      // Tabellen endres bare om natten, så svarene caches i ti minutter
+      const cache = caches.default, key = new Request(url.toString());
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      try {
+        const d = await segment(url.searchParams, env);
+        const res = d.feil ? json(d, 503) : json(d, 200, 'public, max-age=600');
+        if (res.ok) ctx.waitUntil(cache.put(key, res.clone()));
+        return res;
+      } catch (e) {
+        console.error('segment', url.search, e?.message || e);
+        return json({ feil: 'Databasen svarte ikke' }, 500);
+      }
+    }
     if (url.pathname === '/topp') {
       // Topplistene endres bare når databasen bygges på nytt, så svarene caches i seks timer
       const cache = caches.default;

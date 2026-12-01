@@ -1205,7 +1205,7 @@ table.mini td.pv-rolle small.pv-ny{color:var(--up)}
 .dd.open .dd-b svg.i{transform:rotate(180deg)}
 .dd-b:after{content:'';position:absolute;left:0;right:18px;bottom:0;height:2px;background:var(--ac-d);transform:scaleX(0);transform-origin:left;transition:transform .35s}
 .dd-b:hover:after,.dd-b.on:after,.dd.open .dd-b:after{transform:none}
-.dd-p{position:absolute;top:calc(100% + 18px);left:50%;width:540px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:8px;border-radius:14px;background:rgba(252,251,248,.98);border:1px solid rgba(0,0,0,.06);box-shadow:0 24px 60px rgba(10,20,30,.16),0 2px 8px rgba(10,20,30,.06);opacity:0;visibility:hidden;transform:translate(-50%,-6px);transition:opacity .2s,transform .3s var(--ease),visibility 0s .3s;z-index:60}
+.dd-p{position:absolute;top:calc(100% + 18px);left:50%;width:540px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:8px;border-radius:14px;background:#fcfbf8;border:1px solid rgba(0,0,0,.06);box-shadow:0 24px 60px rgba(10,20,30,.16),0 2px 8px rgba(10,20,30,.06);opacity:0;visibility:hidden;transform:translate(-50%,-6px);transition:opacity .2s,transform .3s var(--ease),visibility 0s .3s;z-index:60}
 .dd-p:before{content:'';position:absolute;left:0;right:0;top:-20px;height:20px}
 .dd.open .dd-p{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s,transform .3s var(--ease),visibility 0s}
 .hd nav .dd-p a{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:10px;transition:background .2s}
@@ -1218,3 +1218,31 @@ table.mini td.pv-rolle small.pv-ny{color:var(--up)}
 .mnav .mnav-sub a{font-size:17px;font-weight:400;letter-spacing:0;padding:5px 0;color:#444}
 /* Kort samtykketekst under kjøpsknappen øverst */
 .cl-samtykke{margin-top:14px}
+/* Kunngjøringer og endringer på selskapssiden: tidslinje med filtre */
+.hn-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.hn-chips .num{margin-left:6px;font-size:11px;color:var(--mut)}
+.hn-liste{padding:2px 20px 10px;border-radius:12px}
+.hn-aar{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--mut);padding:14px 0 2px}
+.hn-rad{display:grid;grid-template-columns:64px 8px minmax(0,1fr) 14px;gap:12px;align-items:start;padding:7px 0;border-top:1px solid var(--ln);color:inherit}
+.hn-aar+.hn-rad{border-top:0}
+a.hn-rad:hover b{text-decoration:underline;text-decoration-color:rgba(0,0,0,.3)}
+.hn-pil svg.i{width:13px;height:13px;color:var(--mut);margin-top:3px;opacity:0;transition:opacity .2s}
+a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
+.hn-dato{font-size:12px;color:var(--mut);padding-top:2px}
+.hn-prikk{width:8px;height:8px;border-radius:50%;margin-top:6px;background:#bbb}
+.hn-prikk.k1{background:#7a9cc6}.hn-prikk.k2{background:#c9a46a}.hn-prikk.k3{background:#9b8bc4}.hn-prikk.k4{background:var(--up)}.hn-prikk.k5{background:#d07a6a}
+.hn-t b{display:block;font-weight:500;font-size:14px}
+.hn-t span{display:block;font-size:11px;color:var(--mut);margin-top:1px}
+.hn-mer{margin-top:14px}
+@media(max-width:560px){.hn-rad{grid-template-columns:54px 8px minmax(0,1fr) 14px;gap:10px}.hn-liste{padding:2px 14px 8px}}
+/* E-post og telefon som knapper øverst på selskapssiden */
+.chip.kt{display:inline-flex;align-items:center;gap:7px}
+.chip.kt svg.i{width:15px;height:15px;flex:none}
+/* Segmentering (#/segmenter): samme oppsett som «Lag din egen liste» */
+.sg-fp .sg-kt-f{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--mut)}
+.sg-fp .sg-kt-f div{display:flex;flex-wrap:wrap;gap:8px}
+.sg-fp .sg-kt-f .chip{font-size:13px}
+.rrow .sg-kt{display:flex;gap:4px;margin-top:6px}
+.rrow .sg-kt i{font-style:normal;font-size:11px;padding:1px 6px;border-radius:4px;background:var(--bg2);color:#555}
+
+@media(max-width:900px){.sg-fp{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}}
