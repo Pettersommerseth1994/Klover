@@ -497,8 +497,7 @@ $$('[data-cmdk],[data-cmdk-link]').forEach(b => b.addEventListener('click', e =>
 $$('[data-kbd]').forEach(k => (k.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'));
 
 // Header: fremdrift, krymping, mobilmeny
-const prog = $('.prog');
-const onScroll = () => { const H = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${scrollY / (H || 1)})`; document.body.classList.toggle('scr', scrollY > 40); };
+const onScroll = () => { document.body.classList.toggle('scr', scrollY > 40); };
 addEventListener('scroll', onScroll, { passive: true });
 const mb = $('[data-menu]');
 mb.addEventListener('click', () => { const o = document.body.classList.toggle('menu'); mb.setAttribute('aria-expanded', o); $('span', mb).textContent = o ? 'Lukk' : 'Meny'; });
