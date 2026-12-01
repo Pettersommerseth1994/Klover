@@ -1218,8 +1218,23 @@ table.mini td.pv-rolle small.pv-ny{color:var(--up)}
 .dd-p b{font-size:15px;font-weight:500;color:var(--ink)}
 .dd-p span{font-size:13px;color:var(--mut);line-height:1.35}
 /* Claude i mobilmenyen: delene av Claude-siden under */
-.mnav-sub{display:flex;flex-direction:column;margin:0 0 8px 2px;padding-left:14px;border-left:1px solid rgba(0,0,0,.12)}
-.mnav .mnav-sub a{font-size:17px;font-weight:400;letter-spacing:0;padding:5px 0;color:#444}
+/* Mobilmenyen: Produkter med de samme kortene og abonnementet som megamenyen */
+.mnav{max-height:calc(100vh - 82px);max-height:calc(100dvh - 82px);overflow-y:auto;overscroll-behavior:contain}
+.mnav-pr{display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-top:18px;border-top:1px solid rgba(0,0,0,.1)}
+.mnav-h{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.mnav .mnav-pr a.pm-kort{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:10px;background:rgba(255,255,255,.72);border:1px solid rgba(0,0,0,.06);font-size:14px;font-weight:400;letter-spacing:0;transition:border-color .25s,background .25s}
+.mnav .mnav-pr a.pm-kort:hover{background:#fff;border-color:var(--ink)}
+.mnav-pr .pm-n b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.mnav-pr .pm-n span{font-size:13px;color:var(--mut)}
+.mnav-pr span.pm-t{font-size:13.5px;color:#444;line-height:1.45}
+.mnav-pr span.pm-l{display:flex;gap:8px;font-size:13px;color:var(--ink);line-height:1.4}
+.mnav-pr span.pm-mer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--ln);font-size:13px;color:var(--mut)}
+.mnav-pr .pm-abo{padding:16px;background:rgba(247,246,241,.85)}
+.mnav-pr span.pm-lab{font-size:13px;font-weight:500;color:var(--mut)}
+.mnav-pr span.pm-pris{font-size:14px;color:#444}
+.mnav .mnav-pr a.pm-kjop{display:inline-flex;justify-content:center;align-items:center;gap:8px;margin-top:4px;padding:13px 16px;border-radius:999px;font-size:15px;font-weight:500;letter-spacing:0}
+.mnav .mnav-pr a.pm-inn{padding:6px 0;font-size:14px;font-weight:500;letter-spacing:0;text-align:center}
+@media(min-width:600px){.mnav-pr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.mnav-pr .mnav-h,.mnav-pr .pm-abo{grid-column:1/-1}}
 /* Kort samtykketekst under kjøpsknappen øverst */
 .cl-samtykke{margin-top:14px}
 /* Kunngjøringer og endringer på selskapssiden: tidslinje med filtre */
@@ -1308,7 +1323,6 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 /* «Logg inn» ved søket */
 .hd-inn{display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.08);font-size:14px;font-weight:500;white-space:nowrap;transition:border-color .25s,background .25s}
 .hd-inn:hover{background:#fff;border-color:var(--ink)}
-.mnav .mnav-inn{margin-top:8px;font-weight:600}
 @media(max-width:900px){.hd-inn{display:none}}
 
 /* ---------- «Utfyllende informasjon» nederst på selskapssiden (som eiersøket på forsiden) ---------- */

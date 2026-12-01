@@ -504,7 +504,8 @@ addEventListener('scroll', onScroll, { passive: true });
 const mb = $('[data-menu]');
 mb.addEventListener('click', () => { const o = document.body.classList.toggle('menu'); mb.setAttribute('aria-expanded', o); $('span', mb).textContent = o ? 'Lukk' : 'Meny'; });
 const closeMenu = () => { document.body.classList.remove('menu'); mb.setAttribute('aria-expanded', 'false'); $('span', mb).textContent = 'Meny'; };
-$$('.mnav a').forEach(a => a.addEventListener('click', closeMenu));
+// Lenkene i mobilmenyen lukker den, også de som legges inn senere (Produkter)
+$('#mnav').addEventListener('click', e => { if (e.target.closest('a')) closeMenu(); });
 
 // ---------- Router ----------
 let firstRoute = true, pageAC = new AbortController();
@@ -2312,15 +2313,6 @@ function clVeksle() {
   });
 }
 
-// Claude-menyen i headeren og mobilmenyen. Hver lenke går til en del av Claude-siden.
-const CL_MENY = [
-  ['start', 'Kom i gang', 'Spør Claude om alle norske selskaper'],
-  ['med', 'Alt som er med', 'Regnskap, eiere, roller, anbud og mer'],
-  ['eksempler', 'Dette kan du spørre om', 'Spørsmål Claude svarer på med Kløver'],
-  ['pris', 'Pris', `${CLAUDE_PRIS} kr i måneden, ingen binding`],
-  ['oppsett', 'Hvordan?', 'Slik legger du Kløver til i Claude'],
-  ['faq', 'FAQ', 'Spørsmål og svar'],
-];
 function lukkNedtrekk() {
   $$('[data-dd]').forEach(dd => { dd.classList.remove('open'); $('.dd-b', dd)?.setAttribute('aria-expanded', 'false'); });
 }
@@ -2350,7 +2342,8 @@ const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" w
 (function produktMeny() {
   const panel = $('#dd-produkter');
   if (!panel) return;
-  panel.innerHTML = `
+  // Det samme innholdet i megamenyen på desktop og under Produkter i mobilmenyen
+  const innhold = `
     <a class="pm-kort" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span class="pm-n"><b>Claude Kløver Connector</b><span>For deg som bruker Claude</span></span>
       <span class="pm-t">Spør Claude om alle norske selskaper, og få svar fra registrene med kilde på hvert tall.</span>
       <span class="pm-l">${ic('check')}Alle verktøyene rett i samtalen</span><span class="pm-l">${ic('check')}Virker på alle Claude-planer</span>
@@ -2365,9 +2358,13 @@ const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" w
       <span class="pm-l">${ic('check')}Ingen binding</span><span class="pm-l">${ic('check')}Betaling og oppsigelse hos Shopify</span>
       <a class="btn solid pm-kjop" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
       <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
+  panel.innerHTML = innhold;
   panel.addEventListener('click', e => { kjopKlikk(e); });
-  const mob = $('[data-cl-meny]');
-  if (mob) mob.innerHTML = CL_MENY.map(([id, t]) => `<a href="#/claude?til=${id}">${t}</a>`).join('');
+  const mob = $('[data-pr-meny]');
+  if (mob) {
+    mob.innerHTML = `<p class="mnav-h">Produkter</p>${innhold}`;
+    mob.addEventListener('click', e => { kjopKlikk(e); });
+  }
   panel.addEventListener('keydown', e => {
     const l = $$('a', panel), i = l.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
