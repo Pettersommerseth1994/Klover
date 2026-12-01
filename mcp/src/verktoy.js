@@ -185,7 +185,7 @@ export function lagServer() {
 
   verktoy(server, 'eierskap', 'Eierskap',
     'Alt en person eller et selskap eier i aksjeselskaper, direkte og gjennom andre selskaper, med reell andel (andelene ganget gjennom alle ledd). Bruk person_id fra sok_person, eiere eller roller, eller et organisasjonsnummer.',
-    { id: z.string().regex(/^(\d{9}|[pf][0-9a-f]{10}|\d{3}\s?\d{3}\s?\d{3})$/).describe('person_id (for eksempel «pb3ea34e8f3») eller organisasjonsnummer') },
+    { id: z.string().regex(/^(\d{9}|[pf][0-9a-f]{12}|\d{3}\s?\d{3}\s?\d{3})$/).describe('person_id (for eksempel «p3fa81c09d2e4») eller organisasjonsnummer') },
     a => eierskap(env, a.id.replace(/\s/g, '')));
 
   verktoy(server, 'sok_person', 'Søk etter person',
@@ -419,7 +419,7 @@ export function lagServer() {
     {
       navn: z.string().min(2).optional().describe('Fornavn og etternavn, for eksempel «Petter Stordalen»'),
       fodselsaar: z.number().int().min(1900).max(2030).optional().describe('Fødselsår, skiller personer med samme navn'),
-      verv_id: z.string().regex(/^v[0-9a-f]{10}$/).optional().describe('Personnøkkelen fra roller eller et tidligere svar'),
+      verv_id: z.string().regex(/^v[0-9a-f]{12}$/).optional().describe('Personnøkkelen fra roller eller et tidligere svar'),
     },
     a => verv(env, a));
 
@@ -427,7 +427,7 @@ export function lagServer() {
     'Hvem som har kommet inn i eller gått ut av roller, slik Kløver har logget det fra Enhetsregisteret hver natt. Med organisasjonsnummer: endringer i selskapets daglige leder, styre, regnskapsfører og revisor (og for et regnskapsbyrå eller revisjonsselskap: kunder som har kommet til eller forsvunnet). Med verv_id: endringer for én person. Med rolle: alle endringer i den rollen i en periode, for eksempel nye daglige ledere siste uke. Historikken starter da loggingen begynte; eldre endringer finnes ikke.',
     {
       orgnr: z.string().optional().describe('Organisasjonsnummer'),
-      verv_id: z.string().regex(/^v[0-9a-f]{10}$/).optional().describe('Personnøkkelen fra roller eller verv'),
+      verv_id: z.string().regex(/^v[0-9a-f]{12}$/).optional().describe('Personnøkkelen fra roller eller verv'),
       rolle: z.enum(['DAGL', 'LEDE', 'NEST', 'MEDL', 'VARA', 'INNH', 'KONT', 'REGN', 'REVI']).optional().describe('DAGL daglig leder, LEDE styreleder, NEST nestleder, MEDL styremedlem, VARA varamedlem, INNH innehaver, KONT kontaktperson, REGN regnskapsfører, REVI revisor'),
       endring: z.enum(['inn', 'ut']).optional().describe('Bare nye i rollen (inn) eller bare de som har gått ut (ut)'),
       fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Uten orgnr og verv_id er standard siste sju dager'),

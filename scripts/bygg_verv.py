@@ -5,8 +5,9 @@ kontaktperson og andre. Her samles de per person, så MCP-en kan svare på hvilk
 i styrer sammen med (nettverk), og hva som har endret seg siden historikken startet.
 
 Personvern:
-  - Bare navn og fødselsår lagres, ikke fødselsdatoen. Personnøkkelen (verv_id, «v» + ti tegn) er en hash av navnet
-    og fødselsdatoen, så personer med samme navn og fødselsår holdes fra hverandre uten at datoen lagres.
+  - Bare navn og fødselsår lagres, ikke fødselsdatoen. Personnøkkelen (verv_id, «v» + 12 tegn) er en HMAC av navnet
+    og fødselsdatoen med en hemmelig nøkkel (personnokkel.py), så personer med samme navn og fødselsår holdes fra
+    hverandre uten at datoen lagres eller kan regnes ut fra nøkkelen.
   - Personer som har bedt om å ikke vises (tabellen skjult i klover-eiere), filtreres bort i MCP-en.
   - Alt er åpne data (NLOD) fra Brønnøysundregistrene.
 
@@ -22,11 +23,12 @@ Kjør mot lokal kopi:   python3 scripts/bygg_verv.py --lokal
 Importer lokalt (fra rotmappen):
     for f in data/roller/verv/*.sql; do npx wrangler d1 execute klover-mcp --local -c mcp/wrangler.dev.toml --persist-to proxy/.wrangler/state --file "$f"; done
 """
-import datetime, hashlib, json, os, sys, time
+import datetime, json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from enheter_kompakt import stream
 from d1_endringer import hent, les, endringer, Skriver, hash_av, sql_val, VERVLOGG
+from personnokkel import nokkel
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIR = os.path.join(ROOT, "data", "roller")
@@ -51,7 +53,7 @@ def norm(s):
 
 # Samme utregning som i mcp/src/verv.js (vervId), så rollene i Enhetsregisteret kan kobles til vervene
 def verv_id(fullt_navn, fodselsdato):
-    return "v" + hashlib.sha1(f"{norm(fullt_navn)}|{fodselsdato}".encode()).hexdigest()[:10]
+    return nokkel("v", norm(fullt_navn), fodselsdato)
 
 
 def les_verv(path):

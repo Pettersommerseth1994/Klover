@@ -14,6 +14,9 @@ Tabeller:
     navn      personsøk: én rad per ord i navnet, så søket kan slå opp på begynnelsen av et ord
     skjult    personer som har bedt om å ikke vises (fylles med scripts/skjul_person.py, beholdes ved ny import)
 
+SQL-filene legger dataene i nye tabeller (eiere_ny og så videre). Den siste filen (90-bytt.sql) bytter dem inn i
+ett steg, så nettsiden har data hele tiden mens importen går.
+
 Importer lokalt (for «wrangler dev»), én fil om gangen:
     for f in data/aksjonaerregister/d1/*.sql; do npx wrangler d1 execute klover-eiere --local -c proxy/wrangler.dev.toml --file "$f"; done
 Publisering: opprett databasen i EU (kan ikke endres senere), legg bindingen EIERE inn i proxy/wrangler.toml,
@@ -39,6 +42,12 @@ CREATE TABLE navn (tok TEXT NOT NULL, id TEXT NOT NULL, navn TEXT NOT NULL, yr T
 -- Personer som har bedt om å ikke vises (scripts/skjul_person.py). Slettes ikke når dataene bygges på nytt.
 CREATE TABLE IF NOT EXISTS skjult (id TEXT PRIMARY KEY, navn TEXT, yr TEXT, dato TEXT NOT NULL, grunn TEXT);
 """
+TABELLER = ("meta", "eiere", "eierskap", "navn")
+# Til D1: de samme tabellene med «_ny» bak navnet, og byttet til slutt
+D1_SCHEMA = SCHEMA
+for _t in TABELLER:
+    D1_SCHEMA = D1_SCHEMA.replace(f"DROP TABLE IF EXISTS {_t};", f"DROP TABLE IF EXISTS {_t}_ny;").replace(f"CREATE TABLE {_t} (", f"CREATE TABLE {_t}_ny (")
+D1_BYTT = "".join(f"DROP TABLE IF EXISTS {t};\nALTER TABLE {t}_ny RENAME TO {t};\n" for t in TABELLER)
 
 
 def norm(s):
@@ -62,7 +71,7 @@ def sql_val(v):
 class SqlWriter:
     """INSERT-setninger under 90 kB, fordelt på filer på rundt 20 MB."""
     def __init__(self, name, table, cols, per_file=20_000_000):
-        self.name, self.head, self.per_file = name, f"INSERT INTO {table} ({','.join(cols)}) VALUES ", per_file
+        self.name, self.head, self.per_file = name, f"INSERT INTO {table}_ny ({','.join(cols)}) VALUES ", per_file
         self.files, self.buf, self.size, self.vals, self.vsize = [], [], 0, [], 0
 
     def add(self, row):
@@ -103,7 +112,7 @@ def main():
         os.remove(DB)
     con = sqlite3.connect(DB)
     con.executescript(SCHEMA)
-    open(os.path.join(SQLDIR, "00-skjema.sql"), "w", encoding="utf-8").write(SCHEMA)
+    open(os.path.join(SQLDIR, "00-skjema.sql"), "w", encoding="utf-8").write(D1_SCHEMA)
 
     meta = json.load(open(os.path.join(SRC, "meta.json"), encoding="utf-8"))
     w = SqlWriter("10-meta", "meta", ("k", "v"))
@@ -143,6 +152,7 @@ def main():
     counts["navn"] = (len(rows), len(w.close()))
     print(f"navn: {len(people):,} personer, {len(rows):,} ord ({time.time() - t0:.0f} s)", flush=True)
 
+    open(os.path.join(SQLDIR, "90-bytt.sql"), "w", encoding="utf-8").write(D1_BYTT)
     con.commit()
     con.close()
     mb = sum(os.path.getsize(p) for p in glob.glob(os.path.join(SQLDIR, "*.sql"))) / 1e6

@@ -10,10 +10,14 @@ Resultatet havner i data/aksjonaerregister/ (ignorert av Git – inneholder pers
     navn/{ab}.json            personsøk, gruppert på de to første bokstavene i for- og etternavn
 
 Personer har ikke fødselsnummer i registeret. En person identifiseres derfor med
-navn + fødselsår + postnummer/sted, slik Skatteetaten leverer det.
+navn + fødselsår + postnummer/sted, slik Skatteetaten leverer det. Nøkkelen er en HMAC av dem med en hemmelig
+nøkkel (se personnokkel.py), så postnummeret ikke kan regnes ut fra nøkkelen.
 """
-import hashlib, json, os, re, sys, time
+import glob, json, os, re, sys, time
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(__file__))
+from personnokkel import nokkel
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "data", "aksjonaerregister")
 MAX_OWNERS = 300      # flest aksjonærer som lagres per selskap (resten summeres)
@@ -21,7 +25,7 @@ MAX_HOLDINGS = 400    # flest selskaper som lagres per eier
 
 
 def pkey(name, year, place):
-    return "p" + hashlib.sha1(f"{name}|{year}|{place}".encode()).hexdigest()[:10]
+    return nokkel("p", name, year, place)
 
 
 def read(path):
@@ -41,7 +45,7 @@ def read(path):
             elif len(fid) == 4 and fid.isdigit():
                 t, oid, yr = "p", pkey(navn, fid, post), fid
             else:
-                t, oid, yr = "f", "f" + hashlib.sha1(f"{navn}|{land}".encode()).hexdigest()[:10], ""
+                t, oid, yr = "f", nokkel("f", navn, land), ""
             try:
                 a, tt = int(ant or 0), int(tot or 0)
             except ValueError:
@@ -121,8 +125,11 @@ def main(paths):
             if len(tok) == 2:
                 names_sh[tok].append([key, navn, yr, place, n])
 
+    # Gamle filer slettes først, ellers blir eiere med gamle nøkler liggende igjen
     for sub in ("eiere", "eierskap", "navn"):
         os.makedirs(os.path.join(OUT, sub), exist_ok=True)
+        for gammel in glob.glob(os.path.join(OUT, sub, "*.json")):
+            os.remove(gammel)
 
     def dump(sub, name, obj):
         with open(os.path.join(OUT, sub, f"{name}.json"), "w", encoding="utf-8") as f:

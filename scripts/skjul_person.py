@@ -4,10 +4,10 @@ En skjult person vises som «Skjult person» i eierlistene (andelen står igjen,
 personsøket, og personsiden svarer «Fant ikke eieren». Endringen synes på kløver.com innen en time.
 
 Bruk:
-    python3 scripts/skjul_person.py sok "Ola Nordmann" [fødselsår]   finn personen og nøkkelen (p + 10 tegn)
-    python3 scripts/skjul_person.py skjul p0123456789 [--grunn "Beskyttet adresse"]
+    python3 scripts/skjul_person.py sok "Ola Nordmann" [fødselsår]   finn personen og nøkkelen (p + 12 tegn)
+    python3 scripts/skjul_person.py skjul p0123456789ab [--grunn "Beskyttet adresse"]
     python3 scripts/skjul_person.py vis                                 alle som er skjult
-    python3 scripts/skjul_person.py angre p0123456789                   vis personen igjen
+    python3 scripts/skjul_person.py angre p0123456789ab                 vis personen igjen
     python3 scripts/skjul_person.py oppdater                            etter at nye data er importert (se under)
 
 Nøkkelen bygger på navn, fødselsår og sted. Flytter personen, får hun ny nøkkel når neste års data importeres.
@@ -20,7 +20,7 @@ import argparse, json, os, re, sqlite3, subprocess, sys, time
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 LOCAL_DB = os.path.join(ROOT, "data", "aksjonaerregister", "eiere.db")
-KEY = re.compile(r"^[pf][0-9a-f]{10}$")
+KEY = re.compile(r"^[pf][0-9a-f]{12}$")
 
 
 def q(v):

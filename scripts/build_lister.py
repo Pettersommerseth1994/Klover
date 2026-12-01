@@ -13,11 +13,12 @@ Bransjekodene er de nye (SN2025) som Enhetsregisteret bruker.
 
 Kjør:  python3 scripts/build_lister.py [--by Trondheim] [--aksjer ~/Downloads/aksjeeiebok_2025.csv]
 """
-import argparse, hashlib, json, os, sys, time
+import argparse, json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(__file__))
 from build_toplists import get, years  # noqa: E402
+from personnokkel import nokkel  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 OUT = os.path.join(ROOT, "data", "lister.json")
@@ -120,7 +121,7 @@ def dividends(by, csv_path):
     for (org, navn, yr, post), pct in rows:
         ys = acc.get(org) or {}
         # Samme nøkkel som i build_aksjonaerregister.py, så listen kan lenke til personsiden
-        key = "p" + hashlib.sha1(f"{navn}|{yr}|{post.strip(', ')}".encode()).hexdigest()[:10]
+        key = nokkel("p", navn, yr, post.strip(', '))
         h = people.setdefault((navn, yr, post), {"navn": navn, "yr": yr, "sted": post, "key": key, "h": []})
         h["h"].append({"org": org, "navn": names[org], "pct": round(pct, 2),
                        "år": {y: {k: v.get(k) for k in ("net", "div", "eq")} for y, v in ys.items()}})

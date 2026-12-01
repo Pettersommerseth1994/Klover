@@ -297,7 +297,7 @@ function regGet(kind, id) {
   }
   return m.get(id);
 }
-const isRegKey = k => /^[pf][0-9a-f]{10}$/.test(k);
+const isRegKey = k => /^[pf][0-9a-f]{12}$/.test(k);
 const regOwners = org => regGet('eiere', org);
 const regHold = key => regGet('eierskap', key);
 const normTok = s => String(s || '').toLowerCase().replace(/[^a-zæøåäöü0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
@@ -411,12 +411,13 @@ const recent = {
 };
 
 // ---------- Søk ----------
-// Person-ID-ene lages av navn, fødselsår og poststed, så de må sjekkes etter hver ny import av aksjonærregisteret
+// Person-ID-ene lages av navn, fødselsår og poststed med en hemmelig nøkkel (scripts/personnokkel.py), så de må sjekkes
+// etter hver ny import av aksjonærregisteret
 const EXAMPLES = [
   { href: '#/selskap/982463718', title: 'Telenor ASA', sub: 'Bærum', kind: 'co' },
   { href: '#/selskap/965920358', title: 'Norwegian Air Shuttle ASA', sub: 'Bærum', kind: 'co' },
-  { href: '#/person/pb3ea34e8f3', title: 'Kjell Inge Røkke', sub: 'Født 1958', kind: 'pe' },
-  { href: '#/person/pf8dec94ca6', title: 'Petter Stordalen', sub: 'Født 1962', kind: 'pe' },
+  { href: '#/person/p1a29bde700e0', title: 'Kjell Inge Røkke', sub: 'Født 1958', kind: 'pe' },
+  { href: '#/person/p415692fb019b', title: 'Petter Stordalen', sub: 'Født 1962', kind: 'pe' },
 ];
 async function searchAll(q) {
   const ql = q.toLowerCase(), out = [], d = q.replace(/\s/g, '');
@@ -685,7 +686,7 @@ function pnStart() {
 }
 
 // Eiersøk på forsiden: mørkt panel med søket i midten, kjente navn å prøve og det Kløver gjør under
-const ES3_EX = [['#/person/pb3ea34e8f3', 'Kjell Inge Røkke', 1], ['#/person/pf8dec94ca6', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
+const ES3_EX = [['#/person/p1a29bde700e0', 'Kjell Inge Røkke', 1], ['#/person/p415692fb019b', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
 const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
   <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
     <h2 class="h2">Hvem eier hva?</h2>

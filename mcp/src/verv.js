@@ -1,5 +1,6 @@
 // Vervene til personer, nettverket deres og endringer i roller. Bygges hver natt med scripts/bygg_verv.py
 // (og scripts/bygg_regnskapskunder.py for regnskapsførere og revisorer) og ligger i D1 (binding MCP_DB).
+import { env } from 'cloudflare:workers';
 import { Kildefeil, hentJson, rensk, nice } from './felles.js';
 import { personsok, normTok } from '../../proxy/eierdata.js';
 import { ROLLENAVN, rangering, norm, skjultNokkel, skjulteNavn } from '../../proxy/vervdata.js';
@@ -10,10 +11,15 @@ export { ROLLENAVN };
 const rollenavn = k => ROLLENAVN[k] || k;
 const MAKS_VERV = 100;
 
-// Samme utregning som verv_id() i scripts/bygg_verv.py: hash av navnet (små bokstaver) og fødselsdatoen
+// Samme utregning som verv_id() i scripts/bygg_verv.py (scripts/personnokkel.py): HMAC-SHA256 av navnet (små bokstaver)
+// og fødselsdatoen med den hemmelige nøkkelen ID_NOKKEL, så fødselsdatoen ikke kan regnes ut fra nøkkelen.
+// Uten ID_NOKKEL (for eksempel lokalt) gir den null, og rollene vises uten verv_id.
+let hmacNokkel = null;
 export async function vervId(fulltNavn, fodselsdato) {
-  const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${norm(fulltNavn)}|${fodselsdato || ''}`));
-  return 'v' + [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 10);
+  if (!env.ID_NOKKEL) return null;
+  hmacNokkel ??= crypto.subtle.importKey('raw', new TextEncoder().encode(env.ID_NOKKEL), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', await hmacNokkel, new TextEncoder().encode(`v|${norm(fulltNavn)}|${fodselsdato || ''}`));
+  return 'v' + [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
 }
 
 function db(env) {

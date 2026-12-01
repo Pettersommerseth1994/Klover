@@ -90,6 +90,9 @@ jobs:
 
       - name: Bygg vervene og endringene i dem
         if: steps.sjekk.outputs.klar == 'ja'
+        # Den hemmelige nøkkelen for personnøklene (scripts/personnokkel.py), bare i steget som trenger den
+        env:
+          KLOVER_ID_NOKKEL: ${{ secrets.KLOVER_ID_NOKKEL }}
         run: python3 scripts/bygg_verv.py
 
       - name: Importer vervene og endringene

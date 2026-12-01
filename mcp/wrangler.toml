@@ -22,6 +22,8 @@ SHOPIFY_KLIENT_ID = "eb1925e6-f0f9-464c-ad77-8dedf0f2190e"
 # Abonnementsproduktet: produkt-ID (gid://shopify/Product/...) eller navnet
 SHOPIFY_PRODUKT = "Kløver for Claude"
 KJOP_URL = "https://xn--klver-wua.com/"
+# Den hemmelige nøkkelen for verv_id (scripts/personnokkel.py) er hemmeligheten ID_NOKKEL, satt med
+# «npx wrangler secret put ID_NOKKEL -c mcp/wrangler.toml», aldri her. Den må være lik nøkkelen i nøkkelringen og i GitHub.
 
 # Innloggingene (klienter, koder og tokener). Tokener er lagret som hash, props kryptert.
 [[kv_namespaces]]

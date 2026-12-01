@@ -79,10 +79,10 @@ async function eiere(url, env) {
   }
   let m = p.match(/^\/eiere\/(\d{9})$/);
   if (m) return { recs: await eierePost(env, m[1]) };
-  m = p.match(/^\/eierskap\/(\d{9}|[pf][0-9a-f]{10})$/);
+  m = p.match(/^\/eierskap\/(\d{9}|[pf][0-9a-f]{12})$/);
   if (m) return { recs: await eierskapPost(env, m[1]) };
   if (p === '/personsok') return personsok(env, url.searchParams.get('q') || '', eierAntall(url));
-  m = p.match(/^\/verv\/(p[0-9a-f]{10})$/);
+  m = p.match(/^\/verv\/(p[0-9a-f]{12})$/);
   if (m) return (await vervForEier(env, m[1])) ?? undefined;
   m = p.match(/^\/endringer\/(\d{9})$/);
   if (m) return (await endringerForSelskap(env, m[1])) ?? undefined;
