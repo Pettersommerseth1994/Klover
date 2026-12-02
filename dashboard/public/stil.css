@@ -350,14 +350,22 @@ body.sok-apen{overflow:hidden}
 .kort>.knapp{align-self:flex-start}
 /* Ansatte måned for måned på oversikten til et selskap (ansatteKort og ansatteSVG i app.js) */
 .ans-topp{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
-.ans-graf{margin-top:12px;min-height:170px}
+.ans-graf{position:relative;margin-top:12px;min-height:170px;cursor:crosshair;border-radius:6px;outline-offset:4px;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .ans-graf svg{display:block;width:100%;height:auto;overflow:visible}
 .ans-graf .gl{stroke:var(--ln);stroke-width:1}
 .ans-graf .ax,.ans-graf .yr{font-size:11px;fill:var(--mut)}
 .ans-graf .linje{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .ans-graf .pkt{fill:var(--ink);stroke:#fff;stroke-width:2}
-.ans-graf .hit{fill:transparent}
-.ans-graf .hit:hover{fill:rgba(0,0,0,.035)}
+/* Markøren og boblen med antallet (ansatteMarkor i app.js) */
+.ans-graf .strek,.ans-graf .valgt{opacity:0;transition:opacity .15s;pointer-events:none}
+.ans-graf .strek{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+.ans-graf .valgt{fill:var(--ac);stroke:var(--ink);stroke-width:2}
+.ans-graf .tips{position:absolute;z-index:2;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:12px;line-height:1.3;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,calc(-100% - 12px));transition:opacity .15s}
+.ans-graf .tips b{font-size:14px;font-weight:600}
+.ans-graf .tips span{color:rgba(255,255,255,.7)}
+.ans-graf .tips.v{transform:translate(-14px,calc(-100% - 12px))}
+.ans-graf .tips.h{transform:translate(calc(-100% + 14px),calc(-100% - 12px))}
+.ans-graf.vis .strek,.ans-graf.vis .valgt,.ans-graf.vis .tips{opacity:1}
 /* Tallene år for år på oversikten (grafMeny og grafSVG i app.js), som grafen på selskapssiden på kløver.com */
 .kort.gk{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0;padding:0;overflow:hidden}
 .gk-meny{display:flex;flex-direction:column;gap:2px;padding:8px;border-right:1px solid var(--ln);background:rgba(255,255,255,.35)}

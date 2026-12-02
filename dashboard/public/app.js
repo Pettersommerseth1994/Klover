@@ -686,8 +686,9 @@ function glattLinje(p) {
   for (let i = 0; i < n - 1; i++) d += ` C${r(p[i][0] + dx[i] / 3)} ${r(p[i][1] + t[i] * dx[i] / 3)} ${r(p[i + 1][0] - dx[i] / 3)} ${r(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`;
   return d;
 }
+// Grafen: svg-en og punktene (i px, siden bredden er lik boksen), så markøren kan plasseres på månedene
 function ansatteSVG(s, cw = 600) {
-  const W = Math.max(260, Math.round(cw)), sm = W < 480, H = sm ? 170 : 190, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
+  const W = Math.max(240, Math.round(cw)), sm = W < 480, H = sm ? 170 : 190, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
   const vals = s.map(p => p.ansatte), T = aksetall(Math.min(...vals), Math.max(...vals), 3, true), lo = T[0], hi = T.at(-1);
   const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
   const pts = s.map((p, i) => [X(i), Y(p.ansatte)]), linje = glattLinje(pts), bunn = H - B;
@@ -699,16 +700,55 @@ function ansatteSVG(s, cw = 600) {
   const steg = sm ? 6 : 3, vis = new Set([0, s.length - 1]);
   for (let i = steg; i < s.length - steg; i += steg) vis.add(i);
   s.forEach((p, i) => { if (vis.has(i)) g += `<text class="yr" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === s.length - 1 ? 'end' : 'middle'}">${esc(mndNavn(p.maaned))}</text>`; });
-  const bw = (W - L - R) / Math.max(1, s.length - 1);
-  s.forEach((p, i) => { g += `<rect class="hit" x="${X(i) - bw / 2}" y="${Tp}" width="${bw}" height="${bunn - Tp}"><title>${esc(mndNavn(p.maaned, true))}: ${nf.format(p.ansatte)} ansatte</title></rect>`; });
-  return g + `<circle class="pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/></svg>`;
+  // Markøren (loddrett strek og punkt) flyttes til måneden man holder over eller trykker på
+  g += `<circle class="pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/><line class="strek" x1="0" x2="0" y1="${Tp}" y2="${bunn}"/><circle class="valgt" cx="0" cy="0" r="5"/>`;
+  return { svg: g + '</svg>', pts, W };
+}
+// Gjør grafen trykkbar: med musen vises måneden under pekeren, med fingeren den man trykker på, og piltastene blar.
+// En boble over punktet viser antallet. Samme oppsett som på kløver.com (ansatteMarkor i assets/app.js).
+function ansatteMarkor(boks, s) {
+  let pts = [], W = 1, valgt = null;
+  const skala = () => ($('svg', boks)?.getBoundingClientRect().width || W) / W;
+  const vis = i => {
+    if (!pts[i]) return;
+    valgt = i;
+    const k = skala(), [x, y] = pts[i], svg = $('svg', boks), tips = $('.tips', boks);
+    for (const a of ['x1', 'x2']) $('.strek', svg).setAttribute(a, x);
+    $('.valgt', svg).setAttribute('cx', x); $('.valgt', svg).setAttribute('cy', y);
+    tips.innerHTML = `<b>${nf.format(s[i].ansatte)} ansatte</b><span>${esc(mndNavn(s[i].maaned, true))}</span>`;
+    // Plasseringen settes gjennom style-objektet, som sikkerhetsreglene tillater (ikke style="…" i HTML)
+    tips.style.left = `${x * k}px`; tips.style.top = `${y * k}px`;
+    tips.classList.toggle('v', x * k < 70); tips.classList.toggle('h', x * k > boks.clientWidth - 70);
+    boks.classList.add('vis');
+  };
+  const skjul = () => { valgt = null; boks.classList.remove('vis'); };
+  const naermest = e => {
+    const r = $('svg', boks).getBoundingClientRect(), x = (e.clientX - r.left) / skala();
+    return pts.reduce((b, p, i) => (Math.abs(p[0] - x) < Math.abs(pts[b][0] - x) ? i : b), 0);
+  };
+  boks.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && pts.length) vis(naermest(e)); });
+  boks.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') skjul(); });
+  boks.addEventListener('click', e => { if (pts.length) vis(naermest(e)); });
+  boks.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { skjul(); return; }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    vis(Math.max(0, Math.min(pts.length - 1, (valgt ?? pts.length - 1) + (e.key === 'ArrowRight' ? 1 : valgt == null ? 0 : -1))));
+  });
+  // Tegner grafen i gitt bredde og beholder valgt måned
+  return bredde => {
+    const r = ansatteSVG(s, bredde);
+    pts = r.pts; W = r.W;
+    boks.innerHTML = `${r.svg}<div class="tips" aria-live="polite"></div>`;
+    if (valgt != null) vis(valgt);
+  };
 }
 function ansatteKort(s) {
   const am = s.ansatte_per_maaned;
   if (!(am?.length >= 3)) return '';
   const diff = am.at(-1).ansatte - am[0].ansatte, fra = esc(mndNavn(am[0].maaned, true));
   const endr = diff ? `<span class="${diff > 0 ? 'opp' : 'ned'}">${diff > 0 ? '+' : '−'}${nf.format(Math.abs(diff))} siden ${fra}</span>` : `<span class="mut liten">Uendret siden ${fra}</span>`;
-  return kort('Ansatte', `<div class="ans-topp"><p class="stort">${nf.format(am.at(-1).ansatte)}</p>${endr}</div><div class="ans-graf" data-ans></div>`,
+  return kort('Ansatte', `<div class="ans-topp"><p class="stort">${nf.format(am.at(-1).ansatte)}</p>${endr}</div><div class="ans-graf" data-ans tabindex="0" aria-label="Graf over antall ansatte. Trykk på en måned, eller bruk piltastene."></div>`,
     { merknad: s.om_ansatte_per_maaned, kilde: s.kilde });
 }
 
@@ -891,7 +931,7 @@ const FANE_ETTER = {
     }
     // Ansatte måned for måned
     const g = $('[data-ans]', boks), am = s.ansatte_per_maaned;
-    if (g && am) folgBredde(g, b => { g.innerHTML = ansatteSVG(am, b); });
+    if (g && am) folgBredde(g, ansatteMarkor(g, am));
   },
   async regnskap(orgnr, s, boks) {
     const mal = $('#rs-type', boks);

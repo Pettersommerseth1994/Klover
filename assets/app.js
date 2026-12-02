@@ -1416,10 +1416,13 @@ function facts(name, ys, ent, ro, own, konsern = false) {
 
 // Graf
 const METRICS = [['rev', 'Omsetning'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Egenkapital'], ['ass', 'Sum eiendeler'], ['r_margin', 'Driftsmargin']];
-function ticks(min, max, n = 4) {
+// heltall: aldri brøker på aksen (antall ansatte)
+function ticks(min, max, n = 4, heltall = false) {
   if (min === max) max = min + 1;
   const step0 = (max - min) / n, mag = 10 ** Math.floor(Math.log10(step0)), e = step0 / mag;
-  const step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag, out = [];
+  let step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  if (heltall) step = Math.max(1, step);
+  const out = [];
   for (let v = Math.floor(min / step) * step; v <= Math.ceil(max / step) * step + step / 2; v += step) out.push(+v.toFixed(10));
   return out;
 }
@@ -1647,8 +1650,34 @@ function tilpassUkdTittel() {
   if (ny >= 14) h.style.fontSize = ny + 'px';
   else { h.style.fontSize = '14px'; h.classList.add('bryt'); } // svært lange navn får bryte heller enn å bli uleselige
 }
+// ---------- Kunder hos regnskapsførere og revisorer ----------
+// «Kunder» i menyen går til boksen under (#kd). For regnskapsførere og revisorer (69.2) spør den rett ut etter kundene,
+// med en sladdet kundeliste ved siden av. Ingen tall i listen: navnene og bransjene er grå felt.
+const kdKunderUrl = id => `${DASHBOARD}/#/selskap/${id}/kunder`;
+const kdRader = n => Array.from({ length: n }, (_, i) => `<div class="kd-rad"><span class="n">${i + 1}</span><span class="sladd s${(i % 5) + 1}"></span><i class="sladd t"></i></div>`).join('');
+const KD_PUNKTER = ['Alle kundene i én liste', 'Bransje, kommune og selskapsform', 'Ansatte og omsetning for hver kunde', 'Sorter etter omsetning, ansatte eller nyeste', 'Fordeling på bransjer og selskapsformer', 'Pluss regnskap, eiere, kundekontroll og mer'];
+function kdKunder(id, name) {
+  return `<section class="block ukd kd-a" id="kd" aria-labelledby="ukd-h"><div class="ukd-p">
+    <div class="ukd-v">
+      <div class="ukd-lab"><i></i>Kunder</div>
+      <h2 class="h2 ukd-tittel" id="ukd-h"><span class="l1"><span class="a">Hvem er kundene til</span> <span class="b">${esc(name)}?</span></span><span class="l2">Se dem i Kløver Dashboard.</span></h2>
+      <p>Kundelisten viser alle selskapene som har ${esc(name)} som regnskapsfører eller revisor, hentet fra rollene i Enhetsregisteret.</p>
+      <ul>${KD_PUNKTER.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
+      <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
+      <p class="ukd-f">${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
+    </div>
+    <div class="ukd-h" aria-hidden="true">
+      <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
+      <div class="ukd-f2"><span>Oversikt</span><span>Regnskap</span><span>Roller</span><span>Eiere</span><span class="on">Kunder</span></div>
+      <div class="kd-liste"><div class="kd-rad h"><span>#</span><span>Kunde</span><span>Bransje</span></div>${kdRader(5)}<div class="kd-laas">${LAS}Kundelisten er i Kløver Dashboard</div></div>
+      <p>Kilde: Enhetsregisteret, Brønnøysundregistrene</p>
+    </div>
+  </div></section>`;
+}
+
 function utfyllendeKD(id, name, ys, ent) {
   const byraa = /^69\.2/.test(ent?.naeringskode1?.kode || '');
+  if (byraa) return kdKunder(id, name);
   const L = ys.at(-1);
   const tall = [L?.rev != null && [`Driftsinntekter ${L.y}`, kr(L.rev)], ent?.harRegistrertAntallAnsatte && ['Ansatte', nf.format(ent.antallAnsatte)], ent?.stiftelsesdato && ['Stiftet', ent.stiftelsesdato.slice(0, 4)]].filter(Boolean).slice(0, 2);
   const punkter = ['Regnskap og nøkkeltall', 'Årsregnskap med noter', 'Signatur og prokura', 'Endelige eiere og konsern', 'Kundekontroll (KYC)', 'Sanksjonssjekk', byraa ? 'Kundeliste' : 'Anbud og offentlig støtte', 'Endringer i roller'];
@@ -2336,9 +2365,10 @@ function glattLinje(p) {
   for (let i = 0; i < n - 1; i++) d += ` C${r(p[i][0] + dx[i] / 3)} ${r(p[i][1] + t[i] * dx[i] / 3)} ${r(p[i + 1][0] - dx[i] / 3)} ${r(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`;
   return d;
 }
+// Grafen: svg-en og punktene (i px, siden bredden er lik boksen), så markøren kan plasseres på månedene
 function ansatteSVG(s, cw = 600) {
-  const W = Math.max(260, Math.round(cw)), sm = W < 480, H = sm ? 170 : 200, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
-  const vals = s.map(p => p.v), T = ticks(Math.min(...vals), Math.max(...vals), 3), lo = T[0], hi = T.at(-1);
+  const W = Math.max(240, Math.round(cw)), sm = W < 480, H = sm ? 170 : 200, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
+  const vals = s.map(p => p.v), T = ticks(Math.min(...vals), Math.max(...vals), 3, true), lo = T[0], hi = T.at(-1);
   const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
   const pts = s.map((p, i) => [X(i), Y(p.v)]), linje = glattLinje(pts), bunn = H - B;
   let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Antall ansatte hver måned fra ${mndNavn(s[0].mnd, true)} til ${mndNavn(s.at(-1).mnd, true)}">
@@ -2349,9 +2379,47 @@ function ansatteSVG(s, cw = 600) {
   const steg = sm ? 6 : 3, vis = new Set([0, s.length - 1]);
   for (let i = steg; i < s.length - steg; i += steg) vis.add(i);
   s.forEach((p, i) => { if (vis.has(i)) g += `<text class="yr" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === s.length - 1 ? 'end' : 'middle'}">${mndNavn(p.mnd)}</text>`; });
-  const bw = (W - L - R) / Math.max(1, s.length - 1);
-  s.forEach((p, i) => { g += `<rect class="hit" x="${X(i) - bw / 2}" y="${Tp}" width="${bw}" height="${bunn - Tp}" data-tip-t="${mndNavn(p.mnd, true)}" data-tip="${nf.format(p.v)} ansatte"/>`; });
-  return g + `<circle class="ans-pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/></svg>`;
+  // Markøren (loddrett strek og punkt) flyttes til måneden man holder over eller trykker på
+  g += `<circle class="ans-pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/><line class="ans-strek" x1="0" x2="0" y1="${Tp}" y2="${bunn}"/><circle class="ans-valgt" cx="0" cy="0" r="5"/>`;
+  return { svg: g + '</svg>', pts, W };
+}
+// Gjør grafen trykkbar: med musen vises måneden under pekeren, med fingeren den man trykker på, og piltastene blar.
+// En boble over punktet viser antallet. Brukes også av dashboardet (samme oppsett der).
+function ansatteMarkor(boks, s) {
+  let pts = [], W = 1, valgt = null;
+  const skala = () => ($('svg', boks)?.getBoundingClientRect().width || W) / W;
+  const vis = i => {
+    if (!pts[i]) return;
+    valgt = i;
+    const k = skala(), [x, y] = pts[i], svg = $('svg', boks), tips = $('.ans-tips', boks);
+    for (const a of ['x1', 'x2']) $('.ans-strek', svg).setAttribute(a, x);
+    $('.ans-valgt', svg).setAttribute('cx', x); $('.ans-valgt', svg).setAttribute('cy', y);
+    tips.innerHTML = `<b>${nf.format(s[i].v)} ansatte</b><span>${mndNavn(s[i].mnd, true)}</span>`;
+    tips.style.left = `${x * k}px`; tips.style.top = `${y * k}px`;
+    tips.classList.toggle('v', x * k < 70); tips.classList.toggle('h', x * k > boks.clientWidth - 70);
+    boks.classList.add('vis');
+  };
+  const skjul = () => { valgt = null; boks.classList.remove('vis'); };
+  const naermest = e => {
+    const r = $('svg', boks).getBoundingClientRect(), x = (e.clientX - r.left) / skala();
+    return pts.reduce((b, p, i) => (Math.abs(p[0] - x) < Math.abs(pts[b][0] - x) ? i : b), 0);
+  };
+  boks.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && pts.length) vis(naermest(e)); });
+  boks.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') skjul(); });
+  boks.addEventListener('click', e => { if (pts.length) vis(naermest(e)); });
+  boks.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { skjul(); return; }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    vis(Math.max(0, Math.min(pts.length - 1, (valgt ?? pts.length - 1) + (e.key === 'ArrowRight' ? 1 : valgt == null ? 0 : -1))));
+  });
+  // Tegner grafen i gitt bredde og beholder valgt måned
+  return bredde => {
+    const r = ansatteSVG(s, bredde);
+    pts = r.pts; W = r.W;
+    boks.innerHTML = `${r.svg}<div class="ans-tips" aria-live="polite"></div>`;
+    if (valgt != null) vis(valgt);
+  };
 }
 async function ansatteSeksjon(org, ent, konsern) {
   const naa = ent?.harRegistrertAntallAnsatte && ent.antallAnsatte >= 0 ? ent.antallAnsatte : null;
@@ -2364,8 +2432,9 @@ async function ansatteSeksjon(org, ent, konsern) {
   el.innerHTML = `<div class="ans-tall"><div class="k">Ansatte</div><div class="v num">${nf.format(naa)}</div>
       <div class="d">${diff ? `<span class="${diff > 0 ? 'up' : 'dn'}">${trend(diff > 0)}${nf.format(Math.abs(diff))}</span>` : '<span>Uendret</span>'}<span class="muted">siden ${mndNavn(s[0].mnd, true)}</span></div>
       <p>Registrert i Enhetsregisteret, som oppdaterer tallet én gang i måneden. Brønnøysundregistrene har historikk fra september 2025.${konsern ? ' Tallet gjelder selskapet alene, ikke hele konsernet.' : ''}</p></div>
-    <div class="ans-g"><div class="ans-graf" id="ans-graf"></div><div class="ans-kilde">Kilde: Enhetsregisteret, Brønnøysundregistrene</div></div>`;
-  const tegn = () => { const g = $('#ans-graf'); if (g?.isConnected) g.innerHTML = ansatteSVG(s, g.clientWidth); };
+    <div class="ans-g"><div class="ans-graf" id="ans-graf" tabindex="0" aria-label="Graf over antall ansatte. Trykk på en måned, eller bruk piltastene."></div><div class="ans-kilde">Kilde: Enhetsregisteret, Brønnøysundregistrene</div></div>`;
+  const g = $('#ans-graf'), tegnI = ansatteMarkor(g, s);
+  const tegn = () => { if (g.isConnected && g.clientWidth) tegnI(g.clientWidth); };
   tegn();
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(tegn, 150); }, { signal: pageAC.signal });
   // Selskap uten regnskap har ingen nøkkeltall, så overskriften blir «Ansatte»
