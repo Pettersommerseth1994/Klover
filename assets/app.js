@@ -2632,12 +2632,13 @@ const ABO = {
 const ABO_SPAR = 20;
 let aboValg = 'maaned';
 // Bryteren «Månedlig / Årlig». Alle brytere og priser på siden følger samme valg.
-const aboBryter = () => (!AAR_KLAR ? '' : `<div class="seg abo-seg" role="group" aria-label="Betaling">${[['maaned', 'Månedlig'], ['aar', `Årlig <span class="abo-spar">Spar ${ABO_SPAR} %</span>`]].map(([k, t]) => `<button type="button" data-abo="${k}" class="${aboValg === k ? 'on' : ''}" aria-pressed="${aboValg === k}">${t}</button>`).join('')}</div>`);
+const aboBryter = () => (!AAR_KLAR ? '' : `<div class="seg abo-seg" data-thumb role="group" aria-label="Betaling">${[['maaned', 'Månedlig'], ['aar', `Årlig <span class="abo-spar">Spar ${ABO_SPAR} %</span>`]].map(([k, t]) => `<button type="button" data-abo="${k}" class="${aboValg === k ? 'on' : ''}" aria-pressed="${aboValg === k}">${t}</button>`).join('')}</div>`);
 const aboTekst = felt => `<span data-abo-t="${felt}">${ABO[aboValg][felt]}</span>`;
 function settAbo(valg) {
   aboValg = valg;
   $$('[data-abo]').forEach(b => { b.classList.toggle('on', b.dataset.abo === valg); b.setAttribute('aria-pressed', b.dataset.abo === valg); });
   $$('[data-abo-t]').forEach(el => { el.textContent = ABO[valg][el.dataset.aboT]; });
+  $$('.abo-seg[data-thumb]').forEach(thumb);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-abo]'); if (b) { e.preventDefault(); settAbo(b.dataset.abo); } });
 const erPlan = (valg, b) => !!b && (valg === 'aar'
@@ -2800,8 +2801,8 @@ function mobilMeny(nav) {
   nav.innerHTML = `${[['Forside', '#/'], ['Topplister', '#/topplister'], ['Segmenter', '#/segmenter'], ['Eiersøk', '#/?til=eiersok']].map(([t, h]) => lenke(t, h)).join('')}
     <button type="button" class="mv-l mv-pr" aria-expanded="false" aria-controls="mv-pr">Produkter${ic('down')}</button>
     <div class="mv-fold" id="mv-pr" inert><div><div class="mv-fold-inn">
-      <a class="mv-rad" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span><b>Claude Kløver Connector</b><small>For deg som bruker Claude</small></span>${ic('right')}</a>
-      <a class="mv-rad" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span><b>Kløver Dashboard</b><small>For deg som ikke bruker Claude</small></span>${ic('right')}</a>
+      <a class="mv-rad" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span><b>Claude Kløver Connector</b><small>En MCP for Claude</small></span>${ic('right')}</a>
+      <a class="mv-rad" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span><b>Kløver Dashboard</b><small>Fungerer i nettleser</small></span>${ic('right')}</a>
       <div class="mv-abo"><span><b>${ABO.maaned.kr} ${ABO.maaned.per}</b><small>Begge produktene i ett abonnement</small></span><a class="mv-kjop" href="#/claude?til=pris">Kjøp${ic('arrow')}</a></div>
     </div></div></div>
     ${lenke('Om dataene', '#/om')}
@@ -2817,11 +2818,11 @@ function mobilMeny(nav) {
   if (!panel) return;
   // Megamenyen på desktop. Mobilmenyen har en kortere utgave (mobilMeny).
   const innhold = `
-    <a class="pm-kort" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span class="pm-n"><b>Claude Kløver Connector</b><span>For deg som bruker Claude</span></span>
+    <a class="pm-kort" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span class="pm-n"><b>Claude Kløver Connector</b><span>En MCP for Claude</span></span>
       <span class="pm-t">Spør Claude om alle norske selskaper, og få svar fra registrene med kilde på hvert tall.</span>
       <span class="pm-l">${ic('check')}Alle verktøyene rett i samtalen</span><span class="pm-l">${ic('check')}Virker på alle Claude-planer</span>
       <span class="pm-mer">Med i abonnementet <i>Les mer ${ic('arrow')}</i></span></a>
-    <a class="pm-kort" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span class="pm-n"><b>Kløver Dashboard</b><span>For deg som ikke bruker Claude</span></span>
+    <a class="pm-kort" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span class="pm-n"><b>Kløver Dashboard</b><span>Fungerer i nettleser</span></span>
       <span class="pm-t">De samme tallene i nettleseren: regnskap, roller, eiere, kunder og kundekontroll.</span>
       <span class="pm-l">${ic('check')}Utfyllende informasjon om hvert selskap</span><span class="pm-l">${ic('check')}Følg selskaper og se hva som endrer seg</span>
       <span class="pm-mer">Med i abonnementet <i>Se dashboardet ${ic('arrow')}</i></span></a>
@@ -2833,6 +2834,7 @@ function mobilMeny(nav) {
       <a class="btn solid pm-kjop" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
       <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
   panel.innerHTML = innhold;
+  thumb($('.abo-seg', panel));
   panel.addEventListener('click', e => { kjopKlikk(e); });
   const mob = $('#mnav');
   if (mob) lukkProdukter = mobilMeny(mob);
@@ -3093,6 +3095,7 @@ function claudePage(q) {
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   clVeksle();
+  requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
   ksSerie($('#oppsett .ks'), etterKjop ? 1 : 0);
   if (etterKjop) requestAnimationFrame(() => $('#oppsett')?.scrollIntoView({ block: 'start' }));
   else if (q?.get('til')) rullTil(q.get('til'), false);
