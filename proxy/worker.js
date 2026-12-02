@@ -8,10 +8,12 @@
 //                          Bare når databasen er koblet til (binding EIERE); ellers svarer de 404 og siden bruker eksempeldata.
 //                          /verv/{id}: vervene og de nærmeste forbindelsene til en person, fra «klover-mcp» (binding MCP_DB).
 //                          /endringer/{orgnr}: endringer i ledelse, styre, regnskapsfører og revisor som Kløver har logget.
+//   GET /holding?liste=... Personlige holdingselskaper fra tabellen holding i «klover-eiere» (scripts/bygg_holding.py).
 import { hentTopp, normaliserTopp } from './topplister.js';
 import { segment, normaliser } from './segment.js';
 import { eierePost, eierskapPost, personsok, normTok } from './eierdata.js';
 import { vervForEier, endringerForSelskap } from './vervdata.js';
+import { hentHolding, normaliserHolding } from './holding.js';
 import { ipNokkel, innenfor } from './grenser.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
@@ -63,8 +65,10 @@ const eierHeaders = req => {
   const o = req.headers.get('Origin');
   return { 'Access-Control-Allow-Origin': EIER_ORIGINS.includes(o) ? o : EIER_ORIGINS[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin' };
 };
-// Nøkkelen i mellomlageret: bare stien, og for personsøket de normaliserte ordene og antallet
+// Nøkkelen i mellomlageret: bare stien, for personsøket de normaliserte ordene og antallet, og for holdinglisten det
+// normaliserte søket
 function eierNokkel(url) {
+  if (url.pathname === '/holding') return `${url.origin}/holding?${normaliserHolding(url.searchParams)}`;
   if (url.pathname !== '/personsok') return url.origin + url.pathname;
   const q = new URLSearchParams({ q: normTok(url.searchParams.get('q')).join(' '), n: String(eierAntall(url)) });
   return `${url.origin}/personsok?${q}`;
@@ -82,6 +86,7 @@ async function eiere(url, env) {
   m = p.match(/^\/eierskap\/(\d{9}|[pf][0-9a-f]{12})$/);
   if (m) return { recs: await eierskapPost(env, m[1]) };
   if (p === '/personsok') return personsok(env, url.searchParams.get('q') || '', eierAntall(url));
+  if (p === '/holding') return hentHolding(env, url.searchParams);
   m = p.match(/^\/verv\/(p[0-9a-f]{12})$/);
   if (m) return (await vervForEier(env, m[1])) ?? undefined;
   m = p.match(/^\/endringer\/(\d{9})$/);
@@ -92,7 +97,7 @@ async function eiere(url, env) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    const isEier = /^\/(eiere|eierskap|personsok|verv|endringer)(\/|$)/.test(url.pathname);
+    const isEier = /^\/(eiere|eierskap|personsok|verv|endringer|holding)(\/|$)/.test(url.pathname);
     if (req.method === 'OPTIONS') return new Response(null, { headers: isEier ? eierHeaders(req) : CORS });
     if (req.method !== 'GET') return new Response('Ikke funnet', { status: 404, headers: CORS });
     if (isEier) {
@@ -110,6 +115,7 @@ export default {
       let body;
       try { body = await eiere(url, env); } catch (e) { console.error('eiere', url.pathname, e?.message || e); return json({ feil: 'Databasen svarte ikke' }, 500); }
       if (body === undefined) return new Response('Ikke funnet', { status: 404, headers: h });
+      if (body?.feil) return new Response(JSON.stringify(body), { status: 400, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...h } });
       // Én time, så en person som skjules forsvinner fra svarene innen en time
       const res = new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
       ctx.waitUntil(cache.put(key, res.clone()));

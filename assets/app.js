@@ -527,6 +527,7 @@ async function route() {
   if (!firstRoute) V.focus({ preventScroll: true });
   firstRoute = false;
   if (!seg.length) await home(q);
+  else if (seg[0] === 'topplister' && seg[1] === 'holding') await holdingListe(q);
   else if (seg[0] === 'topplister') await toplists(q);
   else if (seg[0] === 'segmenter') await segmentering(q);
   else if (seg[0] === 'lister') await listIdeas();
@@ -1096,6 +1097,96 @@ const TL_POOL = [
 ];
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
+// ---------- Topplister: personlige holdingselskaper (#/topplister/holding) ----------
+// Fra tabellen holding i eierdatabasen (proxy/holding.js, bygget med scripts/bygg_holding.py): holdingselskaper der
+// én person eier minst halvparten, med holdingselskapets egne tall fra regnskapet. Ingen summer per person, for det
+// ville vært et anslag på formue. Utbytte til eieren står ikke i registrene og er ikke med.
+const HOLD_LISTER = [
+  { k: 'eq', n: 'Egenkapital', t: 'Mest egenkapital', s: 'Sum egenkapital i balansen til holdingselskapet', i: 4, under: r => `Sum eiendeler ${kr(r[8])}` },
+  { k: 'bank', n: 'Bankinnskudd og kontanter', t: 'Mest bankinnskudd og kontanter', s: 'Bankinnskudd og kontanter i balansen til holdingselskapet', i: 5, under: r => `Sum eiendeler ${kr(r[8])}` },
+  { k: 'fin', n: 'Finansresultat', t: 'Størst finansresultat', s: 'Finansinntekter minus finanskostnader, blant annet utbytte fra selskapene holdingselskapet eier', i: 6, under: r => `Årsresultat ${kr(r[7])}` },
+  { k: 'net', n: 'Årsresultat', t: 'Størst årsresultat', s: 'Årsresultatet til holdingselskapet', i: 7, under: r => `Finansresultat ${kr(r[6])}` },
+  { k: 'ass', n: 'Sum eiendeler', t: 'Størst sum eiendeler', s: 'Sum eiendeler i balansen til holdingselskapet', i: 8, under: r => `Egenkapital ${kr(r[4])}` },
+];
+const HQ = new Map();
+function holdingTopp(o) {
+  const qs = new URLSearchParams({ liste: o.liste });
+  if (o.fylke) qs.set('fylke', o.fylke);
+  if (o.andel) qs.set('andel', o.andel);
+  qs.set('n', o.n);
+  const url = `${REG_API}/holding?${qs}`;
+  if (!HQ.has(url)) HQ.set(url, getJSON(url).then(d => { if (!d?.rader) HQ.delete(url); return d?.rader ? d : null; }));
+  return HQ.get(url);
+}
+async function holdingListe(q) {
+  const st = {
+    liste: HOLD_LISTER.some(l => l.k === q.get('liste')) ? q.get('liste') : 'eq',
+    fylke: FYLKER.includes(q.get('fylke')) ? q.get('fylke') : '', andel: q.get('andel') === '100' ? '100' : '', n: 25,
+  };
+  let tok = 0;
+  V.innerHTML = `<div class="tl-page">
+  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
+    <nav class="crumb" aria-label="Brødsmuler"><a href="#/topplister">Topplister</a><span aria-hidden="true">/</span><span>Holdingselskaper</span></nav>
+    <h1 class="h1">Personlige holdingselskaper</h1>
+    <p class="lead">Holdingselskapene der én person eier minst halvparten, rangert etter holdingselskapets egne tall i regnskapet.</p></div></section>
+  <div class="wrap" style="padding-bottom:80px">
+    <section class="tl-build" aria-labelledby="hl-h2">
+      <div class="tl-sh"><div><h2 class="h2" id="hl-h2"></h2><p class="muted" id="hl-s"></p></div></div>
+      <div class="lists" role="tablist" aria-label="Velg tall fra regnskapet">${HOLD_LISTER.map(l => `<button class="chip" role="tab" data-hl="${l.k}">${esc(l.n)}</button>`).join('')}</div>
+      <div class="tb glass" id="tb"></div>
+      <p class="sr" aria-live="polite" id="cnt"></p>
+      <div class="rows glass" id="rows">${skelRrows(10)}</div>
+      <div id="more" style="text-align:center;margin-top:16px"></div>
+      <p class="note">${ic('info')} <span>Tallene er holdingselskapets egne fra Regnskapsregisteret, og sier ikke hva personen eier til sammen. Eieren og eierandelen er fra aksjonærregisteret hos Skatteetaten. Med er aksjeselskaper med næringskode for holding eller egeninvestering, eller med «Holding» eller «Invest» i navnet, der én person eier minst halvparten av aksjene. Utbytte fra selskapene holdingselskapet eier, regnes som finansinntekt. Utbytte holdingselskapet har betalt til eieren, står ikke i registrene og er derfor ikke med.</span></p>
+    </section>
+  </div></div>`;
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  const sync = () => {
+    const o = new URLSearchParams();
+    if (st.liste !== 'eq') o.set('liste', st.liste);
+    if (st.fylke) o.set('fylke', st.fylke);
+    if (st.andel) o.set('andel', st.andel);
+    history.replaceState(null, '', `#/topplister/holding${String(o) ? `?${o}` : ''}`);
+  };
+  const render = async () => {
+    const my = ++tok, L = HOLD_LISTER.find(l => l.k === st.liste), hvor = st.fylke || 'hele Norge';
+    document.title = `${L.t} – personlige holdingselskaper – Kløver`;
+    $('#hl-h2').innerHTML = `${esc(L.t)} <span class="muted">i ${esc(hvor)}</span>`;
+    $$('[data-hl]').forEach(b => { b.classList.toggle('on', b.dataset.hl === st.liste); b.setAttribute('aria-selected', b.dataset.hl === st.liste); });
+    $('#tb').innerHTML = `<label class="tl-f">Fylke${sel('fylke', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], st.fylke, 'Fylke')}</label>
+      <label class="tl-f">Eierandel${sel('andel', [['', 'Minst 50 %'], ['100', 'Eier alt (100 %)']], st.andel, 'Eierandel')}</label>`;
+    const rows = $('#rows');
+    const d = await slow(holdingTopp(st), 150, () => { if (my === tok) rows.innerHTML = skelRrows(10); });
+    if (my !== tok) return;
+    $('#hl-s').textContent = `${L.s} · regnskapsår ${d?.meta?.regnskapsår || 2025}.`;
+    if (!d) {
+      rows.innerHTML = '<div class="empty">Klarte ikke å hente listen akkurat nå. <button class="lnk" data-hl-igjen>Prøv igjen</button></div>';
+      $('#more').innerHTML = '';
+      return;
+    }
+    const maks = Math.max(...d.rader.map(r => Math.abs(r[L.i])), 1);
+    rows.innerHTML = d.rader.length ? d.rader.map((r, i) => {
+      const [pid, pnavn, fodt, andel] = r[9];
+      return `<div class="rrow hl-rad"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
+      <div style="min-width:0"><a href="#/selskap/${r[0]}"><b>${esc(nice(r[1]))}</b></a><span class="s">Eies av <a href="#/person/${esc(pid)}">${esc(nice(pnavn))}</a>${fodt ? ` (f. ${esc(fodt)})` : ''} · ${pc(andel)}${r[2] ? ` · ${esc(r[2])}` : ''}</span></div>
+      <div class="val"><strong class="num">${kr(r[L.i])}</strong><span class="s">${esc(L.under(r))}</span><div class="bar"><i style="width:${Math.max(2, Math.abs(r[L.i]) / maks * 100)}%"></i></div></div></div>`;
+    }).join('') : '<div class="empty">Ingen holdingselskaper passer filtrene.</div>';
+    $('#cnt').textContent = `Viser ${d.rader.length} holdingselskaper.`;
+    $('#more').innerHTML = d.rader.length >= st.n && st.n < 100 ? '<button class="btn" data-hl-mer>Vis flere</button>' : '';
+  };
+  onV('click', e => {
+    const l = e.target.closest('[data-hl]');
+    if (l) { st.liste = l.dataset.hl; st.n = 25; sync(); render(); return; }
+    if (e.target.closest('[data-hl-mer]')) { st.n = Math.min(100, st.n + 25); render(); return; }
+    if (e.target.closest('[data-hl-igjen]')) render();
+  });
+  onV('change', e => {
+    const f = e.target.closest('[data-f]');
+    if (f) { st[f.dataset.f] = f.value; st.n = 25; sync(); render(); }
+  });
+  render();
+}
+
 async function toplists(q) {
   await loadMeta();
   const st = {
@@ -1117,6 +1208,8 @@ async function toplists(q) {
         <button class="btn ghost" type="button" data-a="shuffle">${ic('right')} Vis andre lister</button></div>
       <div class="tl-grid" id="tl-grid"></div>
     </section>
+    <a class="hl-inng glass" href="#/topplister/holding"><span class="hl-inng-i">${ic('user')}</span>
+      <span class="hl-inng-t"><b>Personlige holdingselskaper</b><span>Egenkapital, bankinnskudd og finansresultat i holdingselskapene til enkeltpersoner.</span></span>${ic('arrow')}</a>
     <section class="tl-build" id="bygg" aria-labelledby="tl-h2">
       <div class="tl-sh"><div><span class="lab">Lag din egen liste</span><h2 class="h2" id="tl-h2"></h2><p class="muted" id="tl-s"></p></div></div>
       <div class="lists" role="tablist" aria-label="Velg toppliste">${PRESETS.map(x => `<button class="chip" role="tab" data-l="${x.k}">${esc(x.t)}</button>`).join('')}</div>
@@ -2853,6 +2946,7 @@ function privacy() {
     deler: [
       jSec('Hvem er ansvarlig', `<p>${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, er behandlingsansvarlig for personopplysningene på Kløver. Spørsmål om personvern sender du til ${epost()} eller i brev til adressen over.</p>`),
       jSec('Opplysninger om personer i registrene', `<p>For personer som eier aksjer i norske aksjeselskaper viser vi navn, fødselsår, poststed, antall aksjer, eierandel og endringen fra året før. Eierandeler gjennom holdingselskaper regnes ut fra de samme opplysningene.</p>
+        <p>Topplisten over personlige holdingselskaper viser holdingselskaper der én person eier minst halvparten, med eierens navn, fødselsår og eierandel og holdingselskapets egne tall fra regnskapet. Den viser ikke hva personen eier til sammen.</p>
         <p>For personer med roller i selskaper, som styremedlem eller daglig leder, viser vi navn, fødselsår og rolle.</p>
         <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Claude Kløver Connector og Kløver Dashboard.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
@@ -2860,7 +2954,7 @@ function privacy() {
         <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Claude Kløver Connector og Kløver Dashboard kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Abonnementet Kløver gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
-      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Claude Kløver Connector og i Kløver Dashboard.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
+      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Topplisten over personlige holdingselskaper viser høyst 100 om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Claude Kløver Connector og i Kløver Dashboard.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
       jSec('Når du kjøper abonnementet Kløver', `<p><b>Kjøp og betaling.</b> Abonnementet kjøpes i Kløver-butikken hos Shopify. Shopify behandler navn, e-post, faktureringsadresse, telefonnummer og betalingsopplysninger for oss. Vi bruker opplysningene til å levere abonnementet, sende kvitteringer og oppfylle regnskapsplikten.</p>
         <p><b>Innlogging.</b> Når du kobler Claude til Kløver, logger du inn med Shopify-kundekontoen din. Vi lagrer kundenummeret ditt hos Shopify og en innloggingsnøkkel, kryptert, slik at vi kan sjekke at abonnementet er aktivt. Vi lagrer ikke navnet eller e-posten din i Kløver.</p>
         <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>

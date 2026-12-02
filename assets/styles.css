@@ -584,6 +584,19 @@ a.role:hover{transform:translateY(-3px)}
 .tl-page .rrow .val .bar{grid-column:1;grid-row:1;margin:0}
 .tl-page .rrow .val .s{font-size:11px;grid-column:1/-1}
 .fpanel[hidden]{display:none}
+/* Personlige holdingselskaper (#/topplister/holding): inngangen fra topplistesiden og radene med eieren */
+.hl-inng{display:flex;align-items:center;gap:16px;padding:16px 20px;margin:-32px 0 56px;border-radius:12px;transition:box-shadow .25s,transform .35s var(--ease)}
+.hl-inng:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(10,20,30,.1)}
+.hl-inng-i{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--peach);flex:none}
+.hl-inng-i svg.i{width:18px;height:18px}
+.hl-inng-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.hl-inng-t b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.hl-inng-t span{font-size:14px;color:var(--mut)}
+.hl-inng>svg.i{width:18px;height:18px;flex:none}
+.hl-rad a{color:inherit}
+.hl-rad a:hover b{color:var(--mut)}
+.hl-rad .s a{color:var(--ink);font-weight:500}
+.hl-rad .s a:hover{color:var(--mut)}
 .tl-page .note{margin-top:12px;font-size:12px}
 @media(max-width:900px){
   .tl-page .ph{padding:90px 0 12px}
