@@ -874,7 +874,7 @@ table.own-t tbody[hidden]{display:none}
 .hero.hp .sbox svg{width:18px;height:18px}
 .pn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:1120px;margin:64px auto 0;text-align:left}
 /* Panelet er en ramme rundt kortet: like bred på alle kanter, og høyden følger kortet */
-.pn{--f:16px;position:relative;display:flex;padding:var(--f);border-radius:12px;overflow:hidden;isolation:isolate;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 30px rgba(10,20,30,.07);transition:transform .45s var(--ease),box-shadow .45s var(--ease)}
+.pn{--f:13px;position:relative;display:flex;padding:var(--f);border-radius:12px;overflow:hidden;isolation:isolate;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 30px rgba(10,20,30,.07);transition:transform .45s var(--ease),box-shadow .45s var(--ease)}
 .pn:hover{transform:translateY(-4px);box-shadow:0 18px 44px rgba(10,20,30,.14)}
 .pn:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
 .pn-lys{background:linear-gradient(165deg,#EBECA0 0%,#F2F3CC 45%,#FBFAF0 100%)}
@@ -942,7 +942,7 @@ table.own-t tbody[hidden]{display:none}
   .pn-row{grid-auto-columns:82vw}
   .hero.hp .ld1{display:block}
   .hero.hp .sbox{height:48px}
-  .pn{--f:12px}
+  .pn{--f:10px}
 }
 @media(prefers-reduced-motion:reduce){
   .pc.rin .pc-l li,.pc.rout .pc-l li,.pc.rin .pc-k,.pc.rin .pc-t{animation:none}
@@ -1091,7 +1091,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-ok li{display:inline-flex;align-items:center;gap:7px}
 .cl-ok svg.i,.cl-pk li svg.i{width:16px;height:16px;color:var(--up);flex:none}
 /* Eksempelsamtalen */
-.cl-ramme{--f:16px;align-self:center}
+.cl-ramme{align-self:center}
 .cl-ramme:hover{transform:none}
 .cl-chat{flex:1;display:grid;align-items:start;overflow:hidden;transition:height .6s cubic-bezier(.2,.8,.2,1);min-width:0;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:8px;box-shadow:0 12px 32px rgba(10,20,30,.12),0 2px 6px rgba(10,20,30,.05);padding:22px;font-size:15px}
 /* Alle eksemplene ligger i samme rute, og det aktive glir inn. Høyden på kortet følger det aktive (clVeksle i app.js) */
