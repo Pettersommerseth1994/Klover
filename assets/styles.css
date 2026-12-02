@@ -1648,6 +1648,7 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .kons-knapp{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 12px;border-radius:8px;background:#fff;border:1px solid var(--ln);font-size:12.5px;font-weight:500;white-space:nowrap;transition:border-color .2s,box-shadow .2s}
 .kons-knapp:hover{border-color:var(--ink);box-shadow:0 4px 14px rgba(10,20,30,.08)}
 .kons-knapp svg.i{width:15px;height:15px}
+.kons-ant[hidden]{display:none}
 .kons-ant{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--ac);font-variant-numeric:tabular-nums}
 .kmodal{width:min(1120px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--ln);border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(10,20,30,.28);overflow:auto;overscroll-behavior:contain}
 .kmodal::backdrop{background:rgba(20,20,15,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
