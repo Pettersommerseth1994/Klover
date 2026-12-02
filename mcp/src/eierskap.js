@@ -99,9 +99,12 @@ export async function aksjonaerer(env, org, antall = 25) {
 const TREE_MIN = 1, MAKS_NODER = 150;
 const isAsa = n => /\bASA$/i.test(String(n || '').trim());
 
-export async function eierskap(env, id) {
+// Går gjennom alt eieren eier, ledd for ledd. Gir radene (én per vei til et selskap) og det samme som et tre, der hver
+// node har eierandelen i leddet og den reelle andelen: { o: orgnr, n: navn, a: andel, e: reell, k: [noder under],
+// s: selskaper under som ikke er tatt med, w: hvorfor (asa eller liten) }.
+async function gjennomgang(env, id) {
   const [hid, meta] = await Promise.all([skjulte(env), registerMeta(env)]);
-  if (hid.has(id)) return { funnet: false, merknad: 'Ingen treff.', kilde: kildeTekst(meta) };
+  if (hid.has(id)) return { meta, merknad: 'Ingen treff.' };
   const recs = {};
   const hent = async ids => {
     const need = [...new Set(ids)].filter(i => !(i in recs));
@@ -111,10 +114,10 @@ export async function eierskap(env, id) {
   };
   await hent([id]);
   const root = recs[id];
-  if (!root) return { funnet: false, merknad: `Eieren finnes ikke i Aksjonærregisteret for ${meta.år}.`, kilde: kildeTekst(meta) };
+  if (!root) return { meta, merknad: `Eieren finnes ikke i Aksjonærregisteret for ${meta.år}.` };
 
-  const rader = [];
-  let level = [{ id, mult: 1, chain: [], seen: new Set([id]), depth: 0 }], budget = MAKS_NODER;
+  const rader = [], tre = [];
+  let level = [{ id, mult: 1, chain: [], seen: new Set([id]), depth: 0, ut: tre }], budget = MAKS_NODER;
   while (level.length) {
     await hent(level.map(n => n.id));
     const next = [];
@@ -124,12 +127,14 @@ export async function eierskap(env, id) {
       for (const x of h.h) {
         if (n.seen.has(x[0])) continue;
         const m = n.mult * x[3] / 100, navn = nice(x[1]);
-        const rad = { orgnr: x[0], navn, reell: m * 100, direkte: n.depth === 0, andel: x[3], aksjer: x[2], via: n.chain };
+        const node = { o: x[0], n: navn, a: runde(x[3], 4), e: runde(m * 100, 4), k: [] };
+        n.ut.push(node);
+        const rad = { orgnr: x[0], navn, reell: m * 100, direkte: n.depth === 0, andel: x[3], aksjer: x[2], via: n.chain, node };
         rader.push(rad);
         rad.stopp = isAsa(x[1]) ? 'asa' : m * 100 < TREE_MIN ? 'liten' : '';
         if (!rad.stopp && n.depth < 6 && budget > 0) {
           budget--;
-          next.push({ id: x[0], mult: m, chain: [...n.chain, navn], seen: new Set([...n.seen, x[0]]), depth: n.depth + 1 });
+          next.push({ id: x[0], mult: m, chain: [...n.chain, navn], seen: new Set([...n.seen, x[0]]), depth: n.depth + 1, ut: node.k });
         }
       }
     }
@@ -137,6 +142,24 @@ export async function eierskap(env, id) {
   }
   // Antall datterselskaper som ikke er tatt med under selskapene vi stoppet ved
   await hent(rader.filter(r => r.stopp).map(r => r.orgnr));
+  for (const r of rader) if (r.stopp && recs[r.orgnr]?.n) { r.node.s = recs[r.orgnr].n; r.node.w = r.stopp; }
+  return { meta, root, recs, rader, tre };
+}
+
+// Eierkartet i Kløver Dashboard: det samme som eierkartet på nettsiden (regTree i assets/app.js), som et tre.
+// Ikke et verktøy i Claude: der gir eierskap det samme som en liste.
+export async function eierkart(env, id) {
+  const g = await gjennomgang(env, id);
+  if (!g.root) return { funnet: false, merknad: g.merknad, kilde: kildeTekst(g.meta) };
+  const sorter = ns => { ns.sort((a, b) => b.e - a.e); for (const x of ns) { sorter(x.k); if (!x.k.length) delete x.k; } };
+  sorter(g.tre);
+  return { id, navn: nice(g.root.i?.[1] || ''), aar: g.meta.år, tre: g.tre, regel: 'Reell andel er andelene ganget gjennom alle ledd. Vi går ikke videre ned i allmennaksjeselskaper (ASA) eller i selskaper der den reelle andelen er under 1 %.', kilde: kildeTekst(g.meta) };
+}
+
+export async function eierskap(env, id) {
+  const g = await gjennomgang(env, id);
+  if (!g.root) return { funnet: false, merknad: g.merknad, kilde: kildeTekst(g.meta) };
+  const { meta, root, recs, rader } = g;
 
   // Samme selskap kan eies gjennom flere veier: summer den reelle andelen
   const per = new Map();

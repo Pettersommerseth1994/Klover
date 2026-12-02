@@ -901,8 +901,8 @@ const FANE = {
   },
 
   async eiere(orgnr) {
-    const [ei, ko, of, le] = await Promise.all([api('eiere', { orgnr, antall: 50 }).catch(e => ({ feil: e.message })), api('konsern', { orgnr }).catch(() => null), api('offentlig_eierskap', { orgnr }).catch(() => null),
-      api('lei', { orgnr }).catch(() => null)]);
+    const [ei, ko, of, le, ek] = await Promise.all([api('eiere', { orgnr, antall: 50 }).catch(e => ({ feil: e.message })), api('konsern', { orgnr }).catch(() => null), api('offentlig_eierskap', { orgnr }).catch(() => null),
+      api('lei', { orgnr }).catch(() => null), api('eierkart', { orgnr }).catch(() => null)]);
     const aksj = ei.feil ? feilKort(ei.feil) : kort(`Aksjonærer ${ei.aar || ''}`, ei.aksjonaerer?.length ? tabell(ei.aksjonaerer, ['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer']) : '<p class="tom">Ingen aksjonærer i Aksjonærregisteret.</p>', { kilde: ei.kilde });
     const endelige = ei.endelige_eiere?.length ? kort('Endelige eiere', tabell(ei.endelige_eiere.map(x => ({ ...x, eier_gjennom: (x.eier_gjennom || []).join(' → ') })), ['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom']), { merknad: ei.om_endelige_eiere }) : '';
     const konsern = ko?.i_konsern ? kort('Konsern', liste(ko)) : ko ? kort('Konsern', `<p class="tom">${esc(ko.merknad || 'Ikke del av et konsern.')}</p>`) : '';
@@ -917,7 +917,10 @@ const FANE = {
       ${datter.length ? `<h3>Datterselskaper med LEI (${nf.format(le.antall_datterselskaper_direkte || datter.length)})</h3>
         ${tabell(datter.slice(0, 30), ['navn', 'land', 'sted'])}` : ''}
       <a class="mer" href="${esc(le.lenke)}" target="_blank" rel="noopener">Se hos GLEIF →</a>`, { merknad: le.merknad, kilde: le.kilde }) : '';
-    return `<div class="stabel">${aksj}${endelige}<div class="rutenett to">${konsern}${offentlig}</div>${leiKort}</div>`;
+    // Eierkartet: alt selskapet eier, direkte og gjennom andre selskaper, som på kløver.com. Kartet åpnes i en modal.
+    const ekKort = ek?.tre?.length ? kort(`Eierkart ${ek.aar || ''}`, `<p class="ek-ingress">${ekTekst(ekModell(ek))[0]}</p>
+      <button type="button" class="knapp gul" data-eierkart aria-haspopup="dialog">Åpne eierkartet${IKON.pil}</button>`) : '';
+    return `<div class="stabel">${aksj}${endelige}${ekKort}<div class="rutenett to">${konsern}${offentlig}</div>${leiKort}</div>`;
   },
 
   async kunder() {
@@ -1000,7 +1003,268 @@ function revisorModal(navn, aar) {
   d.showModal();
 }
 
+// ---------- Eierkartet ----------
+// Det samme eierkartet som på kløver.com (fullGraph, flowBox, drawFlow, ovMap og eierkartModal i assets/app.js): alt
+// selskapet eier, direkte og gjennom andre selskaper. Trykk på et selskap for å se hele veien dit og hvordan andelen er
+// regnet ut. Treet kommer fra eierkart (mcp/src/eierskap.js), med de samme reglene som eierskap i Claude.
+// CSP-en tillater ingen style="…", så farger, kolonner og høyder står i data-attributter og settes fra skriptet (ekStil),
+// og strekene får fargen som SVG-attributter.
+const EK_FARGER = ['#C8C95E', '#111111', '#E2E393', '#6b6f76', '#b9bcc0'];
+const EK_MIN = 1;
+const pcp = v => (v == null ? '–' : v < .01 ? '< 0,01 %' : `${(+v).toLocaleString('nb-NO', { maximumFractionDigits: v < 1 ? 2 : 1 })} %`);
+const ekIni = n => String(n || '').replace(/\b(AS|ASA|A\/S)\b/gi, '').trim().split(/\s+/).filter(w => /^[\p{L}\d]/u.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const ekPil = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+// Treet i samme form som regTree på nettsiden: kjeden fra eieren og ned, med eierandelen i hvert ledd
+const ekTre = (ns, kjede = []) => (ns || []).map(x => {
+  const ch = [...kjede, { selskap: x.o, andel: x.a, name: x.n }];
+  return { id: x.o, name: x.n, andel: x.a, eff: x.e, chain: ch, kids: ekTre(x.k, ch), hidden: x.s || 0, why: x.w || '' };
+});
+// Samme selskap kan eies gjennom flere veier: veiene legges sammen
+function ekSamle(nodes, map = new Map()) {
+  for (const n of nodes) { const x = map.get(n.id) || { id: n.id, total: 0, paths: [] }; x.total += n.eff; x.paths.push(n); map.set(n.id, x); ekSamle(n.kids, map); }
+  return map;
+}
+function ekMaal(agg, id) {
+  const a = agg.get(id);
+  if (!a) return null;
+  const paths = [...a.paths].sort((x, y) => y.eff - x.eff).map((n, i) => ({ eff: n.eff, chain: n.chain, c: EK_FARGER[i % EK_FARGER.length] }));
+  return { id, name: a.paths[0].name, total: Math.min(100, a.total), paths };
+}
+const ekVia = p => `Via ${p.chain.slice(0, -1).map(c => esc(c.name)).join(' og ')}`;
+const ekRegn = p => (p.chain.length > 1 ? `${p.chain.map(c => pcp(c.andel)).join(' × ')} = <b>${pcp(p.eff)}</b>` : `direkte <b>${pcp(p.eff)}</b>`);
+// Ring som viser hvor stor del av selskapet eieren har, delt etter veiene
+function ekRing(segs, size = 64) {
+  const r = 18, C = 2 * Math.PI * r; let acc = 0;
+  const arcs = segs.map(([v, c]) => { const len = Math.max(0, v) / 100 * C, o = `<circle r="${r}" cx="22" cy="22" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`; acc += len; return o; }).join('');
+  return `<svg class="ek-ring" viewBox="0 0 44 44" width="${size}" height="${size}" aria-hidden="true"><circle r="${r}" cx="22" cy="22" fill="none" stroke="#ecebe6" stroke-width="7"/><g transform="rotate(-90 22 22)">${arcs}</g></svg>`;
+}
+// Grafen: hver gren (direkte eierskap) får sin farge. De 14 selskapene med størst samlet andel er med.
+function ekGraf(tree, agg, navn, max = 14) {
+  const top = new Set([...agg.values()].sort((a, b) => b.total - a.total).slice(0, max).map(a => a.id));
+  const all = []; (function walk(ns) { ns.forEach(n => { all.push(n); walk(n.kids); }); })(tree);
+  const keep = all.filter(n => top.has(n.id));
+  const branch = new Map(tree.map((n, i) => [n.id, EK_FARGER[i % (EK_FARGER.length - 1)]]));
+  const col = new Map();
+  keep.forEach(n => n.chain.forEach((c, k) => col.set(c.selskap, Math.max(col.get(c.selskap) || 0, k + 1))));
+  const cols = Math.max(1, ...col.values()) + 1;
+  const nodes = new Map([['P', { id: 'P', name: navn, col: 0, rot: 1, pi: new Set(keep.map((_, j) => j)), sub: `${agg.size} selskaper` }]]);
+  const links = new Map(), occ = new Set();
+  keep.forEach((n, j) => {
+    let prev = 'P', prod = 100;
+    n.chain.forEach((c, k) => {
+      prod *= c.andel / 100;
+      if (!nodes.has(c.selskap)) nodes.set(c.selskap, { id: c.selskap, name: c.name, col: col.get(c.selskap), pi: new Set(), total: agg.get(c.selskap)?.total || 0, br: branch.get(n.chain[0].selskap) });
+      nodes.get(c.selskap).pi.add(j);
+      const key = `${prev}>${c.selskap}`;
+      if (!links.has(key)) links.set(key, { key, f: prev, t: c.selskap, w: 0, c: branch.get(n.chain[0].selskap), lb: pcp(c.andel), pi: [], tip: `${nodes.get(prev).name} eier ${pcp(c.andel)} av ${c.name}` });
+      const l = links.get(key), o = n.chain.slice(0, k + 1).map(x => x.selskap).join('>');
+      if (!occ.has(o)) { occ.add(o); l.w += prod; }
+      if (!l.pi.includes(j)) l.pi.push(j);
+      prev = c.selskap;
+    });
+  });
+  const ns = [...nodes.values()].sort((a, b) => a.col - b.col || EK_FARGER.indexOf(a.br) - EK_FARGER.indexOf(b.br) || (b.total || 0) - (a.total || 0));
+  ns.forEach(n => { if (!n.rot) n.sub = `<b>${pcp(n.total)}</b>`; });
+  return { cols, nodes: ns, links: [...links.values()], keep };
+}
+// Boksene i kolonner (på mobil i rader). Store kart (klassen «lv»): ett ledd per rad, med etikett over.
+const ekLedd = i => (i === 1 ? 'Eier direkte' : i === 2 ? 'Gjennom ett selskap' : `Gjennom ${i - 1} selskaper`);
+function ekBoks(G, lv) {
+  const kol = Array.from({ length: G.cols }, (_, i) => {
+    const ns = G.nodes.filter(n => n.col === i);
+    return `<div class="ek-kol${lv && ns.length > 6 ? ' mange' : ''}">${lv && i ? `<span class="ek-ledd">${ekLedd(i)}</span>` : ''}${ns.map(n => `<button type="button" class="ek-n${n.rot ? ' rot' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}"${n.br ? ` data-br="${n.br}"` : ''}>
+      <span class="av">${esc(ekIni(n.name))}</span><span class="ek-nt"><span class="ek-nn">${esc(n.name)}</span>${n.sub ? `<span class="ek-ns">${n.sub}</span>` : ''}</span></button>`).join('')}</div>`;
+  }).join('');
+  return `<div class="ek-flyt${lv ? ' lv' : ''}" data-cols="${G.cols}" data-links="${esc(JSON.stringify(G.links))}"><svg class="ek-l"></svg>${kol}<div class="ek-tips" hidden></div></div>`;
+}
+// Strekene tegnes når boksene har fått plass. Tykkelse: 100 % gir 12 px. Strekene fra samme boks legges ved siden av
+// hverandre, som i et Sankey-diagram. Etikettene som overlapper, skyves fra hverandre.
+function ekTegn(fl) {
+  const svg = fl && $('.ek-l', fl);
+  if (!svg) return;
+  const R = fl.getBoundingClientRect(), vert = getComputedStyle(fl).display !== 'grid';
+  const pos = new Map($$('.ek-n', fl).map(el => { const r = el.getBoundingClientRect(); return [el.dataset.n, { x: r.left - R.left, y: r.top - R.top, w: r.width, h: r.height }]; }));
+  const links = JSON.parse(fl.dataset.links), outs = new Map(), ins = new Map();
+  const push = (m, k, l) => (m.get(k) || m.set(k, []).get(k)).push(l);
+  links.forEach(l => { if (pos.has(l.f) && pos.has(l.t)) { push(outs, l.f, l); push(ins, l.t, l); } });
+  const mid = id => (vert ? pos.get(id).x + pos.get(id).w / 2 : pos.get(id).y + pos.get(id).h / 2);
+  outs.forEach(a => a.sort((x, y) => mid(x.t) - mid(y.t)));
+  ins.forEach(a => a.sort((x, y) => mid(x.f) - mid(y.f)));
+  const sw = l => Math.max(2, l.w / 100 * 12);
+  const stack = (arr, l, size) => { const tot = arr.reduce((s, x) => s + sw(x), 0) + (arr.length - 1) * 3, room = Math.min(tot, size - 12); let o = -room / 2; for (const x of arr) { const w = sw(x) * room / tot; if (x === l) return o + w / 2; o += w + 3 * room / tot; } return 0; };
+  let s = '';
+  const labs = [];
+  links.forEach(l => {
+    if (!pos.has(l.f) || !pos.has(l.t)) return;
+    const a = pos.get(l.f), b = pos.get(l.t), w = sw(l);
+    let x1, y1, x2, y2, d, cp;
+    if (!vert) {
+      x1 = a.x + a.w; y1 = a.y + a.h / 2 + stack(outs.get(l.f), l, a.h); x2 = b.x; y2 = b.y + b.h / 2 + stack(ins.get(l.t), l, b.h);
+      const m = (x1 + x2) / 2; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${m.toFixed(1)} ${y1.toFixed(1)} ${m.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      cp = [m, y1, m, y2];
+    } else {
+      x1 = a.x + a.w / 2 + stack(outs.get(l.f), l, a.w); y1 = a.y + a.h; x2 = b.x + b.w / 2 + stack(ins.get(l.t), l, b.w); y2 = b.y;
+      const m = (y1 + y2) / 2; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${m.toFixed(1)} ${x2.toFixed(1)} ${m.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      cp = [x1, m, x2, m];
+    }
+    const pi = l.pi.join(',');
+    s += `<g class="ek-lk" data-pi="${pi}"><path class="ek-lk-b" d="${d}" stroke="${l.c}" stroke-width="${w.toFixed(1)}"/><path class="ek-lk-h" d="${d}" stroke-width="${Math.max(18, w + 10).toFixed(1)}" data-tips="${esc(l.tip)}" data-pi="${pi}"/></g>`;
+    if (!l.lb) return;
+    const t = fl.classList.contains('lv') && vert ? .5 : .7, u = 1 - t, bz = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+    labs.push({ x: bz(x1, cp[0], cp[2], x2), y: bz(y1, cp[1], cp[3], y2), w: l.lb.length * 7 + 16, pi, c: l.c, lb: l.lb });
+  });
+  const ax = vert ? 'x' : 'y', size = q => (vert ? q.w : 22);
+  labs.sort((p, q) => p[ax] - q[ax]);
+  for (let i = 0; i < labs.length; i++) for (let j = 0; j < i; j++) {
+    const a = labs[j], b = labs[i];
+    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && Math.abs(a.y - b.y) < 24) b[ax] = a[ax] + (size(a) + size(b)) / 2 + 4;
+  }
+  svg.innerHTML = s + labs.map(q => `<g class="ek-lb" data-pi="${q.pi}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})"><rect x="${-q.w / 2}" y="-11" width="${q.w}" height="22" rx="11" stroke="${q.c}"/><text text-anchor="middle" dy="4.2">${esc(q.lb)}</text></g>`).join('');
+}
+// Fremhev veiene med disse nummerne (null = alle)
+function ekHl(box, pis) {
+  if (!box) return;
+  $$('[data-pi]', box).forEach(el => {
+    const on = !pis || el.dataset.pi.split(',').some(i => pis.includes(+i));
+    el.classList.toggle('dim', !on); el.classList.toggle('hl', !!pis && on);
+  });
+}
+// Små aksjeposter: eid direkte, under 1 %, uten noe under seg og uten større eierskap gjennom andre selskaper
+const ekSmaa = (tree, agg) => {
+  const s = tree.filter(n => n.eff < EK_MIN && !n.kids.length && (agg.get(n.id)?.total ?? 0) < EK_MIN);
+  return s.length >= 2 ? s : [];
+};
+// Kartet og kortet til høyre. sv.side: -1 er kortet for småpostene i samme høyde som kortet for et selskap (sv.hoyde),
+// ellers side nummer sv.side med 20 om gangen.
+function ekKart(tree, agg, navn, tid, sv = {}) {
+  const smaa = ekSmaa(tree, agg), ut = new Set(smaa.map(n => n.id));
+  const G = ut.size ? ekGraf(tree.filter(n => !ut.has(n.id)), new Map([...agg].filter(([k]) => !ut.has(k))), navn) : ekGraf(tree, agg, navn);
+  if (ut.size) {
+    const pi = G.keep.length;
+    G.nodes.find(n => n.id === 'P').sub = `${agg.size} selskaper`;
+    G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
+    G.links.push({ key: 'P>smaa', f: 'P', t: 'smaa', w: 2, c: '#cfcfcf', lb: '< 1 %', pi: [pi], tip: `${smaa.length} selskaper der ${navn} eier under 1 %` });
+  }
+  const T = tid === 'smaa' ? null : ekMaal(agg, tid);
+  const pis = G.keep.map((n, j) => (n.id === tid ? j : -1)).filter(j => j >= 0);
+  const SIDE = 20, alle = [...smaa].sort((a, b) => b.eff - a.eff), side = sv.side ?? -1;
+  const rad = n => `<a class="ek-mp ek-lenke" href="#/selskap/${esc(n.id)}" data-c="#cfcfcf"><span class="ek-dot"></span><div><span>${esc(n.name)}</span><span class="ek-tall">${pcp(n.eff)} · direkte</span></div></a>`;
+  let liste = '', fot = '';
+  if (side < 0) {
+    const k = sv.hoyde ? Math.max(2, Math.floor((sv.hoyde - 205) / 46)) : 5;
+    liste = alle.slice(0, k).map(rad).join('');
+    if (alle.length > k) fot = `<button type="button" class="knapp ek-sm ek-mer" data-smaa="mer">Vis flere (${nf.format(alle.length - k)})</button>`;
+  } else {
+    const sider = Math.ceil(alle.length / SIDE), si = Math.min(side, sider - 1);
+    liste = alle.slice(si * SIDE, si * SIDE + SIDE).map(rad).join('');
+    fot = `${sider > 1 ? `<div class="ek-sider"><button type="button" class="ek-rund" data-smaa="-1" aria-label="Forrige side"${si === 0 ? ' disabled' : ''}>${ekPil('m15 5-7 7 7 7')}</button>
+        <span>${nf.format(si * SIDE + 1)}–${nf.format(Math.min(alle.length, (si + 1) * SIDE))} av ${nf.format(alle.length)}</span>
+        <button type="button" class="ek-rund" data-smaa="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ekPil('m9 5 7 7-7 7')}</button></div>` : ''}
+      <button type="button" class="ek-faerre" data-smaa="faerre">Vis færre</button>`;
+  }
+  const kort = tid === 'smaa'
+    ? `<aside class="ek-kort ek-smaa${side < 0 ? ' kompakt' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` data-hoyde="${sv.hoyde}"` : ''}><span class="ek-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
+      <p class="ek-smaa-t">Små eierandeler ${esc(navn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
+      <div class="ek-veier">${liste}</div>${fot}</aside>`
+    : T ? `<aside class="ek-kort" aria-live="polite"><span class="ek-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
+      <div class="ek-tot">${ekRing(T.paths.map(p => [p.eff, p.c]))}<div><b>${pcp(T.total)}</b><span>Eies av ${esc(navn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
+      <div class="ek-veier">${T.paths.map(p => `<div class="ek-mp" data-c="${p.c}"><span class="ek-dot"></span><div><span>${p.chain.length > 1 ? ekVia(p) : 'Direkte'}</span><span class="ek-tall">${ekRegn(p)}</span></div></div>`).join('')}
+      ${T.paths.length > 1 ? `<div class="ek-mp sum"><div><span>Til sammen</span><span class="ek-tall">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
+      <a class="knapp ek-sm" href="#/selskap/${esc(T.id)}">Åpne selskapet${IKON.pil}</a></aside>` : '';
+  const vist = G.nodes.length - 1 - (ut.size ? 1 : 0) + ut.size;
+  const lv = G.cols > 4 || G.nodes.length > 9;
+  return `<div class="ek-m" data-selpi="${pis.join(',')}">
+    <div class="ek-grid${lv ? ' lv' : ''}">${ekBoks(G, lv)}${kort}</div>
+    <p class="kilde">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(navn)}.${agg.size > vist ? ` Viser de ${vist} største av ${agg.size} selskaper.` : ''}</p></div>`;
+}
+// Fargene, kolonnene og høyden fra data-attributtene (CSSOM, som CSP-en tillater)
+function ekStil(rot) {
+  $$('[data-br]', rot).forEach(el => el.style.setProperty('--br', el.dataset.br));
+  $$('[data-c]', rot).forEach(el => el.style.setProperty('--c', el.dataset.c));
+  $$('[data-cols]', rot).forEach(el => el.style.setProperty('--cols', el.dataset.cols));
+  $$('[data-hoyde]', rot).forEach(el => { el.style.height = `${el.dataset.hoyde}px`; });
+}
+// Teksten om eierkartet: første setning vises alltid, resten bak «Les mer» i modalen
+function ekTekst(EK) {
+  const { tree, agg, navn } = EK, direkte = tree.length;
+  let skjultN = 0, skjultAsa = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; if (n.why === 'asa') skjultAsa += n.hidden || 0; tell(n.kids); }); })(tree);
+  const skjult = skjultN && (() => {
+    const asa = skjultAsa && `${nf.format(skjultAsa)} ${skjultAsa === 1 ? 'datterselskap' : 'datterselskaper'} til børsselskaper (ASA)`;
+    const lite = skjultN - skjultAsa && `${nf.format(skjultN - skjultAsa)} ${skjultN - skjultAsa === 1 ? 'selskap' : 'selskaper'} under selskaper der ${esc(navn)} eier under 1 %`;
+    return `${asa && lite ? `${nf.format(skjultN)} selskaper lenger ned i kjeden er ikke tatt med: ${asa} og ${lite}` : `${asa || lite} er ikke tatt med`}, fordi det er selskapenes egen virksomhet.`;
+  })();
+  return [
+    agg.size > direkte
+      ? `${esc(navn)} eier noe i ${nf.format(agg.size)} selskaper, ${nf.format(direkte)} direkte og ${nf.format(agg.size - direkte)} gjennom andre selskaper, ifølge Aksjonærregisteret.`
+      : `${esc(navn)} eier aksjer i ${nf.format(direkte)} ${direkte === 1 ? 'selskap' : 'selskaper'}, ifølge Aksjonærregisteret.`,
+    agg.size > direkte && 'Prosentene er den reelle andelen, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.',
+    ekSmaa(tree, agg).length && 'Små aksjeposter under 1 % er samlet i én boks.',
+    skjult,
+  ].filter(Boolean);
+}
+const ekModell = d => { const tree = ekTre(d.tre); return { tree, agg: ekSamle(tree), navn: d.navn, aar: d.aar, kilde: d.kilde }; };
+function eierkartModal(d) {
+  const EK = ekModell(d), { tree, agg, navn } = EK;
+  const smaa = ekSmaa(tree, agg);
+  // Valgt selskap: først det som eies gjennom flest veier, men ikke en av småpostene
+  let tid = [...agg.values()].sort((a, b) => b.paths.length - a.paths.length || b.total - a.total)[0]?.id || null;
+  if (smaa.some(n => n.id === tid)) tid = smaa.length < agg.size ? [...agg.values()].filter(a => !smaa.some(n => n.id === a.id)).sort((a, b) => b.total - a.total)[0].id : 'smaa';
+  const [forste, ...resten] = ekTekst(EK);
+  const dlg = document.createElement('dialog');
+  dlg.className = 'ekmodal';
+  dlg.setAttribute('aria-labelledby', 'ekmodal-t');
+  dlg.innerHTML = `<div class="ekmodal-inn"><button type="button" class="ikonknapp ekmodal-x" data-lukk aria-label="Lukk">${IKON.lukk}</button>
+    <div class="ekmodal-hd"><span class="ek-k">Eierkart · Aksjonærregisteret${EK.aar ? ` ${esc(EK.aar)}` : ''}</span><h2 id="ekmodal-t">${esc(navn)}</h2>
+      <p>${forste}${resten.length ? `<span class="ek-resten" id="ek-resten" hidden> ${resten.join(' ')}</span> <button type="button" class="ek-lesmer" data-les-mer aria-expanded="false" aria-controls="ek-resten">Les mer</button>` : ''}</p>
+      <p class="ek-trykk">Trykk på et selskap for å se hele veien dit og hvordan andelen er regnet ut.</p></div>
+    <div class="ek-boks"></div>${EK.kilde ? `<p class="kilde">Kilde: ${esc(EK.kilde)}</p>` : ''}</div>`;
+  const boks = $('.ek-boks', dlg);
+  let kortH = 0, side = -1;
+  const selPis = () => { const m = $('.ek-m', boks); return m?.dataset.selpi ? m.dataset.selpi.split(',').map(Number) : null; };
+  const paint = () => {
+    const m = $('.ek-m', boks); if (!m) return;
+    if (tid !== 'smaa') kortH = $('.ek-kort', m)?.offsetHeight || kortH;
+    ekTegn($('.ek-flyt', m)); ekHl($('.ek-flyt', m), selPis());
+    $$('.ek-n', m).forEach(f => f.classList.toggle('valgt', f.dataset.n === tid));
+  };
+  const tegn = () => { boks.innerHTML = ekKart(tree, agg, navn, tid, { side, hoyde: kortH }); ekStil(boks); requestAnimationFrame(paint); };
+  // Lukk med knappen, Esc, et klikk utenfor eller når man går til et selskap
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg || e.target.closest('[data-lukk]') || e.target.closest('a[href^="#/"]')) { dlg.close(); return; }
+    const lm = e.target.closest('[data-les-mer]');
+    if (lm) { const r = $('.ek-resten', dlg), apen = r.hidden; r.hidden = !apen; lm.textContent = apen ? 'Vis mindre' : 'Les mer'; lm.setAttribute('aria-expanded', apen); return; }
+    const sm = e.target.closest('[data-smaa]');
+    if (sm) { const v = sm.dataset.smaa; side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, side + +v); tegn(); return; }
+    const f = e.target.closest('.ek-n'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; side = -1; tegn(); }
+  });
+  // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
+  const hover = matchMedia('(hover: hover)').matches;
+  const tilbake = () => ekHl($('.ek-m .ek-flyt', boks), selPis());
+  boks.addEventListener('pointermove', e => {
+    if (!hover) return;
+    const fl = e.target.closest('.ek-flyt'), tp = fl && $('.ek-tips', fl), h = e.target.closest('[data-tips]');
+    if (tp) { if (h) { const R = fl.getBoundingClientRect(); tp.textContent = h.dataset.tips; tp.hidden = false; tp.style.left = `${e.clientX - R.left}px`; tp.style.top = `${e.clientY - R.top}px`; } else tp.hidden = true; }
+    const area = $('.ek-m .ek-flyt', boks), el = e.target.closest('[data-pi]');
+    if (area && el && area.contains(el)) ekHl(area, el.dataset.pi.split(',').map(Number)); else tilbake();
+  });
+  boks.addEventListener('pointerleave', () => { tilbake(); $$('.ek-tips', boks).forEach(x => { x.hidden = true; }); });
+  const ac = new AbortController();
+  let raf = 0;
+  const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); });
+  ro.observe(boks);
+  addEventListener('hashchange', () => dlg.close(), { signal: ac.signal });
+  dlg.addEventListener('close', () => { ac.abort(); ro.disconnect(); dlg.remove(); $('[data-eierkart]')?.focus({ preventScroll: true }); });
+  document.body.append(dlg);
+  tegn();
+  dlg.showModal();
+}
+
 const FANE_ETTER = {
+  // Eierkartet åpnes i en modal. Svaret er allerede hentet (api husker det), så det åpnes med en gang.
+  eiere(orgnr, s, boks) {
+    const b = $('[data-eierkart]', boks);
+    if (b) b.onclick = () => api('eierkart', { orgnr }).then(eierkartModal).catch(() => {});
+  },
   aarsregnskap(orgnr, s, boks) {
     const b = $('[data-revisor]', boks);
     if (b) b.onclick = () => revisorModal(s.navn, b.dataset.aar);

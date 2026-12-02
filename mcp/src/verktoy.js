@@ -6,7 +6,7 @@ import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { Kildefeil, BRANSJER, kommunenummer, kommunenavn, nice, rensk } from './felles.js';
 import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf, revisjonsberetning } from './brreg.js';
-import { aksjonaerer, eierskap, registerMeta, kildeTekst } from './eierskap.js';
+import { aksjonaerer, eierskap, eierkart, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
 import { hentTopp, normaliserTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
 import { segment, normaliser } from '../../proxy/segment.js';
@@ -133,7 +133,7 @@ async function kjor(navn, fn, args) {
 // Kløver Dashboard: kjør et verktøy med navn og argumenter for en innlogget kunde (se dashboard.js)
 export async function dashboardFunksjon(navn, args, kunde) {
   if (!ALLE.size) lagServer(); // fyller katalogen første gang
-  const f = NYE[navn] || ALLE.get(navn);
+  const f = NYE[navn] || ALLE.get(navn) || BARE_DASHBOARD[navn];
   if (!f) return { feil: `Fant ingen funksjon som heter «${navn}».`, status: 404 };
   const p = z.object(f.input).safeParse(args ?? {});
   if (!p.success) return { feil: `Feil i argumentene til ${navn}: ${z.prettifyError(p.error)}`, status: 400 };
@@ -155,6 +155,10 @@ function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES
 const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er greit)');
 // Listene i holdingselskaper og kolonnene i tabellen holding (proxy/holding.js)
 const HOLDING_LISTE = { egenkapital: 'eq', bankinnskudd_og_kontanter: 'bank', finansresultat: 'fin', aarsresultat: 'net', sum_eiendeler: 'ass' };
+// Funksjoner bare for dashboardet, ikke verktøy i Claude: eierkartet er det samme som eierskap, som et tre for kartet
+const BARE_DASHBOARD = {
+  eierkart: { input: { orgnr: ORGNR }, fn: a => eierkart(env, orgnr(a.orgnr)) },
+};
 const NYE = {
   forskningsmidler: {
     tittel: 'Forskningsmidler fra Forskningsrådet og EU',
