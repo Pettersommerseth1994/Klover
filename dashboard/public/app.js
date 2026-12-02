@@ -33,6 +33,7 @@ const IKON = {
   regnskapsforere: ikon('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>'),
   nyetableringer: ikon('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
   bransjetall: ikon('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16V9"/>'),
+  holding: ikon('<rect x="9" y="3" width="6" height="5" rx="1.2"/><rect x="3" y="16" width="6" height="5" rx="1.2"/><rect x="15" y="16" width="6" height="5" rx="1.2"/><path d="M12 8v4M6 16v-4h12v4"/>'),
   nettside: ikon('<path d="M14 4h6v6"/><path d="M20 4l-9.5 9.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>'),
   ut: ikon('<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 16.5 14.5 12 10 7.5"/><path d="M14.5 12H4"/>'),
   konto: ikon('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5"/>'),
@@ -243,6 +244,7 @@ function visRamme(meg) {
           <p class="meny-h">Analyse</p>
           ${menyPunkt('segmentering', 'segmentering', 'Segmentering')}
           ${menyPunkt('regnskapsforere', 'regnskapsforere', 'Regnskapsførere')}
+          ${menyPunkt('holding', 'holding', 'Holdingselskaper')}
           ${menyPunkt('nyetableringer', 'nyetableringer', 'Nyetableringer')}
           ${menyPunkt('bransjetall', 'bransjetall', 'Bransjetall')}
         </nav>
@@ -878,6 +880,9 @@ function segArgs(o) {
   return a;
 }
 
+// Personlige holdingselskaper: tallene fra regnskapet, slik de heter i svaret fra holdingselskaper, og overskriften per liste
+const HOLD_KOL = [['egenkapital', 'Egenkapital', 'Mest egenkapital'], ['bankinnskudd_og_kontanter', 'Bankinnskudd og kontanter', 'Mest bankinnskudd og kontanter'],
+  ['finansresultat', 'Finansresultat', 'Størst finansresultat'], ['aarsresultat', 'Årsresultat', 'Størst årsresultat'], ['sum_eiendeler', 'Sum eiendeler', 'Størst sum eiendeler']];
 const VERKTOY = {
   async segmentering() {
     document.title = 'Segmentering – Kløver Dashboard';
@@ -1054,6 +1059,34 @@ const VERKTOY = {
         ${!d.siste_aar_foreloepig?.length && !h && !fy ? '<div class="kort"><p class="tom">Fant ingen tall for næringskoden.</p></div>' : ''}
         ${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</div>`;
     };
+  },
+  async holding() {
+    document.title = 'Personlige holdingselskaper – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Personlige holdingselskaper', 'Holdingselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne tall i regnskapet. Tallene sier ikke hva personen eier til sammen.')}
+      <form class="kort skjema" id="hl-f"><div class="skjema-rad">
+        ${felt('Rangert etter', valg('liste', HOLD_KOL.map(([k, t]) => [k, t]), null))}
+        ${felt('Fylke', valg('fylke', FYLKER.map(f => [f, f]), 'Hele landet'))}
+        ${felt('Eierandel', valg('andel', [['50', 'Minst 50 %'], ['100', 'Eier alt (100 %)']], null))}
+        ${felt('Antall', valg('antall', [['25', '25'], ['50', '50'], ['100', '100']], null))}</div>
+        <div class="knapper"><button type="submit" class="knapp svart">Vis listen</button></div></form>
+      <div id="hl-res"></div></div>`;
+    const kjor = async o => {
+      const res = $('#hl-res');
+      res.innerHTML = laster();
+      let d;
+      try { d = await api('holdingselskaper', { liste: o.liste || 'egenkapital', ...(o.fylke ? { fylke: o.fylke } : {}), ...(o.andel === '100' ? { eier_alt: true } : {}), antall: +(o.antall || 25) }); } catch (x) { res.innerHTML = feilKort(x); return; }
+      const valgt = d.liste || 'egenkapital', rader = d.selskaper || [];
+      // Tallet listen er rangert etter, først blant tallene, så det ikke havner utenfor skjermen
+      const kol = [...HOLD_KOL.filter(([k]) => k === valgt), ...HOLD_KOL.filter(([k]) => k !== valgt)];
+      const tittel = `${HOLD_KOL.find(([k]) => k === valgt)?.[2] || 'Holdingselskaper'} i ${d.fylke || 'hele landet'}`;
+      res.innerHTML = kort(tittel, rader.length ? `<div class="tabellboks"><table class="hl-tabell"><thead><tr><th scope="col">Plass</th><th scope="col">Holdingselskap</th><th scope="col">Eier</th><th scope="col">Født</th><th scope="col" class="tall">Eierandel</th><th scope="col">Kommune</th>
+        ${kol.map(([k, t]) => `<th scope="col" class="tall${k === valgt ? ' sortert' : ''}">${esc(t)}</th>`).join('')}</tr></thead>
+        <tbody>${rader.map(r => `<tr><td>${nf.format(r.plass)}</td><td>${lenkeSelskap(r.orgnr, r.navn)}</td><td>${lenkePerson(r.eier?.person_id, r.eier?.navn || '')}</td><td>${esc(r.eier?.fodselsaar || '')}</td><td class="tall">${pst(r.eier?.andel_prosent)}</td><td>${esc(r.kommune || '')}</td>
+          ${kol.map(([k]) => `<td class="tall${k === valgt ? ' sortert' : ''}">${kr(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+        : '<p class="tom">Ingen holdingselskaper passer filtrene.</p>', { merknad: d.merknad, kilde: d.kilde });
+    };
+    $('#hl-f').onsubmit = e => { e.preventDefault(); kjor(lesSkjema(e.target)); };
+    kjor({ liste: 'egenkapital' });
   },
 };
 

@@ -218,6 +218,10 @@ kbd{font:inherit;font-size:11px;font-weight:500;line-height:1;padding:3px 6px;bo
 .tabellboks td a:hover{text-decoration:underline}
 table.tall td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.tall thead th:not(:first-child){text-align:right}
+/* Personlige holdingselskaper: tallene til høyre, og kolonnen listen er rangert etter i fet skrift */
+.hl-tabell .tall{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hl-tabell .sortert{font-weight:600;color:var(--ink)}
+.hl-tabell td{white-space:nowrap}
 table.tall tbody th{font-weight:400;white-space:nowrap}
 table.tall tr.sum th,table.tall tr.sum td{font-weight:600}
 .bryter{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border-radius:8px;background:#ebe9e3;box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}

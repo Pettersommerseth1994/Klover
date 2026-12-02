@@ -179,7 +179,7 @@ const NYE = {
         liste: a.liste, fylke: a.fylke || 'hele landet', regnskapsaar: ar, holdingselskaper_totalt: d.meta?.holdingselskaper,
         selskaper: d.rader.map((r, i) => ({
           plass: i + 1, orgnr: r[0], navn: nice(r[1]), kommune: r[2], fylke: r[3],
-          eier: { person_id: r[9][0], navn: nice(r[9][1]), fodselsaar: r[9][2] || null, eierandel: `${Math.round(r[9][3] * 10) / 10} %` },
+          eier: { person_id: r[9][0], navn: nice(r[9][1]), fodselsaar: r[9][2] || null, andel_prosent: Math.round(r[9][3] * 10) / 10 },
           egenkapital: r[4], bankinnskudd_og_kontanter: r[5], finansresultat: r[6], aarsresultat: r[7], sum_eiendeler: r[8],
         })),
         merknad: 'Tallene er holdingselskapets egne fra regnskapet, i kroner, og sier ikke hva personen eier til sammen. Med er aksjeselskaper med næringskode for holding eller egeninvestering, eller med «Holding» eller «Invest» i navnet, der én person eier minst halvparten av aksjene. Utbytte holdingselskapet har betalt til eieren, står ikke i registrene.',
