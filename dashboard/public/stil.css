@@ -166,7 +166,30 @@ kbd{font:inherit;font-size:11px;font-weight:500;line-height:1;padding:3px 6px;bo
 .sti{font-size:13px;color:var(--mut)}
 .sti a:hover{text-decoration:underline}
 .liten-gap{gap:12px}
-.selskap-topp{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start}
+/* Toppen av selskapssiden (visSelskap i app.js): status, navn og næring som tekst til venstre, faktaene i et kort til høyre,
+   som på kløver.com. Ingen bokser rundt lange tekster. */
+.selskap-topp{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px 32px;align-items:start}
+.st-hoved{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0}
+.st-status{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 9px;border-radius:999px;background:#e3f3e8;color:var(--up);font-size:12px;font-weight:500}
+.st-status i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.st-status.stopp{background:#fbe3e0;color:#8a2a20}
+.st-tidl{margin-top:-4px;font-size:13px;color:var(--mut)}
+.st-naering{max-width:60ch;font-size:14.5px;line-height:1.45;color:#444}
+.st-hoved .knapper{margin-top:6px}
+.knapp svg.i{width:15px;height:15px;stroke-width:1.8}
+.knapp.folger{background:var(--peach);border-color:#e6e7b8}
+.knapp.folger:hover{background:#eef0c4}
+.kort.st-fakta{gap:0;padding:2px 14px}
+.st-fakta>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px;padding:5px 0;border-top:1px solid #efefea;font-size:13px}
+.st-fakta>div:first-child{border-top:0}
+.st-fakta dt{color:var(--mut)}
+.st-fakta dd{display:flex;align-items:center;gap:4px;font-weight:500;text-align:right}
+.kopier-nr{display:grid;place-items:center;width:26px;height:26px;margin:-6px -7px -6px 0;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer;transition:background .2s,color .2s}
+.kopier-nr:hover{background:#f1f0ea;color:var(--ink)}
+.kopier-nr svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.kopier-nr.ok{color:var(--up)}
+@media (max-width:900px){.selskap-topp{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.st-hoved .knapper{width:100%}.st-hoved .knapper .knapp{flex:1 1 0;padding-inline:12px}}
 .selskap-topp h1{font-size:clamp(26px,3.2vw,36px);letter-spacing:-.035em;line-height:1.05}
 .knapper{display:flex;gap:8px;flex-wrap:wrap}
 .knapp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
@@ -184,6 +207,11 @@ kbd{font:inherit;font-size:11px;font-weight:500;line-height:1;padding:3px 6px;bo
 .rutenett.tre{grid-template-columns:repeat(3,minmax(0,1fr))}
 .rutenett.fire{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rutenett>:empty{display:none}
+/* Oversikten til et selskap: kortene i samme rad er like høye, og lenken nederst i et kort står i bunnen */
+.rutenett.lik{align-items:stretch}
+.rutenett.lik>.spenn2{display:flex;flex-direction:column}
+.rutenett.lik>.spenn2>.kort{flex:1}
+.rutenett.lik .kort>.mer{margin-top:auto}
 .spenn2{grid-column:span 2}
 .kort h3{font-size:14px;font-weight:600;margin-top:6px}
 .kort-topp{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}

@@ -74,6 +74,7 @@ const IKON = {
   holding: ikon('<rect x="9" y="3" width="6" height="5" rx="1.2"/><rect x="3" y="16" width="6" height="5" rx="1.2"/><rect x="15" y="16" width="6" height="5" rx="1.2"/><path d="M12 8v4M6 16v-4h12v4"/>'),
   nettside: ikon('<path d="M14 4h6v6"/><path d="M20 4l-9.5 9.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>'),
   ut: ikon('<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 16.5 14.5 12 10 7.5"/><path d="M14.5 12H4"/>'),
+  kopi: ikon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>'),
   konto: ikon('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5"/>'),
   kort: ikon('<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>'),
   claude: ikon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>'),
@@ -582,21 +583,41 @@ async function visSelskap(orgnr, fane, mitt) {
   document.title = `${s.navn} – Kløver Dashboard`;
   huskNylig(`#/selskap/${orgnr}`, s.navn, [orgnrTekst(orgnr), s.kommune?.replace(/ \(\d+\)$/, '')].filter(Boolean).join(' · '), 'selskap');
   if (!vis.querySelector(`[data-selskap="${orgnr}"]`)) {
+    // Toppen som på kløver.com: status, navn og næring som tekst til venstre (ingen bokser rundt lange tekster), og
+    // faktaene i et kort til høyre. På mobil ligger kortet under knappene.
     const n = [].concat(s.naering || [])[0];
+    const form = s.organisasjonsform?.replace(/ \(.*\)$/, ''), kommune = s.kommune?.replace(/ \(\d+\)$/, '');
+    const tidligere = (s.tidligere_navn || []).map(h => h.navn).filter(Boolean);
+    const fakta = [
+      ['Org.nr', `<span>${esc(orgnrTekst(orgnr))}</span><button type="button" class="kopier-nr" id="kopier-nr" aria-label="Kopier organisasjonsnummeret" title="Kopier">${IKON.kopi}</button>`],
+      form && ['Selskapsform', esc(form)],
+      kommune && ['Kommune', esc(kommune)],
+      typeof s.ansatte === 'number' && ['Ansatte', nf.format(s.ansatte)],
+      s.stiftet && ['Stiftet', esc(dato(s.stiftet))],
+    ].filter(Boolean);
     vis.innerHTML = `<div class="stabel" data-selskap="${esc(orgnr)}">
       <nav class="sti" aria-label="Brødsmuler"><a href="#/">Oversikt</a> / <span>${esc(s.navn)}</span></nav>
       <div class="selskap-topp">
-        <div class="stabel liten-gap"><h1>${esc(s.navn)}</h1>
-          <div class="chips"><span>${esc(orgnrTekst(orgnr))}</span><span class="${s.status === 'Aktiv' ? 'aktiv' : 'stopp'}">${esc(s.status || '')}</span>
-            ${s.organisasjonsform ? `<span>${esc(s.organisasjonsform.replace(/ \(.*\)$/, ''))}</span>` : ''}${s.kommune ? `<span>${esc(s.kommune.replace(/ \(\d+\)$/, ''))}</span>` : ''}
-            ${n ? `<span>${esc(n)}</span>` : ''}${typeof s.ansatte === 'number' ? `<span>${nf.format(s.ansatte)} ansatte</span>` : ''}${s.stiftet ? `<span>Stiftet ${esc(s.stiftet.slice(0, 4))}</span>` : ''}</div></div>
-        <div class="knapper"><button type="button" class="knapp gul" id="folg" disabled>${PLUSS}Følg selskapet</button>
-          <a class="knapp" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">Åpne på kløver.com</a></div>
+        <div class="st-hoved">
+          ${s.status ? `<span class="st-status ${s.status === 'Aktiv' ? 'aktiv' : 'stopp'}"><i></i>${esc(s.status)}</span>` : ''}
+          <h1>${esc(s.navn)}</h1>
+          ${tidligere.length ? `<p class="st-tidl">Tidligere navn: ${tidligere.map(esc).join(', ')}</p>` : ''}
+          ${n ? `<p class="st-naering">${esc(n)}</p>` : ''}
+          <div class="knapper"><button type="button" class="knapp gul" id="folg" disabled>${PLUSS}Følg selskapet</button>
+            <a class="knapp" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">Åpne på kløver.com${IKON.nettside}</a></div>
+        </div>
+        <dl class="kort st-fakta">${fakta.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       </div>
       <nav class="faner" aria-label="Om selskapet">${faner.map(([k, t]) => `<a href="#/selskap/${esc(orgnr)}/${k}" data-fane="${k}">${esc(t)}</a>`).join('')}</nav>
       <div id="fane"></div>
     </div>`;
     oppdaterFolg(orgnr);
+    $('#kopier-nr')?.addEventListener('click', async e => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(orgnr); } catch (er) { return; }
+      b.classList.add('ok'); b.innerHTML = HAKE; b.title = 'Kopiert';
+      setTimeout(() => { b.classList.remove('ok'); b.innerHTML = IKON.kopi; b.title = 'Kopier'; }, 1600);
+    });
   }
   vis.querySelectorAll('[data-fane]').forEach(a => (a.dataset.fane === fane ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   // På mobil kan fanene sveipes: vis fanen man står på
@@ -617,7 +638,12 @@ async function oppdaterFolg(orgnr) {
   const b = $('#folg');
   const ov = await api('overvaking', {}).catch(() => null);
   if (!b || !ov) return;
-  const settKnapp = folger => { b.disabled = false; b.classList.toggle('gul', !folger); b.innerHTML = folger ? `${HAKE}Følger` : `${PLUSS}Følg selskapet`; b.dataset.folger = folger ? '1' : ''; };
+  // Følger du selskapet, er knappen lys gul med hake. Den viser «Slutt å følge» når du holder over (title).
+  const settKnapp = folger => {
+    b.disabled = false; b.classList.toggle('gul', !folger); b.classList.toggle('folger', folger);
+    b.innerHTML = folger ? `${HAKE}Følger` : `${PLUSS}Følg selskapet`; b.dataset.folger = folger ? '1' : '';
+    b.title = folger ? 'Trykk for å slutte å følge' : '';
+  };
   settKnapp((ov.selskaper || []).some(x => x.orgnr === orgnr));
   b.onclick = async () => {
     b.disabled = true;
@@ -848,7 +874,7 @@ const FANE = {
     const smil = sm?.antall_spisesteder ? kort('Smilefjes', `<p class="mut liten">${nf.format(sm.antall_spisesteder)} ${sm.antall_spisesteder === 1 ? 'spisested' : 'spisesteder'} med tilsyn fra Mattilsynet. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
       <div class="rader">${steder.slice(0, 5).map(smilRad).join('')}</div>
       ${steder.length > 5 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(steder.length)}</summary><div class="rader">${steder.slice(5).map(smilRad).join('')}</div></details>` : ''}`, { kilde: sm.kilde }) : '';
-    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}${smil ? `<div class="spenn2">${smil}</div>` : ''}</div>${grunn}</div>`;
+    return `<div class="stabel">${nokkeltall}<div class="rutenett tre lik">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}${smil ? `<div class="spenn2">${smil}</div>` : ''}</div>${grunn}</div>`;
   },
 
   async regnskap(orgnr) {
