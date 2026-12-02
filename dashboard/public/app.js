@@ -57,6 +57,8 @@ const orgnrTekst = o => String(o || '').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $
 const dato = v => (/^\d{4}-\d{2}-\d{2}/.test(v || '') ? v.slice(0, 10).split('-').reverse().join('.') : v);
 const pst = p => (p == null || p === '' ? '' : `${nf1.format(+p)} %`);
 // Beløp kort: 1,61 mrd. kr, 21,6 mill. kr, 412 000 kr
+// Byråets omsetning delt på alle kundene (regnskapsforer_kunder og storste_regnskapsforere i MCP-en)
+const perKundeLinje = b => (b?.omsetning_per_kunde ? `<p class="mut">${kr(b.omsetning_per_kunde)} i omsetning per kunde <span class="liten">(omsetningen i ${esc(b.omsetning_aar)}, ${kr(b.omsetning)}, delt på alle kundene)</span></p>` : '');
 function kr(n) {
   if (n == null || n === '') return '';
   const a = Math.abs(n);
@@ -76,7 +78,7 @@ const kilde = t => (t ? `<p class="kilde">Kilde: ${esc(t)}</p>` : '');
 const ETIKETT = {
   orgnr: 'Organisasjonsnummer', navn: 'Navn', aar: 'År', dato: 'Dato', rolle: 'Rolle', type: 'Type', sted: 'Sted', land: 'Land',
   fodselsaar: 'Født', organisasjonsform: 'Organisasjonsform', form: 'Form', naering: 'Næring', sektor: 'Sektor', ansatte: 'Ansatte',
-  stiftet: 'Stiftet', status: 'Status', kommune: 'Kommune', bransje: 'Bransje', omsetning: 'Omsetning', omsetning_aar: 'Omsetning for',
+  stiftet: 'Stiftet', status: 'Status', kommune: 'Kommune', bransje: 'Bransje', omsetning: 'Omsetning', omsetning_aar: 'År',
   forretningsadresse: 'Forretningsadresse', postadresse: 'Postadresse', mva_registrert: 'MVA-registrert', kapital: 'Kapital',
   registrert_i_foretaksregisteret: 'Registrert i Foretaksregisteret', tidligere_navn: 'Tidligere navn', andel_prosent: 'Andel',
   andel_aaret_foer: 'Andel året før', aksjer: 'Aksjer', eier_gjennom: 'Eier gjennom', belop: 'Beløp', giver: 'Giver', formaal: 'Formål',
@@ -101,7 +103,7 @@ const BELOP = /(belop|^sum|omsetning$|driftsinntekter|driftsresultat|aarsresulta
 function verdi(k, v, rad = {}) {
   if (v == null || v === '') return '';
   if (typeof v === 'boolean') return v ? 'Ja' : 'Nei';
-  if (typeof v === 'number') return /^(aar|fodselsaar)$/.test(k) ? String(v) : /_mill_kr$/.test(k) ? nf.format(v) : /prosent|^andel/.test(k) ? pst(v) : BELOP.test(k) ? kr(v) : nf.format(v);
+  if (typeof v === 'number') return /(^|_)aar$|fodselsaar|regnskapsaar/.test(k) ? String(v) : /_mill_kr$/.test(k) ? nf.format(v) : /prosent|^andel/.test(k) ? pst(v) : BELOP.test(k) ? kr(v) : nf.format(v);
   if (Array.isArray(v)) return v.every(x => typeof x !== 'object') ? v.map(esc).join(', ') : tabell(v);
   if (typeof v === 'object') return k === 'kapital' && v.belop != null ? `${kr(v.belop)}${v.antall_aksjer ? `, ${nf.format(v.antall_aksjer)} aksjer` : ''}` : liste(v);
   if (k === 'navn' && rad.orgnr) return lenkeSelskap(rad.orgnr, v);
@@ -786,7 +788,7 @@ const FANE = {
       <a class="mer" href="#/selskap/${esc(orgnr)}/roller">Signatur og prokura →</a>`) : '';
     const eiere = ei?.aksjonaerer?.length ? kort('Største aksjonærer', `${ei.aksjonaerer.slice(0, 5).map(a => stolpe(a.orgnr ? lenkeSelskap(a.orgnr, a.navn) : lenkePerson(a.person_id, a.navn), pst(a.andel_prosent), a.andel_prosent)).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/eiere">Endelige eiere og konsern →</a>`, { kilde: ei.kilde }) : '';
-    const kunder = ku?.antall_kunder ? kort(`Kunder som ${ku.byraa?.rolle || 'regnskapsfører'}`, `<p class="stort">${nf.format(ku.antall_kunder)}</p>
+    const kunder = ku?.antall_kunder ? kort(`Kunder som ${ku.byraa?.rolle || 'regnskapsfører'}`, `<p class="stort">${nf.format(ku.antall_kunder)}</p>${perKundeLinje(ku.byraa)}
       ${(ku.fordeling?.organisasjonsform || []).slice(0, 4).map(f => stolpe(esc(f.form), nf.format(f.antall), (f.antall / ku.antall_kunder) * 100)).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/kunder">Se kundelisten →</a>`, { kilde: ku.kilde }) : '';
     const k = s.kontakt || {};
@@ -1007,7 +1009,7 @@ const FANE_ETTER = {
       try { d = await api('regnskapsforer_kunder', { orgnr, sortering, antall: 25, side }); } catch (e) { mal.innerHTML = feilKort(e); return; }
       const fordeling = (tittel, rader, felt) => (rader?.length ? `<div><h3>${tittel}</h3>${rader.slice(0, 6).map(r => stolpe(esc(r[felt]), nf.format(r.antall), (r.antall / d.antall_kunder) * 100)).join('')}</div>` : '');
       const sider = d.flere ? `<div class="bla">${side > 0 ? '<button type="button" class="knapp liten" data-side="-1">← Forrige</button>' : ''}<span class="mut liten">${esc(d.flere)}</span>${/Bruk side/.test(d.flere) ? '<button type="button" class="knapp liten" data-side="1">Neste →</button>' : ''}</div>` : '';
-      mal.innerHTML = `${kort(`Kunder som ${d.byraa?.rolle || 'regnskapsfører'}`, `<p class="stort">${nf.format(d.antall_kunder || 0)}</p>
+      mal.innerHTML = `${kort(`Kunder som ${d.byraa?.rolle || 'regnskapsfører'}`, `<p class="stort">${nf.format(d.antall_kunder || 0)}</p>${perKundeLinje(d.byraa)}
         ${d.konkurs_eller_avvikling ? `<p class="mut">${nf.format(d.konkurs_eller_avvikling)} av kundene er konkurs eller under avvikling.</p>` : ''}
         <div class="rutenett tre">${fordeling('Selskapsform', d.fordeling?.organisasjonsform, 'form')}${fordeling('Bransje', d.fordeling?.bransje, 'bransje')}${fordeling('Kommune', d.fordeling?.kommune, 'kommune')}</div>`, { merknad: d.merknad, kilde: d.kilde })}
         <section class="kort"><div class="kort-topp"><h2>Kundelisten</h2><label class="velg">Sorter <select id="ku-sort">
@@ -1210,8 +1212,8 @@ const VERKTOY = {
       let d;
       try { d = await api('storste_regnskapsforere', { ...o, antall: +(o.antall || 20) }); } catch (x) { res.innerHTML = feilKort(x); return; }
       const rader = d.byraaer || [];
-      res.innerHTML = kort(`${nf.format(d.antall_byraaer || 0)} byråer, ${nf.format(d.kundeforhold_totalt || 0)} kundeforhold`, `<div class="tabellboks"><table><thead><tr><th scope="col">Plass</th><th scope="col">Byrå</th><th scope="col">Kommune</th><th scope="col">Godkjenning</th><th scope="col">Kunder</th></tr></thead>
-        <tbody>${rader.map(b => `<tr><td>${nf.format(b.plass)}</td><td><a href="#/selskap/${esc(b.orgnr)}/kunder">${esc(b.navn)}</a></td><td>${esc(b.kommune || '')}</td><td>${esc(b.godkjenning || '')}</td><td>${nf.format(b.kunder || 0)}</td></tr>`).join('')}</tbody></table></div>`, { merknad: d.merknad, kilde: d.kilde });
+      res.innerHTML = kort(`${nf.format(d.antall_byraaer || 0)} byråer, ${nf.format(d.kundeforhold_totalt || 0)} kundeforhold`, `<div class="tabellboks"><table><thead><tr><th scope="col">Plass</th><th scope="col">Byrå</th><th scope="col">Kommune</th><th scope="col">Godkjenning</th><th scope="col">Kunder</th><th scope="col">Omsetning per kunde</th></tr></thead>
+        <tbody>${rader.map(b => `<tr><td>${nf.format(b.plass)}</td><td><a href="#/selskap/${esc(b.orgnr)}/kunder">${esc(b.navn)}</a></td><td>${esc(b.kommune || '')}</td><td>${esc(b.godkjenning || '')}</td><td>${nf.format(b.kunder || 0)}</td><td>${b.omsetning_per_kunde ? kr(b.omsetning_per_kunde) : ''}</td></tr>`).join('')}</tbody></table></div>`, { merknad: d.merknad, kilde: d.kilde });
     };
     $('#rf-f').onsubmit = e => { e.preventDefault(); kjor(lesSkjema(e.target)); };
     kjor({ rolle: 'regnskapsforer' });

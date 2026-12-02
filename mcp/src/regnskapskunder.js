@@ -35,6 +35,24 @@ async function omsetning(env, orgnr) {
   return new Map(r.results.map(x => [x.org, x]));
 }
 
+// Omsetning per kunde for byråer: byråets siste omsetning delt på alle kundene det har som regnskapsfører og revisor
+// (kundene i begge rollene, siden omsetningen gjelder hele byrået). Gir { omsetning, omsetning_aar, omsetning_per_kunde }.
+const PER_KUNDE = 'omsetning_per_kunde er byråets omsetning fra siste regnskap delt på alle kundene byrået har som regnskapsfører og revisor. Byrået kan også ha inntekter fra andre tjenester, så tallet er et snitt, ikke et honorar.';
+async function perKunde(env, d, orgnr) {
+  if (!orgnr.length) return new Map();
+  const [oms, alle] = await Promise.all([
+    omsetning(env, orgnr),
+    d.prepare(`SELECT orgnr, sum(kunder) AS n FROM regnbyraa WHERE orgnr IN (${orgnr.map(() => '?').join(',')}) GROUP BY orgnr`).bind(...orgnr).all(),
+  ]);
+  const n = new Map(alle.results.map(x => [x.orgnr, x.n]));
+  return new Map(orgnr.map(o => {
+    const r = oms.get(o), k = n.get(o), pk = r?.rev != null && k ? Math.round(r.rev / k) : null;
+    // Under 500 kr per kunde er som regel en feil i registeret (omsetning ført i tusen kroner) eller et byrå der
+    // omsetningen ligger i et annet selskap i kjeden. Da vises ikke tallet.
+    return [o, pk >= 500 ? { omsetning: r.rev, omsetning_aar: r.ar, omsetning_per_kunde: pk } : {}];
+  }));
+}
+
 // Største kunder etter omsetning: omsetningen ligger i regnskapsdatabasen, så kundene sendes dit som én JSON-liste
 // (json_each slipper grensen på 100 parametere). Bare kunder med regnskap i Regnskapsregisteret kommer med.
 async function etterOmsetning(env, d, o, r, W, B, antall, side) {
@@ -78,14 +96,15 @@ export async function kunder(env, o, a = {}) {
     meta(d),
   ]);
   const koder = [...new Set([...bransjer.results.map(x => x.nace), ...liste.rader.map(x => x.nace)].filter(Boolean))];
-  const [knavn, nnavn, oms] = await Promise.all([
+  const [knavn, nnavn, oms, pk] = await Promise.all([
     kommunenavn(),
     env.DB && koder.length ? env.DB.prepare(`SELECT kode, navn FROM naering WHERE kode IN (${koder.map(() => '?').join(',')})`).bind(...koder).all().then(x => new Map(x.results.map(y => [y.kode, y.navn]))) : new Map(),
     omsetning(env, liste.rader.map(x => x.klient)),
+    perKunde(env, d, [o]),
   ]);
   const bransje = k => (k ? `${k} ${nnavn.get(k) || ''}`.trim() : null);
   return rensk({
-    byraa: { orgnr: o, navn: nice(b.navn), form: b.form, godkjenning: b.godkjenning, kommune: knavn.get(b.knr), rolle: NAVN[r] },
+    byraa: { orgnr: o, navn: nice(b.navn), form: b.form, godkjenning: b.godkjenning, kommune: knavn.get(b.knr), rolle: NAVN[r], ...pk.get(o) },
     antall_kunder: tot.n,
     totalt_som_rolle: f.where.length ? b.kunder : null,
     nye_siste_12_maaneder: tot.nye,
@@ -106,7 +125,7 @@ export async function kunder(env, o, a = {}) {
     sortering: a.sortering === 'storst_omsetning' ? `Etter siste omsetning. ${liste.medRegnskap} av ${tot.n} kunder har regnskap i Regnskapsregisteret; de andre (for eksempel enkeltpersonforetak) er ikke med i denne sorteringen.` : null,
     side, flere: (liste.medRegnskap ?? tot.n) > (side + 1) * antall ? `Viser ${side * antall + 1} til ${side * antall + liste.rader.length} av ${liste.medRegnskap ?? tot.n}. Bruk side ${side + 1} for flere.` : null,
     annen_rolle: annen ? `Selskapet er også registrert som ${NAVN[annen.rolle]} for ${annen.kunder} virksomheter.` : null,
-    merknad: MERKNAD + ' Omsetningen er fra siste regnskap i Regnskapsregisteret, i hele kroner.',
+    merknad: `${MERKNAD} Omsetningen er fra siste regnskap i Regnskapsregisteret, i hele kroner.${pk.get(o)?.omsetning_per_kunde ? ` ${PER_KUNDE}` : ''}`,
     oppdatert: m.hentet,
     kilde: KILDE,
   });
@@ -132,7 +151,7 @@ export async function storsteByraa(env, a = {}) {
       d.prepare(`SELECT sum(kunder) AS n, count(*) AS byraaer FROM regnbyraa WHERE ${W}`).bind(...B).first(),
     ]);
   }
-  const [knavn, m] = await Promise.all([kommunenavn(), meta(d)]);
+  const [knavn, m, pk] = await Promise.all([kommunenavn(), meta(d), perKunde(env, d, rader.results.map(x => x.orgnr))]);
   return rensk({
     rolle: NAVN[r],
     filter: rensk({ kundenes_kommune: a.kommune, kundenes_naeringskode: a.naeringskode, kundenes_organisasjonsform: a.organisasjonsform, byraaets_kommune: a.byraa_kommune }),
@@ -142,8 +161,9 @@ export async function storsteByraa(env, a = {}) {
       plass: i + 1, orgnr: x.orgnr, navn: nice(x.navn), form: x.form, godkjenning: x.godkjenning, kommune: knavn.get(x.knr),
       kunder: x.n, kunder_totalt: f.where.length ? x.kunder : null,
       andel: f.where.length && totalt?.n ? `${runde(x.n / totalt.n * 100, 1)} %` : null,
+      ...pk.get(x.orgnr),
     })),
-    merknad: `${MERKNAD} Kjeder med flere selskaper (for eksempel ett selskap per kontor) står som hvert sitt byrå.`,
+    merknad: `${MERKNAD} Kjeder med flere selskaper (for eksempel ett selskap per kontor) står som hvert sitt byrå. ${PER_KUNDE}`,
     oppdatert: m.hentet,
     kilde: KILDE,
   });
