@@ -416,7 +416,6 @@ async function rute() {
 const gjeldende = mitt => mitt === ruteNr;
 
 // ---------- Oversikt ----------
-const EKSEMPLER = [['923609016', 'Equinor'], ['819731322', 'NorgesGruppen'], ['982463718', 'Telenor'], ['922633452', 'Aider']];
 const SNARVEIER = [
   ['segmentering', 'Segmentering', 'Finn alle virksomheter etter bransje, sted og størrelse'],
   ['kundekontroll', 'Kundekontroll', 'Grunnlaget for KYC og hvitvasking i ett oppslag'],
@@ -438,7 +437,6 @@ async function visOversikt(mitt) {
         <label class="sok stor">${SOK}<span class="sr">Søk</span><input id="ov-sok" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ov-sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"></label>
         <div id="ov-sokliste" class="sokliste" role="listbox" hidden></div>
       </div>
-      <div class="forslag"><span>Prøv</span>${EKSEMPLER.map(([o, n]) => `<a href="#/selskap/${o}">${esc(n)}</a>`).join('')}<span class="mut liten skjul-mob">Tips: trykk ${SOKTAST} for å søke fra alle sider.</span></div>
     </section>
     <section class="stabel liten-gap">
       <h2 class="seksjon-h">Verktøy</h2>
