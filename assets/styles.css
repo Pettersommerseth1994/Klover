@@ -671,6 +671,8 @@ table.own-t tbody[hidden]{display:none}
 .co-page .rbtn{width:30px;height:30px}
 .co-page .block{margin-bottom:40px;scroll-margin-top:130px}
 .co-page .block-h{margin-bottom:12px;align-items:center}
+/* Bryteren «Konsern / Selskap» i nøkkeltallene og regnskapet */
+.co-type{flex:none}
 .co-page .block-h .h2{font-size:clamp(20px,1.9vw,26px);letter-spacing:-.03em}
 .co-page .block-h p{font-size:13px;margin-top:2px}
 .co-page .kgrid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -1092,6 +1094,33 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-e q{font-size:14px;font-style:italic;color:var(--ink);border-top:1px solid var(--ln);padding-top:12px;quotes:'«' '»'}
 /* Pris */
 .cl-pg{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+/* Claude-siden: egne dashboards og artefakter, med et eksempel på et dashboard */
+.cl-ar-l{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin:26px 0 0;font-size:14.5px;color:#333}
+.cl-ar-l li{display:flex;gap:8px;align-items:flex-start}
+.cl-ar-l svg.i{width:16px;height:16px;flex:none;margin-top:2px;color:var(--up)}
+.cl-ar-q{display:flex;flex-direction:column;gap:10px;margin-top:28px}
+.cl-ar-q span{font-size:12px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.cl-ar-q q{display:block;padding:12px 16px;border-radius:10px;background:rgba(255,255,255,.7);border:1px solid var(--ln);font-size:14px;font-style:italic;quotes:'«' '»'}
+.cl-ar-w{border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 24px 60px rgba(10,20,30,.1)}
+.cl-ar-top{display:flex;align-items:center;gap:6px;padding:12px 16px;border-bottom:1px solid var(--ln);background:var(--bg2);font-size:12px;color:var(--mut)}
+.cl-ar-top i{width:9px;height:9px;border-radius:50%;background:#dddcd5}
+.cl-ar-top span{margin-left:8px}
+.cl-ar-b{display:flex;flex-direction:column;gap:18px;padding:24px}
+.cl-ar-t{display:flex;flex-direction:column;gap:3px}
+.cl-ar-t b{font-size:18px;font-weight:600;letter-spacing:-.02em}
+.cl-ar-t span{font-size:13px;color:var(--mut)}
+.cl-ar-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cl-ar-k div{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:10px;background:var(--bg2);min-width:0}
+.cl-ar-k span{font-size:12px;color:var(--mut)}
+.cl-ar-k b{font-size:20px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-ar-r{list-style:none;display:flex;flex-direction:column;gap:12px}
+.cl-ar-r li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:13.5px}
+.cl-ar-r .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-ar-r .s{height:8px;border-radius:4px;background:#efeee8;overflow:hidden}
+.cl-ar-r .s i{display:block;height:100%;border-radius:4px;background:var(--ac-d)}
+.cl-ar-r .v{font-weight:500;min-width:52px;text-align:right}
+.cl-ar-f{font-size:12px;color:var(--mut)}
+@media(max-width:900px){.cl-ar-l{grid-template-columns:1fr}.cl-ar-k{grid-template-columns:repeat(2,minmax(0,1fr))}.cl-ar-k div:last-child{display:none}}
 .cl-pk{padding:32px;border-radius:14px;background:#fff;display:flex;flex-direction:column;gap:18px}
 .cl-pk-h{display:flex;align-items:center;gap:10px;font-size:16px}
 .cl-pris{display:flex;align-items:baseline;gap:10px}
