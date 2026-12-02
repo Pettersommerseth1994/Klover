@@ -16,6 +16,7 @@ import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js'
 import { godkjenninger } from './godkjenninger.js';
 import { lei } from './lei.js';
 import { smilefjes } from './smilefjes.js';
+import { forskningsmidler } from './fou.js';
 import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
@@ -34,7 +35,7 @@ Verktøyene:
 - topplister: rangere aksjeselskaper etter regnskapstall. holdingselskaper (gjennom flere_funksjoner): personlige holdingselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
 - segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
-- anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått. smilefjes (gjennom flere_funksjoner): Mattilsynets smilefjestilsyn med spisestedene til et selskap
+- anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått. forskningsmidler (gjennom flere_funksjoner): prosjekter fra Forskningsrådet og EUs forskningsprogrammer. smilefjes (gjennom flere_funksjoner): Mattilsynets smilefjestilsyn med spisestedene til et selskap
 - sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML). godkjenninger (gjennom flere_funksjoner): tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak, bilpleie) og sentral godkjenning fra DiBK
 - flere_funksjoner: funksjoner som er lagt til etter at koblingen ble satt opp. Sjekk den når ingen av de andre verktøyene passer
 Regler:
@@ -155,6 +156,12 @@ const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er 
 // Listene i holdingselskaper og kolonnene i tabellen holding (proxy/holding.js)
 const HOLDING_LISTE = { egenkapital: 'eq', bankinnskudd_og_kontanter: 'bank', finansresultat: 'fin', aarsresultat: 'net', sum_eiendeler: 'ass' };
 const NYE = {
+  forskningsmidler: {
+    tittel: 'Forskningsmidler fra Forskningsrådet og EU',
+    beskrivelse: 'Forskningsprosjektene et selskap har fått penger til: fra Forskningsrådet (prosjekter der selskapet eller en underenhet er prosjektansvarlig, med tittel, program, år, status og tildelt beløp i kroner for hele perioden) og fra EUs forskningsprogrammer Horisont 2020 og Horisont Europa (rolle som koordinator eller deltaker, ordning, datoer, status og selskapets andel av EU-bidraget i euro). Med summer og lenker til Prosjektbanken og CORDIS. SkatteFUNN er ikke med, og samarbeidspartnere i Forskningsrådets prosjekter er ikke offentlige.',
+    input: { orgnr: ORGNR },
+    fn: a => forskningsmidler(env, orgnr(a.orgnr)),
+  },
   smilefjes: {
     tittel: 'Smilefjes fra Mattilsynet',
     beskrivelse: 'Smilefjestilsynene fra Mattilsynet for alle spisestedene til et selskap (underenhetene i Enhetsregisteret), siden 2016: smilefjeset ved siste tilsyn (smil, strekmunn eller sur munn), datoen, hvilke temaer som hadde brudd, de forrige tilsynene og lenke til Mattilsynets side for spisestedet. Gjelder serveringssteder som restauranter, kafeer og gatekjøkken.',
@@ -211,7 +218,8 @@ const NYE = {
   },
 };
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = ['2. desember 2026: smilefjes gir Mattilsynets smilefjestilsyn for alle spisestedene til et selskap.',
+const NYHETER = ['2. desember 2026: forskningsmidler gir prosjektene et selskap har fått penger til fra Forskningsrådet og fra EUs forskningsprogrammer Horisont 2020 og Horisont Europa.',
+  '2. desember 2026: smilefjes gir Mattilsynets smilefjestilsyn for alle spisestedene til et selskap.',
   '2. desember 2026: lei gir LEI-koden, morselskap og datterselskaper i utlandet og ISIN-koder fra GLEIF. Kundekontrollen har LEI-koden og sier fra når det øverste morselskapet er i utlandet.',
   '2. desember 2026: godkjenninger viser tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak og bilpleie) og sentral godkjenning fra DiBK. Kundekontrollen har dem også, og sjekker om revisoren og regnskapsføreren står hos Finanstilsynet.',
   '2. desember 2026: holdingselskaper gir topplisten over personlige holdingselskaper, med eieren og holdingselskapets egne tall i regnskapet.',

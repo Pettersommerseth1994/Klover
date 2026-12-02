@@ -441,3 +441,6 @@ body.sok-apen{overflow:hidden}
 .fjes .fyll{fill:currentColor;stroke:none}
 .fjes-mer summary{cursor:pointer;padding:8px 0 2px;font-size:13.5px;font-weight:500}
 .fjes-mer summary:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* Forskningsmidler (Anbud og støtte) */
+.fou-belop{flex:none;font-size:13.5px;font-weight:600;white-space:nowrap}

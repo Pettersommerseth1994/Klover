@@ -874,14 +874,26 @@ const FANE = {
   },
 
   async stotte(orgnr) {
-    const [st, an] = await Promise.all([api('offentlig_stotte', { orgnr }).catch(e => ({ feil: e.message })), api('anbud', { orgnr, antall: 20 }).catch(e => ({ feil: e.message }))]);
+    const [st, an, fo] = await Promise.all([api('offentlig_stotte', { orgnr }).catch(e => ({ feil: e.message })), api('anbud', { orgnr, antall: 20 }).catch(e => ({ feil: e.message })),
+      api('forskningsmidler', { orgnr }).catch(() => null)]);
     const stotte = st.feil ? feilKort(st.feil) : kort('Offentlig støtte', st.antall_tildelinger ? `<p class="stort">${nf.format(st.antall_tildelinger)} tildelinger</p>
       ${st.per_aar?.length ? `<h3>Per år</h3>${tabell(st.per_aar, ['aar', 'antall', 'sum_oppgitte_belop'])}` : ''}
       ${st.storste_givere?.length ? `<h3>Største givere</h3>${tabell(st.storste_givere, ['navn', 'antall', 'sum'])}` : ''}
       <h3>Tildelinger</h3>${tabell(st.tildelinger, ['dato', 'belop', 'giver', 'formaal', 'instrument'])}` : '<p class="tom">Ingen tildelinger i Støtteregisteret.</p>', { merknad: st.merknad, kilde: st.kilde });
     const liste_ = Object.entries(an).find(([k, v]) => Array.isArray(v) && typeof v[0] === 'object')?.[1];
     const anbud = an.feil ? feilKort(an.feil) : kort('Offentlige anbud vunnet', an.treff_totalt ? `<p class="stort">${nf.format(an.treff_totalt)} kunngjøringer</p>${tabell(liste_ || [])}` : '<p class="tom">Ingen kontrakter i TED.</p>', { merknad: an.merknad, kilde: an.kilde });
-    return `<div class="stabel">${stotte}${anbud}</div>`;
+    // Forskningsmidler fra Forskningsrådet og EU, bare når selskapet har prosjekter
+    const fouRad = (x, belop) => `<div class="rad"><span class="t"><a href="${esc(x.lenke)}" target="_blank" rel="noopener">${esc(x.akronym ? `${x.akronym}: ${x.tittel || ''}` : x.tittel || x.prosjekt)}</a>
+      <span class="s">${esc([x.type || x.program, x.rolle, [x.fra, x.til].filter(Boolean).map(d => String(d).slice(0, 4)).join('–'), x.status].filter(Boolean).join(' · '))}</span></span><b class="fou-belop">${belop}</b></div>`;
+    const fouListe = (liste, belop) => `<div class="rader">${liste.slice(0, 6).map(x => fouRad(x, belop(x))).join('')}</div>
+      ${liste.length > 6 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(liste.length)}</summary><div class="rader">${liste.slice(6).map(x => fouRad(x, belop(x))).join('')}</div></details>` : ''}`;
+    const euro = n => kr(n).replace(/ kr$/, ' euro');
+    const nfr = fo?.forskningsradet, eu = fo?.eu;
+    const forskning = fo?.antall_prosjekter ? kort('Forskningsmidler', `${nfr ? `<h3>Forskningsrådet</h3><p class="mut liten">${nf.format(nfr.antall_prosjekter)} ${nfr.antall_prosjekter === 1 ? 'prosjekt' : 'prosjekter'} som prosjektansvarlig, ${esc(kr(nfr.sum_tildelt_kr))} tildelt${nfr.pagaende ? `, ${nf.format(nfr.pagaende)} pågår` : ''}.</p>
+      ${fouListe(nfr.prosjekter || [], x => esc(kr(x.tildelt_kr)))}` : ''}
+      ${eu ? `<h3>EU (Horisont 2020 og Horisont Europa)</h3><p class="mut liten">${nf.format(eu.antall_prosjekter)} ${eu.antall_prosjekter === 1 ? 'prosjekt' : 'prosjekter'}, ${esc(euro(eu.sum_eu_bidrag_euro))} i EU-bidrag${eu.som_koordinator ? `, koordinator i ${nf.format(eu.som_koordinator)}` : ''}.</p>
+      ${fouListe(eu.prosjekter || [], x => (x.eu_bidrag_euro ? esc(euro(x.eu_bidrag_euro)) : '<span class="mut">Uten EU-bidrag</span>'))}` : ''}`, { merknad: fo.merknad, kilde: fo.kilde }) : '';
+    return `<div class="stabel">${stotte}${forskning}${anbud}</div>`;
   },
 
   async endringer(orgnr) {

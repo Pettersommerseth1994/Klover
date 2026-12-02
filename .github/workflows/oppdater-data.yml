@@ -1,5 +1,5 @@
 # Oppdaterer sanksjonslistene, Støtteregisteret, renholdsregisteret, smilefjestilsynene, kundene til regnskapsførere og
-# revisorer og vervene til personer i D1-databasen «klover-mcp» hver natt. Kundelistene og vervene skrives bare med endringene, som også blir rollehistorikken.
+# revisorer og vervene til personer i D1-databasen «klover-mcp» hver natt, og forskningsprosjektene hver mandag. Kundelistene og vervene skrives bare med endringene, som også blir rollehistorikken.
 # Dataene lastes ned og bygges her, importeres rett til Cloudflare og lagres aldri i repoet.
 # Krever to hemmeligheter i GitHub (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN   API-nøkkel med tilgangen «D1: Edit» for kontoen
@@ -102,6 +102,30 @@ jobs:
         continue-on-error: true
         run: |
           for f in data/smilefjes/d1/*.sql; do
+            for forsok in 1 2 3; do
+              npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file "$f" -y && break
+              [ "$forsok" = 3 ] && exit 1
+              sleep 20
+            done
+          done
+
+      # Forskningsprosjektene (Forskningsrådet og EU) endres sjelden, så de hentes bare mandager eller når jobben startes
+      # for hånd. Feiler det, går resten av jobben videre.
+      - name: Sjekk om det er mandag
+        id: dag
+        run: if [ "$(date -u +%u)" = 1 ]; then echo "mandag=ja" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Bygg forskningsprosjektene
+        if: steps.sjekk.outputs.klar == 'ja' && (github.event_name == 'workflow_dispatch' || steps.dag.outputs.mandag == 'ja')
+        id: fou
+        continue-on-error: true
+        run: python3 scripts/bygg_fou.py
+
+      - name: Importer forskningsprosjektene
+        if: steps.sjekk.outputs.klar == 'ja' && steps.fou.outcome == 'success'
+        continue-on-error: true
+        run: |
+          for f in data/fou/d1/*.sql; do
             for forsok in 1 2 3; do
               npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file "$f" -y && break
               [ "$forsok" = 3 ] && exit 1

@@ -29,3 +29,5 @@ data/regnskap_nye/
 data/renhold/
 # Smilefjestilsynene fra Mattilsynet (lastes ned hver natt av scripts/bygg_smilefjes.py)
 data/smilefjes/
+# Forskningsprosjekter fra Forskningsrådet og EU (lastes ned hver uke av scripts/bygg_fou.py)
+data/fou/
