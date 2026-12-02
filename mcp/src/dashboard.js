@@ -143,9 +143,9 @@ async function segmenter(req, kunde) {
 // Kjøpsknappen: lager handlekurven med riktig plan og sender kunden til kassen. Finnes ikke planen, eller svarer ikke
 // Shopify, går den til produktsiden i butikken.
 async function kjop(req, url) {
-  const butikk = `https://${env.SHOPIFY_BUTIKK}/products/klover-for-claude`;
-  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`))) return videre(url, butikk);
   const valg = url.searchParams.get('valg') === 'aar' ? 'aar' : 'maaned';
+  const butikk = `https://${env.SHOPIFY_BUTIKK}/products/${valg === 'aar' ? 'klover' : 'klover-for-claude'}`;
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`))) return videre(url, butikk);
   const til = await kassen(valg).catch(e => { console.error('dashboard kassen', e?.message || e); return null; });
   return new Response(null, { status: 302, headers: { Location: til || butikk, 'Cache-Control': 'no-store' } });
 }

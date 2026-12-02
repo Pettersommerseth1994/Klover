@@ -2240,7 +2240,6 @@ const CLAUDE_KJOP = 'https://1j6h7k-qz.myshopify.com/products/klover-for-claude'
 // Kjøpsknappen lager en handlekurv i Shopify (Storefront API, åpen tilgang uten nøkkel) med abonnementsplanen
 // og sender kunden rett til kassen. Går det ikke, går den til produktsiden over.
 const SHOPIFY_API = 'https://1j6h7k-qz.myshopify.com/api/2026-10/graphql.json';
-const SHOPIFY_VARIANT = 'gid://shopify/ProductVariant/51077590319296';
 async function shopifyGql(query, variables) {
   const r = await fetch(SHOPIFY_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) });
   return r.json();
@@ -2248,7 +2247,7 @@ async function shopifyGql(query, variables) {
 // Abonnementet: månedlig eller årlig. Prisene må stemme med planen «Kløver» i Shopify Subscriptions. Kjøpsknappen finner
 // planen etter hvor ofte den fornyes (månedlig eller årlig), så nye plan-ID-er i Shopify ikke ødelegger kjøpet.
 // AAR_KLAR: årsvalget vises bare når årsplanen finnes på produktet i Shopify.
-const AAR_KLAR = false;
+const AAR_KLAR = true;
 const ABO = {
   maaned: { tall: '159', kr: '159 kr', per: 'i måneden', enhet: 'kr / mnd', sub: 'Betales hver måned', binding: 'Ingen binding. Si opp når du vil', kort: 'Ingen binding' },
   aar: { tall: '1 499', kr: '1 499 kr', per: 'i året', enhet: 'kr / år', sub: 'Rundt 125 kr i måneden', binding: 'Betales for ett år om gangen. Si opp når du vil', kort: 'Rundt 125 kr i måneden' },
@@ -2268,23 +2267,30 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-abo]
 const erPlan = (valg, b) => !!b && (valg === 'aar'
   ? (b.interval === 'YEAR' && b.intervalCount === 1) || (b.interval === 'MONTH' && b.intervalCount === 12)
   : b.interval === 'MONTH' && b.intervalCount === 1);
+// Månedlig og årlig ligger som to produkter i Shopify: klover-for-claude (159 kr i måneden) og klover (1 499 kr i året)
+const SHOPIFY_PRODUKTER = ['klover-for-claude', 'klover'];
 async function tilKassen(knapp) {
   const tekst = knapp.innerHTML;
   knapp.setAttribute('aria-busy', 'true');
   knapp.innerHTML = 'Åpner kassen …';
   try {
-    const p = await shopifyGql('query { product(handle: "klover-for-claude") { sellingPlanGroups(first: 10) { nodes { sellingPlans(first: 20) { nodes { id billingPolicy { ... on SellingPlanRecurringBillingPolicy { interval intervalCount } } } } } } } }');
-    const plan = (p?.data?.product?.sellingPlanGroups?.nodes || []).flatMap(g => g.sellingPlans.nodes).find(x => erPlan(aboValg, x.billingPolicy))?.id;
-    if (!plan) throw new Error(`fant ingen plan for ${aboValg}`);
+    const p = await shopifyGql(`query { ${SHOPIFY_PRODUKTER.map((h, i) => `p${i}: product(handle: "${h}") { variants(first: 1) { nodes { id } } sellingPlanGroups(first: 10) { nodes { sellingPlans(first: 20) { nodes { id billingPolicy { ... on SellingPlanRecurringBillingPolicy { interval intervalCount } } } } } } }`).join(' ')} }`);
+    let plan = null, variant = null;
+    for (const prod of Object.values(p?.data || {})) {
+      plan = (prod?.sellingPlanGroups?.nodes || []).flatMap(g => g.sellingPlans.nodes).find(x => erPlan(aboValg, x.billingPolicy))?.id;
+      variant = prod?.variants?.nodes?.[0]?.id;
+      if (plan && variant) break;
+    }
+    if (!plan || !variant) throw new Error(`fant ingen plan for ${aboValg}`);
     const c = await shopifyGql('mutation($l: [CartLineInput!]!) { cartCreate(input: { lines: $l }) { cart { checkoutUrl } userErrors { message } } }',
-      { l: [{ merchandiseId: SHOPIFY_VARIANT, quantity: 1, sellingPlanId: plan }] });
+      { l: [{ merchandiseId: variant, quantity: 1, sellingPlanId: plan }] });
     const url = c?.data?.cartCreate?.cart?.checkoutUrl;
     if (url) { location.href = url; return; }
     console.warn('Shopify-kassen', c?.data?.cartCreate?.userErrors || c?.errors);
   } catch (e) { console.warn('Shopify-kassen', e); }
   knapp.removeAttribute('aria-busy');
   knapp.innerHTML = tekst;
-  location.href = CLAUDE_KJOP;
+  location.href = aboValg === 'aar' ? 'https://1j6h7k-qz.myshopify.com/products/klover' : CLAUDE_KJOP;
 }
 const CLAUDE_MCP = 'https://klover-mcp.klover.workers.dev/mcp';
 // Kundekontoen i Kløver-butikken, der abonnementet sies opp

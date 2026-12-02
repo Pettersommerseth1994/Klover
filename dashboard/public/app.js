@@ -11,7 +11,7 @@ const nf1 = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 1 });
 const app = $('#app');
 // Abonnementet: månedlig eller årlig, som på kløver.com. /api/kjop (mcp/src/dashboard.js) finner planen i Shopify og
 // sender kunden rett til kassen. AAR_KLAR: årsvalget vises bare når årsplanen finnes på produktet i Shopify.
-const AAR_KLAR = false;
+const AAR_KLAR = true;
 const ABO = {
   maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden', binding: 'Ingen binding. Si opp når du vil' },
   aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året', binding: 'Betales for ett år om gangen. Si opp når du vil' },
