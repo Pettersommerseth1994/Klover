@@ -4,6 +4,7 @@ import { hentJson, nice, rensk, runde, lenke } from './felles.js';
 import { selskap, roller, konsern, regnskap } from './brreg.js';
 import { aksjonaerer } from './eierskap.js';
 import { sjekk } from './sanksjoner.js';
+import { godkjenninger, finanstilsynet } from './godkjenninger.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 
@@ -78,15 +79,19 @@ export async function sanksjonssjekk(env, { orgnr: o, navn, fodselsaar, type }) 
 export async function kundekontroll(env, o) {
   const s = await selskap(o);
   if (s.funnet === false) return s;
-  const [ro, ei, ko, rs] = await Promise.all([
+  const [ro, ei, ko, rs, gk] = await Promise.all([
     roller(env, o).catch(() => null),
     aksjonaerer(env, o, 15).catch(() => null),
     konsern(o).catch(() => null),
     regnskap(env, o).catch(() => null),
+    godkjenninger(env, o, { selskap: s }).catch(() => null),
   ]);
   const off = await offentligEierskap(env, o, { selskap: s, eiere: ei || {} }).catch(() => null);
   const alleRoller = (ro?.grupper || []).flatMap(g => g.roller.map(r => ({ ...r, gruppe: g.gruppe })));
   const sist = rs?.aar?.[0];
+  // Revisoren og regnskapsføreren slås opp i Finanstilsynets virksomhetsregister (revisjonsselskap og regnskapsselskap)
+  const revRf = alleRoller.filter(r => ['Revisor', 'Regnskapsfører'].includes(r.rolle));
+  const revRfFt = await Promise.all(revRf.map(r => (r.orgnr ? finanstilsynet(r.orgnr).catch(() => undefined) : undefined)));
 
   // Fakta som ofte ses nærmere på i en kundekontroll. Ingen vurdering, bare det registrene viser.
   const punkter = [];
@@ -103,6 +108,13 @@ export async function kundekontroll(env, o) {
   if ((s.tidligere_navn || []).some(n => n.til && Date.now() - Date.parse(n.til) < 3.156e10)) punkter.push('Har byttet navn det siste året.');
   if (!alleRoller.some(r => r.rolle === 'Daglig leder') && /AS|ASA/.test(s.organisasjonsform || '')) punkter.push('Ingen daglig leder registrert.');
   if (off?.statens_andel_prosent > 50) punkter.push(`Majoritetseid av staten (${off.statens_andel_prosent} %).`);
+  revRf.forEach((r, i) => {
+    const ft = revRfFt[i];
+    if (r.rolle !== 'Revisor' || !r.orgnr || ft === undefined) return;
+    if (ft === null) punkter.push(`Revisoren ${r.navn} står ikke i Finanstilsynets virksomhetsregister.`);
+    else if (!ft.tillatelser.some(t => /revisjon/i.test(t.type || ''))) punkter.push(`Revisoren ${r.navn} har ikke tillatelse som revisjonsselskap hos Finanstilsynet.`);
+  });
+  punkter.push(...(gk?.aa_se_naermere_paa || []));
 
   const sanksjonssjekk = env.MCP_DB ? await sjekk(env, navnTilSjekk(s, alleRoller, ei)) : null;
 
@@ -117,7 +129,12 @@ export async function kundekontroll(env, o) {
     },
     ledelse_og_styre: alleRoller.filter(r => ['Daglig leder', 'Styrets leder', 'Nestleder', 'Styremedlem', 'Innehaver', 'Kontaktperson', 'Deltaker med solidarisk ansvar (fullt ansvarlig)', 'Deltaker med proratarisk ansvar (delt ansvar)', 'Komplementar'].includes(r.rolle))
       .map(r => ({ rolle: r.rolle, navn: r.navn, fodselsaar: r.fodselsaar, orgnr: r.orgnr, person_id: r.person_id })),
-    revisor_og_regnskapsforer: alleRoller.filter(r => ['Revisor', 'Regnskapsfører'].includes(r.rolle)).map(r => ({ rolle: r.rolle, navn: r.navn, orgnr: r.orgnr })),
+    revisor_og_regnskapsforer: revRf.map((r, i) => {
+      const ft = revRfFt[i];
+      return { rolle: r.rolle, navn: r.navn, orgnr: r.orgnr,
+        finanstilsynet: ft === undefined ? null : ft ? (ft.tillatelser.map(t => t.type).join(', ') || 'Står i registeret, uten egen tillatelse') : 'Står ikke i registeret' };
+    }),
+    godkjenninger: gk?.godkjenninger?.length ? gk.godkjenninger : null,
     eiere: ei?.i_registeret === false ? { merknad: ei.merknad } : {
       aar: ei?.aar,
       aksjonaerer_over_5_prosent: (ei?.aksjonaerer || []).filter(a => a.andel_prosent >= 5).map(a => ({ type: a.type, navn: a.navn, orgnr: a.orgnr, fodselsaar: a.fodselsaar, land: a.land, andel_prosent: a.andel_prosent })),
@@ -136,6 +153,6 @@ export async function kundekontroll(env, o) {
     sanksjonssjekk,
     punkter_aa_se_naermere_paa: punkter,
     lenke: lenke(o),
-    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten)' + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
+    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), Finanstilsynets virksomhetsregister, Arbeidstilsynets registre for renhold, bemanningsforetak og bilpleie, sentral godkjenning (DiBK)' + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
   });
 }

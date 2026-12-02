@@ -90,6 +90,8 @@ const ETIKETT = {
   netto_omsetning_mill_kr: 'Netto omsetning', standard: 'Standard', kode: 'Kode', naeringskode: 'Næringskode',
   har_registrert: 'Har registrert', driftsresultat: 'Driftsresultat', aarsverk: 'Årsverk', bedrifter: 'Bedrifter',
   omsetning_mill_kr: 'Omsetning', produksjonsverdi_mill_kr: 'Produksjonsverdi', bearbeidingsverdi_mill_kr: 'Bearbeidingsverdi',
+  revisor_og_regnskapsforer: 'Revisor og regnskapsfører', punkter_aa_se_naermere_paa: 'Verdt å se nærmere på', finanstilsynet: 'Finanstilsynet',
+  gyldig_til: 'Gyldig til', register: 'Register', godkjenninger: 'Godkjenninger og tillatelser',
   brutto_driftsresultat_mill_kr: 'Brutto driftsresultat', lonnskostnader_mill_kr: 'Lønnskostnader', bruttoinvesteringer_mill_kr: 'Bruttoinvesteringer', lonn_mill_kr: 'Lønn',
 };
 const SKJUL = new Set(['lenke', 'kilde', 'person_id', 'verv_id', 'id', 'giver_orgnr', 'forbehold', 'merknad']);
@@ -755,9 +757,10 @@ function ansatteKort(s) {
 const FANE = {
   async oversikt(orgnr, s) {
     const byraa = erByraa(s);
-    const [r, ro, ei, ku] = await Promise.all([
+    const [r, ro, ei, ku, gk] = await Promise.all([
       api('regnskap', { orgnr }).catch(() => null), api('roller', { orgnr }).catch(() => null), api('eiere', { orgnr }).catch(() => null),
       byraa ? api('regnskapsforer_kunder', { orgnr, antall: 1 }).catch(() => null) : null,
+      api('godkjenninger', { orgnr }).catch(() => null),
     ]);
     const aar = [...(r?.aar || [])].sort((a, b) => (a.aar > b.aar ? 1 : -1));
     const [siste, forrige] = [aar.at(-1), aar.at(-2)];
@@ -786,7 +789,13 @@ const FANE = {
       epost: k.epost, telefon: k.telefon || k.mobil, nettside: k.nettside, mva_registrert: s.mva_registrert, kapital: s.kapital, stiftet: s.stiftet, sektor: s.sektor,
       i_konsern: s.i_konsern, siste_aarsregnskap: s.siste_aarsregnskap }), { kilde: s.kilde });
     const ansatte = ansatteKort(s);
-    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}</div>${grunn}</div>`;
+    // Godkjenninger og tillatelser (Finanstilsynet, Arbeidstilsynet, DiBK), bare når selskapet står i et av registrene
+    const godkj = gk?.godkjenninger?.length || gk?.aa_se_naermere_paa?.length ? kort('Godkjenninger', `<div class="rader">${(gk.godkjenninger || []).map(g => `<div class="rad enkel">
+        <span class="t"><span>${esc(g.godkjenning)}</span><span class="s">${esc(g.register)}${g.gyldig_til ? `, gyldig til ${esc(dato(g.gyldig_til))}` : g.fra ? `, fra ${esc(dato(g.fra))}` : ''}</span></span>
+        <span class="chips"><span class="${/^(Godkjent|Har tillatelse)/.test(g.status) ? 'aktiv' : /behandling/i.test(g.status) ? '' : 'stopp'}">${esc(g.status)}</span></span></div>`).join('')}</div>
+      ${(gk.aa_se_naermere_paa || []).map(t => `<p class="merk">${esc(t)}</p>`).join('')}
+      <a class="mer" href="#/selskap/${esc(orgnr)}/kundekontroll">Se kundekontrollen →</a>`, { kilde: gk.kilde }) : '';
+    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}</div>${grunn}</div>`;
   },
 
   async regnskap(orgnr) {
@@ -828,7 +837,7 @@ const FANE = {
   async kundekontroll(orgnr) {
     const d = await api('kundekontroll', { orgnr });
     const { forbehold, orgnr: _, kilde: k, lenke, ...resten } = d;
-    const deler = Object.entries(resten).map(([nokkel, v]) => (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? tabell(v) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
+    const deler = Object.entries(resten).map(([nokkel, v]) => (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
     return `<div class="stabel">${forbehold ? `<p class="varsel">${esc(forbehold)}</p>` : ''}${deler}${kilde(k)}</div>`;
   },
 

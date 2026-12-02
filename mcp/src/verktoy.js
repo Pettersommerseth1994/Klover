@@ -13,6 +13,7 @@ import { segment, normaliser } from '../../proxy/segment.js';
 import { hentHolding, normaliserHolding } from '../../proxy/holding.js';
 import { innenfor } from '../../proxy/grenser.js';
 import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
+import { godkjenninger } from './godkjenninger.js';
 import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
@@ -32,7 +33,7 @@ Verktøyene:
 - segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
 - anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått
-- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML)
+- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML). godkjenninger (gjennom flere_funksjoner): tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak, bilpleie) og sentral godkjenning fra DiBK
 - flere_funksjoner: funksjoner som er lagt til etter at koblingen ble satt opp. Sjekk den når ingen av de andre verktøyene passer
 Regler:
 - Bruk bare tallene verktøyene gir. Ikke anslå, regn ut på egen hånd eller fyll inn tall som mangler. Si fra når noe ikke finnes.
@@ -152,6 +153,12 @@ const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er 
 // Listene i holdingselskaper og kolonnene i tabellen holding (proxy/holding.js)
 const HOLDING_LISTE = { egenkapital: 'eq', bankinnskudd_og_kontanter: 'bank', finansresultat: 'fin', aarsresultat: 'net', sum_eiendeler: 'ass' };
 const NYE = {
+  godkjenninger: {
+    tittel: 'Godkjenninger og tillatelser',
+    beskrivelse: 'Godkjenninger og tillatelser et selskap har i offentlige registre: konsesjoner fra Finanstilsynet (bank, forsikring, verdipapirforetak, inkasso, eiendomsmegling, revisjonsselskap, regnskapsselskap og flere, og hvilke foretak selskapet er agent for), godkjenning fra Arbeidstilsynet for renhold, bemanningsforetak og bilpleie (også «Ikke godkjent» og søknader under behandling), og sentral godkjenning for ansvarsrett fra DiBK (godkjenningsområder og utløpsdato). Sier også fra når næringskoden tilsier renhold eller utleie av arbeidskraft uten at selskapet står i registeret. Ingen treff er vanlig, siden de fleste bransjer ikke har en godkjenningsordning. Kundekontrollen har det samme, og sjekker i tillegg revisoren og regnskapsføreren hos Finanstilsynet.',
+    input: { orgnr: ORGNR },
+    fn: async a => { const o = orgnr(a.orgnr); return godkjenninger(env, o, { selskap: await selskap(o).catch(() => null) }); },
+  },
   revisjonsberetning: {
     tittel: 'Revisjonsberetning',
     beskrivelse: 'Revisors beretning fra kopien av årsregnskapet i Regnskapsregisteret: konklusjonen (med eller uten forbehold), vesentlig usikkerhet om fortsatt drift, presiseringer og merknader om brudd på lover og regler, som bokføring, skattetrekk og lån til aksjonærer. Finner sidene med beretningen og sender dem som bilder, så du kan lese dem selv. Uten år: det siste året med kopi. Selskaper som har valgt bort revisjon, har ingen beretning.',
@@ -190,7 +197,8 @@ const NYE = {
   },
 };
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = ['2. desember 2026: holdingselskaper gir topplisten over personlige holdingselskaper, med eieren og holdingselskapets egne tall i regnskapet.',
+const NYHETER = ['2. desember 2026: godkjenninger viser tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak og bilpleie) og sentral godkjenning fra DiBK. Kundekontrollen har dem også, og sjekker om revisoren og regnskapsføreren står hos Finanstilsynet.',
+  '2. desember 2026: holdingselskaper gir topplisten over personlige holdingselskaper, med eieren og holdingselskapets egne tall i regnskapet.',
   '2. desember 2026: revisjonsberetning leser revisors konklusjon, forbehold og merknader fra årsregnskapet.'];
 
 const oversikt = () => rensk({

@@ -25,3 +25,5 @@ data/stotte/
 data/roller/
 # De nye regnskapene i den nattlige oppdateringen (scripts/oppdater_regnskap.py)
 data/regnskap_nye/
+# Renholdsregisteret fra Arbeidstilsynet (lastes ned hver natt av scripts/bygg_renhold.py)
+data/renhold/
