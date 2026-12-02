@@ -592,25 +592,79 @@ const REGNSKAP = [
     ['langsiktig_gjeld', 'Langsiktig gjeld'], ['kortsiktig_gjeld', 'Kortsiktig gjeld'], ['sum_gjeld', 'Sum gjeld', 1]]],
   ['Nøkkeltall', 'noekkeltall', [['driftsmargin_prosent', 'Driftsmargin', 0, 1], ['egenkapitalandel_prosent', 'Egenkapitalandel', 0, 1], ['endring_driftsinntekter_prosent', 'Endring i driftsinntekter', 0, 1]]],
 ];
-// Søylediagram som SVG: driftsinntekter per år, med verdien over
-function soyler(aar) {
-  const v = aar.map(a => a.resultat?.sum_driftsinntekter ?? 0), maks = Math.max(...v.map(Math.abs), 1);
-  const B = 64, G = 48, H = 160, W = aar.length * (B + G);
-  return `<svg class="soyler" viewBox="0 0 ${W} ${H + 44}" role="img" aria-label="Driftsinntekter ${aar.map(a => `${a.aar}: ${kr(a.resultat?.sum_driftsinntekter)}`).join(', ')}">
-    ${aar.map((a, i) => { const h = Math.max(2, (Math.abs(v[i]) / maks) * H), x = i * (B + G) + G / 2;
-      return `<text x="${x + B / 2}" y="${H - h + 12}" text-anchor="middle" class="sv">${esc(kr(v[i]).replace(' kr', ''))}</text><rect x="${x}" y="${H - h + 18}" width="${B}" height="${h}" rx="4"/><text x="${x + B / 2}" y="${H + 38}" text-anchor="middle" class="sa">${esc(a.aar)}</text>`; }).join('')}
-  </svg>`;
+// Tallene år for år, som grafen på selskapssiden på kløver.com: nøkkeltallene til venstre (verdien for valgt år og
+// endringen fra året før) og søyler til høyre med valgt år i gult. Trykk på et nøkkeltall eller et år for å bytte. Grafen
+// tegnes når kortet er på plass (FANE_ETTER.oversikt), så den får riktig bredde.
+const GRAF_TALL = [
+  ['Driftsinntekter', a => a.resultat?.sum_driftsinntekter],
+  ['Driftsresultat', a => a.resultat?.driftsresultat],
+  ['Årsresultat', a => a.resultat?.aarsresultat],
+  ['Egenkapital', a => a.balanse?.egenkapital],
+  ['Sum eiendeler', a => a.balanse?.sum_eiendeler],
+  ['Driftsmargin', a => a.noekkeltall?.driftsmargin_prosent, true],
+];
+const GRAF = new Map(); // orgnr → { aar, v }, fra oversikten til grafen
+// Beløp med valutakoden når regnskapet ikke er i kroner (Equinor fører i USD)
+const belopI = (n, v) => (v && n != null && n !== '' ? kr(n).replace(/ kr$/, ` ${v}`) : kr(n));
+// Kort form til aksen og over søylene: 1 132,3 mrd., 400 mill., 850 k
+function kortTall(n) {
+  const a = Math.abs(n);
+  if (a >= 1e9) return `${nf1.format(n / 1e9)} mrd.`;
+  if (a >= 1e6) return `${a >= 1e8 ? nf.format(Math.round(n / 1e6)) : nf1.format(n / 1e6)} mill.`;
+  if (a >= 1e4) return `${nf.format(Math.round(n / 1e3))} k`;
+  return nf.format(Math.round(n));
+}
+const fortegn = (d, tekst) => `<span class="${d >= 0 ? 'opp' : 'ned'}">${d >= 0 ? '+' : '−'}${tekst}</span>`;
+function grafMeny(aar, k, si, v) {
+  return GRAF_TALL.map(([navn, fn, prosent], j) => {
+    const x = fn(aar[si]), f = si > 0 ? fn(aar[si - 1]) : null;
+    let c = '';
+    if (x != null && f != null) {
+      if (prosent) c = fortegn(x - f, `${nf1.format(Math.abs(x - f))} pp`);
+      else { const e = endring(x, f); if (e != null) c = fortegn(e, `${nf1.format(Math.abs(e))} %`); }
+    }
+    return `<button type="button" role="tab" aria-selected="${j === k}" data-gk="${j}"><span class="t">${esc(navn)}</span><span class="c">${c}</span><span class="v">${esc((prosent ? pst(x) : belopI(x, v)) || '–')}</span></button>`;
+  }).join('');
+}
+function grafSVG(aar, k, si, cw, v, hh = 0) {
+  const [navn, fn, prosent] = GRAF_TALL[k];
+  const vals = aar.map(fn), def = vals.filter(x => x != null);
+  const lang = x => (prosent ? pst(x) : belopI(x, v)), kort_ = x => (prosent ? pst(x) : kortTall(x));
+  const T = aksetall(Math.min(0, ...def), Math.max(0, ...def), 4), lo = T[0], hi = T.at(-1);
+  const W = Math.max(280, Math.round(cw)), sm = W < 480, H = hh || (sm ? 210 : 250), L = sm ? 56 : 68, R = 8, Tp = 28, B = 36;
+  const Y = x => Tp + (hi - x) / (hi - lo || 1) * (H - Tp - B);
+  const n = aar.length, plotW = W - L - R, gap = sm ? 10 : 14;
+  const bw = Math.min(sm ? 64 : 112, (plotW - gap * (n - 1)) / n * 0.8), x0 = L + (plotW - (n * bw + (n - 1) * gap)) / 2;
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(navn)} per år: ${esc(aar.map((a, i) => `${a.aar} ${lang(vals[i]) || 'mangler'}`).join(', '))}">`;
+  T.forEach(t => { g += `<line class="${t === 0 ? 'zl' : 'gl'}" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${L - 10}" y="${Y(t) + 4}" text-anchor="end">${esc(kort_(t))}</text>`; });
+  aar.forEach((a, i) => {
+    const x = vals[i], f = i > 0 ? vals[i - 1] : null, xx = x0 + i * (bw + gap), cx = xx + bw / 2, on = i === si;
+    let tips = `${a.aar}\n${navn}: ${lang(x) || 'mangler'}`;
+    if (x != null && f != null) tips += prosent ? `\nEndring fra ${aar[i - 1].aar}: ${nf1.format(x - f)} prosentpoeng` : endring(x, f) != null ? `\nEndring fra ${aar[i - 1].aar}: ${nf1.format(endring(x, f))} %` : '';
+    if (x != null) {
+      // Søylen starter rett over nullinjen (under for negative tall), så den ikke dekker streken
+      const y0 = Y(0), y1 = Y(x), h = Math.max(2, Math.abs(y1 - y0) - 1), yb = x >= 0 ? y0 - 1 - h : y0 + 1;
+      g += `<rect class="bar${x < 0 ? ' neg' : ''}${on ? ' on' : ''}" x="${xx}" y="${yb}" width="${bw}" height="${h}" rx="2"/>`;
+      if (on || n <= 6) g += `<text class="vl${on ? ' on' : ''}" x="${cx}" y="${x >= 0 ? Math.min(y0, y1) - 9 : Math.max(y0, y1) + 18}" text-anchor="middle">${esc(kort_(x))}</text>`;
+    }
+    g += `<text class="yr${on ? ' on' : ''}" x="${cx}" y="${H - 12}" text-anchor="middle">${esc(a.aar)}</text>`;
+    g += `<rect class="hit" x="${xx - gap / 2}" y="${Tp - 20}" width="${bw + gap}" height="${H - Tp - B + 40}" data-i="${i}"><title>${esc(tips)}</title></rect>`;
+  });
+  return g + '</svg>';
 }
 
 // Antall ansatte måned for måned (ansatte_per_maaned fra selskap). Grafen tegnes når kortet er på plass (FANE_ETTER), så
 // den får riktig bredde. Hver måned har en usynlig rute med tallet som verktøytips. Y-aksen starter ikke på null, så
 // tallene står langs aksen.
 const mndNavn = (k, lang) => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 15).toLocaleDateString('nb-NO', { month: lang ? 'long' : 'short', year: 'numeric' });
-function aksetall(min, max, n = 3) {
+// Pene tall på y-aksen fra min til maks (heltall: aldri brøker, som for antall ansatte)
+function aksetall(min, max, n = 3, heltall = false) {
   if (min === max) max = min + 1;
   const s0 = (max - min) / n, mag = 10 ** Math.floor(Math.log10(s0)), e = s0 / mag;
-  const steg = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag, ut = [];
-  for (let v = Math.floor(min / steg) * steg; v <= Math.ceil(max / steg) * steg + steg / 2; v += steg) ut.push(Math.round(v));
+  let steg = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  if (heltall) steg = Math.max(1, steg);
+  const ut = [];
+  for (let i = Math.floor(min / steg); i <= Math.ceil(max / steg); i++) ut.push(+(i * steg).toFixed(10));
   return ut;
 }
 // Myk linje som ikke går over eller under punktene (monoton kubisk kurve)
@@ -632,7 +686,7 @@ function glattLinje(p) {
 }
 function ansatteSVG(s, cw = 600) {
   const W = Math.max(260, Math.round(cw)), sm = W < 480, H = sm ? 170 : 190, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
-  const vals = s.map(p => p.ansatte), T = aksetall(Math.min(...vals), Math.max(...vals)), lo = T[0], hi = T.at(-1);
+  const vals = s.map(p => p.ansatte), T = aksetall(Math.min(...vals), Math.max(...vals), 3, true), lo = T[0], hi = T.at(-1);
   const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
   const pts = s.map((p, i) => [X(i), Y(p.ansatte)]), linje = glattLinje(pts), bunn = H - B;
   let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Antall ansatte hver måned fra ${esc(mndNavn(s[0].maaned, true))} til ${esc(mndNavn(s.at(-1).maaned, true))}">
@@ -672,7 +726,10 @@ const FANE = {
     const nokkeltall = siste ? `<div class="kort-topp"><h2>Nøkkeltall ${esc(siste.aar)}</h2><span class="mut liten">${r.type === 'konsern' ? 'Konsernregnskap' : 'Selskapsregnskap'}${siste.valuta && siste.valuta !== 'NOK' ? `, ${esc(siste.valuta)}` : ''}</span></div>
       <div class="rutenett fire">${tall('Driftsinntekter', a => a.resultat?.sum_driftsinntekter)}${tall('Driftsresultat', a => a.resultat?.driftsresultat)}${tall('Årsresultat', a => a.resultat?.aarsresultat)}${tall('Egenkapital', a => a.balanse?.egenkapital)}</div>`
       : '<div class="kort"><p class="tom">Regnskapsregisteret har ingen regnskap for dette selskapet.</p></div>';
-    const utvikling = aar.length > 1 ? kort('Driftsinntekter', `${soyler(aar)}<p class="mut liten">Driftsresultat: ${aar.map(a => `${esc(a.aar)} ${esc(belop(a.resultat?.driftsresultat))}`).join(' · ')}${v ? `. Beløp i ${esc(v)}.` : ''}</p>`, { kilde: r.kilde }) : '';
+    GRAF.set(orgnr, { aar, v });
+    const utvikling = aar.length > 1 ? `<section class="kort gk" data-gk-kort><div class="gk-meny" role="tablist" aria-label="Velg nøkkeltall"></div>
+      <div class="gk-plot"><div class="gk-topp"><b data-gk-navn></b><span class="mut liten">${esc(aar[0].aar)}–${esc(aar.at(-1).aar)}${v ? `, beløp i ${esc(v)}` : ''}</span></div>
+        <div class="gk-graf" data-gk-graf tabindex="0" aria-label="Graf. Bruk piltastene for å bytte år."></div>${kilde(r.kilde)}</div></section>` : '';
     const finn = navn => (ro?.grupper || []).flatMap(g => g.roller).find(x => x.rolle === navn);
     const rolleRad = (navn, x) => (x ? `<div class="rad enkel"><span class="mut">${esc(navn)}</span>${x.person_id ? lenkePerson(x.person_id, x.navn) : x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : esc(x.navn)}</div>` : '');
     const roller = ro ? kort('Roller', `<div class="rader">${rolleRad('Daglig leder', finn('Daglig leder'))}${rolleRad('Styrets leder', finn('Styrets leder'))}${rolleRad('Revisor', finn('Revisor'))}${rolleRad('Regnskapsfører', finn('Regnskapsfører'))}</div>
@@ -764,13 +821,42 @@ const FANE = {
 const FANE_ETTER = {
   // Ansattegrafen tegnes med bredden kortet faktisk fikk, og på nytt når bredden endres
   async oversikt(orgnr, s, boks) {
+    // Tegner på nytt bare når bredden faktisk endres. Observatøren stopper når elementet er borte.
+    const folgBredde = (el, tegn) => {
+      let bredde = 0;
+      const sjekk = () => { if (el.clientWidth && el.clientWidth !== bredde) { bredde = el.clientWidth; tegn(bredde); } };
+      sjekk();
+      const ro = new ResizeObserver(() => (el.isConnected ? sjekk() : ro.disconnect()));
+      ro.observe(el);
+    };
+    // Tallene år for år
+    const gk = $('[data-gk-kort]', boks), data = GRAF.get(orgnr);
+    if (gk && data?.aar.length > 1) {
+      const { aar, v } = data, meny = $('.gk-meny', gk), plot = $('[data-gk-graf]', gk);
+      let k = 0, si = aar.length - 1;
+      // Ved siden av menyen fyller grafen hele høyden. På mobil ligger menyen over, og grafen har fast høyde.
+      const graf = () => {
+        if (!plot.clientWidth) return;
+        const ved = getComputedStyle(meny).flexDirection === 'column';
+        plot.innerHTML = grafSVG(aar, k, si, plot.clientWidth, v, ved ? Math.max(210, meny.offsetHeight - 86) : 0);
+      };
+      const alt = () => { meny.innerHTML = grafMeny(aar, k, si, v); $('[data-gk-navn]', gk).textContent = GRAF_TALL[k][0]; graf(); };
+      gk.addEventListener('click', e => {
+        const b = e.target.closest('[data-gk]'); if (b) { k = +b.dataset.gk; alt(); return; }
+        const h = e.target.closest('[data-i]'); if (h) { si = +h.dataset.i; alt(); }
+      });
+      plot.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        si = Math.max(0, Math.min(aar.length - 1, si + (e.key === 'ArrowRight' ? 1 : -1)));
+        alt();
+      });
+      alt();
+      folgBredde(plot, graf);
+    }
+    // Ansatte måned for måned
     const g = $('[data-ans]', boks), am = s.ansatte_per_maaned;
-    if (!g || !am) return;
-    let bredde = 0;
-    const tegn = () => { if (g.clientWidth && g.clientWidth !== bredde) { bredde = g.clientWidth; g.innerHTML = ansatteSVG(am, bredde); } };
-    tegn();
-    const ro = new ResizeObserver(() => (g.isConnected ? tegn() : ro.disconnect()));
-    ro.observe(g);
+    if (g && am) folgBredde(g, b => { g.innerHTML = ansatteSVG(am, b); });
   },
   async regnskap(orgnr, s, boks) {
     const mal = $('#rs-type', boks);
