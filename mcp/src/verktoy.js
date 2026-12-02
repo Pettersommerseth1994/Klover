@@ -199,7 +199,7 @@ export function lagServer() {
     a => sokSelskap(a));
 
   verktoy(server, 'selskap', 'Selskapsinformasjon',
-    'Grunndata om et selskap fra Enhetsregisteret: navn, organisasjonsform, status (aktiv, konkurs, avvikling), adresse, kontaktinformasjon (e-post, telefon, nettside når selskapet har registrert det), næring, sektor, ansatte, aksjekapital, MVA, stiftelsesdato, formål og tidligere navn.',
+    'Grunndata om et selskap fra Enhetsregisteret: navn, organisasjonsform, status (aktiv, konkurs, avvikling), adresse, kontaktinformasjon (e-post, telefon, nettside når selskapet har registrert det), næring, sektor, ansatte (med antall ansatte måned for måned fra september 2025), aksjekapital, MVA, stiftelsesdato, formål og tidligere navn.',
     { orgnr: ORGNR },
     a => selskap(orgnr(a.orgnr)));
 

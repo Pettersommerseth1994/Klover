@@ -4,6 +4,7 @@ import { hentJson, nice, rensk, runde, lenke, Kildefeil, kommunenummer } from '.
 import { personsok, normTok } from '../../proxy/eierdata.js';
 import { finnBilder, tilBilde, sidevalg, beretningssider } from './pdfsider.js';
 import { vervId } from './verv.js';
+import { ansattePerMaaned } from './ansatte.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 const KILDE_ER = 'Enhetsregisteret, Brønnøysundregistrene';
@@ -59,10 +60,15 @@ export async function sokSelskap(a) {
 
 // ---------- Selskap ----------
 export async function selskap(o) {
+  // Historikken for antall ansatte hentes samtidig. Den brukes bare for hovedenheter med registrerte ansatte.
+  const historikk = ansattePerMaaned(o).catch(() => null);
   let e = await hentJson(`${ER}/enheter/${o}`, 21600, 'Enhetsregisteret'), under = false;
   if (!e) { e = await hentJson(`${ER}/underenheter/${o}`, 21600, 'Enhetsregisteret'); under = !!e; }
   if (!e) return { orgnr: o, funnet: false, merknad: 'Finnes ikke i Enhetsregisteret.' };
   if (e.slettet) return rensk({ orgnr: o, navn: nice(e.navn), status: 'Slettet', slettedato: e.slettedato, kilde: KILDE_ER });
+  let ansatteMnd = !under && e.harRegistrertAntallAnsatte ? await historikk : null;
+  if (ansatteMnd?.length) ansatteMnd.at(-1).ansatte = e.antallAnsatte;
+  if (ansatteMnd?.length < 3) ansatteMnd = null;
   return rensk({
     orgnr: o, navn: nice(e.navn),
     type: under ? 'Underenhet (avdeling eller bedrift som hører til en hovedenhet)' : null,
@@ -80,6 +86,8 @@ export async function selskap(o) {
     sektor: e.institusjonellSektorkode ? `${e.institusjonellSektorkode.kode} ${e.institusjonellSektorkode.beskrivelse}` : null,
     ansatte: e.harRegistrertAntallAnsatte ? e.antallAnsatte : 'Ikke registrert',
     ansatte_oppdatert: e.registreringsdatoAntallAnsatteNAVAaregisteret,
+    ansatte_per_maaned: ansatteMnd,
+    om_ansatte_per_maaned: ansatteMnd ? 'Fra endringsloggen til Enhetsregisteret, som oppdaterer tallet én gang i måneden. Historikken finnes fra september 2025. Siste måned er tallet som står i registeret nå.' : null,
     kapital: e.kapital ? { type: e.kapital.type, belop: e.kapital.belop, valuta: e.kapital.valuta, antall_aksjer: e.kapital.antallAksjer } : null,
     mva_registrert: e.registrertIMvaregisteret,
     i_konsern: e.erIKonsern,

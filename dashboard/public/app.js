@@ -600,6 +600,60 @@ function soyler(aar) {
   </svg>`;
 }
 
+// Antall ansatte måned for måned (ansatte_per_maaned fra selskap). Grafen tegnes når kortet er på plass (FANE_ETTER), så
+// den får riktig bredde. Hver måned har en usynlig rute med tallet som verktøytips. Y-aksen starter ikke på null, så
+// tallene står langs aksen.
+const mndNavn = (k, lang) => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 15).toLocaleDateString('nb-NO', { month: lang ? 'long' : 'short', year: 'numeric' });
+function aksetall(min, max, n = 3) {
+  if (min === max) max = min + 1;
+  const s0 = (max - min) / n, mag = 10 ** Math.floor(Math.log10(s0)), e = s0 / mag;
+  const steg = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag, ut = [];
+  for (let v = Math.floor(min / steg) * steg; v <= Math.ceil(max / steg) * steg + steg / 2; v += steg) ut.push(Math.round(v));
+  return ut;
+}
+// Myk linje som ikke går over eller under punktene (monoton kubisk kurve)
+function glattLinje(p) {
+  const r = x => Math.round(x * 10) / 10, n = p.length;
+  if (n < 3) return p.map((q, i) => `${i ? 'L' : 'M'}${r(q[0])} ${r(q[1])}`).join(' ');
+  const dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1][0] - p[i][0]; m[i] = (p[i + 1][1] - p[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], h = a * a + b * b;
+    if (h > 9) { const k = 3 / Math.sqrt(h); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let d = `M${r(p[0][0])} ${r(p[0][1])}`;
+  for (let i = 0; i < n - 1; i++) d += ` C${r(p[i][0] + dx[i] / 3)} ${r(p[i][1] + t[i] * dx[i] / 3)} ${r(p[i + 1][0] - dx[i] / 3)} ${r(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`;
+  return d;
+}
+function ansatteSVG(s, cw = 600) {
+  const W = Math.max(260, Math.round(cw)), sm = W < 480, H = sm ? 170 : 190, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
+  const vals = s.map(p => p.ansatte), T = aksetall(Math.min(...vals), Math.max(...vals)), lo = T[0], hi = T.at(-1);
+  const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
+  const pts = s.map((p, i) => [X(i), Y(p.ansatte)]), linje = glattLinje(pts), bunn = H - B;
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Antall ansatte hver måned fra ${esc(mndNavn(s[0].maaned, true))} til ${esc(mndNavn(s.at(-1).maaned, true))}">
+    <defs><linearGradient id="ans-fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8C95E" stop-opacity=".5"/><stop offset="1" stop-color="#EBECA0" stop-opacity=".06"/></linearGradient></defs>`;
+  T.forEach(t => { g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${nf.format(t)}</text>`; });
+  g += `<path d="${linje} L${pts.at(-1)[0]} ${bunn} L${pts[0][0]} ${bunn} Z" fill="url(#ans-fyll)"/><path class="linje" d="${linje}"/>`;
+  // Månedene under: første og siste, og hver tredje (hver sjette på smale skjermer) imellom
+  const steg = sm ? 6 : 3, vis = new Set([0, s.length - 1]);
+  for (let i = steg; i < s.length - steg; i += steg) vis.add(i);
+  s.forEach((p, i) => { if (vis.has(i)) g += `<text class="yr" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === s.length - 1 ? 'end' : 'middle'}">${esc(mndNavn(p.maaned))}</text>`; });
+  const bw = (W - L - R) / Math.max(1, s.length - 1);
+  s.forEach((p, i) => { g += `<rect class="hit" x="${X(i) - bw / 2}" y="${Tp}" width="${bw}" height="${bunn - Tp}"><title>${esc(mndNavn(p.maaned, true))}: ${nf.format(p.ansatte)} ansatte</title></rect>`; });
+  return g + `<circle class="pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/></svg>`;
+}
+function ansatteKort(s) {
+  const am = s.ansatte_per_maaned;
+  if (!(am?.length >= 3)) return '';
+  const diff = am.at(-1).ansatte - am[0].ansatte, fra = esc(mndNavn(am[0].maaned, true));
+  const endr = diff ? `<span class="${diff > 0 ? 'opp' : 'ned'}">${diff > 0 ? '+' : '−'}${nf.format(Math.abs(diff))} siden ${fra}</span>` : `<span class="mut liten">Uendret siden ${fra}</span>`;
+  return kort('Ansatte', `<div class="ans-topp"><p class="stort">${nf.format(am.at(-1).ansatte)}</p>${endr}</div><div class="ans-graf" data-ans></div>`,
+    { merknad: s.om_ansatte_per_maaned, kilde: s.kilde });
+}
+
 const FANE = {
   async oversikt(orgnr, s) {
     const byraa = erByraa(s);
@@ -630,7 +684,8 @@ const FANE = {
     const grunn = kort('Grunndata', liste({ organisasjonsform: s.organisasjonsform, naering: [].concat(s.naering || []), forretningsadresse: s.forretningsadresse, postadresse: s.postadresse,
       epost: k.epost, telefon: k.telefon || k.mobil, nettside: k.nettside, mva_registrert: s.mva_registrert, kapital: s.kapital, stiftet: s.stiftet, sektor: s.sektor,
       i_konsern: s.i_konsern, siste_aarsregnskap: s.siste_aarsregnskap }), { kilde: s.kilde });
-    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${eiere}</div>${grunn}</div>`;
+    const ansatte = ansatteKort(s);
+    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}</div>${grunn}</div>`;
   },
 
   async regnskap(orgnr) {
@@ -705,6 +760,16 @@ const FANE = {
 
 // Fanene som kan endres etter at de er vist (bytte regnskapstype, sortere og bla i kundelisten)
 const FANE_ETTER = {
+  // Ansattegrafen tegnes med bredden kortet faktisk fikk, og på nytt når bredden endres
+  async oversikt(orgnr, s, boks) {
+    const g = $('[data-ans]', boks), am = s.ansatte_per_maaned;
+    if (!g || !am) return;
+    let bredde = 0;
+    const tegn = () => { if (g.clientWidth && g.clientWidth !== bredde) { bredde = g.clientWidth; g.innerHTML = ansatteSVG(am, bredde); } };
+    tegn();
+    const ro = new ResizeObserver(() => (g.isConnected ? tegn() : ro.disconnect()));
+    ro.observe(g);
+  },
   async regnskap(orgnr, s, boks) {
     const mal = $('#rs-type', boks);
     const vis = async type => {
