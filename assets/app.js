@@ -85,6 +85,7 @@ const P = {
   spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   tree: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-1.5-5-4-5.7"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  kunder: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 const STAR = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 37 32 32 60 27 32Z"/><path d="M32 4 37 32 32 60 27 32Z" transform="rotate(90 32 32)"/></svg>';
@@ -525,7 +526,7 @@ async function route() {
   else if (seg[0] === 'topplister') await toplists(q);
   else if (seg[0] === 'segmenter') await segmentering(q);
   else if (seg[0] === 'lister') await listIdeas();
-  else if (seg[0] === 'selskap' && seg[1]) await company(seg[1]);
+  else if (seg[0] === 'selskap' && seg[1]) { await company(seg[1]); if (q.get('til')) rullTil(q.get('til'), false); }
   else if (seg[0] === 'person' && seg[1]) await person(seg[1]);
   else if (seg[0] === 'eiere') { history.replaceState(null, '', '#/?til=eiersok'); await home(new URLSearchParams('til=eiersok')); } // den gamle Eiersøk-siden er fjernet
   else if (seg[0] === 'om') await about();
@@ -589,6 +590,10 @@ const hlRows = (rows, empty = 'Ingen treff.') => (rows?.length ? `<ol class="iro
 // Hvert panel bytter mellom tre lister hvert 5. sekund. Kortene er bare bilder av listene; hele panelet lenker til listen.
 const PN = [
   { bg: 'pn-lys', cap: 'Bransjer', items: [
+    // Smakebit på kundelistene i Kløver Dashboard: navnene er sladdet og tallene er eksempler. Går til bunnen av
+    // selskapssiden til Sanna Regnskap AS, der boksen om Kløver Dashboard står.
+    { kick: 'Kundeliste · Sanna Regnskap AS', title: 'Hvilke kunder har Sanna?', href: '#/selskap/935989493?til=kd', kunder: true, fot: 'Se i Kløver Dashboard',
+      rader: [['Oslo · Eiendom', '18,4 mill. kr'], ['Oslo · Bygg og anlegg', '11,2 mill. kr'], ['Bærum · Varehandel', '7,9 mill. kr'], ['Oslo · Servering', '4,6 mill. kr'], ['Asker · IT-tjenester', '2,3 mill. kr']].map(([sub, val]) => ({ sub, val })) },
     { kick: 'Oslo · Konsulentselskaper', title: 'Størst omsetning', href: '#/lister', q: { liste: 'oms', nace: '70.200,62.200', kommune: '0301', minans: 5 }, sub: r => `${nf.format(r.ans)} ansatte` },
     { kick: 'Regnskap · 2023–2025', title: 'Wikborg Rein i tall', href: '#/selskap/916782195', table: '916782195' },
     { kick: 'Hele landet · Advokatselskaper', title: 'Tjente mest', href: '#/lister', q: { liste: 'tjente', nace: '69.100', minans: 5 }, sub: r => `Omsetning ${kr(r.rev)}` },
@@ -637,7 +642,7 @@ const pnTable = async it => {
 const PN_TAB = [['Inntekter', 'rev'], ['Driftsresultat', 'op'], ['Årsresultat', 'net'], ['Egenkapital', 'eq'], ['Driftsmargin', 'r_margin', 1]];
 // Korte tall i tabellen: «765 mrd.», «57,8 mrd.», «908 mill.»
 const tabKr = v => { const a = Math.abs(v); return a >= 1e9 ? dec(v / 1e9, a >= 1e11 ? 0 : 1) + ' mrd.' : a >= 1e6 ? dec(v / 1e6, a >= 1e8 ? 0 : 1) + ' mill.' : krShort(v); };
-const pnData1 = (it, n) => it.table ? pnTable(it) : it.map ? pnMap(it) : it.own ? pnOwners(it, n) : topp({ ...it.q, år: '2025', n, total: 0 }).then(d => d?.rader.map(r => ({ name: nice(r.navn), sub: esc(it.sub(r)), val: it.pct ? pc(r.v) : kr(r.v) })) ?? null);
+const pnData1 = (it, n) => it.rader ? Promise.resolve(it.rader) : it.table ? pnTable(it) : it.map ? pnMap(it) : it.own ? pnOwners(it, n) : topp({ ...it.q, år: '2025', n, total: 0 }).then(d => d?.rader.map(r => ({ name: nice(r.navn), sub: esc(it.sub(r)), val: it.pct ? pc(r.v) : kr(r.v) })) ?? null);
 // Prøver én gang til hvis listen ikke kunne hentes
 const pnData = (it, n) => pnData1(it, n).then(rows => rows ?? pnData1(it, n));
 // Nytt øyeblikksbilde av kortene: kjør copy(await pnSnapshot()) i konsollen på localhost og lim inn i PN_SNAP.
@@ -647,21 +652,24 @@ async function pnSnapshot() {
   for (const P of PN) { const r = []; for (const it of P.items) r.push(await pnData(it, PN_ROWS)); out.push(r); }
   return `const PN_SNAP = ${JSON.stringify(out)};`;
 }
+// Kundelisten med sladdede navn (kortet om Sanna Regnskap): et grått felt i stedet for navnet, i ulike lengder
+const pnKunder = rows => `<ol class="pc-l pc-sladd">${rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b><span class="sladd s${(i % 5) + 1}" aria-hidden="true"></span><span class="sr">Navnet er skjult</span></b><small>${esc(r.sub)}</small></span><span class="pc-v">${esc(r.val)}</span></li>`).join('')}</ol>
+  <p class="pc-note">Navnene er skjult, og tallene er eksempler</p>`;
 // rows: undefined = skjelett mens listen hentes, null = kunne ikke hentes
 const pnCard = (it, rows, n) => `<div class="pc"><div class="pc-h"><span class="pc-k">${esc(it.kick)}</span></div><b class="pc-t">${esc(it.title)}</b>
-  ${it.table && rows ? `<table class="pc-tab"><thead><tr><th scope="col"><span class="sr">Post</span></th>${rows.map(y => `<th scope="col">${y.y}</th>`).join('')}</tr></thead>
+  ${it.kunder ? pnKunder(rows || []) : it.table && rows ? `<table class="pc-tab"><thead><tr><th scope="col"><span class="sr">Post</span></th>${rows.map(y => `<th scope="col">${y.y}</th>`).join('')}</tr></thead>
     <tbody>${PN_TAB.map(([t, k, pct]) => `<tr><th scope="row">${t}</th>${rows.map(y => `<td class="${y[k] < 0 ? 'neg' : ''}">${y[k] == null ? '–' : pct ? pc(y[k], 0) : tabKr(y[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
     ${rows.some(y => y.fx) ? `<p class="pc-note">Regnet om fra ${esc(rows.find(y => y.fx).cur)} til kroner</p>` : '<p class="pc-note">Beløp i kroner</p>'}`
     : it.table && rows === null ? '<p class="pc-e">Klarte ikke å hente regnskapet akkurat nå.</p>'
     : it.map ? (rows ? `<div class="pc-map">${pnMapHtml(it, rows)}</div>` : rows === null ? '<p class="pc-e">Klarte ikke å hente eierkartet akkurat nå.</p>' : `<div class="pc-map sk">${'<span class="skel"></span>'.repeat(4)}</div>`) : `<ol class="pc-l${it.own ? ' pc-tree' : ''}">${it.own && rows ? `<li class="pc-root"><b>${esc(it.root)}</b></li>` : ''}${rows ? rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b>${esc(r.name)}</b><small>${r.sub}</small></span><span class="pc-v">${r.val}</span></li>`).join('')
     : rows === null ? '<li class="pc-e">Klarte ikke å hente listen akkurat nå.</li>'
     : Array.from({ length: n }, (_, i) => `<li class="sk"><span class="skel" style="width:10px;height:11px"></span><span class="pc-x"><span class="skel" style="width:${skelW(i)}%;height:12px"></span><span class="skel" style="width:${skelW(i + 3) - 20}%;height:9px;margin-top:6px"></span></span><span class="skel" style="width:54px;height:12px"></span></li>`).join('')}</ol>`}
-  <div class="pc-f">${it.map || it.own || it.table ? 'Åpne selskapet' : 'Se hele listen'} ${ic('arrow')}</div></div>`;
+  <div class="pc-f">${it.fot || (it.map || it.own || it.table ? 'Åpne selskapet' : 'Se hele listen')} ${ic('arrow')}</div></div>`;
 const PN_ROWS = 5, PN_TID = 7000;
 // Øyeblikksbilde av kortene (29.11.2026), så forsiden ikke henter noe. Lages med pnSnapshot().
-const PN_SNAP = [[[{"name":"Microsoft Norge AS","sub":"254 ansatte","val":"30,3 mrd. kr"},{"name":"Sopra Steria AS","sub":"3 684 ansatte","val":"6 mrd. kr"},{"name":"Vivicta AS","sub":"843 ansatte","val":"3,3 mrd. kr"},{"name":"Capgemini Norge AS","sub":"1 455 ansatte","val":"3,2 mrd. kr"},{"name":"Accenture AS","sub":"872 ansatte","val":"3,1 mrd. kr"}],[{"y":"2023","rev":1323080000,"op":654846000,"net":674247000,"eq":684406000,"r_margin":49.494059316141126,"cur":"NOK"},{"y":"2024","rev":1550360000,"op":775689000,"net":804433000,"eq":805909000,"r_margin":50.0328310843933,"cur":"NOK"},{"y":"2025","rev":1729344000,"op":900580000,"net":908104000,"eq":898566000,"r_margin":52.076394285925765,"cur":"NOK"}],[{"name":"Wikborg Rein Advokatfirma AS","sub":"Omsetning 1,7 mrd. kr","val":"908,1 mill. kr"},{"name":"Advokatfirmaet Wiersholm AS","sub":"Omsetning 1,4 mrd. kr","val":"592,6 mill. kr"},{"name":"Advokatfirmaet Schjødt AS","sub":"Omsetning 536 mill. kr","val":"341,5 mill. kr"},{"name":"Advokatfirmaet Selmer AS","sub":"Omsetning 706,1 mill. kr","val":"316,7 mill. kr"},{"name":"Sands Advokatfirma AS","sub":"Omsetning 749,2 mill. kr","val":"299,8 mill. kr"}],[{"name":"Easy Accounting AS","sub":"Omsetning 21,1 mill. kr","val":"39 %"},{"name":"Econpartner AS","sub":"Omsetning 83,6 mill. kr","val":"34,1 %"},{"name":"Talera Oslo AS","sub":"Omsetning 12,6 mill. kr","val":"33,7 %"},{"name":"Enimente AS","sub":"Omsetning 6,9 mill. kr","val":"29,7 %"},{"name":"Økonomispesialisten AS","sub":"Omsetning 7,7 mill. kr","val":"28,6 %"}]],[[{"id":"982410614","eff":100,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"}],"kids":[{"id":"917784620","eff":100,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"},{"selskap":"917784620","andel":100,"name":"Strawberry Advisory AS"}],"kids":[{"id":"916711662","eff":99.9034,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"},{"selskap":"917784620","andel":100,"name":"Strawberry Advisory AS"},{"selskap":"916711662","andel":99.9034,"name":"Strawberry Equities AS"}],"kids":[]}]}]},{"id":"989420194","eff":100,"chain":[{"selskap":"989420194","andel":100,"name":"Strawberry Art & Design AS"}],"kids":[]}],[{"name":"Nærings- og Fiskeridepartementet","sub":"Selskap","val":"67 %"},{"name":"Folketrygdfondet","sub":"Selskap","val":"3,1 %"},{"name":"Jpmorgan Chase Bank, N.A., London","sub":"Selskap","val":"2,8 %"},{"name":"131 589 andre aksjonærer","sub":"Samlet","val":"27,1 %"}],[{"id":"914526647","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"}],"kids":[{"id":"883409442","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"},{"selskap":"883409442","andel":100,"name":"Rema 1000 AS"}],"kids":[{"id":"982254604","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"},{"selskap":"883409442","andel":100,"name":"Rema 1000 AS"},{"selskap":"982254604","andel":100,"name":"Rema 1000 Norge AS"}],"kids":[]}]}]},{"id":"916775962","eff":100,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"}],"kids":[{"id":"977389674","eff":7.098699999999999,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"},{"selskap":"977389674","andel":7.0987,"name":"De Historiske AS"}],"kids":[{"id":"929601556","eff":7.098699999999999,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"},{"selskap":"977389674","andel":7.0987,"name":"De Historiske AS"},{"selskap":"929601556","andel":100,"name":"Travel Tech AS"}],"kids":[]}]}]}]],[[{"y":"2023","rev":2582371879.8,"op":-829836055.6,"net":-760404847.2,"eq":-1835912436.6000001,"r_margin":-32.13464575304581,"fx":10.5647,"cur":"USD"},{"y":"2024","rev":3637111985.1,"op":-492505101.9,"net":-748528684.1999999,"eq":-2573772381,"r_margin":-13.541103598614077,"fx":10.7433,"cur":"USD"},{"y":"2025","rev":4613256369.599999,"op":-471116225.59999996,"net":-721377886.4,"eq":-2004961257.6,"r_margin":-10.212227282760983,"fx":10.3912,"cur":"USD"}],[{"name":"Equinor ASA","sub":"Stavanger · Utvinning av råolje","val":"706,1 mrd. kr"},{"name":"Equinor Energy AS","sub":"Stavanger · Utvinning av naturgass","val":"386,8 mrd. kr"},{"name":"Aker BP ASA","sub":"Bærum · Utvinning av råolje","val":"113,7 mrd. kr"},{"name":"Vår Energi ASA","sub":"Sandnes · Utvinning av naturgass","val":"84,1 mrd. kr"},{"name":"Hydro Aluminium AS","sub":"Oslo · Produksjon av aluminium","val":"75,2 mrd. kr"}],[{"y":"2023","rev":765327997400,"op":112598572600,"net":123406260700,"eq":487803893100,"r_margin":14.71245962287071,"fx":10.5647,"cur":"USD"},{"y":"2024","rev":779351211900,"op":111160925100,"net":87461205300,"eq":441442197000,"r_margin":14.263264546544807,"fx":10.7433,"cur":"USD"},{"y":"2025","rev":706144387200,"op":57806245600,"net":59551967200,"eq":407147998400,"r_margin":8.186179292483372,"fx":10.3912,"cur":"USD"}],[{"name":"Equinor Energy AS","sub":"Stavanger · Utvinning av naturgass","val":"63 mrd. kr"},{"name":"Equinor ASA","sub":"Stavanger · Utvinning av råolje","val":"59,6 mrd. kr"},{"name":"Telenor Mobile Holding AS","sub":"Bærum · Kabelbasert, satellittbasert og trådløs telekommunikasjon","val":"52,2 mrd. kr"},{"name":"Ge Healthcare Norway Holding AS","sub":"Oslo · Produksjon av farmasøytiske råvarer","val":"31,2 mrd. kr"},{"name":"Statkraft AS","sub":"Oslo · Produksjon av elektrisitet fra vannkraft","val":"12,3 mrd. kr"}],[{"name":"Zurhaar Eiendom AS","sub":"Bergen · Utleie av egen eller leid fast eiendom","val":"97 %"},{"name":"Storebrand ASA","sub":"Bærum · Holdingforetak i finanskonsern","val":"96,3 %"},{"name":"Laerdal Invest AS","sub":"Stavanger · Utvikling og salg av byggeprosjekter","val":"95,8 %"},{"name":"Vegamot AS","sub":"Trondheim · Offentlig administrasjon tilknyttet næringsvirksomhet og arbeidsmarked","val":"94,8 %"},{"name":"Ferde AS","sub":"Bergen · Offentlig administrasjon tilknyttet næringsvirksomhet og arbeidsmarked","val":"94,1 %"}]]];
+const PN_SNAP = [[null,[{"name":"Microsoft Norge AS","sub":"254 ansatte","val":"30,3 mrd. kr"},{"name":"Sopra Steria AS","sub":"3 684 ansatte","val":"6 mrd. kr"},{"name":"Vivicta AS","sub":"843 ansatte","val":"3,3 mrd. kr"},{"name":"Capgemini Norge AS","sub":"1 455 ansatte","val":"3,2 mrd. kr"},{"name":"Accenture AS","sub":"872 ansatte","val":"3,1 mrd. kr"}],[{"y":"2023","rev":1323080000,"op":654846000,"net":674247000,"eq":684406000,"r_margin":49.494059316141126,"cur":"NOK"},{"y":"2024","rev":1550360000,"op":775689000,"net":804433000,"eq":805909000,"r_margin":50.0328310843933,"cur":"NOK"},{"y":"2025","rev":1729344000,"op":900580000,"net":908104000,"eq":898566000,"r_margin":52.076394285925765,"cur":"NOK"}],[{"name":"Wikborg Rein Advokatfirma AS","sub":"Omsetning 1,7 mrd. kr","val":"908,1 mill. kr"},{"name":"Advokatfirmaet Wiersholm AS","sub":"Omsetning 1,4 mrd. kr","val":"592,6 mill. kr"},{"name":"Advokatfirmaet Schjødt AS","sub":"Omsetning 536 mill. kr","val":"341,5 mill. kr"},{"name":"Advokatfirmaet Selmer AS","sub":"Omsetning 706,1 mill. kr","val":"316,7 mill. kr"},{"name":"Sands Advokatfirma AS","sub":"Omsetning 749,2 mill. kr","val":"299,8 mill. kr"}],[{"name":"Easy Accounting AS","sub":"Omsetning 21,1 mill. kr","val":"39 %"},{"name":"Econpartner AS","sub":"Omsetning 83,6 mill. kr","val":"34,1 %"},{"name":"Talera Oslo AS","sub":"Omsetning 12,6 mill. kr","val":"33,7 %"},{"name":"Enimente AS","sub":"Omsetning 6,9 mill. kr","val":"29,7 %"},{"name":"Økonomispesialisten AS","sub":"Omsetning 7,7 mill. kr","val":"28,6 %"}]],[[{"id":"982410614","eff":100,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"}],"kids":[{"id":"917784620","eff":100,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"},{"selskap":"917784620","andel":100,"name":"Strawberry Advisory AS"}],"kids":[{"id":"916711662","eff":99.9034,"chain":[{"selskap":"982410614","andel":100,"name":"Strawberry Group AS"},{"selskap":"917784620","andel":100,"name":"Strawberry Advisory AS"},{"selskap":"916711662","andel":99.9034,"name":"Strawberry Equities AS"}],"kids":[]}]}]},{"id":"989420194","eff":100,"chain":[{"selskap":"989420194","andel":100,"name":"Strawberry Art & Design AS"}],"kids":[]}],[{"name":"Nærings- og Fiskeridepartementet","sub":"Selskap","val":"67 %"},{"name":"Folketrygdfondet","sub":"Selskap","val":"3,1 %"},{"name":"Jpmorgan Chase Bank, N.A., London","sub":"Selskap","val":"2,8 %"},{"name":"131 589 andre aksjonærer","sub":"Samlet","val":"27,1 %"}],[{"id":"914526647","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"}],"kids":[{"id":"883409442","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"},{"selskap":"883409442","andel":100,"name":"Rema 1000 AS"}],"kids":[{"id":"982254604","eff":100,"chain":[{"selskap":"914526647","andel":100,"name":"Reitan Retail AS"},{"selskap":"883409442","andel":100,"name":"Rema 1000 AS"},{"selskap":"982254604","andel":100,"name":"Rema 1000 Norge AS"}],"kids":[]}]}]},{"id":"916775962","eff":100,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"}],"kids":[{"id":"977389674","eff":7.098699999999999,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"},{"selskap":"977389674","andel":7.0987,"name":"De Historiske AS"}],"kids":[{"id":"929601556","eff":7.098699999999999,"chain":[{"selskap":"916775962","andel":100,"name":"Britannia Hotel AS"},{"selskap":"977389674","andel":7.0987,"name":"De Historiske AS"},{"selskap":"929601556","andel":100,"name":"Travel Tech AS"}],"kids":[]}]}]}]],[[{"y":"2023","rev":2582371879.8,"op":-829836055.6,"net":-760404847.2,"eq":-1835912436.6000001,"r_margin":-32.13464575304581,"fx":10.5647,"cur":"USD"},{"y":"2024","rev":3637111985.1,"op":-492505101.9,"net":-748528684.1999999,"eq":-2573772381,"r_margin":-13.541103598614077,"fx":10.7433,"cur":"USD"},{"y":"2025","rev":4613256369.599999,"op":-471116225.59999996,"net":-721377886.4,"eq":-2004961257.6,"r_margin":-10.212227282760983,"fx":10.3912,"cur":"USD"}],[{"name":"Equinor ASA","sub":"Stavanger · Utvinning av råolje","val":"706,1 mrd. kr"},{"name":"Equinor Energy AS","sub":"Stavanger · Utvinning av naturgass","val":"386,8 mrd. kr"},{"name":"Aker BP ASA","sub":"Bærum · Utvinning av råolje","val":"113,7 mrd. kr"},{"name":"Vår Energi ASA","sub":"Sandnes · Utvinning av naturgass","val":"84,1 mrd. kr"},{"name":"Hydro Aluminium AS","sub":"Oslo · Produksjon av aluminium","val":"75,2 mrd. kr"}],[{"y":"2023","rev":765327997400,"op":112598572600,"net":123406260700,"eq":487803893100,"r_margin":14.71245962287071,"fx":10.5647,"cur":"USD"},{"y":"2024","rev":779351211900,"op":111160925100,"net":87461205300,"eq":441442197000,"r_margin":14.263264546544807,"fx":10.7433,"cur":"USD"},{"y":"2025","rev":706144387200,"op":57806245600,"net":59551967200,"eq":407147998400,"r_margin":8.186179292483372,"fx":10.3912,"cur":"USD"}],[{"name":"Equinor Energy AS","sub":"Stavanger · Utvinning av naturgass","val":"63 mrd. kr"},{"name":"Equinor ASA","sub":"Stavanger · Utvinning av råolje","val":"59,6 mrd. kr"},{"name":"Telenor Mobile Holding AS","sub":"Bærum · Kabelbasert, satellittbasert og trådløs telekommunikasjon","val":"52,2 mrd. kr"},{"name":"Ge Healthcare Norway Holding AS","sub":"Oslo · Produksjon av farmasøytiske råvarer","val":"31,2 mrd. kr"},{"name":"Statkraft AS","sub":"Oslo · Produksjon av elektrisitet fra vannkraft","val":"12,3 mrd. kr"}],[{"name":"Zurhaar Eiendom AS","sub":"Bergen · Utleie av egen eller leid fast eiendom","val":"97 %"},{"name":"Storebrand ASA","sub":"Bærum · Holdingforetak i finanskonsern","val":"96,3 %"},{"name":"Laerdal Invest AS","sub":"Stavanger · Utvikling og salg av byggeprosjekter","val":"95,8 %"},{"name":"Vegamot AS","sub":"Trondheim · Offentlig administrasjon tilknyttet næringsvirksomhet og arbeidsmarked","val":"94,8 %"},{"name":"Ferde AS","sub":"Bergen · Offentlig administrasjon tilknyttet næringsvirksomhet og arbeidsmarked","val":"94,1 %"}]]];
 // Kortene som har data i øyeblikksbildet
-const pnItems = pi => PN[pi].items.map((it, i) => [it, PN_SNAP[pi]?.[i]]).filter(([, rows]) => rows);
+const pnItems = pi => PN[pi].items.map((it, i) => [it, it.rader || PN_SNAP[pi]?.[i]]).filter(([, rows]) => rows);
 const pnPanels = () => `<div class="pn-row">${PN.map((P, i) => { const [it, rows] = pnItems(i)[0] || [P.items[0], null]; return `<a class="pn ${P.bg}" href="${it.href}" aria-label="${esc(P.cap)}: ${esc(it.title)}">
   <span class="pc-w">${pnCard(it, rows, PN_ROWS)}</span></a>`; }).join('')}</div>`;
 // Bytter liste hvert 7. sekund: radene glir ut og de nye inn, én og én. Panelene bytter forskjøvet i tid.
@@ -1522,16 +1530,28 @@ function skeleton() {
 // «Utfyllende informasjon» nederst på selskapssiden: det samme som i Claude Kløver Connector, i Kløver Dashboard.
 // Knappen går rett til selskapet i dashboardet (innloggingen husker hvor man skulle).
 const LAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+// Overskriften står alltid på to linjer: blir første linje for bred, gjøres skriften mindre i stedet for å bryte
+function tilpassUkdTittel() {
+  const h = $('#ukd-h');
+  if (!h) return;
+  h.style.fontSize = '';
+  h.classList.remove('bryt');
+  const maks = parseFloat(getComputedStyle(h).fontSize), bredde = h.clientWidth, tekst = $('.l1', h).scrollWidth;
+  if (!bredde || tekst <= bredde) return;
+  const ny = Math.floor(maks * bredde / tekst * 0.98);
+  if (ny >= 14) h.style.fontSize = ny + 'px';
+  else { h.style.fontSize = '14px'; h.classList.add('bryt'); } // svært lange navn får bryte heller enn å bli uleselige
+}
 function utfyllendeKD(id, name, ys, ent) {
   const byraa = /^69\.2/.test(ent?.naeringskode1?.kode || '');
   const L = ys.at(-1);
   const tall = [L?.rev != null && [`Driftsinntekter ${L.y}`, kr(L.rev)], ent?.harRegistrertAntallAnsatte && ['Ansatte', nf.format(ent.antallAnsatte)], ent?.stiftelsesdato && ['Stiftet', ent.stiftelsesdato.slice(0, 4)]].filter(Boolean).slice(0, 2);
-  const punkter = ['Regnskap og nøkkeltall', 'Årsregnskap med noter', 'Signatur og prokura', 'Endelige eiere og konsern', 'Kundekontroll (KYC)', 'Sanksjonssjekk', byraa ? 'Kundene som regnskapsfører' : 'Anbud og offentlig støtte', 'Endringer i roller'];
+  const punkter = ['Regnskap og nøkkeltall', 'Årsregnskap med noter', 'Signatur og prokura', 'Endelige eiere og konsern', 'Kundekontroll (KYC)', 'Sanksjonssjekk', byraa ? 'Kundeliste' : 'Anbud og offentlig støtte', 'Endringer i roller'];
   const laast = byraa ? ['Signatur', 'Kundelisten', 'Sanksjonssjekk'] : ['Signatur', 'Endelige eiere', 'Sanksjonssjekk'];
-  return `<section class="block ukd" aria-labelledby="ukd-h"><div class="ukd-p">
+  return `<section class="block ukd" id="kd" aria-labelledby="ukd-h"><div class="ukd-p">
     <div class="ukd-v">
       <div class="ukd-lab"><i></i>Utfyllende informasjon</div>
-      <h2 class="h2" id="ukd-h">Alt om ${esc(name)},<br><span>på én side.</span></h2>
+      <h2 class="h2 ukd-tittel" id="ukd-h"><span class="l1">Alt om ${esc(name)},</span><span class="l2">på én side.</span></h2>
       <p>I Kløver Dashboard får du det samme som i Claude Kløver Connector: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
@@ -1566,7 +1586,9 @@ async function company(id) {
   let si = ys.length - 1, metric = 'rev', cmp = true;
   try { cmp = localStorage.getItem('klover.cmp') !== '0'; } catch (e) { /* privat modus */ }
   const hn = (ent?.historiskeNavn || []).map(h => nice(h.navn));
-  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['innsikt', 'Innsikt', 'spark'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock']];
+  // Regnskapsførere og revisorer (69.2) får «Kunder», som går til boksen om Kløver Dashboard nederst (kundelisten er der)
+  const byraa = !demo && /^69\.2/.test(ent?.naeringskode1?.kode || '');
+  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['innsikt', 'Innsikt', 'spark'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])];
   const dl = demo ? [['Type', 'Oppdiktet eksempelselskap'], ['Sted', E(id).sted]] : [
     ['Org.nr', `${fmtOrg(id)}<button class="copy" type="button" data-copy="${id}" aria-label="Kopier organisasjonsnummer">${ic('copy')}</button>`],
     ['Selskapsform', esc(ent.organisasjonsform?.beskrivelse || '')], ['Stiftet', fmtDate(ent.stiftelsesdato) || '–'],
@@ -1724,7 +1746,12 @@ async function company(id) {
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 150); }, { signal: pageAC.signal });
   draw();
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
-  if (!demo) { endringerSeksjon(id); hendelserSeksjon(id); }
+  if (!demo) {
+    endringerSeksjon(id); hendelserSeksjon(id);
+    tilpassUkdTittel();
+    document.fonts?.ready.then(tilpassUkdTittel);
+    let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tilpassUkdTittel, 100); }, { signal: pageAC.signal });
+  }
 }
 
 // ---------- Person og eiertre ----------
@@ -2000,6 +2027,7 @@ function rullTil(id, glatt = true) {
   addEventListener('wheel', stopp, { once: true, passive: true, signal: pageAC.signal });
   addEventListener('touchmove', stopp, { once: true, passive: true, signal: pageAC.signal });
   setTimeout(() => { if (!rort) g(); }, 700);
+  setTimeout(() => { if (!rort) g(); }, 2000);
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href*="?til="]');

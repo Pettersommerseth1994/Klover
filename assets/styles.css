@@ -885,6 +885,11 @@ table.own-t tbody[hidden]{display:none}
 .pc-x b{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc-x small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc-v{font-size:13.5px;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
+/* Sladdede navn i kortet om kundelisten til Sanna Regnskap: et grått felt som de låste feltene i Dashboard-boksen
+   (.ukd-l i), i ulike lengder */
+.pc-sladd .pc-x b{display:flex;align-items:center;height:20px}
+.sladd{display:block;height:12px;max-width:100%;border-radius:999px;background:#ececea}
+.sladd.s1{width:140px}.sladd.s2{width:104px}.sladd.s3{width:132px}.sladd.s4{width:112px}.sladd.s5{width:124px}
 .pc-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:auto;font-size:12px;color:var(--mut);padding-top:9px;border-top:1px solid #eeede8}
 .pc-f svg{width:12px;height:12px}
 /* Radene glir ut og inn én og én */
@@ -1333,7 +1338,9 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .ukd-lab{display:flex;align-items:center;gap:10px;font-size:14px;color:rgba(244,241,234,.75)}
 .ukd-lab i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
 .ukd .h2{color:#fff}
-.ukd .h2 span{color:rgba(244,241,234,.72)}
+.ukd .h2 span.l2{color:rgba(244,241,234,.72)}
+.ukd-tittel .l1,.ukd-tittel .l2{display:block;white-space:nowrap}
+.ukd-tittel.bryt .l1{white-space:normal}
 .ukd-v>p{font-size:17px;color:rgba(244,241,234,.85);max-width:46ch}
 .ukd-v ul{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;font-size:14.5px}
 .ukd-v li{display:flex;gap:8px;align-items:flex-start}
