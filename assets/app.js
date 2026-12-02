@@ -754,16 +754,30 @@ async function home(q) {
     </div>
   </div></section>
   <section class="sec"><div class="wrap">
-    <div class="lab">Slik fungerer det</div>
-    <div class="sv">
-      <div class="rv"><span>01</span><h3>Søk</h3><p>Finn et selskap på navn eller organisasjonsnummer, eller søk på en person for å se hva de eier.</p></div>
-      <div class="rv"><span>02</span><h3>Forstå</h3><p>Hvert tall har en forklaring. Innsiktskortene oversetter regnskapet til korte, konkrete fakta.</p></div>
-      <div class="rv"><span>03</span><h3>Sammenlign</h3><p>Topplistene viser hvem som tjener mest, tapte mest og vokser raskest, i hele landet eller i din kommune.</p></div>
+    <div class="lab in">Segmenter</div>
+    <div class="fsg">
+      <div class="fsg-t rv">
+        <h2 class="h2">Finn selskapene<br><span style="color:var(--mut)">som passer deg.</span></h2>
+        <p>Velg bransje, område, selskapsform, antall ansatte, omsetning, driftsresultat og om de har telefon, e-post eller nettside. Kløver går gjennom hele Enhetsregisteret og regnskapene, og viser antall treff med en gang.</p>
+        <a class="btn solid fs-cta" href="#/segmenter">Åpne Segmenter ${ic('arrow')}</a>
+      </div>
+      <div class="sgd glass rv" id="sgd" aria-label="Eksempler fra Segmenter"></div>
+    </div>
+  </div></section>
+  <section class="sec alt"><div class="wrap">
+    <div class="lab in">Kontakt oss</div>
+    <div class="fs">
+      <h2 class="h2 rv">Spørsmål eller innspill?<br><span style="color:var(--mut)">Skriv til oss.</span></h2>
+      <div class="fs-t rv">
+        <p>Om abonnementet, Claude Kløver Connector, Kløver Dashboard eller noe du savner. Ser du et tall som ikke stemmer, si fra, så sjekker vi det.</p>
+        <a class="fk-epost" href="mailto:kontakt@xn--klver-wua.com">${ic('mail')}kontakt@kløver.com</a>
+      </div>
     </div>
   </div></section>
 `;
   starField($('.hero .field'), { mode: 'breathe', sp: 12, mouse: false });
   pnStart();
+  segDemo();
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
   $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
@@ -1719,6 +1733,77 @@ async function pdfAar(id) {
   </div>`;
   const valg = $('select', boks), knapp = $('a', boks);
   valg.addEventListener('change', () => { knapp.href = lenke(valg.value); });
+}
+
+// Forsiden: et levende utsnitt av Segmenter. Tre eksempler med ekte treff fra databasen (samme søk som på
+// segmenteringssiden), et tall som teller opp og de største selskapene. Bytter eksempel av seg selv til man velger ett.
+const SEG_DEMO = () => {
+  const aar = new Date().getFullYear();
+  return [
+    { t: 'Regnskap i Vestland', k: 'Regnskap', q: 'nace=69.2&fylke=Vestland', sort: 'rev', f: ['Regnskap og revisjon', 'Vestland', 'Størst omsetning'] },
+    { t: 'Bygg, 10–50 ansatte', k: 'Bygg', q: 'bransje=F&ans_min=10&ans_max=50', sort: 'rev', f: ['Bygg og anlegg', '10–50 ansatte', 'Størst omsetning'] },
+    { t: `Nye AS i Oslo ${aar}`, k: 'Nye AS', q: `fylke=Oslo&form=AS&stiftet_min=${aar}`, sort: 'nyeste', f: ['Oslo', 'Aksjeselskap', `Stiftet i ${aar}`] },
+  ];
+};
+async function segDemo() {
+  const boks = $('#sgd');
+  if (!boks) return;
+  const D = SEG_DEMO();
+  let valgt = 0, tok = 0, auto = null, vist = 0;
+  boks.innerHTML = `<div class="sgd-hd"><span class="sgd-ikon">${ic('filter')}</span><b>Segmenter</b><span class="sgd-live"><i></i>Ekte treff</span></div>
+    <div class="seg sgd-tabs" role="tablist" aria-label="Eksempler">${D.map((d, i) => `<button type="button" role="tab" data-sgd="${i}" class="${i ? '' : 'on'}" aria-selected="${!i}" aria-label="${esc(d.t)}"><span class="sgd-l">${esc(d.t)}</span><span class="sgd-k">${esc(d.k)}</span></button>`).join('')}</div>
+    <div class="sgd-filtre" aria-label="Filtre"></div>
+    <div class="sgd-tall"><b class="num" id="sgd-n">0</b><span>virksomheter passer</span></div>
+    <div class="sgd-rader"></div>
+    <a class="sgd-fot" href="#/segmenter">Se alle i Segmenter ${ic('arrow')}</a>`;
+  await loadMeta().catch(() => null);
+  // Tallet teller opp (eller ned) til det nye antallet
+  const tell = (til, over) => {
+    const el = $('#sgd-n', boks), fra = vist, t0 = performance.now();
+    const steg = now => {
+      const k = Math.min(1, (now - t0) / 700), v = Math.round(fra + (til - fra) * (1 - Math.pow(1 - k, 3)));
+      if (!el.isConnected) return;
+      el.textContent = nf.format(v) + (k === 1 && over ? '+' : '');
+      if (k < 1) requestAnimationFrame(steg); else vist = til;
+    };
+    requestAnimationFrame(steg);
+  };
+  const vis = async i => {
+    const my = ++tok, d = D[i];
+    valgt = i;
+    $$('[data-sgd]', boks).forEach(b => { const on = +b.dataset.sgd === i; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    $('.sgd-filtre', boks).innerHTML = d.f.map(f => `<span class="sgd-f">${esc(f)}</span>`).join('');
+    $('.sgd-fot', boks).href = `#/segmenter?${d.q}${d.sort === 'rev' ? '' : `&sort=${d.sort}`}`;
+    const rader = $('.sgd-rader', boks);
+    rader.classList.add('laster');
+    const r = await getJSON(`${TOPP_API}/segment?${d.q}&sort=${d.sort}&n=4`).catch(() => null);
+    if (my !== tok || !boks.isConnected) return;
+    rader.classList.remove('laster');
+    if (!r || r.feil || !r.rader) { rader.innerHTML = '<p class="sgd-tom">Klarte ikke å hente eksemplet akkurat nå.</p>'; return; }
+    tell(r.total, r.over);
+    const max = Math.max(...r.rader.map(x => x.rev || 0), 1);
+    rader.innerHTML = r.rader.map(x => {
+      const sted = x.knr ? kommuneNavn(x.knr) : x.fylke || '';
+      const sub = [sted, x.ans ? `${nf.format(x.ans)} ansatte` : ''].filter(Boolean).join(' · ');
+      const verdi = d.sort === 'rev' ? (x.rev != null ? krShort(x.rev) + ' kr' : '–') : `Stiftet ${fmtDate(x.stiftet)}`;
+      return `<a class="sgd-rad" href="#/selskap/${x.orgnr}"><span class="sgd-av">${esc(nice(x.navn).slice(0, 1))}</span>
+        <span class="sgd-n"><b>${esc(nice(x.navn))}</b><span>${esc(sub)}</span></span>
+        <span class="sgd-v"><b class="num">${esc(verdi)}</b>${d.sort === 'rev' && x.rev ? `<i style="--w:${Math.max(4, x.rev / max * 100)}%"></i>` : ''}</span></a>`;
+    }).join('');
+  };
+  boks.addEventListener('click', e => {
+    const b = e.target.closest('[data-sgd]');
+    if (!b) return;
+    clearInterval(auto);
+    vis(+b.dataset.sgd);
+  });
+  // Bytter eksempel hvert 7. sekund så lenge siden vises og ingen har valgt selv
+  auto = setInterval(() => {
+    if (!boks.isConnected) return clearInterval(auto);
+    if (document.hidden) return;
+    vis((valgt + 1) % D.length);
+  }, 7000);
+  vis(0);
 }
 
 async function company(id) {
