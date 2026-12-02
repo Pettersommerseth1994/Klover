@@ -86,6 +86,8 @@ const P = {
   tree: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-1.5-5-4-5.7"/>', down: '<path d="m6 9 6 6 6-6"/>',
   kunder: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>',
+  kort: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>', plugg: '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>',
+  las: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', prat: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.4A8 8 0 1 1 21 12z"/>',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 const STAR = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 37 32 32 60 27 32Z"/><path d="M32 4 37 32 32 60 27 32Z" transform="rotate(90 32 32)"/></svg>';
@@ -2504,27 +2506,135 @@ function kjopKlikk(e) {
   return true;
 }
 
-// «Se hvor»: et utsnitt av Claude som vises når man holder over eller trykker på lenken
-const clSe = (bilde, alt, b, h) => `<span class="cl-se" tabindex="0" role="button" aria-label="Se bilde: ${alt}">Se hvor<span class="cl-pop" role="tooltip"><img src="assets/claude/${bilde}" alt="${alt}" width="${b}" height="${h}" loading="lazy"></span></span>`;
-// Steg 2 med valg mellom privat konto og Team/Enterprise. Norske navn først, så de engelske slik de står i Claude.
-const clSteg2 = () => `<div class="cl-s2">
-  <div class="seg cl-plan" data-thumb role="tablist" aria-label="Hvilken Claude-plan har du?">
+// ---------- Kom i gang: oppsettet som lysbildeserie ----------
+// Sju steg i fire faser, ett steg om gangen med et bilde ved siden av. Bildene er de to skjermbildene fra Claude og enkle
+// tegnede utsnitt av resten, og den oransje prikken viser hvor man trykker. Norske navn først, så de engelske slik de står
+// i Claude. Privat konto og Team/Enterprise har ulike steg 2–4 (og ulik tekst i steg 5).
+const KS_FASER = [['Kjøp', 'kort'], ['Legg til i Claude', 'plugg'], ['Logg inn', 'las'], ['Spør', 'prat']];
+const KS_LOGO = '<svg class="ks-kl" viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
+const ksSteg = team => [
+  { fase: 0, t: 'Kjøp Kløver', p: 'Velg månedlig eller årlig. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.', v: 'kjop', x: 'kjop' },
+  ...(team ? [
+    { fase: 1, t: 'Åpne Tilkoblinger', p: 'En eier i organisasjonen (Owner eller Primary Owner) går til «Organisasjonsinnstillinger / Organization settings» og velger «Tilkoblinger / Connectors».', v: 'org', x: 'claude' },
+    { fase: 1, t: 'Velg egendefinert', p: 'Eieren trykker «Legg til / Add», velger «Egendefinert / Custom» og deretter «Web» hvis Claude spør.', v: 'orgleggtil' },
+    { fase: 1, t: 'Lim inn adressen', p: 'Eieren skriver Kløver som navn, limer inn adressen under og trykker «Fortsett / Continue» og «Legg til / Add».', v: 'dialog', x: 'url' },
+  ] : [
+    { fase: 1, t: 'Åpne Programtillegg', p: 'Gå til claude.ai og velg «Programtillegg / Customize» i menyen til venstre.', v: 'programtillegg', x: 'claude' },
+    { fase: 1, t: 'Velg egendefinert tilkobling', p: 'Trykk «Legg til / Add» øverst til høyre, og velg «Legg til egendefinert tilkobling / Add custom connector».', v: 'leggtil' },
+    { fase: 1, t: 'Lim inn adressen', p: 'Skriv Kløver som navn og lim inn adressen under. Trykk «Fortsett / Continue» og så «Legg til / Add».', v: 'dialog', x: 'url' },
+  ]),
+  { fase: 2, t: 'Koble til og logg inn', p: `${team ? 'Hver bruker går til «Programtillegg / Customize», finner Kløver under «Tilkoblinger / Connectors» og trykker «Koble til / Connect».' : 'Trykk «Koble til / Connect» på Kløver.'} Logg inn med e-posten fra kjøpet og koden du får på e-post.`, v: 'koble' },
+  { fase: 2, t: 'Tillat alltid', p: 'Åpne «Tillatelser / Permissions» for Kløver og velg «Tillat alltid / Always allow». Da slipper du å godkjenne hvert oppslag. Det gjør du bare én gang.', v: 'tillat' },
+  { fase: 3, t: 'Spør Claude', p: 'Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.', v: 'chat', x: 'sporsmal' },
+];
+function ksEkstra(x) {
+  if (x === 'kjop') return `<div class="ks-x"><button type="button" class="btn solid sm" data-til="pris">Se prisene${ic('arrow')}</button></div>`;
+  if (x === 'claude') return `<div class="ks-x"><a class="btn ghost sm" href="https://claude.ai/" target="_blank" rel="noopener">Åpne claude.ai${ic('ext')}</a></div>`;
+  if (x === 'url') return `<div class="ks-x cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div>`;
+  if (x === 'sporsmal') return `<div class="ks-x ks-chips">${['Hvem sitter i styret i Kiwi Norge?', 'Hva eier Petter Stordalen?', 'Hvilke regnskapsførere i Tromsø har flest kunder?'].map(q => `<span class="chip">${q}</span>`).join('')}</div>`;
+  return '';
+}
+// Bildet til hvert steg. Teksten ved siden av forklarer det samme, så bildet er skjult for skjermlesere.
+const ksRamme = (adr, inn) => `<div class="ks-vis" aria-hidden="true"><div class="ks-bar"><i></i><i></i><i></i><span>${adr}</span></div><div class="ks-inn">${inn}</div></div>`;
+const ksBilde = (fil, b, h, x, y) => `<div class="ks-bilde"><img src="assets/claude/${fil}" alt="" width="${b}" height="${h}" loading="lazy"><span class="ks-peker" style="left:${x}%;top:${y}%"></span></div>`;
+const ksOk = ic('check');
+function ksVis(v) {
+  switch (v) {
+    case 'kjop': return ksRamme('kløver.com', `<div class="ks-m">
+      <div class="ks-rad"><span class="ks-merke">${KS_LOGO}Kløver</span><span class="ks-seg"><span class="on">Månedlig</span><span>Årlig</span></span></div>
+      <div class="ks-pris">${ABO.maaned.tall} kr <small>/ mnd</small></div>
+      <div class="ks-felt ks-hl"><span>E-post</span><b>deg@firma.no</b></div>
+      <div class="ks-hint">${ksOk}Med denne logger du inn i Claude</div>
+      <span class="ks-knapp ks-bred ks-trykk">Gå til betaling</span></div>`);
+    case 'programtillegg': return ksRamme('claude.ai', ksBilde('programtillegg.webp', 372, 340, 86, 89.5));
+    case 'leggtil': return ksRamme('claude.ai', ksBilde('legg-til.webp', 470, 288, 97.5, 48));
+    case 'dialog': return ksRamme('claude.ai', `<div class="ks-m"><h4>Legg til egendefinert tilkobling</h4>
+      <div class="ks-felt"><span>Navn</span><b>Kløver</b></div>
+      <div class="ks-felt ks-hl"><span>URL</span><b>${CLAUDE_MCP.replace('https://', '')}</b></div>
+      <div class="ks-knapper"><span class="ks-knapp ks-k2">Avbryt</span><span class="ks-knapp ks-trykk">Legg til</span></div></div>`);
+    case 'koble': return ksRamme('claude.ai', `<div class="ks-stabel">
+      <div class="ks-m ks-con"><span class="ks-app">${KS_LOGO}</span><span class="ks-con-t"><b>Kløver</b><small>Egendefinert</small></span><span class="ks-knapp ks-trykk">Koble til</span></div>
+      <span class="ks-ned">${ic('down')}</span>
+      <div class="ks-m"><span class="ks-merke">${KS_LOGO}Kløver</span><h4>Logg inn</h4>
+        <div class="ks-felt"><span>E-post</span><b>deg@firma.no</b></div>
+        <div class="ks-kode"><i>4</i><i>8</i><i>1</i><i>9</i><i></i><i></i></div></div></div>`);
+    case 'tillat': return ksRamme('claude.ai', `<div class="ks-m"><div class="ks-rad"><h4>Kløver</h4><small>Tillatelser</small></div>
+      <div class="ks-perm ks-hl"><span>Skrivebeskyttede verktøy</span><span class="ks-velg ks-trykk">Tillat alltid${ic('down')}</span></div>
+      <ul class="ks-verk">${['Selskap', 'Regnskap', 'Roller', 'Eiere', 'Segmentering', 'og flere'].map(n => `<li>${ksOk}${n}</li>`).join('')}</ul></div>`);
+    case 'chat': return ksRamme('claude.ai', `<div class="ks-m">
+      <div class="ks-meg">Hvem eier NorgesGruppen, og hvordan gikk konsernet i fjor?</div>
+      <span class="ks-brukte">${CLAUDE_LOGO}Brukte Kløver: eiere, konsern</span>
+      <div class="ks-svar"><i style="width:96%"></i><i style="width:88%"></i><i style="width:92%"></i><i style="width:54%"></i></div>
+      <div class="ks-kilde">Kilde: Brønnøysundregistrene, hentet via Kløver</div></div>`);
+    case 'org': return ksRamme('claude.ai', `<div class="ks-m ks-org">
+      <div class="ks-side"><small>Organisasjon</small><span>Generelt</span><span>Medlemmer</span><span class="ks-hl ks-trykk">Tilkoblinger</span><span>Fakturering</span></div>
+      <div class="ks-hoved"><b>Tilkoblinger</b><i style="width:90%"></i><i style="width:70%"></i><i style="width:80%"></i></div></div>`);
+    case 'orgleggtil': return ksRamme('claude.ai', `<div class="ks-m"><div class="ks-rad"><h4>Tilkoblinger</h4><span class="ks-knapp">Legg til${ic('down')}</span></div>
+      <div class="ks-menyer"><div class="ks-meny"><span class="ks-hl">Egendefinert${ic('right')}</span></div><div class="ks-meny"><span class="ks-hl ks-trykk">Web</span></div></div></div>`);
+  }
+  return '';
+}
+const ksNr = k => String(k + 1).padStart(2, '0');
+const ksOppsett = () => `<div class="ks rv">
+  <div class="ks-hd"><div class="seg cl-plan" data-thumb role="tablist" aria-label="Hvilken Claude-plan har du?">
     <button type="button" role="tab" class="on" aria-selected="true" data-plan="privat">Privat (Free, Pro, Max)</button>
     <button type="button" role="tab" aria-selected="false" data-plan="team">Team og Enterprise</button>
-  </div>
-  <ol class="cl-ol" data-vis="privat">
-    <li>Gå til <a class="cl-lenke" href="https://claude.ai/" target="_blank" rel="noopener">claude.ai</a> og velg «Programtillegg / Customize» i menyen til venstre. ${clSe('programtillegg.webp', 'Menyen i Claude med Programtillegg markert', 372, 340)}</li>
-    <li>Trykk «Legg til / Add» øverst til høyre, og velg «Legg til egendefinert tilkobling / Add custom connector». ${clSe('legg-til.webp', 'Menyen Legg til i Claude med Legg til egendefinert tilkobling markert', 470, 288)}</li>
-    <li>Skriv Kløver som navn og lim inn adressen under. Trykk «Fortsett / Continue» og deretter «Legg til / Add».</li>
-  </ol>
-  <ol class="cl-ol" data-vis="team" hidden>
-    <li>En eier i organisasjonen (Owner eller Primary Owner) går til «Organisasjonsinnstillinger / Organization settings» og velger «Tilkoblinger / Connectors».</li>
-    <li>Eieren trykker «Legg til / Add», velger «Egendefinert / Custom» og deretter «Web» hvis Claude spør.</li>
-    <li>Eieren skriver Kløver som navn, limer inn adressen under, og trykker «Fortsett / Continue» og «Legg til / Add».</li>
-    <li>Hver bruker går så til «Programtillegg / Customize», finner Kløver under «Tilkoblinger / Connectors» (merket «Egendefinert / Custom») og fortsetter med steg 3.</li>
-  </ol>
-  <div class="cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div>
+  </div><span class="ks-teller" aria-live="polite"></span></div>
+  <div class="ks-prog"></div>
+  <div class="ks-scene" tabindex="0" role="region" aria-roledescription="lysbildeserie" aria-label="Oppsettet steg for steg. Bla med piltastene."><div class="ks-spor"></div></div>
+  <div class="ks-nav"><button type="button" class="btn ghost" data-ks-gaa="-1">${ic('left')}Forrige</button><button type="button" class="btn solid" data-ks-gaa="1"><span>Neste</span>${ic('right')}</button></div>
 </div>`;
+// Styrer lysbildeserien: streken øverst, pilene, sveip på mobil, piltastene og valget av plan
+function ksSerie(rot, start = 0) {
+  if (!rot) return;
+  let team = false, i = start, S = ksSteg(team);
+  const spor = $('.ks-spor', rot), plan = $('.cl-plan', rot);
+  const vis = hopp => {
+    if (hopp) { spor.style.transition = 'none'; requestAnimationFrame(() => { spor.style.transition = ''; }); }
+    spor.style.transform = `translateX(${-i * 100}%)`;
+    $$('.ks-lysbilde', rot).forEach((el, k) => { el.classList.toggle('na', k === i); el.inert = k !== i; });
+    $$('[data-ks]', rot).forEach(b => b.classList.toggle('pa', +b.dataset.ks <= i));
+    $$('.ks-fase', rot).forEach(f => f.classList.toggle('na', +f.dataset.fase === S[i].fase));
+    $('.ks-teller', rot).innerHTML = `Steg <b>${i + 1}</b> av ${S.length}`;
+    $('[data-ks-gaa="-1"]', rot).disabled = i === 0;
+    $('[data-ks-gaa="1"] span', rot).textContent = i === S.length - 1 ? 'Begynn på nytt' : 'Neste';
+  };
+  const tegn = () => {
+    S = ksSteg(team);
+    i = Math.min(i, S.length - 1);
+    $('.ks-prog', rot).innerHTML = KS_FASER.map(([navn, ikon], f) => {
+      const ks = S.map((s, k) => (s.fase === f ? k : -1)).filter(k => k >= 0);
+      return `<div class="ks-fase" data-fase="${f}" style="flex:${ks.length}"><div class="ks-strek">${ks.map(k => `<button type="button" data-ks="${k}" aria-label="Gå til steg ${k + 1}: ${S[k].t}"></button>`).join('')}</div><span>${ic(ikon)}${navn}</span></div>`;
+    }).join('');
+    spor.innerHTML = S.map((s, k) => `<div class="ks-lysbilde" role="group" aria-roledescription="lysbilde" aria-label="Steg ${k + 1} av ${S.length}: ${s.t}">
+      <div class="ks-t"><div class="ks-nr">${ksNr(k)}<small> / ${ksNr(S.length - 1)}</small></div><span class="ks-fasenavn">${ic(KS_FASER[s.fase][1])}${KS_FASER[s.fase][0]}</span><h3>${s.t}</h3><p>${s.p}</p>${ksEkstra(s.x)}</div>
+      <div class="ks-v">${ksVis(s.v)}</div></div>`).join('');
+    vis(true);
+  };
+  const gaa = d => { i = d > 0 && i === S.length - 1 ? 0 : Math.max(0, Math.min(S.length - 1, i + d)); vis(); };
+  rot.addEventListener('click', e => {
+    const b = e.target.closest('[data-ks]');
+    if (b) { i = +b.dataset.ks; vis(); return; }
+    const g = e.target.closest('[data-ks-gaa]');
+    if (g) { gaa(+g.dataset.ksGaa); return; }
+    const p = e.target.closest('[data-plan]');
+    if (p && (p.dataset.plan === 'team') !== team) {
+      team = p.dataset.plan === 'team';
+      $$('[data-plan]', plan).forEach(x => { const on = x === p; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+      thumb(plan);
+      tegn();
+    }
+  });
+  // Sveip med fingeren (ikke med musen, så man fortsatt kan merke tekst)
+  const scene = $('.ks-scene', rot);
+  let x0 = null;
+  scene.addEventListener('pointerdown', e => { x0 = e.pointerType === 'mouse' ? null : e.clientX; });
+  scene.addEventListener('pointercancel', () => { x0 = null; });
+  scene.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 50) gaa(dx < 0 ? 1 : -1); });
+  scene.addEventListener('keydown', e => { if (e.key === 'ArrowRight') gaa(1); else if (e.key === 'ArrowLeft') gaa(-1); });
+  tegn();
+  requestAnimationFrame(() => thumb(plan));
+}
 
 function claudePage(q) {
   document.title = 'Claude Kløver Connector';
@@ -2581,15 +2691,10 @@ function claudePage(q) {
   </div></section>
 
   <section class="sec alt" id="oppsett"><div class="wrap">
-    ${etterKjop ? `<div class="cl-takk">${ic('check')}<div><b>Takk for kjøpet!</b> Nå kobler du Kløver til Claude. Abonnementet er klart, så du kan hoppe rett til steg 2.</div></div>` : ''}
+    ${etterKjop ? `<div class="cl-takk">${ic('check')}<div><b>Takk for kjøpet!</b> Nå kobler du Kløver til Claude. Abonnementet er klart, så vi starter på steg 2.</div></div>` : ''}
     <div class="lab">Kom i gang</div>
     <h2 class="h2 rv" style="margin-bottom:40px">Fire steg,<br><span style="color:var(--mut)">så er du i gang med Claude.</span></h2>
-    <div class="sv">
-      <div class="rv"><span>01</span><h3>Kjøp abonnementet</h3><p>Kjøp i Kløver-butikken. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.</p></div>
-      <div class="rv"><span>02</span><h3>Legg til Kløver i Claude</h3>${clSteg2()}</div>
-      <div class="rv"><span>03</span><h3>Logg inn og gi tilgang</h3><p>Trykk «Koble til / Connect» på Kløver. Trykk «Logg inn», og logg inn med e-posten fra kjøpet og koden du får på e-post. Åpne så «Tillatelser / Permissions» for Kløver, og velg «Tillat alltid / Always allow» for de skrivebeskyttede verktøyene, så Claude kan bruke dem uten å spørre hver gang. Det gjør du bare én gang.</p></div>
-      <div class="rv"><span>04</span><h3>Spør Claude</h3><p>Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.</p></div>
-    </div>
+    ${ksOppsett()}
   </div></section>
 
   <section class="sec" id="faq"><div class="wrap cl-fg">
@@ -2598,8 +2703,7 @@ function claudePage(q) {
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   clVeksle();
-  const plan = $('.cl-plan');
-  requestAnimationFrame(() => thumb(plan));
+  ksSerie($('#oppsett .ks'), etterKjop ? 1 : 0);
   if (etterKjop) requestAnimationFrame(() => $('#oppsett')?.scrollIntoView({ block: 'start' }));
   else if (q?.get('til')) rullTil(q.get('til'), false);
   onV('click', e => {
@@ -2608,12 +2712,6 @@ function claudePage(q) {
     if (til) $(`#${til.dataset.til}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const k = e.target.closest('[data-kopier]');
     if (k) navigator.clipboard?.writeText(CLAUDE_MCP).then(() => { $('span', k).textContent = 'Kopiert'; setTimeout(() => { $('span', k).textContent = 'Kopier'; }, 2000); });
-    const p = e.target.closest('[data-plan]');
-    if (p) {
-      $$('[data-plan]', plan).forEach(b => { const on = b === p; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-      $$('[data-vis]').forEach(ol => { ol.hidden = ol.dataset.vis !== p.dataset.plan; });
-      thumb(plan);
-    }
   });
 }
 
