@@ -78,7 +78,7 @@ async function api(p) {
 // ---------- Ikoner og illustrasjoner ----------
 const P = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', left: '<path d="m15 18-6-6 6-6"/>',
-  ext: '<path d="M7 17 17 7M8 7h9v9"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  ext: '<path d="M7 17 17 7M8 7h9v9"/>', dok: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2C10.7 20 4 13.3 4 5a2 2 0 0 1 2-2"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
   filter: '<path d="M3 5h18M6 12h12M10 19h4"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 5 5L20 7"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -1672,6 +1672,26 @@ function utfyllendeKD(id, name, ys, ent) {
   </div></section>`;
 }
 
+// Årsregnskapene som PDF: Regnskapsregisteret gir tallene bare for de tre siste årene, men kopien av hele
+// årsregnskapet (med noter, årsberetning og revisjonsberetning) finnes ofte tilbake til 2011
+async function pdfAar(id) {
+  const aar = await api(`regnskapsregisteret/regnskap/aarsregnskap/kopi/${id}/aar`).catch(() => null);
+  const boks = $('#pdfaar');
+  if (!boks || !Array.isArray(aar) || !aar.length) return;
+  const liste = [...aar].sort().reverse(), eldste = liste[liste.length - 1];
+  // Gjennom proxyen, som sender PDF-en slik at den vises i en ny fane i stedet for å lastes ned
+  const lenke = y => `${LOCAL ? 'http://localhost:8787' : PROXY}/aarsregnskap/${id}/${y}`;
+  // Ett valg av år og én knapp, så boksen ikke vokser med antall år. Knappen er en vanlig lenke til PDF-en.
+  boks.innerHTML = `<div class="pdf-aar glass card">
+    <div class="pdf-aar-h">${ic('dok')}<div><h3>Hele årsregnskapet som PDF</h3>
+      <p>Med noter, årsberetning og revisjonsberetning. Finnes ${eldste === liste[0] ? `for ${eldste}` : `fra ${eldste} til ${liste[0]}`}, også for år uten tall over.</p></div></div>
+    <div class="pdf-aar-v"><span class="sel"><select aria-label="Velg regnskapsår">${liste.map(y => `<option value="${y}">${y}</option>`).join('')}</select></span>
+      <a class="btn ghost" href="${lenke(liste[0])}" target="_blank" rel="noopener">Åpne PDF${ic('ext')}</a></div>
+  </div>`;
+  const valg = $('select', boks), knapp = $('a', boks);
+  valg.addEventListener('change', () => { knapp.href = lenke(valg.value); });
+}
+
 async function company(id) {
   skeleton();
   await loadOwn();
@@ -1728,6 +1748,7 @@ async function company(id) {
       ${ys.length ? `        <div class="chart-card glass" id="chartbox" style="margin-bottom:20px"></div>
         <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${LOCAL || PROXY ? '' : ' (lagret utdrag)'}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
         : `<div class="glass card empty">${rs?.mangler ? 'Regnskapet til dette selskapet er ikke med i den publiserte demoen ennå. Den har lagret regnskap for selskapene i topplistene.' : 'Ingen regnskap funnet i Regnskapsregisteret.'}</div>`}
+      <div id="pdfaar"></div>
       </section>` : ''}
     <section class="block" id="eiere">${ownershipBlock(own, name)}</section>
     ${!demo ? `<section class="block" id="roller">${rolesBlock(ro, roleLinks)}<div id="rendr"></div></section>` : ''}
@@ -1735,6 +1756,7 @@ async function company(id) {
     ${!demo ? utfyllendeKD(id, name, ys, ent) : ''}
   </div></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  if (!demo) pdfAar(id);
 
   const draw = () => {
     if (!ys.length) return;

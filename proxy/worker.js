@@ -56,6 +56,23 @@ async function regnskap(url, org, ctx) {
   return res;
 }
 
+// Kopien av årsregnskapet som PDF. Brønnøysund sender den som nedlasting (Content-Disposition: attachment), så her
+// sendes den videre med «inline», så nettleseren viser den i en ny fane. Mellomlagres en uke (dokumentet endres ikke).
+async function aarsregnskapPdf(org, aar, ctx) {
+  const cache = caches.default, key = new Request(`https://klover-proxy/aarsregnskap/${org}/${aar}`);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const up = await fetch(`https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi/${org}/${aar}`).catch(() => null);
+  if (!up?.ok) return new Response(up?.status === 404 ? 'Fant ikke årsregnskapet' : 'Brønnøysundregistrene svarte ikke. Prøv igjen om litt.',
+    { status: up?.status === 404 ? 404 : 502, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const res = new Response(up.body, { headers: {
+    'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="aarsregnskap-${aar}_${org}.pdf"`,
+    'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff',
+  } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 // ---------- Aksjonærregisteret ----------
 // Persondata: bare oppslag på ett selskap eller én person om gangen, bare fra Kløver, og uten postnummer.
 // Forespørsler uten opphav (Origin) fra kløver.com avvises. Det stopper andre nettsider og enkle skript, men ikke
@@ -122,10 +139,12 @@ export default {
       return new Response(res.body, { headers: { ...Object.fromEntries(res.headers), ...h } });
     }
     const m = url.pathname.match(/^\/regnskap\/(\d{9})$/);
+    const pdf = url.pathname.match(/^\/aarsregnskap\/(\d{9})\/(\d{4})$/);
     // Grense per besøkende på topplister, segmentering og regnskap (binding GRENSE): stopper skraping, ikke vanlig bruk
-    if ((m || url.pathname === '/topp' || url.pathname === '/segment') && !(await innenfor(env.GRENSE, ipNokkel(req))))
+    if ((m || pdf || url.pathname === '/topp' || url.pathname === '/segment') && !(await innenfor(env.GRENSE, ipNokkel(req))))
       return forMange('For mange oppslag. Vent et minutt og prøv igjen.');
     if (m) return regnskap(url, m[1], ctx);
+    if (pdf) return aarsregnskapPdf(pdf[1], pdf[2], ctx);
     if (url.pathname === '/segment') {
       // Tabellen endres bare om natten, så svarene caches i ti minutter. Nøkkelen er det normaliserte søket.
       const q = normaliser(url.searchParams);

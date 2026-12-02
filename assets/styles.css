@@ -430,6 +430,17 @@ table.fin.fin-one.fin-stack .cd{display:block;min-width:0;margin:1px 0 0}
 /* Pil for endring: skrå strek opp eller ned (bare svg – .ar brukes også i eierstien) */
 svg.ar{display:inline-block;width:.9em;height:.9em;margin-right:.22em;vertical-align:-.06em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tbl-foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px 14px;font-size:12px;color:var(--mut);background:var(--bg)}
+/* Årsregnskapene som PDF under tallene på selskapssiden (pdfAar i app.js): et valg av år og en knapp */
+.pdf-aar{margin-top:20px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
+.pdf-aar-h{display:flex;gap:14px;align-items:flex-start;flex:1 1 320px;min-width:0}
+.pdf-aar-h>svg.i{width:22px;height:22px;margin-top:1px;color:var(--mut)}
+.pdf-aar-h h3{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.pdf-aar-h p{font-size:13.5px;color:var(--mut);margin-top:2px}
+.pdf-aar-v{display:flex;gap:8px;align-items:center}
+.pdf-aar-v select{font-variant-numeric:tabular-nums;background:#fff}
+.pdf-aar-v .btn{height:40px}
+.pdf-aar-v .btn svg.i{width:14px;height:14px}
+@media(max-width:560px){.pdf-aar{padding:16px}.pdf-aar-v{width:100%;padding-left:36px}.pdf-aar-v .sel{flex:1}.pdf-aar-v select{width:100%}}
 .switch{display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:500;user-select:none}
 .switch .tr{width:34px;height:20px;border-radius:99px;background:#d9d9d5;position:relative;transition:background .2s;flex:none}
 .switch .tr:after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .25s var(--ease)}
