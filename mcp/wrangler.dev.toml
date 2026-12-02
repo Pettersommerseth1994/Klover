@@ -56,3 +56,20 @@ namespace_id = "1007"
   [ratelimits.simple]
   limit = 30
   period = 60
+
+# Dashboardet: grense per IP-adresse på alle /api/-kall, før økten sjekkes (vern mot kostnader fra mange kall)
+[[ratelimits]]
+name = "DASH_GRENSE"
+namespace_id = "1008"
+  [ratelimits.simple]
+  limit = 300
+  period = 60
+
+# Dashboardet: felles grense for alle på start av innlogging og kjøp (skriver til KV og lager handlekurver).
+# Tellerne gjelder per Cloudflare-lokasjon, så det er et tak, ikke en eksakt global grense.
+[[ratelimits]]
+name = "INNLOGGING_ALLE"
+namespace_id = "1009"
+  [ratelimits.simple]
+  limit = 120
+  period = 60

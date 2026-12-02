@@ -15,6 +15,9 @@
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
 // Shopify-tokenene) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
+// Grenser: 300 /api/-kall i minuttet per IP (DASH_GRENSE, før økten sjekkes), 30 innlogginger og kjøp i minuttet per IP
+// og 120 til sammen (INNLOGGING_GRENSE, INNLOGGING_ALLE), og 120 kall i minuttet per kunde (KUNDE_GRENSE), i tillegg
+// til døgngrensene i verktøyene. Dashboardet slipper bare til verktøyene det bruker (DASHBOARD_VERKTOY).
 // Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en. Innloggingen varer 30 dager etter
 // siste bruk: hver vellykkede sjekk gir økten og kaken 30 nye dager.
 import { env } from 'cloudflare:workers';
@@ -148,13 +151,13 @@ async function segmenter(req, kunde) {
 async function kjop(req, url) {
   const valg = url.searchParams.get('valg') === 'aar' ? 'aar' : 'maaned';
   const butikk = `https://${env.SHOPIFY_BUTIKK}/products/${valg === 'aar' ? 'klover' : 'klover-for-claude'}`;
-  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`))) return videre(url, butikk);
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-kjop'))) return videre(url, butikk);
   const til = await kassen(valg).catch(e => { console.error('dashboard kassen', e?.message || e); return null; });
   return new Response(null, { status: 302, headers: { Location: til || butikk, 'Cache-Control': 'no-store' } });
 }
 
 async function inn(req, url) {
-  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`))) return videre(url, '/?feil=grense');
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-inn'))) return videre(url, '/?feil=grense');
   if (env.TESTINNLOGGING === '1') {
     const id = tilfeldig();
     await lagreOkt(id, { kunde: 'test', epost: 'test@kløver.lokal', sjekket: Date.now() });
@@ -244,9 +247,18 @@ async function kontoSiOpp(req, okt) {
   return konto(req, okt);
 }
 
+// Verktøyene dashboardet bruker. De andre (som topplister) er bare i Claude. Årsregnskapet slippes bare til uten år:
+// dashboardet viser listen over år og lenker til PDF-ene, mens sidene som bilder bruker mye regnetid i Workeren.
+const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'bransjetall_ssb', 'eiere', 'eierskap', 'endringer', 'konsern', 'kundekontroll',
+  'nyetableringer_og_avviklinger', 'offentlig_eierskap', 'offentlig_stotte', 'overvaking', 'regnskap', 'regnskapsforer_kunder', 'rolleendringer',
+  'roller', 'sanksjonssjekk', 'segmentering', 'selskap', 'sok_person', 'sok_selskap', 'storste_regnskapsforere', 'verv']);
+const FOR_MANGE = () => json({ feil: 'For mange forespørsler på kort tid. Vent et minutt og prøv igjen.' }, 429);
+
 // Rutene som krever innlogging
 async function innlogget(req, sti, okt) {
   if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
+  // Segmentene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Shopify)
+  if ((sti === '/api/segmenter' || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
   if (sti === '/api/konto' && req.method === 'GET') return await konto(req, okt);
   if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoSiOpp(req, okt);
   if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
@@ -255,6 +267,8 @@ async function innlogget(req, sti, okt) {
     if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
     const args = await req.json().catch(() => null);
     if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
+    if (!DASHBOARD_VERKTOY.has(m[1])) return json({ feil: `Funksjonen «${m[1]}» finnes ikke i dashboardet.` }, 404);
+    if (m[1] === 'aarsregnskap_pdf' && args.aar != null) return json({ feil: 'Årsregnskapet åpnes som PDF i dashboardet.' }, 400);
     const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
     return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
   }
@@ -265,12 +279,14 @@ export async function dashboard(req) {
   const url = new URL(req.url);
   const sti = url.pathname;
   try {
+    // Grense per IP-adresse før noe annet, også før økten leses fra KV
+    if (!(await innenfor(env.DASH_GRENSE, `kd ${ipNokkel(req)}`))) return FOR_MANGE();
     if (sti === '/api/inn' && req.method === 'GET') return await inn(req, url);
     if (sti === '/api/tilbake' && req.method === 'GET') return await tilbake(req, url);
     if (sti === '/api/kjop' && req.method === 'GET') return await kjop(req, url);
-    // Alt annet er kall fra dashboardet selv: bare fra samme opphav (vern mot forfalskede forespørsler fra andre sider)
-    const opphav = req.headers.get('Origin');
-    if (req.method !== 'GET' && opphav && opphav !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);
+    // Alt annet er kall fra dashboardet selv. Kall som endrer noe, må ha dashboardet som avsender (Origin), så andre
+    // sider ikke kan sende dem på vegne av en innlogget bruker. Nettlesere sender alltid Origin på slike kall.
+    if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);
     if (sti === '/api/ut' && req.method === 'POST') {
       const id = lesKake(req, url, 'kd');
       const okt = await lesOkt(id);
