@@ -593,7 +593,7 @@ const PN = [
     // Smakebit på kundelistene i Kløver Dashboard: navnene er sladdet og tallene er eksempler. Går til bunnen av
     // selskapssiden til Sanna Regnskap AS, der boksen om Kløver Dashboard står.
     { kick: 'Kundeliste · Sanna Regnskap AS', title: 'Hvilke kunder har Sanna?', href: '#/selskap/935989493?til=kd', kunder: true, fot: 'Se i Kløver Dashboard',
-      rader: [['Oslo · Eiendom', '18,4 mill. kr'], ['Oslo · Bygg og anlegg', '11,2 mill. kr'], ['Bærum · Varehandel', '7,9 mill. kr'], ['Oslo · Servering', '4,6 mill. kr'], ['Asker · IT-tjenester', '2,3 mill. kr']].map(([sub, val]) => ({ sub, val })) },
+      rader: [['Eiendom', '18,4 mill. kr'], ['Bygg og anlegg', '11,2 mill. kr'], ['Varehandel', '7,9 mill. kr'], ['Servering', '4,6 mill. kr'], ['IT-tjenester', '2,3 mill. kr']].map(([sub, val]) => ({ sub, val })) },
     { kick: 'Oslo · Konsulentselskaper', title: 'Størst omsetning', href: '#/lister', q: { liste: 'oms', nace: '70.200,62.200', kommune: '0301', minans: 5 }, sub: r => `${nf.format(r.ans)} ansatte` },
     { kick: 'Konsern · Regnskap 2023–2025', title: 'Wikborg Rein i tall', href: '#/selskap/916782195', table: '916782195', konsern: true },
     { kick: 'Hele landet · Advokatselskaper', title: 'Tjente mest', href: '#/lister', q: { liste: 'tjente', nace: '69.100', minans: 5 }, sub: r => `Omsetning ${kr(r.rev)}` },
