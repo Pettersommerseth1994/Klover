@@ -714,7 +714,7 @@ function ansatteMarkor(boks, s) {
   const vis = i => {
     if (!pts[i]) return;
     valgt = i;
-    const k = skala(), [x, y] = pts[i], svg = $('svg', boks), tips = $('.tips', boks);
+    const k = skala(), [x, y] = pts[i], svg = $('svg', boks), tips = $('.ans-tips', boks);
     for (const a of ['x1', 'x2']) $('.strek', svg).setAttribute(a, x);
     $('.valgt', svg).setAttribute('cx', x); $('.valgt', svg).setAttribute('cy', y);
     tips.innerHTML = `<b>${nf.format(s[i].ansatte)} ansatte</b><span>${esc(mndNavn(s[i].maaned, true))}</span>`;
@@ -741,7 +741,7 @@ function ansatteMarkor(boks, s) {
   return bredde => {
     const r = ansatteSVG(s, bredde);
     pts = r.pts; W = r.W;
-    boks.innerHTML = `${r.svg}<div class="tips" aria-live="polite"></div>`;
+    boks.innerHTML = `${r.svg}<div class="ans-tips" aria-live="polite"></div>`;
     if (valgt != null) vis(valgt);
   };
 }

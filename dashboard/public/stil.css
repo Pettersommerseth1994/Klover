@@ -356,16 +356,16 @@ body.sok-apen{overflow:hidden}
 .ans-graf .ax,.ans-graf .yr{font-size:11px;fill:var(--mut)}
 .ans-graf .linje{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .ans-graf .pkt{fill:var(--ink);stroke:#fff;stroke-width:2}
-/* Markøren og boblen med antallet (ansatteMarkor i app.js) */
+/* Markøren og boblen med antallet (ansatteMarkor i app.js). Boblen heter ans-tips, siden .tips er kortet «Kom i gang». */
 .ans-graf .strek,.ans-graf .valgt{opacity:0;transition:opacity .15s;pointer-events:none}
 .ans-graf .strek{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
 .ans-graf .valgt{fill:var(--ac);stroke:var(--ink);stroke-width:2}
-.ans-graf .tips{position:absolute;z-index:2;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:12px;line-height:1.3;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,calc(-100% - 12px));transition:opacity .15s}
-.ans-graf .tips b{font-size:14px;font-weight:600}
-.ans-graf .tips span{color:rgba(255,255,255,.7)}
-.ans-graf .tips.v{transform:translate(-14px,calc(-100% - 12px))}
-.ans-graf .tips.h{transform:translate(calc(-100% + 14px),calc(-100% - 12px))}
-.ans-graf.vis .strek,.ans-graf.vis .valgt,.ans-graf.vis .tips{opacity:1}
+.ans-graf .ans-tips{position:absolute;z-index:2;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:12px;line-height:1.3;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,calc(-100% - 12px));transition:opacity .15s}
+.ans-graf .ans-tips b{font-size:14px;font-weight:600}
+.ans-graf .ans-tips span{color:rgba(255,255,255,.7)}
+.ans-graf .ans-tips.v{transform:translate(-14px,calc(-100% - 12px))}
+.ans-graf .ans-tips.h{transform:translate(calc(-100% + 14px),calc(-100% - 12px))}
+.ans-graf.vis .strek,.ans-graf.vis .valgt,.ans-graf.vis .ans-tips{opacity:1}
 /* Tallene år for år på oversikten (grafMeny og grafSVG i app.js), som grafen på selskapssiden på kløver.com */
 .kort.gk{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0;padding:0;overflow:hidden}
 .gk-meny{display:flex;flex-direction:column;gap:2px;padding:8px;border-right:1px solid var(--ln);background:rgba(255,255,255,.35)}
