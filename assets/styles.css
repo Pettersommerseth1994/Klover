@@ -1669,3 +1669,16 @@ a.mp.kons-mp:hover{padding-left:6px}
 a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px){.kmodal-inn{padding:18px 14px 16px}.kmodal-x{top:12px;right:12px}}
 @media(prefers-reduced-motion:reduce){.kmodal[open]{animation:none}}
+
+/* Eierkartet: kortet for småpostene (aksjeposter under 1 %, samlet i én boks) */
+.ov-h .ov-trykk{font-size:13px;color:var(--mut);margin-top:4px}
+.map-smaa{font-size:13px;color:var(--mut);margin:10px 0 12px;line-height:1.45}
+.map-smaa-kort{display:flex;flex-direction:column}
+.map-smaa-kort.kompakt .map-paths{flex:1;min-height:0;overflow:hidden}
+.map-smaa-kort .map-paths{margin-bottom:12px}
+.map-mer{align-self:flex-start;margin-top:auto}
+.map-sider{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:13px;color:var(--mut)}
+.map-sider .rbtn svg.i{width:15px;height:15px}
+.map-faerre{align-self:flex-start;font-size:13px}
+.fn[data-n="smaa"]{border-style:dashed}
+.fn[data-n="smaa"] .av{display:none}

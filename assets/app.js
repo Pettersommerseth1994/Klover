@@ -2165,19 +2165,56 @@ function hlFlow(box, pis) {
   });
 }
 // Hele eierkartet: alt personen eier i ett diagram – trykk på et selskap for å se regnestykket
-function ovMap(tree, agg, pname, tid) {
-  const fn = first(pname), G = fullGraph(tree, agg, pname), T = ownTarget(agg, tid);
+// Små aksjeposter: selskaper personen eier direkte, under 1 %, uten noe under seg i kartet og uten større eierskap
+// gjennom andre selskaper (som regel aksjer i børsnoterte selskaper). Fra to slike samles de i én boks i kartet.
+const smaaPoster = (tree, agg) => {
+  const s = tree.filter(n => n.eff < TREE_MIN && !n.kids.length && (agg.get(n.id)?.total ?? 0) < TREE_MIN);
+  return s.length >= 2 ? s : [];
+};
+// sv: visningen av kortet for småpostene. side -1 er kortet i samme høyde som kortet for et selskap (hoyde, målt),
+// med så mange rader som får plass. «Vis flere» viser 20 om gangen, med sider når det er flere enn 20.
+function ovMap(tree, agg, pname, tid, sv = {}) {
+  const fn = first(pname), smaa = smaaPoster(tree, agg), ut = new Set(smaa.map(n => n.id));
+  const G = ut.size ? fullGraph(tree.filter(n => !ut.has(n.id)), new Map([...agg].filter(([k]) => !ut.has(k))), pname) : fullGraph(tree, agg, pname);
+  if (ut.size) {
+    // Boksen for småpostene, med en tynn strek fra personen. Egen sti-nummer, så fremhevingen ikke treffer andre streker.
+    const pi = G.keep.length;
+    G.nodes.find(n => n.id === 'P').sub = `${agg.size} selskaper`;
+    G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
+    G.links.push({ key: 'P>smaa', f: 'P', t: 'smaa', w: 2, c: '#cfcfcf', lb: '< 1 %', pi: [pi], tip: `${smaa.length} selskaper der ${fn} eier under 1 %` });
+  }
+  const T = tid === 'smaa' ? null : ownTarget(agg, tid);
   const pis = G.keep.map((n, j) => (n.id === tid ? j : -1)).filter(j => j >= 0);
-  const card = T ? `<aside class="map-card" aria-live="polite"><span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
+  const SIDE = 20, alleSmaa = [...smaa].sort((a, b) => b.eff - a.eff), side = sv.side ?? -1;
+  const smaaRad = n => `<a class="mp kons-mp" href="#/selskap/${esc(n.id)}" style="--c:#cfcfcf"><span class="dot"></span><div><span>${esc(n.name)}</span><span class="num">${pcp(n.eff)} · direkte</span></div></a>`;
+  let smaaListe = '', smaaFot = '';
+  if (side < 0) {
+    // Like mange rader som får plass i samme høyde som kortet for et selskap (rundt 46 px per rad)
+    const k = sv.hoyde ? Math.max(2, Math.floor((sv.hoyde - 205) / 46)) : 5;
+    smaaListe = alleSmaa.slice(0, k).map(smaaRad).join('');
+    if (alleSmaa.length > k) smaaFot = `<button type="button" class="btn ghost sm map-mer" data-smaa="mer">Vis flere (${nf.format(alleSmaa.length - k)})</button>`;
+  } else {
+    const sider = Math.ceil(alleSmaa.length / SIDE), si = Math.min(side, sider - 1);
+    smaaListe = alleSmaa.slice(si * SIDE, si * SIDE + SIDE).map(smaaRad).join('');
+    smaaFot = `${sider > 1 ? `<div class="map-sider"><button type="button" class="rbtn" data-smaa="-1" aria-label="Forrige side"${si === 0 ? ' disabled' : ''}>${ic('left')}</button>
+        <span class="num">${nf.format(si * SIDE + 1)}–${nf.format(Math.min(alleSmaa.length, (si + 1) * SIDE))} av ${nf.format(alleSmaa.length)}</span>
+        <button type="button" class="rbtn" data-smaa="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ic('right')}</button></div>` : ''}
+      <button type="button" class="lnk map-faerre" data-smaa="faerre">Vis færre</button>`;
+  }
+  const smaaKort = tid === 'smaa' ? `<aside class="map-card map-smaa-kort${side < 0 ? ' kompakt' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}><span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
+      <p class="map-smaa">Små eierandeler ${esc(fn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
+      <div class="map-paths">${smaaListe}</div>${smaaFot}</aside>` : '';
+  const card = smaaKort || (T ? `<aside class="map-card" aria-live="polite"><span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
       <div class="map-tot">${ownRing(T.paths.map(p => [p.eff, p.c]), 64)}<div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
       <div class="map-paths">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
       ${T.paths.length > 1 ? `<div class="mp sum"><div><span>Til sammen</span><span class="num">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
-      <a class="btn ghost sm" href="#/selskap/${esc(T.id)}">Åpne selskapet ${ic('arrow')}</a></aside>` : '';
-  const more = agg.size > G.nodes.length - 1 ? `<p class="ov-n">Viser de ${G.nodes.length - 1} største av ${agg.size} selskaper.</p>` : '';
+      <a class="btn ghost sm" href="#/selskap/${esc(T.id)}">Åpne selskapet ${ic('arrow')}</a></aside>` : '');
+  const vist = G.nodes.length - 1 - (ut.size ? 1 : 0) + ut.size;
+  const more = agg.size > vist ? `<p class="ov-n">Viser de ${vist} største av ${agg.size} selskaper.</p>` : '';
   // Mange ledd eller selskaper: kolonnene blir for smale, så kartet tegnes med ett ledd per rad
   const lv = G.cols > 4 || G.nodes.length > 9;
   return `<div class="ov glass ov-m" data-selpi="${pis.join(',')}">
-    <div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier, trykk på et selskap</h3></div></div>
+    <div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier</h3><p class="ov-trykk">Trykk på et selskap for å se hvordan andelen er regnet ut.</p></div></div>
     <div class="map-grid${lv ? ' lv' : ''}">${flowBox(G, lv ? 'map lv' : 'map')}${card}</div>
     <p class="ov-n">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(fn)}.</p>${more}</div>`;
 }
@@ -2212,23 +2249,32 @@ async function person(id) {
   recent.add({ href: `#/person/${id}`, title: p.navn, sub: src === 'reg' ? [p.yr && `Født ${p.yr}`, p.sted].filter(Boolean).join(' · ') : 'Eiertre · eksempeldata', kind: 'pe' });
   const agg = aggregate(tree);
   const direct = tree.length, fn = first(p.navn);
-  let skjultN = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; tell(n.kids); }); })(tree);
+  let skjultN = 0, skjultAsa = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; if (n.why === 'asa') skjultAsa += n.hidden || 0; tell(n.kids); }); })(tree);
   const open = new Set(), keyOf = n => n.chain.map(e => e.selskap).join('>');
   let selected = null, mode = 'tree';
   // Valgt selskap i eierkartet: først det personen eier gjennom flest veier
   let tid = [...agg.values()].sort((a, b) => b.paths.length - a.paths.length || b.total - a.total)[0]?.id || null;
+  const smaa = smaaPoster(tree, agg);
+  if (smaa.some(n => n.id === tid)) tid = smaa.length < agg.size ? [...agg.values()].filter(a => !smaa.some(n => n.id === a.id)).sort((a, b) => b.total - a.total)[0].id : 'smaa';
   const find = (nodes, k) => { for (const n of nodes) { if (keyOf(n) === k) return n; const f = find(n.kids, k); if (f) return f; } };
   const all = (nodes, f) => nodes.forEach(n => { f(n); all(n.kids, f); });
   V.innerHTML = `
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
     <div class="crumb"><a href="#/?til=eiersok">Eiersøk</a><span>/</span><span>Person</span></div>
-    <h1 class="h1" style="font-size:clamp(40px,5.8vw,88px)">${esc(p.navn)}</h1>
+    <h1 class="h1" style="font-size:clamp(34px,4.4vw,60px)">${esc(p.navn)}</h1>
     <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b>, ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
-    ${skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:640px">${nf.format(skjultN)} datterselskaper er ikke tatt med: de som eies av allmennaksjeselskaper (ASA), og de som ligger under selskaper der ${esc(first(p.navn))} eier under 1 %.</p>` : ''}
+    ${agg.size || skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:680px">${[
+      agg.size && `Prosentene er ${esc(first(p.navn))}s reelle andel, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.`,
+      smaa.length && 'Små aksjeposter under 1 % er samlet i én boks i kartet.',
+      skjultN && (() => {
+        const asa = skjultAsa && `${nf.format(skjultAsa)} ${skjultAsa === 1 ? 'datterselskap' : 'datterselskaper'} til børsselskaper (ASA)`;
+        const lite = skjultN - skjultAsa && `${nf.format(skjultN - skjultAsa)} ${skjultN - skjultAsa === 1 ? 'selskap' : 'selskaper'} under selskaper der ${esc(first(p.navn))} eier under 1 %`;
+        return `${asa && lite ? `${nf.format(skjultN)} selskaper lenger ned i kjeden er ikke tatt med: ${asa} og ${lite}` : `${asa || lite} er ikke tatt med`}, fordi det er selskapenes egen virksomhet, ikke ${esc(first(p.navn))}s eierskap.`;
+      })(),
+    ].filter(Boolean).join(' ')}</p>` : ''}
     <div class="chips" style="margin-top:18px">${p.yr ? `<span class="chip">Født ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}</div>
   </div></section>
   <div class="wrap" style="padding-bottom:110px">
-    <div class="block-h"><div><h2 class="h2">Hva eier ${esc(fn)}?</h2><p>Kartet viser alt ${esc(fn)} eier. Prosentene er ${esc(fn)}s reelle andel, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.</p></div></div>
     <div id="pbox"></div>
     <div class="tv-bar"><div class="seg" id="pmode" data-thumb role="tablist" aria-label="Visning"><button type="button" role="tab" data-m="tree" class="on" aria-selected="true">Eiertre</button><button type="button" role="tab" data-m="list" aria-selected="false">Samlet oversikt</button></div><button class="btn ghost" data-x>Utvid alle</button></div>
     <div id="tv"></div>
@@ -2248,10 +2294,13 @@ async function person(id) {
   const selPis = () => { const m = $('#pbox .ov-m'); return m?.dataset.selpi ? m.dataset.selpi.split(',').map(Number) : null; };
   const paint = () => {
     const m = $('#pbox .ov-m'); if (!m) return;
+    if (tid !== 'smaa') kortH = $('.map-card', m)?.offsetHeight || kortH;
     drawFlow($('.flow', m)); hlFlow($('.flow', m), selPis());
     $$('.fn', m).forEach(f => f.classList.toggle('is-sel', f.dataset.n === tid));
   };
-  const renderMap = () => { $('#pbox').innerHTML = agg.size ? ovMap(tree, agg, p.navn, tid) : ''; requestAnimationFrame(paint); };
+  // Høyden på kortet for et selskap huskes, så kortet for småpostene kan få samme høyde
+  let kortH = 0, smaaSide = -1;
+  const renderMap = () => { $('#pbox').innerHTML = agg.size ? ovMap(tree, agg, p.navn, tid, { side: smaaSide, hoyde: kortH }) : ''; requestAnimationFrame(paint); };
   const listHtml = () => `<div class="glass card"><table class="mini"><tbody>${[...agg.values()].sort((a, b) => b.total - a.total).map(a => {
     const e = { navn: a.paths[0].name }, dir = a.paths.some(x => x.chain.length === 1), ind = a.paths.some(x => x.chain.length > 1);
     const kind = dir && ind ? 'Direkte + indirekte' : dir ? 'Direkte' : 'Indirekte';
@@ -2284,7 +2333,9 @@ async function person(id) {
   // Trykk på et selskap i kartet: vis regnestykket for det
   pb.addEventListener('click', e => {
     if (e.target.closest('a')) return;
-    const f = e.target.closest('.fn'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; renderMap(); }
+    const sm = e.target.closest('[data-smaa]');
+    if (sm) { const v = sm.dataset.smaa; smaaSide = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, smaaSide + +v); renderMap(); return; }
+    const f = e.target.closest('.fn'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; smaaSide = -1; renderMap(); }
   });
   // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
   const hover = matchMedia('(hover: hover)').matches;
