@@ -24,6 +24,44 @@ const HAKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-1
 const SOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 // Ikonene i menyen (strek, farge fra teksten)
 const ikon = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+// Alle brytere (.bryter) glir som bryterne på kløver.com: en tommel bak knappen som er valgt (aria-pressed), som flytter
+// seg når valget endres. Brytere som tegnes på nytt (samme aria-label), glir fra der tommelen var. Tommelen plasseres
+// på nytt når bryteren endrer størrelse eller blir synlig. Stilen settes fra skriptet (CSSOM), som CSP-en tillater.
+const tommelSist = new Map();
+function tommel(el) {
+  if (!el?.isConnected) return;
+  let th = el.querySelector(':scope > .tommel');
+  const ny = !th;
+  if (ny) { th = document.createElement('span'); th.className = 'tommel'; th.setAttribute('aria-hidden', 'true'); el.prepend(th); }
+  const on = el.querySelector(':scope > [aria-pressed="true"]');
+  if (!on || !on.offsetWidth) { th.style.opacity = '0'; return; }
+  const navn = el.getAttribute('aria-label'), key = navn ? `${location.hash.split('/').slice(0, 3).join('/')}|${navn}` : null;
+  const pos = { w: on.offsetWidth, h: on.offsetHeight, x: on.offsetLeft, y: on.offsetTop };
+  const sett = q => Object.assign(th.style, { opacity: '1', width: `${q.w}px`, height: `${q.h}px`, transform: `translate(${q.x}px,${q.y}px)` });
+  if (ny) {
+    const fra = key && tommelSist.get(key);
+    th.style.transition = 'none';
+    sett(fra || pos);
+    void th.offsetWidth; th.style.transition = '';
+    if (fra) sett(pos);
+  } else sett(pos);
+  if (key) tommelSist.set(key, pos);
+}
+const tommelRO = typeof ResizeObserver === 'function' ? new ResizeObserver(es => es.forEach(e => tommel(e.target))) : null;
+const tommelKjent = new WeakSet();
+function glid(el) {
+  if (!tommelKjent.has(el)) { tommelKjent.add(el); el.classList.add('glir'); tommelRO?.observe(el); }
+  tommel(el);
+}
+new MutationObserver(ms => {
+  const nye = new Set();
+  for (const m of ms) {
+    if (m.type === 'attributes') { const f = m.target.parentElement; if (f && tommelKjent.has(f)) nye.add(f); continue; }
+    for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('.bryter')) nye.add(n); n.querySelectorAll('.bryter').forEach(x => nye.add(x)); }
+  }
+  nye.forEach(glid);
+}).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
+document.querySelectorAll('.bryter').forEach(glid);
 const IKON = {
   oversikt: ikon('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>'),
   overvaking: ikon('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),

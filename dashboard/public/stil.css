@@ -444,3 +444,10 @@ body.sok-apen{overflow:hidden}
 
 /* Forskningsmidler (Anbud og støtte) */
 .fou-belop{flex:none;font-size:13.5px;font-weight:600;white-space:nowrap}
+
+/* Bryterne glir (tommel i app.js): tommelen ligger bak knappene og flytter seg til den valgte */
+.bryter{position:relative}
+.bryter>button{position:relative;z-index:1}
+.bryter>.tommel{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px rgba(10,20,30,.08);transition:transform .25s cubic-bezier(.2,0,0,1),width .25s cubic-bezier(.2,0,0,1),height .25s cubic-bezier(.2,0,0,1),opacity .2s}
+.bryter.glir>button[aria-pressed=true]{background:transparent;box-shadow:none}
+@media(prefers-reduced-motion:reduce){.bryter>.tommel{transition:none}}

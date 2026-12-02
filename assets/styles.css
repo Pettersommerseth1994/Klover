@@ -1635,3 +1635,36 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 @media(max-width:900px){.fsg{grid-template-columns:minmax(0,1fr);gap:28px}.fsg-t p{font-size:16px}}
 .sgd-k{display:none}
 @media(max-width:560px){.sgd{padding:16px}.sgd-tabs button{font-size:12.5px;padding:8px 4px}.sgd-l{display:none}.sgd-k{display:inline}.sgd-v{min-width:72px}.sgd-v i{width:72px}}
+
+/* Valgknappene i rekker (topplister, segmenter og hendelser) glir som bryterne: en svart tommel bak knappen som er valgt */
+.lists,.hn-chips{position:relative}
+.lists>.chip,.hn-chips>.chip{position:relative;z-index:1}
+.lists>.thumb,.hn-chips>.thumb{border-radius:99px;background:var(--ink)}
+.lists[data-thumb]>.chip.on,.hn-chips[data-thumb]>.chip.on{background:transparent;border-color:transparent;color:#fff}
+.hn-chips[data-thumb]>.chip.on .num{color:rgba(255,255,255,.7)}
+
+/* Konsernkartet: knappen ved siden av bryteren, og modalen (konsernModal i app.js) */
+.co-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kons-knapp{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 12px;border-radius:8px;background:#fff;border:1px solid var(--ln);font-size:12.5px;font-weight:500;white-space:nowrap;transition:border-color .2s,box-shadow .2s}
+.kons-knapp:hover{border-color:var(--ink);box-shadow:0 4px 14px rgba(10,20,30,.08)}
+.kons-knapp svg.i{width:15px;height:15px}
+.kons-ant{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--ac);font-variant-numeric:tabular-nums}
+.kmodal{width:min(1120px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--ln);border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(10,20,30,.28);overflow:auto;overscroll-behavior:contain}
+.kmodal::backdrop{background:rgba(20,20,15,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.kmodal[open]{animation:kmodal-inn .3s var(--ease)}
+@keyframes kmodal-inn{from{opacity:0;transform:translateY(10px) scale(.985)}}
+.kmodal-inn{position:relative;padding:24px 26px 20px}
+.kmodal-hd{padding-right:52px;margin-bottom:6px}
+.kmodal-hd h2{font-size:clamp(22px,2.4vw,30px);font-weight:500;letter-spacing:-.03em;margin-top:2px}
+.kmodal-hd p{color:var(--mut);font-size:14px;margin-top:6px;max-width:72ch}
+.kmodal-x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid var(--ln);z-index:2;transition:border-color .2s}
+.kmodal-x:hover{border-color:var(--ink)}
+.kmodal-x svg.i{width:18px;height:18px}
+.kmodal .map-card{align-self:start}
+.kmodal .fn.pe{cursor:default;border-style:dashed}
+.kmodal .fn.pe .av{display:none}
+a.mp.kons-mp{transition:padding .25s}
+a.mp.kons-mp:hover{padding-left:6px}
+a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){.kmodal-inn{padding:18px 14px 16px}.kmodal-x{top:12px;right:12px}}
+@media(prefers-reduced-motion:reduce){.kmodal[open]{animation:none}}
