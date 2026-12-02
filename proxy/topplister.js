@@ -42,7 +42,8 @@ export async function hentTopp(sok, env) {
   const l = LISTER[q.get('liste') || 'lonnsom'];
   if (!l) return { feil: 'Ukjent liste' };
   const ar = +(q.get('ar') || 2025);
-  if (!(ar >= 2023 && ar <= 2025)) return { feil: 'Ukjent år' };
+  // Databasen tar vare på eldre år (scripts/oppdater_regnskap.py), og nye år kommer når regnskapene leveres
+  if (!(ar >= 2015 && ar <= new Date().getFullYear())) return { feil: 'Ukjent år' };
   const val = l.expr || l.col;
   const where = ['ar = ?'], args = [ar];
   if (l.col) where.push(`${l.col} IS NOT NULL`);

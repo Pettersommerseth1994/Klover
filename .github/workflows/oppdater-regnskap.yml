@@ -1,0 +1,100 @@
+# Oppdaterer topplistedatabasen «klover» i D1 hver natt med de nye regnskapene i Regnskapsregisteret, og
+# data/topp-meta.json (dato, antall selskaper per år og kommunene i listene), som nettsiden leser.
+# Bare selskaper som har levert et nyere regnskap siden sist, hentes (scripts/oppdater_regnskap.py). Årene som
+# Brønnøysund ikke lenger gir ut, blir liggende i databasen.
+# Dataene lastes ned og bygges her, importeres rett til Cloudflare og lagres aldri i repoet. Bare data/topp-meta.json
+# committes, og bare når tallene har endret seg.
+# Krever de samme hemmelighetene som oppdater-data.yml: CLOUDFLARE_API_TOKEN (D1: Edit) og CLOUDFLARE_ACCOUNT_ID.
+name: Oppdater regnskapene i topplistene
+on:
+  schedule:
+    - cron: '0 6 * * *'  # hver natt kl. 06.00 UTC (07.00 norsk vintertid), etter at Brreg har laget ny enhetsfil
+  workflow_dispatch:       # kan også startes for hånd under Actions
+    inputs:
+      maks:
+        description: 'Høyst så mange selskaper denne gangen (rundt 25 i sekundet)'
+        default: '60000'
+permissions:
+  contents: write  # data/topp-meta.json committes når tallene endrer seg
+  pages: write     # og GitHub Pages bes om å bygge siden på nytt
+concurrency:
+  group: oppdater-regnskap
+  cancel-in-progress: false
+jobs:
+  oppdater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      # Hopper over alt til hemmelighetene er lagt inn, så jobben ikke feiler hver natt før det
+      - name: Sjekk at nøklene finnes
+        id: sjekk
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "klar=ja" >> "$GITHUB_OUTPUT"
+          else echo "::notice::CLOUDFLARE_API_TOKEN eller CLOUDFLARE_ACCOUNT_ID mangler, hopper over oppdateringen"; fi
+      - uses: actions/checkout@v4
+        if: steps.sjekk.outputs.klar == 'ja'
+      - uses: actions/setup-python@v5
+        if: steps.sjekk.outputs.klar == 'ja'
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        if: steps.sjekk.outputs.klar == 'ja'
+        with:
+          node-version: '24'
+      - name: Last ned Enhetsregisteret
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: |
+          mkdir -p data/regnskap_alle
+          curl -sSfL --retry 3 -o data/regnskap_alle/enheter.json.gz \
+            -H "Accept: application/vnd.brreg.enhetsregisteret.enhet.v2+gzip;charset=UTF-8" \
+            https://data.brreg.no/enhetsregisteret/api/enheter/lastned
+          python3 scripts/enheter_kompakt.py
+      - name: Hent listen over regnskapene vi har fra før
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: |
+          mkdir -p data/regnskap_nye
+          for forsok in 1 2 3; do
+            npx --yes wrangler@4.169.1 d1 export klover --remote -c proxy/wrangler.toml --table hentet --no-schema \
+              --output data/regnskap_nye/hentet.sql -y && break
+            [ "$forsok" = 3 ] && exit 1
+            sleep 20
+          done
+      - name: Velg selskapene med nye regnskap
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: python3 scripts/oppdater_regnskap.py velg --maks "${{ github.event.inputs.maks || '60000' }}"
+      - name: Hent regnskapene
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: python3 scripts/hent_alle_regnskap.py --liste data/regnskap_nye/orgnr.txt --mappe data/regnskap_nye --traader 8
+      - name: Bygg oppdateringen
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: python3 scripts/oppdater_regnskap.py bygg
+      - name: Importer til D1
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: |
+          for f in data/regnskap_nye/d1/*.sql; do
+            for forsok in 1 2 3; do
+              npx --yes wrangler@4.169.1 d1 execute klover --remote -c proxy/wrangler.toml --file "$f" -y && break
+              [ "$forsok" = 3 ] && exit 1
+              sleep 20
+            done
+          done
+      - name: Oppdater data/topp-meta.json
+        if: steps.sjekk.outputs.klar == 'ja'
+        run: python3 scripts/oppdater_regnskap.py meta
+      - name: Commit data/topp-meta.json
+        if: steps.sjekk.outputs.klar == 'ja'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet data/topp-meta.json; then echo "Ingen endringer i tallene"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/topp-meta.json
+          git commit -q -m "Topplistene: nye regnskap $(date +%F)"
+          git pull -q --rebase && git push -q
+          # Commits fra jobben starter ikke byggingen av GitHub Pages av seg selv
+          gh api --method POST "repos/${{ github.repository }}/pages/builds" >/dev/null \
+            || echo "::notice::Fikk ikke bedt GitHub Pages om å bygge siden på nytt"

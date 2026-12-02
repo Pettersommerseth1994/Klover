@@ -20,6 +20,13 @@ Rettinger av åpenbare feil i registeret:
   - Utbytte regnes ikke når nesten hele egenkapitalen forsvinner (under 10 % igjen): det er som regel en fusjon
     eller fisjon, ikke utbytte.
 
+Årene tas vare på: Regnskapsregisteret gir bare de tre siste årene, så databasen skrives aldri over. Radene for årene
+i dataene settes inn eller oppdateres, og eldre år som Brønnøysund ikke lenger gir ut, blir liggende. Bare selskaper
+som er slettet, konkurs eller under avvikling, fjernes helt (som før). Vekst og anslått utbytte for det eldste året
+trenger året før, så de beholdes fra før når de ikke kan regnes ut på nytt.
+Tabellen «hentet» husker hvilket regnskapsår vi sist hentet for hvert selskap. Den nattlige oppdateringen
+(scripts/oppdater_regnskap.py) bruker den til å hente bare de nye regnskapene.
+
 Kjør:  python3 scripts/bygg_database.py
 Importer filene i rekkefølge (én om gangen, prøv på nytt hvis Cloudflare svarer med feil):
     for f in data/regnskap_alle/d1/*.sql; do npx wrangler d1 execute klover --remote -c proxy/wrangler.toml --file "$f" -y; done
@@ -29,7 +36,6 @@ import csv, glob, io, json, os, sqlite3, time, urllib.request
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DIR = os.path.join(ROOT, "data", "regnskap_alle")
 DB, SQLDIR, META = os.path.join(DIR, "klover.db"), os.path.join(DIR, "d1"), os.path.join(ROOT, "data", "topp-meta.json")
-YEARS = ("2023", "2024", "2025")
 FYLKER = {"03": "Oslo", "11": "Rogaland", "15": "Møre og Romsdal", "18": "Nordland", "31": "Østfold", "32": "Akershus",
           "33": "Buskerud", "34": "Innlandet", "39": "Vestfold", "40": "Telemark", "42": "Agder", "46": "Vestland",
           "50": "Trøndelag", "55": "Troms", "56": "Finnmark"}
@@ -39,13 +45,12 @@ SECTIONS = [("A", 1, 3), ("B", 5, 9), ("C", 10, 33), ("D", 35, 35), ("E", 36, 39
             ("Q", 86, 88), ("R", 90, 93), ("S", 94, 96)]
 
 SCHEMA = """
-DROP TABLE IF EXISTS selskap;
-DROP TABLE IF EXISTS aar;
-DROP TABLE IF EXISTS naering;
-CREATE TABLE selskap (org TEXT PRIMARY KEY, navn TEXT NOT NULL, kommune TEXT);
-CREATE TABLE naering (kode TEXT PRIMARY KEY, navn TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS selskap (org TEXT PRIMARY KEY, navn TEXT NOT NULL, kommune TEXT);
+CREATE TABLE IF NOT EXISTS naering (kode TEXT PRIMARY KEY, navn TEXT NOT NULL);
+-- Regnskapsåret vi sist hentet for hvert selskap (sisteInnsendteAarsregnskap i Enhetsregisteret da). -1: fjernet.
+CREATE TABLE IF NOT EXISTS hentet (org TEXT PRIMARY KEY, siste INTEGER NOT NULL) WITHOUT ROWID;
 -- Én rad per selskap og regnskapsår. Filterfeltene er kopiert inn, så en toppliste er ett oppslag i én tabell.
-CREATE TABLE aar (
+CREATE TABLE IF NOT EXISTS aar (
   org TEXT NOT NULL, ar INTEGER NOT NULL,
   form TEXT, fylke TEXT, knr TEXT, seksjon TEXT, nace TEXT, ans INTEGER NOT NULL DEFAULT 0,
   rev INTEGER, op INTEGER, net INTEGER, eq INTEGER, ass INTEGER, div INTEGER,
@@ -54,18 +59,18 @@ CREATE TABLE aar (
 ) WITHOUT ROWID;
 """
 INDEXES = """
-CREATE INDEX aar_margin ON aar (ar, margin);
-CREATE INDEX aar_net ON aar (ar, net);
-CREATE INDEX aar_div ON aar (ar, div);
-CREATE INDEX aar_eq ON aar (ar, eq);
-CREATE INDEX aar_rev ON aar (ar, rev);
-CREATE INDEX aar_vekst ON aar (ar, vekst);
-CREATE INDEX aar_solid ON aar (ar, solid);
-CREATE INDEX aar_ans ON aar (ar, ans);
-CREATE INDEX aar_fylke ON aar (ar, fylke);
-CREATE INDEX aar_knr ON aar (knr, ar);
-CREATE INDEX aar_seksjon ON aar (ar, seksjon);
-CREATE INDEX aar_nace ON aar (nace, ar);
+CREATE INDEX IF NOT EXISTS aar_margin ON aar (ar, margin);
+CREATE INDEX IF NOT EXISTS aar_net ON aar (ar, net);
+CREATE INDEX IF NOT EXISTS aar_div ON aar (ar, div);
+CREATE INDEX IF NOT EXISTS aar_eq ON aar (ar, eq);
+CREATE INDEX IF NOT EXISTS aar_rev ON aar (ar, rev);
+CREATE INDEX IF NOT EXISTS aar_vekst ON aar (ar, vekst);
+CREATE INDEX IF NOT EXISTS aar_solid ON aar (ar, solid);
+CREATE INDEX IF NOT EXISTS aar_ans ON aar (ar, ans);
+CREATE INDEX IF NOT EXISTS aar_fylke ON aar (ar, fylke);
+CREATE INDEX IF NOT EXISTS aar_knr ON aar (knr, ar);
+CREATE INDEX IF NOT EXISTS aar_seksjon ON aar (ar, seksjon);
+CREATE INDEX IF NOT EXISTS aar_nace ON aar (nace, ar);
 """
 COLS = ("org", "ar", "form", "fylke", "knr", "seksjon", "nace", "ans", "rev", "op", "net", "eq", "ass", "div", "margin", "solid", "vekst")
 
@@ -144,10 +149,11 @@ def suspect(c):
 
 
 def rows_for(e, yrs, cur, fx):
+    """Radene for alle årene i dataene til ett selskap (Regnskapsregisteret gir de tre siste)."""
     yrs = to_nok(fix_units(yrs, cur in (None, "NOK"), seksjon(e.get("nace"))), cur, fx)
     if yrs is None:
         return
-    for y in YEARS:
+    for y in sorted(yrs):
         c = yrs.get(y)
         if not c or suspect(c):
             continue
@@ -174,13 +180,24 @@ def sql_val(v):
     return repr(v)
 
 
-def write_sql(name, table, cols, rows, per=250, per_file=200_000):
-    """INSERT-setninger i biter (D1 tåler maks 100 kB per setning), fordelt på flere filer."""
+# Rader som finnes fra før, oppdateres. Vekst og anslått utbytte beholdes fra før når de ikke kan regnes ut nå
+# (det eldste året mangler året før når Brønnøysund ikke lenger gir det ut).
+BEHOLD = ("div", "vekst")
+def upsert(table, cols, key):
+    sett = ",".join(f"{c}=COALESCE(excluded.{c},{table}.{c})" if c in BEHOLD else f"{c}=excluded.{c}" for c in cols if c not in key)
+    return f" ON CONFLICT ({','.join(key)}) DO UPDATE SET {sett}"
+UPSERT = {"aar": upsert("aar", COLS, ("org", "ar")), "selskap": upsert("selskap", ("org", "navn", "kommune"), ("org",)),
+          "naering": upsert("naering", ("kode", "navn"), ("kode",)), "hentet": upsert("hentet", ("org", "siste"), ("org",))}
+
+
+def write_sql(name, table, cols, rows, per=250, per_file=200_000, sqldir=None):
+    """INSERT-setninger i biter (D1 tåler maks 100 kB per setning), fordelt på flere filer. Rader som finnes, oppdateres."""
+    sqldir = sqldir or SQLDIR
     files, buf, n = [], [], 0
     def flush_file():
         nonlocal buf
         if buf:
-            path = os.path.join(SQLDIR, f"{name}-{len(files) + 1:02d}.sql")
+            path = os.path.join(sqldir, f"{name}-{len(files) + 1:02d}.sql")
             open(path, "w", encoding="utf-8").write("".join(buf))
             files.append(path)
             buf = []
@@ -189,15 +206,15 @@ def write_sql(name, table, cols, rows, per=250, per_file=200_000):
         batch.append("(" + ",".join(map(sql_val, r)) + ")")
         n += 1
         if len(batch) == per:
-            buf.append(f"INSERT INTO {table} ({','.join(cols)}) VALUES {','.join(batch)};\n")
+            buf.append(f"INSERT INTO {table} ({','.join(cols)}) VALUES {','.join(batch)}{UPSERT[table]};\n")
             batch = []
         if n % per_file == 0:
             if batch:
-                buf.append(f"INSERT INTO {table} ({','.join(cols)}) VALUES {','.join(batch)};\n")
+                buf.append(f"INSERT INTO {table} ({','.join(cols)}) VALUES {','.join(batch)}{UPSERT[table]};\n")
                 batch = []
             flush_file()
     if batch:
-        buf.append(f"INSERT INTO {table} ({','.join(cols)}) VALUES {','.join(batch)};\n")
+        buf.append(f"INSERT INTO {table} ({','.join(cols)}) VALUES {','.join(batch)}{UPSERT[table]};\n")
     flush_file()
     return files
 
@@ -210,18 +227,27 @@ def main():
     with open(os.path.join(DIR, "regnskap.jsonl"), encoding="utf-8") as f:
         for line in f:
             d = json.loads(line)
-            if any(y in d["år"] for y in YEARS):
+            if d["år"]:
                 acc[d["org"]], cur[d["org"]] = d["år"], d.get("valuta")
-    print(f"{len(acc):,} selskaper med regnskap for {YEARS[0]}–{YEARS[-1]} "
+    years = sorted({y for v in acc.values() for y in v})
+    print(f"{len(acc):,} selskaper med regnskap for {years[0]}–{years[-1]} "
           f"({sum(1 for v in cur.values() if v not in (None, 'NOK')):,} regnes om fra annen valuta)", flush=True)
 
-    ents, gone = {}, 0
+    # Alle selskapene vi har hentet (også de uten regnskap), med regnskapsåret Enhetsregisteret oppga da
+    hentede = set(acc)
+    for navn in ("mangler.txt", "feil.txt"):
+        if os.path.exists(os.path.join(DIR, navn)):
+            hentede |= {o.strip() for o in open(os.path.join(DIR, navn), encoding="utf-8") if len(o.strip()) == 9}
+    ents, gone, siste = {}, 0, {}
     with open(os.path.join(DIR, "enheter.jsonl"), encoding="utf-8") as f:
         for line in f:
             o = line[8:17]
-            if o not in acc:
+            if o not in hentede:
                 continue
             e = json.loads(line)
+            siste[o] = int(e["siste"]) if str(e.get("siste", "")).isdigit() else 0
+            if o not in acc:
+                continue
             if e.get("konkurs") or e.get("avvikling") or e.get("form") == "NUF":
                 gone += 1
                 continue
@@ -243,6 +269,7 @@ def main():
     con.executemany("INSERT INTO selskap VALUES (?,?,?)", sel_rows)
     con.executemany("INSERT INTO naering VALUES (?,?)", naering.items())
     con.executemany(f"INSERT INTO aar VALUES ({','.join('?' * len(COLS))})", aar_rows)
+    con.executemany("INSERT INTO hentet VALUES (?,?)", sorted(siste.items()))
     con.executescript(INDEXES)
     con.execute("ANALYZE")
     con.commit()
@@ -253,10 +280,14 @@ def main():
     os.makedirs(SQLDIR, exist_ok=True)
     for old in glob.glob(os.path.join(SQLDIR, "*.sql")):
         os.remove(old)
-    open(os.path.join(SQLDIR, "00-skjema.sql"), "w", encoding="utf-8").write(SCHEMA)
+    open(os.path.join(SQLDIR, "00-skjema.sql"), "w", encoding="utf-8").write(SCHEMA + "DELETE FROM selskap;\n")
     files = write_sql("10-selskap", "selskap", ("org", "navn", "kommune"), sel_rows)
     files += write_sql("20-naering", "naering", ("kode", "navn"), naering.items())
     files += write_sql("30-aar", "aar", COLS, aar_rows)
+    # Selskaper som ikke lenger er med (slettet, konkurs, under avvikling), fjernes helt. Alle andre år blir liggende.
+    open(os.path.join(SQLDIR, "35-fjern.sql"), "w", encoding="utf-8").write(
+        "DELETE FROM aar WHERE org NOT IN (SELECT org FROM selskap);\n")
+    files += write_sql("40-hentet", "hentet", ("org", "siste"), sorted(siste.items()))
     # Én indeks per fil: D1 bruker for lang tid på alle samtidig og avbryter
     for n, stmt in enumerate([x for x in INDEXES.strip().splitlines() if x.strip()], 1):
         open(os.path.join(SQLDIR, f"90-indeks-{n:02d}.sql"), "w", encoding="utf-8").write(stmt + "\n")
@@ -269,7 +300,10 @@ def main():
     for e in ents.values():
         if e.get("knr") and e.get("kommune") and e.get("fylke"):
             kom[e["knr"]] = (e["kommune"], e["fylke"])
-    per_year = {y: sum(1 for r in aar_rows if r[1] == int(y)) for y in YEARS}
+    # Antall per år: årene i dataene telles nå, eldre år beholdes fra forrige gang
+    per_year = {**(json.load(open(META, encoding="utf-8")).get("per_år", {}) if os.path.exists(META) else {}),
+                **{y: sum(1 for r in aar_rows if r[1] == int(y)) for y in years}}
+    per_year = dict(sorted(per_year.items()))
     # Valutakursene brukes også på selskapssiden, så regnskap i USD og EUR vises i kroner der også
     json.dump({"generert": time.strftime("%Y-%m-%d"), "selskaper": len(ents), "per_år": per_year,
                "valuta": {k: {y: round(r, 6) for y, r in v.items()} for k, v in fx.items()},

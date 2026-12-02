@@ -23,3 +23,5 @@ data/sanksjoner/
 data/stotte/
 # Rollefilen og kundelistene til regnskapsførere og revisorer (bygges med scripts/bygg_regnskapskunder.py)
 data/roller/
+# De nye regnskapene i den nattlige oppdateringen (scripts/oppdater_regnskap.py)
+data/regnskap_nye/

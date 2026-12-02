@@ -249,6 +249,12 @@ const loadMeta = async () => {
   return TMETA;
 };
 const kommuneNavn = knr => TMETA?.kommuner.find(k => k[0] === knr)?.[1] || knr;
+// Årene i topplistene, nyeste først. Databasen tar vare på år som Brønnøysund ikke lenger gir ut, og et nytt år kommer
+// med etter hvert som regnskapene leveres. Bare år med mange nok selskaper til at listene gir mening, vises.
+const toppAar = () => {
+  const ar = Object.entries(TMETA?.per_år || {}).filter(([, n]) => n >= 50000).map(([y]) => y).sort().reverse();
+  return ar.length ? ar : ['2025', '2024', '2023'];
+};
 const loadOwn = async () => (OWN ??= await fetch('data/ownership.json').then(r => r.json()));
 const E = id => OWN.enheter[id];
 const ownersOf = id => OWN.eierskap.filter(e => e.selskap === id);
@@ -1265,7 +1271,7 @@ async function toplists(q) {
     $('#tb').innerHTML = `<label class="tl-f">Fylke${sel('fylke', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], st.fylke, 'Fylke')}</label>
       ${st.fylke ? `<label class="tl-f tl-kom${kNy ? ' ny' : ''}">Kommune${sel('kommune', [['', `Hele ${st.fylke}`], ...kommuner.map(k => [k[0], k[1]])], st.kommune, 'Kommune')}</label>` : ''}
       <label class="tl-f">Bransje${sel('bransje', [['', 'Alle bransjer'], ...SECTIONS.map(s => [s[0], s[3]])], st.bransje, 'Bransje')}</label>
-      <label class="tl-f">År${sel('år', [['2025', '2025'], ['2024', '2024'], ['2023', '2023']], st.år, 'Regnskapsår')}</label>
+      <label class="tl-f">År${sel('år', toppAar().map(y => [y, y]), st.år, 'Regnskapsår')}</label>
       <label class="tl-f">Rekkefølge${sel('dir', [[0, p.dir < 0 ? 'Høyest først' : 'Lavest først'], [p.dir < 0 ? 1 : -1, p.dir < 0 ? 'Lavest først' : 'Høyest først']], st.dir, 'Rekkefølge')}</label>
       <button class="btn ghost" data-a="open" aria-expanded="${open}" aria-controls="fp">${ic('filter')} Flere filtre</button><span class="sp"></span><span class="muted num" style="font-size:14px" id="tot"><span class="skel" style="width:90px;height:12px;display:inline-block;vertical-align:middle"></span></span>`;
     kNy = false;

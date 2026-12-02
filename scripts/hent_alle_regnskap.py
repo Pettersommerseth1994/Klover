@@ -11,6 +11,9 @@ Resultat (ignorert av Git, for stort til repoet):
     data/regnskap_alle/mangler.txt      selskaper uten regnskap i registeret
 
 Kjør:  python3 scripts/hent_alle_regnskap.py [--aksjer ~/Downloads/aksjeeiebok_2025.csv] [--traader 8] [--maks N]
+
+Den nattlige oppdateringen (scripts/oppdater_regnskap.py) henter bare de nye regnskapene, fra en liste:
+       python3 scripts/hent_alle_regnskap.py --liste data/regnskap_nye/orgnr.txt --mappe data/regnskap_nye
 """
 import argparse, json, os, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -123,7 +126,13 @@ def main():
     ap.add_argument("--traader", type=int, default=8)
     ap.add_argument("--maks", type=int, default=0, help="bare så mange selskaper (til testing)")
     ap.add_argument("--ekstra", help="fil med flere organisasjonsnumre (én per linje), f.eks. data/regnskap_alle/ekstra_orgnr.txt")
+    ap.add_argument("--liste", help="hent bare disse organisasjonsnumrene (én per linje), i stedet for aksjeeierboken")
+    ap.add_argument("--mappe", help="lagre i denne mappen i stedet for data/regnskap_alle")
     a = ap.parse_args()
+    global OUTDIR, OUT, MISS, ERR
+    if a.mappe:
+        OUTDIR = a.mappe
+        OUT, MISS, ERR = (os.path.join(OUTDIR, n) for n in ("regnskap.jsonl", "mangler.txt", "feil.txt"))
     os.makedirs(OUTDIR, exist_ok=True)
     done = set()
     for path in (OUT, MISS, ERR):
@@ -131,7 +140,7 @@ def main():
             with open(path, encoding="utf-8") as f:
                 for line in f:
                     done.add(line[8:17] if line.startswith('{"org":"') else line.strip())
-    wanted = orgs_from_csv(a.aksjer)
+    wanted = [o.strip() for o in open(a.liste, encoding="utf-8") if len(o.strip()) == 9] if a.liste else orgs_from_csv(a.aksjer)
     if a.ekstra:
         # Andre enheter som har levert regnskap (stiftelser, samvirkeforetak, AS uten aksjonærer i boken ...)
         wanted += [o.strip() for o in open(a.ekstra, encoding="utf-8") if len(o.strip()) == 9]
