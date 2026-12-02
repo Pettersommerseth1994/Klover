@@ -5,7 +5,7 @@ import { getMcpAuthContext } from 'agents/mcp/server';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { Kildefeil, BRANSJER, kommunenummer, kommunenavn, nice, rensk } from './felles.js';
-import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf } from './brreg.js';
+import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf, revisjonsberetning } from './brreg.js';
 import { aksjonaerer, eierskap, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
 import { hentTopp, normaliserTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
@@ -25,7 +25,7 @@ Verktøyene:
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
 - verv: alle verv en person har og nettverket rundt hen. rolleendringer: hvem som har kommet inn i og gått ut av roller
 - overvaking og endringer: en liste over selskaper brukeren følger, og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
-- regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år)
+- regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år). revisjonsberetning (gjennom flere_funksjoner): revisors konklusjon, forbehold og merknader
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
 - topplister: rangere aksjeselskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
 - segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
@@ -147,9 +147,20 @@ function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES
 // kalles gjennom flere_funksjoner, som alltid finnes. Nye argumenter i et vanlig verktøy virker også der, siden
 // flere_funksjoner alltid bruker de nyeste argumentene.
 // Format: navn: { tittel, beskrivelse, input: { argument: zod-skjema }, fn: (args, kunde) => svar }
-const NYE = {};
+const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er greit)');
+const NYE = {
+  revisjonsberetning: {
+    tittel: 'Revisjonsberetning',
+    beskrivelse: 'Revisors beretning fra kopien av årsregnskapet i Regnskapsregisteret: konklusjonen (med eller uten forbehold), vesentlig usikkerhet om fortsatt drift, presiseringer og merknader om brudd på lover og regler, som bokføring, skattetrekk og lån til aksjonærer. Finner sidene med beretningen og sender dem som bilder, så du kan lese dem selv. Uten år: det siste året med kopi. Selskaper som har valgt bort revisjon, har ingen beretning.',
+    input: {
+      orgnr: ORGNR,
+      aar: z.number().int().min(1990).max(2030).optional().describe('Regnskapsåret. Standard: det siste året med kopi'),
+    },
+    fn: a => revisjonsberetning(orgnr(a.orgnr), a.aar),
+  },
+};
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = [];
+const NYHETER = ['2. desember 2026: revisjonsberetning leser revisors konklusjon, forbehold og merknader fra årsregnskapet.'];
 
 const oversikt = () => rensk({
   nye_funksjoner: Object.entries(NYE).map(([navn, f]) => ({ navn, tittel: f.tittel, beskrivelse: f.beskrivelse, argumenter: z.toJSONSchema(z.object(f.input)) })),
@@ -157,8 +168,6 @@ const oversikt = () => rensk({
   merknad: Object.keys(NYE).length ? null : 'Ingen nye funksjoner ennå. Alt Kløver kan, finnes som egne verktøy.',
   andre_verktoy: 'Alle de andre verktøyene unntatt overvaking kan også kalles her, med verktøynavnet som funksjon og de samme argumentene.',
 });
-
-const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er greit)');
 
 export function lagServer() {
   // Ikonene vises der klienten støtter det (MCP-spesifikasjonen 2025-11-25 og senere)

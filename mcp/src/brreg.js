@@ -2,7 +2,7 @@
 // Alt er åpne data (NLOD). Signatur og prokura kommer fra Fullmakttjenesten, den åpne varianten uten fødselsnummer.
 import { hentJson, nice, rensk, runde, lenke, Kildefeil, kommunenummer } from './felles.js';
 import { personsok, normTok } from '../../proxy/eierdata.js';
-import { finnBilder, tilBilde, sidevalg } from './pdfsider.js';
+import { finnBilder, tilBilde, sidevalg, beretningssider } from './pdfsider.js';
 import { vervId } from './verv.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
@@ -358,14 +358,8 @@ export async function nyeOgAvviklinger(a) {
 // Kopiene er skannede sider. De valgte sidene sendes som bilder (pdfsider.js), så Claude kan lese dem i alle klienter.
 const RR = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
 const MAKS_SIDER = 8;
-export async function aarsregnskapPdf(o, aar, sider) {
-  const aarene = (await hentJson(`${RR}/${o}/aar`, 86400, 'Regnskapsregisteret')) || [];
-  if (!aarene.length) return { orgnr: o, funnet: false, merknad: 'Regnskapsregisteret har ingen kopier av årsregnskap for dette organisasjonsnummeret.' };
-  const liste = [...aarene].sort().reverse();
-  const ut = { orgnr: o, aar_med_kopi: liste, kilde: 'Regnskapsregisteret, Brønnøysundregistrene' };
-  if (!aar) return { ...ut, merknad: 'Be om et bestemt år for å lese selve dokumentet: resultatregnskap med disponering av årsresultatet (der avsatt utbytte står), balanse, noter, årsberetning og revisjonsberetning.' };
-  if (!aarene.includes(String(aar))) throw new Kildefeil(`Det finnes ingen kopi for ${aar}. Tilgjengelige år: ${liste.join(', ')}.`);
-  const url = `${RR}/${o}/${aar}`;
+// Kopien som PDF, mellomlagret en uke (dokumentet endres ikke)
+async function hentKopi(url) {
   const cache = caches.default, key = new Request(url);
   let res = await cache.match(key);
   if (!res) {
@@ -374,7 +368,17 @@ export async function aarsregnskapPdf(o, aar, sider) {
     res = new Response(up.body, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'public, max-age=604800' } });
     await cache.put(key, res.clone());
   }
-  const bilder = finnBilder(new Uint8Array(await res.arrayBuffer()));
+  return new Uint8Array(await res.arrayBuffer());
+}
+export async function aarsregnskapPdf(o, aar, sider) {
+  const aarene = (await hentJson(`${RR}/${o}/aar`, 86400, 'Regnskapsregisteret')) || [];
+  if (!aarene.length) return { orgnr: o, funnet: false, merknad: 'Regnskapsregisteret har ingen kopier av årsregnskap for dette organisasjonsnummeret.' };
+  const liste = [...aarene].sort().reverse();
+  const ut = { orgnr: o, aar_med_kopi: liste, kilde: 'Regnskapsregisteret, Brønnøysundregistrene' };
+  if (!aar) return { ...ut, merknad: 'Be om et bestemt år for å lese selve dokumentet: resultatregnskap med disponering av årsresultatet (der avsatt utbytte står), balanse, noter, årsberetning og revisjonsberetning.' };
+  if (!aarene.includes(String(aar))) throw new Kildefeil(`Det finnes ingen kopi for ${aar}. Tilgjengelige år: ${liste.join(', ')}.`);
+  const url = `${RR}/${o}/${aar}`;
+  const bilder = finnBilder(await hentKopi(url));
   if (!bilder.length) return { ...ut, aar, pdf: url, merknad: 'Fant ikke sidene i dokumentet. Åpne lenken for å lese det.' };
   const valgt = sidevalg(sider || '1-6', bilder.length, MAKS_SIDER);
   if (!valgt.length) throw new Kildefeil(`Dokumentet har ${bilder.length} sider. Velg sider innenfor det, for eksempel «1-6».`);
@@ -385,5 +389,39 @@ export async function aarsregnskapPdf(o, aar, sider) {
     sider_som_ikke_kunne_vises: valgt.filter((n, i) => !png[i]),
     pdf: url,
     merknad: `Sidene er skannede bilder av dokumentet, i rekkefølge. Resultatregnskapet med disponering av årsresultatet ligger som regel på de første sidene, deretter balanse, noter, årsberetning og revisjonsberetning. Be om andre sider med sider, for eksempel «7-12», høyst ${MAKS_SIDER} om gangen.`,
+  };
+}
+
+// ---------- Revisjonsberetningen ----------
+// Revisjonsberetningen ligger i kopien av årsregnskapet som et eget vedlegg. Sidene er skannede bilder uten tekst, men hvert
+// vedlegg har sin egen sidestørrelse: Brønnøysunds egne sider (forsiden og standardoppstillingene) har én, selskapets
+// regnskap en annen og revisjonsberetningen som regel en tredje. Vi deler dokumentet i bolker med lik sidestørrelse og
+// sender bolken som mest sannsynlig er beretningen. Claude leser sidene selv og ber om andre sider hvis det ikke var den.
+const LESEHJELP = 'Les revisjonsberetningen og gjengi: 1) Konklusjonen. Overskriften «Konklusjon» alene betyr en beretning uten forbehold. «Konklusjon med forbehold», «Negativ konklusjon» og «Konklusjon kan ikke gis» er avvik. 2) Avsnittet «Vesentlig usikkerhet knyttet til fortsatt drift», hvis det finnes. 3) «Presisering av forhold» og «Andre forhold». 4) Under «Uttalelse om andre lovmessige krav»: merknader om registrering og dokumentasjon av regnskapsopplysninger, skattetrekk, merverdiavgift, lån eller sikkerhet til aksjonærer, tapt egenkapital eller andre brudd på lover og regler. Er beretningen på engelsk, heter delene «Opinion», «Qualified opinion», «Adverse opinion», «Disclaimer of opinion», «Material uncertainty related to going concern», «Emphasis of matter», «Other matter» og «Report on other legal and regulatory requirements». Siter revisors egne ord for hvert avvik og hver merknad, og oppgi siden. Si tydelig hvis beretningen ikke har forbehold eller merknader. Ikke tolk ut over det som står. Ligger bare en del av beretningen her, eller er sidene ikke beretningen, les sidene i andre_mulige_sider med aarsregnskap_pdf.';
+export async function revisjonsberetning(o, aar) {
+  const aarene = (await hentJson(`${RR}/${o}/aar`, 86400, 'Regnskapsregisteret')) || [];
+  if (!aarene.length) return { orgnr: o, funnet: false, merknad: 'Regnskapsregisteret har ingen kopier av årsregnskap for dette organisasjonsnummeret, så det finnes ingen revisjonsberetning å lese.' };
+  const liste = [...aarene].sort().reverse();
+  const valgtAar = aar ? String(aar) : liste[0];
+  if (!aarene.includes(valgtAar)) throw new Kildefeil(`Det finnes ingen kopi for ${aar}. Tilgjengelige år: ${liste.join(', ')}.`);
+  const ut = { orgnr: o, aar: +valgtAar, aar_med_kopi: liste, kilde: 'Revisjonsberetningen i kopien av årsregnskapet, Regnskapsregisteret (Brønnøysundregistrene)' };
+  // Har selskapet valgt bort revisjon dette året, finnes det ingen beretning (regnskapsdataene har bare det siste året)
+  const regnskapene = await hentJson(`https://data.brreg.no/regnskapsregisteret/regnskap/${o}`, 86400, 'Regnskapsregisteret').catch(() => null);
+  const r = (regnskapene || []).find(x => x.regnskapstype === 'SELSKAP' && x.regnskapsperiode?.tilDato?.startsWith(valgtAar));
+  if (r?.revisjon?.fravalgRevisjon || r?.revisjon?.ikkeRevidertAarsregnskap)
+    return { ...ut, revidert: false, merknad: `Regnskapet for ${valgtAar} er ${r.revisjon.fravalgRevisjon ? 'ikke revidert, fordi selskapet har valgt bort revisjon' : 'ikke revidert'}. Da finnes det ingen revisjonsberetning.` };
+  const url = `${RR}/${o}/${valgtAar}`;
+  const bilder = finnBilder(await hentKopi(url));
+  if (!bilder.length) return { ...ut, pdf: url, merknad: 'Fant ikke sidene i dokumentet. Åpne lenken for å lese revisjonsberetningen.' };
+  const { sider, andre, eget_vedlegg } = beretningssider(bilder);
+  const png = await Promise.all(sider.map(n => tilBilde(bilder[n - 1]).catch(() => null)));
+  return {
+    _bilder: png.filter(Boolean),
+    ...ut, antall_sider: bilder.length, viser_sider: sider.filter((n, i) => png[i]), andre_mulige_sider: andre,
+    pdf: url,
+    slik_leser_du_den: LESEHJELP,
+    merknad: eget_vedlegg
+      ? 'Sidene er det vedlegget i kopien som mest sannsynlig er revisjonsberetningen. De er skannede bilder, og noen sider kan ligge på tvers.'
+      : 'Fant ikke revisjonsberetningen som et eget vedlegg. Viser de første sidene etter Brønnøysunds sider og de siste sidene i dokumentet, der den pleier å stå. Les resten med aarsregnskap_pdf hvis den ikke er her.',
   };
 }

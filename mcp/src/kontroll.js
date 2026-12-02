@@ -131,6 +131,7 @@ export async function kundekontroll(env, o) {
       driftsinntekter: sist.resultat?.sum_driftsinntekter, aarsresultat: sist.resultat?.aarsresultat,
       egenkapital: sist.balanse?.egenkapital, sum_eiendeler: sist.balanse?.sum_eiendeler,
       egenkapitalandel_prosent: sist.noekkeltall?.egenkapitalandel_prosent,
+      revisjonsberetning: sist.revisjon === 'Revidert' ? 'Revisors konklusjon og merknader kan leses med flere_funksjoner, funksjonen «revisjonsberetning».' : null,
     } : null,
     sanksjonssjekk,
     punkter_aa_se_naermere_paa: punkter,

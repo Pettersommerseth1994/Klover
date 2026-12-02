@@ -90,3 +90,54 @@ export function sidevalg(s, totalt, maks) {
   }
   return [...ut].sort((x, y) => x - y).slice(0, maks);
 }
+
+// Revisjonsberetningen (brreg.js): hvert vedlegg i kopien har sin egen sidestørrelse, se revisjonsberetning der.
+const MAKS_BERETNING = 7;
+// Sammenhengende sider med lik størrelse: [{ fra, til, w, h }], sidetall fra 1
+export function bolker(bilder) {
+  const ut = [];
+  bilder.forEach((b, i) => {
+    const s = ut[ut.length - 1];
+    if (s && s.w === b.w && s.h === b.h) s.til = i + 1;
+    else ut.push({ fra: i + 1, til: i + 1, w: b.w, h: b.h });
+  });
+  return ut;
+}
+// Sidene som mest sannsynlig er revisjonsberetningen, og andre mulige steder. Forsiden er alltid Brønnøysunds, og
+// bolker med samme størrelse som den er deres standardoppstillinger. Den største av de andre er selskapets eget regnskap.
+// Prøvd på 13 reviderte regnskap for 2024 i ulike størrelser: beretningen var med i de valgte sidene for 12 av dem.
+export function beretningssider(bilder) {
+  const n = bilder.length, lengde = b => b.til - b.fra + 1, alle = bolker(bilder), forside = alle[0];
+  const brreg = b => b.w === forside.w && b.h === forside.h;
+  const erBrreg = side => alle.some(b => brreg(b) && side >= b.fra && side <= b.til);
+  const egne = alle.filter(b => !brreg(b));
+  if (!egne.length) return { sider: [], andre: [], eget_vedlegg: false };
+  const storst = egne.reduce((m, b) => (lengde(b) > lengde(m) ? b : m));
+  const sisteBrreg = Math.max(...alle.filter(brreg).map(b => b.til));
+  const omraade = (fra, til) => (fra === til ? `${fra}` : `${fra}-${til}`);
+  const rekke = (fra, til) => Array.from({ length: til - fra + 1 }, (_, i) => fra + i);
+  // Andre steder å lete: starten og slutten av selskapets eget regnskap
+  const ellers = [omraade(storst.fra, Math.min(storst.fra + 1, storst.til)), omraade(Math.max(storst.til - 2, storst.fra), storst.til)];
+  // Beretningen er som regel 2 til 6 sider og står rett etter Brønnøysunds sider eller helt til slutt
+  const poeng = b => (lengde(b) >= 2 ? 2 : 0) + (b.fra === sisteBrreg + 1 ? 1 : 0) + (b.til === n ? 1 : 0);
+  const kandidater = egne.filter(b => b !== storst && lengde(b) <= MAKS_BERETNING).sort((a, b) => poeng(b) - poeng(a) || a.fra - b.fra);
+  if (!kandidater.length) {
+    // Ikke noe eget vedlegg: de første sidene etter Brønnøysunds og de siste sidene i dokumentet, der beretningen pleier å stå
+    const valgt = [...new Set([storst.fra, storst.fra + 1, n - 1, n].filter(x => x >= storst.fra && x <= n))];
+    return { sider: valgt, andre: [omraade(storst.fra, n)], eget_vedlegg: false };
+  }
+  // Et vedlegg på én side er ofte bare en del av beretningen (resten har samme størrelse som regnskapet): ta med sidene rundt
+  const utvid = b => (lengde(b) > 1 ? rekke(b.fra, b.til) : [b.fra - 2, b.fra - 1, b.fra, b.fra + 1].filter(x => x >= 1 && x <= n && !erBrreg(x)));
+  const valgt = utvid(kandidater[0]);
+  const brukt = [kandidater[0]];
+  // Like gode kandidater (for eksempel et brev rett etter Brønnøysunds sider og et vedlegg til slutt) sendes sammen
+  for (const k of kandidater.slice(1)) {
+    if (poeng(k) !== poeng(kandidater[0])) break;
+    const sider = utvid(k);
+    if (valgt.length + sider.length > MAKS_BERETNING) break;
+    valgt.push(...sider);
+    brukt.push(k);
+  }
+  const andre = [...kandidater.filter(k => !brukt.includes(k)).map(k => omraade(k.fra, k.til)), ...ellers];
+  return { sider: [...new Set(valgt)].sort((x, y) => x - y), andre: [...new Set(andre)], eget_vedlegg: true };
+}
