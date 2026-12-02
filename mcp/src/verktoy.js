@@ -10,6 +10,7 @@ import { aksjonaerer, eierskap, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
 import { hentTopp, normaliserTopp, LISTER, FYLKER } from '../../proxy/topplister.js';
 import { segment, normaliser } from '../../proxy/segment.js';
+import { hentHolding, normaliserHolding } from '../../proxy/holding.js';
 import { innenfor } from '../../proxy/grenser.js';
 import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
 import { bransjetall } from './ssb.js';
@@ -27,7 +28,7 @@ Verktøyene:
 - overvaking og endringer: en liste over selskaper brukeren følger, og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år). revisjonsberetning (gjennom flere_funksjoner): revisors konklusjon, forbehold og merknader
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
-- topplister: rangere aksjeselskaper etter regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
+- topplister: rangere aksjeselskaper etter regnskapstall. holdingselskaper (gjennom flere_funksjoner): personlige holdingselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
 - segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
 - anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått
@@ -59,8 +60,8 @@ const feil = melding => ({ content: [{ type: 'text', text: melding }], isError: 
 // en egen grense, så ingen kan hente ut store deler av Aksjonærregisteret og rollene på én konto (interesseavveiningen).
 // Tellerne slettes etter sju dager.
 const KALL_PER_DOGN = 5000, TUNGE_PER_DOGN = 300, PERSONER_PER_DOGN = 300;
-const TUNGE = new Set(['segmentering', 'topplister', 'storste_regnskapsforere', 'regnskapsforer_kunder', 'rolleendringer']);
-const PERSONER = new Set(['sok_person', 'eierskap', 'verv']);
+const TUNGE = new Set(['segmentering', 'topplister', 'storste_regnskapsforere', 'regnskapsforer_kunder', 'rolleendringer', 'holdingselskaper']);
+const PERSONER = new Set(['sok_person', 'eierskap', 'verv', 'holdingselskaper']);
 const norskDato = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
 // Tabellen med tellerne. Tabeller laget før persongrensen, får kolonnen «personer» her (feilen når den finnes, ignoreres).
 let brukTabell = null;
@@ -148,6 +149,8 @@ function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES
 // flere_funksjoner alltid bruker de nyeste argumentene.
 // Format: navn: { tittel, beskrivelse, input: { argument: zod-skjema }, fn: (args, kunde) => svar }
 const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er greit)');
+// Listene i holdingselskaper og kolonnene i tabellen holding (proxy/holding.js)
+const HOLDING_LISTE = { egenkapital: 'eq', bankinnskudd_og_kontanter: 'bank', finansresultat: 'fin', aarsresultat: 'net', sum_eiendeler: 'ass' };
 const NYE = {
   revisjonsberetning: {
     tittel: 'Revisjonsberetning',
@@ -158,9 +161,37 @@ const NYE = {
     },
     fn: a => revisjonsberetning(orgnr(a.orgnr), a.aar),
   },
+  holdingselskaper: {
+    tittel: 'Personlige holdingselskaper',
+    beskrivelse: 'Toppliste over personlige holdingselskaper: aksjeselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne tall i regnskapet (egenkapital, bankinnskudd og kontanter, finansresultat, årsresultat eller sum eiendeler). Gir eieren (person_id, navn, fødselsår og eierandel) og tallene til holdingselskapet. Tallene sier ikke hva personen eier til sammen, og utbytte til eieren er ikke med, for det står ikke i registrene. Finansresultatet omfatter utbytte holdingselskapet har fått fra selskapene det eier.',
+    input: {
+      liste: z.enum(Object.keys(HOLDING_LISTE)).describe('Tallet listen rangeres etter: egenkapital, bankinnskudd_og_kontanter, finansresultat (finansinntekter minus finanskostnader), aarsresultat eller sum_eiendeler'),
+      fylke: z.enum(FYLKER).optional(),
+      eier_alt: z.boolean().optional().describe('Bare holdingselskaper personen eier alle aksjene i. Standard: minst halvparten'),
+      antall: z.number().int().min(1).max(100).optional().describe('Standard 25'),
+    },
+    fn: async a => {
+      const q = normaliserHolding(new URLSearchParams({ liste: HOLDING_LISTE[a.liste], ...(a.fylke ? { fylke: a.fylke } : {}), ...(a.eier_alt ? { andel: '100' } : {}), n: String(a.antall ?? 25) }));
+      const d = await mellomlagret(`holding?${q}`, 3600, () => hentHolding(env, q));
+      if (d.feil) throw new Kildefeil(d.feil);
+      const ar = d.meta?.regnskapsår || 2025;
+      return rensk({
+        liste: a.liste, fylke: a.fylke || 'hele landet', regnskapsaar: ar, holdingselskaper_totalt: d.meta?.holdingselskaper,
+        selskaper: d.rader.map((r, i) => ({
+          plass: i + 1, orgnr: r[0], navn: nice(r[1]), kommune: r[2], fylke: r[3],
+          eier: { person_id: r[9][0], navn: nice(r[9][1]), fodselsaar: r[9][2] || null, eierandel: `${Math.round(r[9][3] * 10) / 10} %` },
+          egenkapital: r[4], bankinnskudd_og_kontanter: r[5], finansresultat: r[6], aarsresultat: r[7], sum_eiendeler: r[8],
+        })),
+        merknad: 'Tallene er holdingselskapets egne fra regnskapet, i kroner, og sier ikke hva personen eier til sammen. Med er aksjeselskaper med næringskode for holding eller egeninvestering, eller med «Holding» eller «Invest» i navnet, der én person eier minst halvparten av aksjene. Utbytte holdingselskapet har betalt til eieren, står ikke i registrene.',
+        lenke: `https://kløver.com/#/topplister/holding?${new URLSearchParams({ liste: HOLDING_LISTE[a.liste], ...(a.fylke ? { fylke: a.fylke } : {}), ...(a.eier_alt ? { andel: '100' } : {}) })}`,
+        kilde: `Regnskapsregisteret, Brønnøysundregistrene (årsregnskap ${ar}), og Aksjonærregisteret, Skatteetaten (eierskap per 31.12.${d.meta?.eierår || ar})`,
+      });
+    },
+  },
 };
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = ['2. desember 2026: revisjonsberetning leser revisors konklusjon, forbehold og merknader fra årsregnskapet.'];
+const NYHETER = ['2. desember 2026: holdingselskaper gir topplisten over personlige holdingselskaper, med eieren og holdingselskapets egne tall i regnskapet.',
+  '2. desember 2026: revisjonsberetning leser revisors konklusjon, forbehold og merknader fra årsregnskapet.'];
 
 const oversikt = () => rensk({
   nye_funksjoner: Object.entries(NYE).map(([navn, f]) => ({ navn, tittel: f.tittel, beskrivelse: f.beskrivelse, argumenter: z.toJSONSchema(z.object(f.input)) })),
