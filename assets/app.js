@@ -2188,20 +2188,25 @@ async function person(id) {
 // Lenker med ?til= går til en del av en side: «Eiersøk» til eiersøket på forsiden, og Claude-menyen til delene av
 // Claude-siden. Står du allerede på siden, rulles det dit uten å tegne siden på nytt. «start» er toppen av siden.
 function rullTil(id, glatt = true) {
+  // Uten glatt rulling hoppes det rett dit ('instant'). «auto» ville fulgt scroll-behavior:smooth på html og gli forbi
+  // innholdet over.
   const g = () => {
-    const behavior = glatt && !RM ? 'smooth' : 'auto';
+    const behavior = glatt && !RM ? 'smooth' : 'instant';
     if (id === 'start') scrollTo({ top: 0, behavior });
     else $('#' + id)?.scrollIntoView({ behavior, block: 'start' });
   };
   requestAnimationFrame(g);
   if (glatt) return;
-  // Innhold over målet kan laste etter at siden er tegnet; juster en gang til hvis ingen har rullet selv
-  let rort = false;
-  const stopp = () => { rort = true; };
-  addEventListener('wheel', stopp, { once: true, passive: true, signal: pageAC.signal });
-  addEventListener('touchmove', stopp, { once: true, passive: true, signal: pageAC.signal });
-  setTimeout(() => { if (!rort) g(); }, 700);
-  setTimeout(() => { if (!rort) g(); }, 2000);
+  // Innhold over målet laster etter at siden er tegnet (ansatte, rolleendringer, hendelser). Målet holdes på plass
+  // mens siden bygger seg opp: hver gang høyden endres, hoppes det dit igjen før neste bilde tegnes, så man ikke ser
+  // innholdet over et øyeblikk. Det stopper når man ruller selv, etter fire sekunder, eller når man går videre.
+  let ferdig = false;
+  const ro = new ResizeObserver(() => { if (!ferdig) g(); });
+  const stopp = () => { if (!ferdig) { ferdig = true; ro.disconnect(); } };
+  ro.observe(V);
+  for (const t of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(t, stopp, { once: true, passive: true, signal: pageAC.signal });
+  pageAC.signal.addEventListener('abort', stopp);
+  setTimeout(stopp, 4000);
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href*="?til="]');
