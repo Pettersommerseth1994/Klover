@@ -1125,7 +1125,8 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-pk-h{display:flex;align-items:center;gap:10px;font-size:16px}
 .cl-pris{display:flex;align-items:baseline;gap:10px}
 .cl-pris .num{font-size:64px;font-weight:500;letter-spacing:-.05em;line-height:1}
-.cl-pris span:last-child{color:var(--mut)}
+.cl-pris>span:last-child{color:var(--mut)}
+.cl-pris-sub{margin-top:-10px;font-size:14px;color:var(--mut)}
 .cl-pk ul{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:15px}
 .cl-pk li{display:flex;gap:10px;align-items:flex-start}
 .cl-pk li svg.i{margin-top:3px}
@@ -1345,6 +1346,11 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .pm-mer i{font-style:normal;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;gap:4px}
 .pm-mer svg.i{width:14px;height:14px}
 .pm-abo{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:10px;background:var(--bg2);border:1px solid var(--ln)}
+/* Bryteren «Månedlig / Årlig» i prisboksene */
+.abo-seg{align-self:flex-start;max-width:100%}
+.abo-seg button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.abo-spar{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--ac);color:var(--ink);white-space:nowrap}
+.hd nav .dd-mega .abo-seg button{padding:7px 12px;font-size:13px}
 .dd-mega span.pm-lab{font-size:13px;font-weight:500;color:var(--mut)}
 .dd-mega span.pm-pris{font-size:14px;color:#444}
 .pm-pris b{font-size:34px;font-weight:600;letter-spacing:-.04em;color:var(--ink);margin-right:4px}

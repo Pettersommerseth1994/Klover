@@ -7,6 +7,7 @@
 //   GET  /api/tilbake       Shopify sender kunden hit; lager økten og sender kunden til dashboardet
 //   GET  /api/meg           hvem som er logget inn, eller 401
 //   POST /api/ut            logger ut, og gir adressen som logger ut hos Shopify også
+//   GET  /api/kjop?valg=…   rett til kassen hos Shopify (maaned eller aar), uten innlogging
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen)
 //
@@ -15,7 +16,7 @@
 // Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en. Innloggingen varer 30 dager etter
 // siste bruk: hver vellykkede sjekk gir økten og kaken 30 nye dager.
 import { env } from 'cloudflare:workers';
-import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig } from './shopify.js';
+import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig, kassen } from './shopify.js';
 import { dashboardFunksjon } from './verktoy.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
@@ -139,6 +140,16 @@ async function segmenter(req, kunde) {
 }
 
 // ---------- Rutene ----------
+// Kjøpsknappen: lager handlekurven med riktig plan og sender kunden til kassen. Finnes ikke planen, eller svarer ikke
+// Shopify, går den til produktsiden i butikken.
+async function kjop(req, url) {
+  const butikk = `https://${env.SHOPIFY_BUTIKK}/products/klover-for-claude`;
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`))) return videre(url, butikk);
+  const valg = url.searchParams.get('valg') === 'aar' ? 'aar' : 'maaned';
+  const til = await kassen(valg).catch(e => { console.error('dashboard kassen', e?.message || e); return null; });
+  return new Response(null, { status: 302, headers: { Location: til || butikk, 'Cache-Control': 'no-store' } });
+}
+
 async function inn(req, url) {
   if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`))) return videre(url, '/?feil=grense');
   if (env.TESTINNLOGGING === '1') {
@@ -206,6 +217,7 @@ export async function dashboard(req) {
   try {
     if (sti === '/api/inn' && req.method === 'GET') return await inn(req, url);
     if (sti === '/api/tilbake' && req.method === 'GET') return await tilbake(req, url);
+    if (sti === '/api/kjop' && req.method === 'GET') return await kjop(req, url);
     // Alt annet er kall fra dashboardet selv: bare fra samme opphav (vern mot forfalskede forespørsler fra andre sider)
     const opphav = req.headers.get('Origin');
     if (req.method !== 'GET' && opphav && opphav !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);

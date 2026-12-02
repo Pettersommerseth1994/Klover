@@ -13,6 +13,8 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 MCP_RESOURCE = "http://localhost:8788/mcp"
 # Testinnlogging uten betaling. Skal aldri settes i wrangler.toml (den ekte Workeren).
 TESTINNLOGGING = "1"
+# Butikken, for kjøpsknappen (/api/kjop). Innloggingen hos Shopify er ikke satt opp lokalt.
+SHOPIFY_BUTIKK = "1j6h7k-qz.myshopify.com"
 
 # Innloggingene (klienter, koder og tokener), bare lokalt her
 [[kv_namespaces]]

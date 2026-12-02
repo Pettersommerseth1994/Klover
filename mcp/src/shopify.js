@@ -86,6 +86,24 @@ export function utloggingsUrl(idToken, tilbake) {
 export const byttKode = ({ code, verifier, callback }) => token({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: callback });
 export const fornyToken = refresh => token({ grant_type: 'refresh_token', refresh_token: refresh });
 
+// Kassen for abonnementet, månedlig eller årlig. Planen finnes på produktet via Storefront API (åpen tilgang uten
+// nøkkel) og velges etter hvor ofte den fornyes, så nye plan-ID-er i Shopify ikke ødelegger kjøpslenkene.
+// Gir adressen til kassen, eller null når planen ikke finnes.
+export const erPlan = (valg, b) => !!b && (valg === 'aar'
+  ? (b.interval === 'YEAR' && b.intervalCount === 1) || (b.interval === 'MONTH' && b.intervalCount === 12)
+  : b.interval === 'MONTH' && b.intervalCount === 1);
+export async function kassen(valg) {
+  const api = `https://${env.SHOPIFY_BUTIKK}/api/2026-10/graphql.json`;
+  const gql = async (query, variables) => (await fetch(api, { method: 'POST', headers: { ...HODE, 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) })).json();
+  const p = await gql('{ product(handle: "klover-for-claude") { variants(first: 1) { nodes { id } } sellingPlanGroups(first: 10) { nodes { sellingPlans(first: 20) { nodes { id billingPolicy { ... on SellingPlanRecurringBillingPolicy { interval intervalCount } } } } } } } }');
+  const prod = p?.data?.product;
+  const plan = (prod?.sellingPlanGroups?.nodes || []).flatMap(g => g.sellingPlans.nodes).find(x => erPlan(valg, x.billingPolicy));
+  const variant = prod?.variants?.nodes?.[0]?.id;
+  if (!plan || !variant) return null;
+  const c = await gql('mutation($l: [CartLineInput!]!) { cartCreate(input: { lines: $l }) { cart { checkoutUrl } } }', { l: [{ merchandiseId: variant, quantity: 1, sellingPlanId: plan.id }] });
+  return c?.data?.cartCreate?.cart?.checkoutUrl || null;
+}
+
 // Har kunden et gyldig abonnement på produktet? Aktivt, eller sagt opp men fortsatt innenfor perioden det er betalt for
 // (siste ordre pluss én periode). Bare felt som finnes i Customer Account API (SubscriptionLine har ikke productId).
 const SPORRING = `query {

@@ -4,12 +4,19 @@
 'use strict';
 
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nf = new Intl.NumberFormat('nb-NO');
 const nf1 = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 1 });
 const app = $('#app');
-// Rett til kassen hos Shopify: legger abonnementet (variant og abonnementsplan) i kurven og går videre til kassen
-const KJOP = 'https://1j6h7k-qz.myshopify.com/cart/add?id=51077590319296&quantity=1&selling_plan=6866436288&return_to=/checkout';
+// Abonnementet: månedlig eller årlig, som på kløver.com. /api/kjop (mcp/src/dashboard.js) finner planen i Shopify og
+// sender kunden rett til kassen. AAR_KLAR: årsvalget vises bare når årsplanen finnes på produktet i Shopify.
+const AAR_KLAR = false;
+const ABO = {
+  maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden', binding: 'Ingen binding. Si opp når du vil' },
+  aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året', binding: 'Betales for ett år om gangen. Si opp når du vil' },
+};
+const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %.
 const NETTSIDE = 'https://xn--klver-wua.com';
 const PDF = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
@@ -151,19 +158,29 @@ function visInnlogging(melding) {
         <p class="mut liten">Du logger inn hos Shopify, og får en kode på e-post. Du trenger ikke passord.</p>
         <div class="kjop">
           <span class="kjop-lab">Har du ikke abonnement?</span>
-          <div class="kjop-pris"><b>160 kr</b><span>i måneden</span></div>
+          <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
+          <div class="kjop-pris"><b data-abo-t="kr">${ABO.maaned.kr}</b><span data-abo-t="per">${ABO.maaned.per}</span></div>
           <p>Ett abonnement gir deg både dashboardet og Claude Kløver Connector.</p>
           <ul>
-            <li>${HAKE}Ingen binding. Si opp når du vil</li>
+            <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
             <li>${HAKE}Samme e-post begge steder</li>
           </ul>
-          <a class="knapp stor" href="${KJOP}">Kjøp abonnement →</a>
+          <a class="knapp stor" id="kjop" href="${ABO.maaned.url}">Kjøp abonnement →</a>
           <p class="mut liten">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
         </div>
         <p class="mut liten">Ved å logge inn godtar du <a href="${NETTSIDE}/#/vilkar">vilkår for bruk</a> og <a href="${NETTSIDE}/#/personvern">personvernerklæringen</a>.</p>
       </div>
     </main>
   </div>`;
+  // Månedlig eller årlig: pris, tekst og kjøpslenke følger valget
+  $('.periode', app).addEventListener('click', e => {
+    const b = e.target.closest('[data-abo]');
+    if (!b) return;
+    const v = ABO[b.dataset.abo];
+    $$('.periode [data-abo]', app).forEach(x => x.setAttribute('aria-pressed', x === b));
+    $$('[data-abo-t]', app).forEach(el => { el.textContent = v[el.dataset.aboT]; });
+    $('#kjop', app).href = v.url;
+  });
   // Siden man ville til (for eksempel et selskap fra kløver.com) huskes gjennom innloggingen hos Shopify
   $('.knapp.gul', app).addEventListener('click', () => {
     try { if (/^#\/(selskap|person|overvaking)/.test(location.hash)) sessionStorage.setItem('kd-til', location.hash); } catch { /* privat modus */ }
