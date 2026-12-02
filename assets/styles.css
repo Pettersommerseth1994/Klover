@@ -1665,8 +1665,13 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .kmodal .map-card{display:flex;flex-direction:column}
 .kmodal .map-card .map-paths{margin-bottom:12px}
 .kmodal .map-card .map-mer{margin-bottom:10px}
-.kmodal .fn.pe{cursor:default;border-style:dashed}
-.kmodal .fn.pe .av{display:none}
+.kmodal .fn.pe:not(.rot){cursor:default;border-style:dashed}
+.kmodal .fn.pe:not(.rot) .av{display:none}
+/* Eierkartet i modalen: kartet fra personsidene, uten egen ramme. Kortet følger med når man ruller i modalen. */
+.kmodal-hd .kmodal-trykk{color:var(--ink);font-size:13px;margin-top:8px}
+.kmodal .ov{padding:0;margin:14px 0 0}
+.kmodal .map-grid.lv .map-card{top:12px}
+.fn.rot{font-weight:600}
 a.mp.kons-mp{transition:padding .25s}
 a.mp.kons-mp:hover{padding-left:6px}
 a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-offset:3px}

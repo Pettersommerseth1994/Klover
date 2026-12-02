@@ -1971,7 +1971,7 @@ async function company(id) {
     const ms = e.target.closest('[data-mscroll]');
     if (ms) { const sc = $('.cv-mwrap .cv-menu'); sc?.scrollBy({ left: +ms.dataset.mscroll * sc.clientWidth * .7, behavior: 'smooth' }); }
     const th = e.target.closest('th[data-yi]'); if (th) setYear(+th.dataset.yi);
-    if (KMp && e.target.closest('[data-kons-apne]')) KMp.then(m => m && konsernModal(m));
+    if (KMp && e.target.closest('[data-kons-apne]')) KMp.then(m => m && (m.kilde === 'eierkart' ? eierkartModal(m) : konsernModal(m)));
     const rt = e.target.closest('[data-rtype]');
     if (rt && rt.dataset.rtype !== type) {
       const aar = ys[si]?.y;
@@ -2103,8 +2103,8 @@ function fullGraph(tree, agg, pname, max = 14) {
 const lvLab = i => (i === 1 ? 'Eier direkte' : i === 2 ? 'Gjennom ett selskap' : `Gjennom ${i - 1} selskaper`);
 function flowBox(G, cls = '') {
   const lv = /\blv\b/.test(cls);
-  const colsHtml = Array.from({ length: G.cols }, (_, i) => `<div class="fcol${lv && G.nodes.filter(n => n.col === i).length > 6 ? ' many' : ''}">${lv && i ? `<span class="fl-lab">${lvLab(i)}</span>` : ''}${G.nodes.filter(n => n.col === i).map(n => `<button type="button" class="fn${n.pe ? ' pe' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}"${n.br ? ` style="--br:${n.br}"` : ''}>
-      <span class="av${n.pe ? ' pe' : ''}">${esc(ini(n.name))}</span><span class="fn-t"><span class="fn-n">${esc(n.name)}</span>${n.sub ? `<span class="fn-s">${n.sub}</span>` : ''}</span></button>`).join('')}</div>`).join('');
+  const colsHtml = Array.from({ length: G.cols }, (_, i) => `<div class="fcol${lv && G.nodes.filter(n => n.col === i).length > 6 ? ' many' : ''}">${lv && i ? `<span class="fl-lab">${lvLab(i)}</span>` : ''}${G.nodes.filter(n => n.col === i).map(n => `<button type="button" class="fn${n.pe ? ' pe' : ''}${n.rot ? ' rot' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}"${n.br ? ` style="--br:${n.br}"` : ''}>
+      <span class="av${n.pe && !n.rot ? ' pe' : ''}">${esc(ini(n.name))}</span><span class="fn-t"><span class="fn-n">${esc(n.name)}</span>${n.sub ? `<span class="fn-s">${n.sub}</span>` : ''}</span></button>`).join('')}</div>`).join('');
   const L = G.links.map(({ key, f, t, w, c, lb, pi, tip }) => ({ key, f, t, w, c, lb, pi, tip }));
   return `<div class="flow ${cls}" style="--cols:${G.cols}" data-links='${esc(JSON.stringify(L))}'><svg class="flow-l"></svg>${colsHtml}<div class="ftip" hidden></div></div>`;
 }
@@ -2174,7 +2174,8 @@ const smaaPoster = (tree, agg) => {
 // sv: visningen av kortet for småpostene. side -1 er kortet i samme høyde som kortet for et selskap (hoyde, målt),
 // med så mange rader som får plass. «Vis flere» viser 20 om gangen, med sider når det er flere enn 20.
 function ovMap(tree, agg, pname, tid, sv = {}) {
-  const fn = first(pname), smaa = smaaPoster(tree, agg), ut = new Set(smaa.map(n => n.id));
+  // sv.navn: et selskap som eier (hele navnet, ikke fornavnet). sv.modal: uten egen ramme og overskrift.
+  const fn = sv.navn || first(pname), smaa = smaaPoster(tree, agg), ut = new Set(smaa.map(n => n.id));
   const G = ut.size ? fullGraph(tree.filter(n => !ut.has(n.id)), new Map([...agg].filter(([k]) => !ut.has(k))), pname) : fullGraph(tree, agg, pname);
   if (ut.size) {
     // Boksen for småpostene, med en tynn strek fra personen. Egen sti-nummer, så fremhevingen ikke treffer andre streker.
@@ -2183,6 +2184,7 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
     G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
     G.links.push({ key: 'P>smaa', f: 'P', t: 'smaa', w: 2, c: '#cfcfcf', lb: '< 1 %', pi: [pi], tip: `${smaa.length} selskaper der ${fn} eier under 1 %` });
   }
+  if (sv.navn) G.nodes.find(n => n.id === 'P').rot = 1;
   const T = tid === 'smaa' ? null : ownTarget(agg, tid);
   const pis = G.keep.map((n, j) => (n.id === tid ? j : -1)).filter(j => j >= 0);
   const SIDE = 20, alleSmaa = [...smaa].sort((a, b) => b.eff - a.eff), side = sv.side ?? -1;
@@ -2213,8 +2215,8 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
   const more = agg.size > vist ? `<p class="ov-n">Viser de ${vist} største av ${agg.size} selskaper.</p>` : '';
   // Mange ledd eller selskaper: kolonnene blir for smale, så kartet tegnes med ett ledd per rad
   const lv = G.cols > 4 || G.nodes.length > 9;
-  return `<div class="ov glass ov-m" data-selpi="${pis.join(',')}">
-    <div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier</h3><p class="ov-trykk">Trykk på et selskap for å se hvordan andelen er regnet ut.</p></div></div>
+  return `<div class="ov${sv.modal ? '' : ' glass'} ov-m" data-selpi="${pis.join(',')}">
+    ${sv.modal ? '' : `<div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier</h3><p class="ov-trykk">Trykk på et selskap for å se hvordan andelen er regnet ut.</p></div></div>`}
     <div class="map-grid${lv ? ' lv' : ''}">${flowBox(G, lv ? 'map lv' : 'map')}${card}</div>
     <p class="ov-n">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(fn)}.</p>${more}</div>`;
 }
@@ -2629,31 +2631,84 @@ function konsernModell(d, org) {
   sorter(node);
   return { node, kjede, alle, storrelse, antall: alle.length, nivaer: alle.length ? Math.max(...alle.map(x => x.nivaa)) : 0, valgt: node.organisasjonsnummer };
 }
-// Når Brønnøysund ikke har konsernstruktur: selskapene selskapet eier mer enn halvparten av, i inntil fire ledd, og
-// selskapene over som eier mer enn halvparten, fra Aksjonærregisteret. Ett oppslag gir hele kjeden (regGet husker resten).
-// Eierkartet for et selskap: alt det eier aksjer i, fra Aksjonærregisteret, og videre ned som i eiertrærne på
-// personsidene: ikke inn i allmennaksjeselskaper (ASA) eller i selskaper der eierandelen er under 1 %. Bare nedover,
-// uten selskapene som eier det. Største eierandel først.
+// Eierkartet for et selskap: alt det eier aksjer i, fra Aksjonærregisteret, bygget akkurat som eierkartet på
+// personsidene (regTree): videre ned der selskapets samlede andel er minst 1 % og selskapet ikke er et ASA. Bare
+// nedover, uten selskapene som eier det. Ett oppslag gir hele kjeden (regGet husker resten).
 async function eierkartFraAksjonaer(org, navn) {
   if (!(await regMeta())) return null;
-  const node = { organisasjonsnummer: org, navn, children: [] };
-  let antall = 0;
-  const bygg = async (n, dybde, sett) => {
-    if (dybde > 4 || antall > 400) return;
-    const h = await regHold(n.organisasjonsnummer).catch(() => null);
-    n.children = (h?.h || []).filter(x => /^\d{9}$/.test(x[0]) && !sett.has(x[0]))
-      .map(x => ({ organisasjonsnummer: x[0], navn: x[1], grunnlag: `${x[3]}%`, children: [], videre: !isAsa(x[1]) && x[3] >= TREE_MIN }));
-    antall += n.children.length;
-    await Promise.all(n.children.filter(c => c.videre).map(c => bygg(c, dybde + 1, new Set([...sett, c.organisasjonsnummer]))));
+  const tree = await regTree(org);
+  if (!tree.length) return null;
+  const agg = aggregate(tree);
+  return { kilde: 'eierkart', tree, agg, navn, aar: REG.meta?.år, antall: agg.size };
+}
+// Eierkartet i en modal, med de samme kartene og kortene som på personsidene: trykk på et selskap for å se hele veien
+// dit og hvordan andelen er regnet ut. Pek på en strek for å se hva den betyr.
+function eierkartModal(EK) {
+  const { tree, agg, navn } = EK, direkte = tree.length;
+  let skjultN = 0, skjultAsa = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; if (n.why === 'asa') skjultAsa += n.hidden || 0; tell(n.kids); }); })(tree);
+  const smaa = smaaPoster(tree, agg);
+  // Valgt selskap: først det selskapet eier gjennom flest veier, men ikke en av småpostene
+  let tid = [...agg.values()].sort((a, b) => b.paths.length - a.paths.length || b.total - a.total)[0]?.id || null;
+  if (smaa.some(n => n.id === tid)) tid = smaa.length < agg.size ? [...agg.values()].filter(a => !smaa.some(n => n.id === a.id)).sort((a, b) => b.total - a.total)[0].id : 'smaa';
+  const skjult = skjultN && (() => {
+    const asa = skjultAsa && `${nf.format(skjultAsa)} ${skjultAsa === 1 ? 'datterselskap' : 'datterselskaper'} til børsselskaper (ASA)`;
+    const lite = skjultN - skjultAsa && `${nf.format(skjultN - skjultAsa)} ${skjultN - skjultAsa === 1 ? 'selskap' : 'selskaper'} under selskaper der ${esc(navn)} eier under 1 %`;
+    return `${asa && lite ? `${nf.format(skjultN)} selskaper lenger ned i kjeden er ikke tatt med: ${asa} og ${lite}` : `${asa || lite} er ikke tatt med`}, fordi det er selskapenes egen virksomhet.`;
+  })();
+  const tekst = [
+    agg.size > direkte
+      ? `${esc(navn)} eier noe i ${nf.format(agg.size)} selskaper, ${nf.format(direkte)} direkte og ${nf.format(agg.size - direkte)} gjennom andre selskaper, ifølge Aksjonærregisteret.`
+      : `${esc(navn)} eier aksjer i ${nf.format(direkte)} ${direkte === 1 ? 'selskap' : 'selskaper'}, ifølge Aksjonærregisteret.`,
+    agg.size > direkte && 'Prosentene er den reelle andelen, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.',
+    smaa.length && 'Små aksjeposter under 1 % er samlet i én boks.',
+    skjult,
+  ].filter(Boolean).join(' ');
+  const d = document.createElement('dialog');
+  d.className = 'kmodal';
+  d.setAttribute('aria-labelledby', 'kmodal-t');
+  d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
+    <div class="kmodal-hd"><span class="ov-k">Eierkart · Aksjonærregisteret${EK.aar ? ` ${EK.aar}` : ''}</span><h2 id="kmodal-t">${esc(navn)}</h2><p>${tekst}</p><p class="kmodal-trykk">Trykk på et selskap for å se hele veien dit og hvordan andelen er regnet ut.</p></div>
+    <div class="kmodal-kart"></div></div>`;
+  const boks = $('.kmodal-kart', d);
+  // Som på personsidene: tegn strekene når boksene har fått plass, og fremhev veiene til valgt selskap. Høyden på kortet
+  // for et selskap huskes, så kortet for småpostene kan få samme høyde.
+  let kortH = 0, side = -1;
+  const selPis = () => { const m = $('.ov-m', boks); return m?.dataset.selpi ? m.dataset.selpi.split(',').map(Number) : null; };
+  const paint = () => {
+    const m = $('.ov-m', boks); if (!m) return;
+    if (tid !== 'smaa') kortH = $('.map-card', m)?.offsetHeight || kortH;
+    drawFlow($('.flow', m)); hlFlow($('.flow', m), selPis());
+    $$('.fn', m).forEach(f => f.classList.toggle('is-sel', f.dataset.n === tid));
   };
-  await bygg(node, 1, new Set([org]));
-  const KM = konsernModell(node, org);
-  if (!KM) return null;
-  KM.kilde = 'eierkart'; KM.aar = REG.meta?.år;
-  const sorter = n => { (n.children || []).sort((a, c) => (konsTall(c.grunnlag) - konsTall(a.grunnlag)) || (konsUnder(KM, c) - konsUnder(KM, a))); (n.children || []).forEach(sorter); };
-  sorter(KM.node);
-  KM.direkte = (KM.node.children || []).length;
-  return KM;
+  const tegn = () => { boks.innerHTML = ovMap(tree, agg, navn, tid, { side, hoyde: kortH, navn, modal: true }); requestAnimationFrame(paint); };
+  // Lukk med knappen, Esc, et klikk utenfor eller når man går til et selskap
+  d.addEventListener('click', e => {
+    if (e.target === d || e.target.closest('[data-lukk]') || e.target.closest('a[href^="#/"]')) { d.close(); return; }
+    const sm = e.target.closest('[data-smaa]');
+    if (sm) { const v = sm.dataset.smaa; side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, side + +v); tegn(); return; }
+    const f = e.target.closest('.fn'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; side = -1; tegn(); }
+  });
+  // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
+  const hover = matchMedia('(hover: hover)').matches;
+  const restore = () => hlFlow($('.ov-m .flow', boks), selPis());
+  boks.addEventListener('pointermove', e => {
+    if (!hover) return;
+    const fl = e.target.closest('.flow'), tp = fl && $('.ftip', fl), h = e.target.closest('[data-ftip]');
+    if (tp) { if (h) { const R = fl.getBoundingClientRect(); tp.textContent = h.dataset.ftip; tp.hidden = false; tp.style.left = `${e.clientX - R.left}px`; tp.style.top = `${e.clientY - R.top}px`; } else tp.hidden = true; }
+    const area = $('.ov-m .flow', boks), el = e.target.closest('[data-pi]');
+    if (area && el && area.contains(el)) hlFlow(area, el.dataset.pi.split(',').map(Number)); else restore();
+  });
+  boks.addEventListener('pointerleave', () => { restore(); $$('.ftip', boks).forEach(x => { x.hidden = true; }); });
+  const ac = new AbortController();
+  let raf = 0;
+  const ro = window.ResizeObserver ? new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }) : null;
+  ro?.observe(boks);
+  addEventListener('resize', () => requestAnimationFrame(paint), { signal: ac.signal });
+  addEventListener('hashchange', () => d.close(), { signal: ac.signal });
+  d.addEventListener('close', () => { ac.abort(); ro?.disconnect(); d.remove(); $('[data-kons-apne]')?.focus({ preventScroll: true }); });
+  document.body.append(d);
+  tegn();
+  d.showModal();
 }
 function konsKart(KM) {
   const n = KM.node, mor = KM.kjede.at(-1), MAKS = 12;
@@ -2661,7 +2716,7 @@ function konsKart(KM) {
   const id = x => x.organisasjonsnummer, nodes = [], links = [];
   const cols = (mor ? 1 : 0) + 1 + (barn.length ? 1 : 0), c0 = mor ? 1 : 0;
   if (mor) nodes.push({ id: id(mor), name: konsNavn(mor), col: 0, pi: new Set([0]), sub: 'Morselskap' });
-  nodes.push({ id: id(n), name: konsNavn(n), col: c0, pi: new Set([0]), br: '#C8C95E', sub: KM.kilde === 'eierkart' ? `<b class="num">${nf.format(KM.direkte)}</b> eid direkte` : KM.antall ? `<b class="num">${nf.format(KM.antall)}</b> selskaper i konsernet` : 'Ingen datterselskaper' });
+  nodes.push({ id: id(n), name: konsNavn(n), col: c0, pi: new Set([0]), br: '#C8C95E', sub: KM.antall ? `<b class="num">${nf.format(KM.antall)}</b> selskaper i konsernet` : 'Ingen datterselskaper' });
   if (mor) links.push({ key: 'm', f: id(mor), t: id(n), w: 25, c: '#6b6f76', lb: konsTall(n.grunnlag) === 100 ? '' : konsPst(n.grunnlag), pi: [0], tip: `${konsNavn(mor)} eier ${konsPst(n.grunnlag)} av ${konsNavn(n)}` });
   vis.forEach((b, i) => {
     const c = PATH_C[i % (PATH_C.length - 1)], u = konsUnder(KM, b);
@@ -2697,16 +2752,11 @@ function konsKart(KM) {
       ${kortListe}</div>${kortFot}`}
     <a class="btn ghost sm" href="#/selskap/${esc(id(v))}">Åpne selskapet ${ic('arrow')}</a></aside>`;
   return `<div class="map-grid${lv ? ' lv' : ''}">${html}${kort}</div>
-    <p class="ov-n">Strekene uten tall er heleide selskaper (100 %).${rest > 0 ? (KM.kilde === 'eierkart' ? ` Kartet viser de ${MAKS} største eierandelene. Resten står i kortet.` : ` Kartet viser de ${MAKS} datterselskapene med flest selskaper under seg.`) : ''} ${KM.kilde === 'eierkart'
-      ? `Kartet er laget fra Aksjonærregisteret${KM.aar ? ` (eierskap per 31.12.${KM.aar})` : ''}: alt selskapet eier aksjer i, og videre ned der andelen er minst 1 % og selskapet ikke er et ASA.`
-      : 'Bare norske selskaper er med.'}</p>`;
+    <p class="ov-n">Strekene uten tall er heleide selskaper (100 %).${rest > 0 ? ` Kartet viser de ${MAKS} datterselskapene med flest selskaper under seg.` : ''} Bare norske selskaper er med.</p>`;
 }
 function konsernModal(KM) {
   const n = KM.node, mor = KM.kjede.at(-1), topp = KM.kjede[0];
-  const ek = KM.kilde === 'eierkart';
-  const tekst = ek
-    ? `${esc(konsNavn(n))} eier aksjer i ${nf.format(KM.direkte)} ${KM.direkte === 1 ? 'selskap' : 'selskaper'} direkte${KM.antall > KM.direkte ? `, og ${nf.format(KM.antall - KM.direkte)} til lenger ned` : ''}, ifølge Aksjonærregisteret.`
-    : KM.antall
+  const tekst = KM.antall
     ? `${nf.format(KM.antall)} norske ${KM.antall === 1 ? 'selskap' : 'selskaper'}${KM.nivaer > 1 ? ` i ${KM.nivaer} nivåer` : ''} under ${esc(konsNavn(n))}.${mor ? ` ${esc(konsNavn(n))} eies selv ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}.` : ''}`
     : `${esc(konsNavn(n))} eies ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}${topp !== mor ? `, i konsernet til ${esc(konsNavn(topp))}` : ''}.`;
   const d = document.createElement('dialog');
@@ -2714,7 +2764,7 @@ function konsernModal(KM) {
   d.setAttribute('aria-labelledby', 'kmodal-t');
   const tegn = () => {
     d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
-      <div class="kmodal-hd"><span class="ov-k">${ek ? `Eierkart · Aksjonærregisteret${KM.aar ? ` ${KM.aar}` : ''}` : 'Konsernkart · Enhetsregisteret'}</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
+      <div class="kmodal-hd"><span class="ov-k">Konsernkart · Enhetsregisteret</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
       ${konsKart(KM)}</div>`;
     requestAnimationFrame(() => drawFlow($('.flow', d)));
   };
