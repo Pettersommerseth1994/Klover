@@ -1621,7 +1621,7 @@ async function company(id) {
     <nav class="subnav glass-hi" aria-label="Seksjoner"><button class="sn-cur" type="button" data-sncur aria-expanded="false" aria-controls="sn-tabs"><span id="sn-cur-t">${tabs[0][1]}</span>${ic('down')}</button>
       <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>
       ${ys.length ? `<div class="yearnav" role="group" aria-label="Velg regnskapsår"><span class="lbl">Regnskapsår</span><button class="rbtn" data-y="-1" aria-label="Forrige år">${ic('left')}</button><b class="num" aria-live="polite" id="yr"></b><button class="rbtn" data-y="1" aria-label="Neste år">${ic('right')}</button></div>` : ''}</nav>
-    ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div>${typeBryter()}</div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}</section>` : ''}
+    ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div>${typeBryter()}</div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
     ${F.length ? `<section class="block" id="innsikt"><div class="block-h"><div><h2 class="h2">Kjappe fakta</h2><p>Bla gjennom det regnskapet faktisk forteller om ${esc(name)}.${type === 'konsern' ? ' Regnskapstallene er for konsernet.' : ''}</p></div>
       <div class="ins-ctl"><div class="trk" aria-hidden="true"><i></i></div><span class="muted num" style="font-size:13px;min-width:48px;text-align:right" data-cnt></span><button class="rbtn" data-prev aria-label="Forrige fakta">${ic('left')}</button><button class="rbtn" data-next aria-label="Neste fakta">${ic('right')}</button></div></div>
       <div class="ins"><div class="ins-track" tabindex="0" aria-label="Fakta om ${esc(name)}">${F.map((f, i) => `<article class="fact glass"><span class="idx num">${String(i + 1).padStart(2, '0')}/${String(F.length).padStart(2, '0')}</span><div class="k">${STAR}${esc(f.k)}</div><div class="big num ${f.sm ? 'sm' : ''}">${esc(f.big)}</div><p>${f.text}</p></article>`).join('')}</div></div></section>` : ''}
@@ -1771,7 +1771,7 @@ async function company(id) {
   draw();
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
   if (!demo) {
-    endringerSeksjon(id); hendelserSeksjon(id);
+    endringerSeksjon(id); hendelserSeksjon(id); ansatteSeksjon(id, ent, ysK.length > 0);
     tilpassUkdTittel();
     document.fonts?.ready.then(tilpassUkdTittel);
     let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tilpassUkdTittel, 100); }, { signal: pageAC.signal });
@@ -2159,11 +2159,103 @@ function hnTolk(e) {
   else if (adr.postadresse) ut.push(['Adresse og navn', `Ny postadresse: ${hnAdresse(adr.postadresse)}`]);
   return ut;
 }
+// Endringsloggen til Enhetsregisteret for ett selskap. Hendelsene og ansattegrafen bruker samme svar, så det hentes én gang.
+const ENH_OPP = new Map();
+const enhOppdateringer = org => {
+  if (!ENH_OPP.has(org)) ENH_OPP.set(org, api(`enhetsregisteret/api/oppdateringer/enheter?dato=2015-01-01T00:00:00.000Z&organisasjonsnummer=${org}&includeChanges=true&size=1000`));
+  return ENH_OPP.get(org);
+};
+
+// ---------- Ansatte måned for måned (selskapssiden) ----------
+// Enhetsregisteret oppdaterer antall ansatte én gang i måneden, fra Aa-registeret i NAV. Endringsloggen har hver endring
+// med ny verdi fra 13. september 2025, så grafen starter ved første endring etter det. Eldre historikk finnes ikke i de
+// åpne dataene. Måneder uten endring har samme tall som måneden før.
+const mndNavn = (k, lang) => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 15).toLocaleDateString('nb-NO', { month: lang ? 'long' : 'short', year: 'numeric' });
+async function ansatteHistorikk(org, naa) {
+  let d = await enhOppdateringer(org);
+  // Over 1000 endringer siden 2015: de nyeste mangler i svaret over, så tiden med historikk hentes for seg
+  if ((d?.page?.totalElements || 0) > (d?._embedded?.oppdaterteEnheter?.length || 0))
+    d = await api(`enhetsregisteret/api/oppdateringer/enheter?dato=2025-09-01T00:00:00.000Z&organisasjonsnummer=${org}&includeChanges=true&size=1000`);
+  const per = new Map();
+  const hendelser = [...(d?._embedded?.oppdaterteEnheter || [])].sort((a, b) => (a.dato < b.dato ? -1 : 1));
+  for (const e of hendelser) for (const op of e.endringer || []) {
+    if (op.path !== '/antallAnsatte') continue;
+    const v = op.op === 'remove' ? 0 : op.value;
+    if (Number.isFinite(v) && e.dato) per.set(e.dato.slice(0, 7), v);
+  }
+  const mnd = [...per.keys()].sort();
+  if (!mnd.length) return null;
+  const naaMnd = new Date().toISOString().slice(0, 7), ut = [];
+  let [y, m] = mnd[0].split('-').map(Number), v = null;
+  for (;;) {
+    const k = `${y}-${String(m).padStart(2, '0')}`;
+    if (per.has(k)) v = per.get(k);
+    ut.push({ mnd: k, v });
+    if (k >= naaMnd || ut.length > 240) break;
+    if (++m > 12) { m = 1; y++; }
+  }
+  // Siste punkt er tallet som står i Enhetsregisteret nå
+  if (naa != null) ut.at(-1).v = naa;
+  return ut;
+}
+// Myk linje som ikke går over eller under punktene (monoton kubisk kurve)
+function glattLinje(p) {
+  const r = x => Math.round(x * 10) / 10, n = p.length;
+  if (n < 3) return p.map((q, i) => `${i ? 'L' : 'M'}${r(q[0])} ${r(q[1])}`).join(' ');
+  const dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1][0] - p[i][0]; m[i] = (p[i + 1][1] - p[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], h = a * a + b * b;
+    if (h > 9) { const k = 3 / Math.sqrt(h); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let d = `M${r(p[0][0])} ${r(p[0][1])}`;
+  for (let i = 0; i < n - 1; i++) d += ` C${r(p[i][0] + dx[i] / 3)} ${r(p[i][1] + t[i] * dx[i] / 3)} ${r(p[i + 1][0] - dx[i] / 3)} ${r(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`;
+  return d;
+}
+function ansatteSVG(s, cw = 600) {
+  const W = Math.max(260, Math.round(cw)), sm = W < 480, H = sm ? 170 : 200, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
+  const vals = s.map(p => p.v), T = ticks(Math.min(...vals), Math.max(...vals), 3), lo = T[0], hi = T.at(-1);
+  const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
+  const pts = s.map((p, i) => [X(i), Y(p.v)]), linje = glattLinje(pts), bunn = H - B;
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Antall ansatte hver måned fra ${mndNavn(s[0].mnd, true)} til ${mndNavn(s.at(-1).mnd, true)}">
+    <defs><linearGradient id="ans-fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8C95E" stop-opacity=".5"/><stop offset="1" stop-color="#EBECA0" stop-opacity=".06"/></linearGradient></defs>`;
+  T.forEach(t => { g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${nf.format(t)}</text>`; });
+  g += `<path d="${linje} L${pts.at(-1)[0]} ${bunn} L${pts[0][0]} ${bunn} Z" fill="url(#ans-fyll)"/><path class="ans-linje" d="${linje}"/>`;
+  // Månedene under: første og siste, og hver tredje (hver sjette på smale skjermer) imellom
+  const steg = sm ? 6 : 3, vis = new Set([0, s.length - 1]);
+  for (let i = steg; i < s.length - steg; i += steg) vis.add(i);
+  s.forEach((p, i) => { if (vis.has(i)) g += `<text class="yr" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === s.length - 1 ? 'end' : 'middle'}">${mndNavn(p.mnd)}</text>`; });
+  const bw = (W - L - R) / Math.max(1, s.length - 1);
+  s.forEach((p, i) => { g += `<rect class="hit" x="${X(i) - bw / 2}" y="${Tp}" width="${bw}" height="${bunn - Tp}" data-tip-t="${mndNavn(p.mnd, true)}" data-tip="${nf.format(p.v)} ansatte"/>`; });
+  return g + `<circle class="ans-pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/></svg>`;
+}
+async function ansatteSeksjon(org, ent, konsern) {
+  const naa = ent?.harRegistrertAntallAnsatte && ent.antallAnsatte >= 0 ? ent.antallAnsatte : null;
+  if (naa == null) return;
+  const s = await ansatteHistorikk(org, naa).catch(() => null);
+  const el = $('#ansatte');
+  if (!el?.isConnected || !s || s.length < 3) return;
+  const diff = naa - s[0].v;
+  el.className = 'ans-kort glass';
+  el.innerHTML = `<div class="ans-tall"><div class="k">Ansatte</div><div class="v num">${nf.format(naa)}</div>
+      <div class="d">${diff ? `<span class="${diff > 0 ? 'up' : 'dn'}">${trend(diff > 0)}${nf.format(Math.abs(diff))}</span>` : '<span>Uendret</span>'}<span class="muted">siden ${mndNavn(s[0].mnd, true)}</span></div>
+      <p>Registrert i Enhetsregisteret, som oppdaterer tallet én gang i måneden. Brønnøysundregistrene har historikk fra september 2025.${konsern ? ' Tallet gjelder selskapet alene, ikke hele konsernet.' : ''}</p></div>
+    <div class="ans-g"><div class="ans-graf" id="ans-graf"></div><div class="ans-kilde">Kilde: Enhetsregisteret, Brønnøysundregistrene</div></div>`;
+  const tegn = () => { const g = $('#ans-graf'); if (g?.isConnected) g.innerHTML = ansatteSVG(s, g.clientWidth); };
+  tegn();
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(tegn, 150); }, { signal: pageAC.signal });
+  // Selskap uten regnskap har ingen nøkkeltall, så overskriften blir «Ansatte»
+  const h = $('#ov-h'); if (h && !h.textContent) h.textContent = 'Ansatte';
+}
+
 const HN = new Map();
 function hentHendelser(org) {
   if (!HN.has(org)) HN.set(org, (async () => {
     const [enh, rol, egne] = await Promise.all([
-      api(`enhetsregisteret/api/oppdateringer/enheter?dato=2015-01-01T00:00:00.000Z&organisasjonsnummer=${org}&includeChanges=true&size=1000`),
+      enhOppdateringer(org),
       api(`enhetsregisteret/api/oppdateringer/roller?afterTime=2015-01-01T00:00:00.000Z&organisasjonsnummer=${org}&size=1000`),
       getJSON(`${REG_API}/endringer/${org}`),
     ]);

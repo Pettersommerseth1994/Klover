@@ -1516,3 +1516,19 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .dd.dd-pr .dd-b{position:relative}
 .ukd-v{flex-basis:380px}
 .ukd-h{flex-basis:340px}
+/* Ansatte måned for måned på selskapssiden (ansatteSeksjon i app.js) */
+.ans-kort{display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr);gap:32px;align-items:center;margin-top:16px;padding:22px 24px 16px}
+.ans-tall .k{font-size:12px;color:var(--mut)}
+.ans-tall .v{font-size:clamp(26px,2.4vw,34px);font-weight:500;letter-spacing:-.04em;line-height:1.1;margin-top:6px}
+.ans-tall .d{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;font-size:13px}
+.ans-tall p{margin-top:14px;font-size:13px;line-height:1.45;color:var(--mut)}
+.ans-g{min-width:0}
+.ans-graf svg{display:block;width:100%;height:auto;overflow:visible}
+.ans-graf .gl{stroke:var(--ln);stroke-width:1}
+.ans-graf .ax,.ans-graf .yr{font-size:11px;fill:var(--mut)}
+.ans-linje{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.ans-pkt{fill:var(--ink);stroke:#fff;stroke-width:2}
+.ans-graf .hit{fill:transparent}
+.ans-graf .hit:hover{fill:rgba(0,0,0,.035)}
+.ans-kilde{margin-top:2px;font-size:11px;color:var(--mut);text-align:right}
+@media(max-width:760px){.ans-kort{grid-template-columns:minmax(0,1fr);gap:16px;padding:18px 18px 12px}}
