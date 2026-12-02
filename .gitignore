@@ -27,3 +27,5 @@ data/roller/
 data/regnskap_nye/
 # Renholdsregisteret fra Arbeidstilsynet (lastes ned hver natt av scripts/bygg_renhold.py)
 data/renhold/
+# Smilefjestilsynene fra Mattilsynet (lastes ned hver natt av scripts/bygg_smilefjes.py)
+data/smilefjes/

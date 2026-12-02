@@ -292,7 +292,7 @@ async function kontoSiOpp(req, okt) {
 // dashboardet viser listen over år og lenker til PDF-ene, mens sidene som bilder bruker mye regnetid i Workeren.
 const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'bransjetall_ssb', 'eiere', 'eierskap', 'endringer', 'godkjenninger', 'holdingselskaper', 'konsern', 'kundekontroll', 'lei',
   'nyetableringer_og_avviklinger', 'offentlig_eierskap', 'offentlig_stotte', 'overvaking', 'regnskap', 'regnskapsforer_kunder', 'rolleendringer',
-  'roller', 'sanksjonssjekk', 'segmentering', 'selskap', 'sok_person', 'sok_selskap', 'storste_regnskapsforere', 'verv']);
+  'roller', 'sanksjonssjekk', 'segmentering', 'selskap', 'smilefjes', 'sok_person', 'sok_selskap', 'storste_regnskapsforere', 'verv']);
 const FOR_MANGE = () => json({ feil: 'For mange forespørsler på kort tid. Vent et minutt og prøv igjen.' }, 429);
 
 // Rutene som krever innlogging

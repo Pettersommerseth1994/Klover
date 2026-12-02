@@ -119,6 +119,10 @@ function tabell(rader, kolonner) {
   return `<div class="tabellboks"><table><thead><tr>${k.map(x => `<th scope="col">${esc(etikett(x))}</th>`).join('')}</tr></thead>
     <tbody>${rader.map(r => `<tr>${k.map(x => `<td>${verdi(x, r[x], r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
+// Smilefjes fra Mattilsynet: smil, strekmunn eller sur munn, og fargen på merket
+const FJES_KLASSE = { Smil: 'aktiv', Strekmunn: 'middels', 'Sur munn': 'stopp' };
+const fjes = f => `<svg class="fjes" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="fyll" cx="9" cy="10" r="1"/><circle class="fyll" cx="15" cy="10" r="1"/>
+  <path d="${f === 'Smil' ? 'M8 14c1.1 1.7 2.4 2.5 4 2.5s2.9-.8 4-2.5' : f === 'Strekmunn' ? 'M8.5 15.5h7' : 'M8 16.8c1.1-1.7 2.4-2.5 4-2.5s2.9.8 4 2.5'}"/></svg>`;
 // Et kort med overskrift, og forbehold og merknad fra svaret under
 const kort = (tittel, innhold, d = {}) => `<section class="kort">${tittel ? `<h2>${esc(tittel)}</h2>` : ''}${innhold}
   ${d.forbehold ? `<p class="merk">${esc(d.forbehold)}</p>` : ''}${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</section>`;
@@ -758,10 +762,10 @@ function ansatteKort(s) {
 const FANE = {
   async oversikt(orgnr, s) {
     const byraa = erByraa(s);
-    const [r, ro, ei, ku, gk] = await Promise.all([
+    const [r, ro, ei, ku, gk, sm] = await Promise.all([
       api('regnskap', { orgnr }).catch(() => null), api('roller', { orgnr }).catch(() => null), api('eiere', { orgnr }).catch(() => null),
       byraa ? api('regnskapsforer_kunder', { orgnr, antall: 1 }).catch(() => null) : null,
-      api('godkjenninger', { orgnr }).catch(() => null),
+      api('godkjenninger', { orgnr }).catch(() => null), api('smilefjes', { orgnr }).catch(() => null),
     ]);
     const aar = [...(r?.aar || [])].sort((a, b) => (a.aar > b.aar ? 1 : -1));
     const [siste, forrige] = [aar.at(-1), aar.at(-2)];
@@ -796,7 +800,15 @@ const FANE = {
         <span class="chips"><span class="${/^(Godkjent|Har tillatelse)/.test(g.status) ? 'aktiv' : /behandling/i.test(g.status) ? '' : 'stopp'}">${esc(g.status)}</span></span></div>`).join('')}</div>
       ${(gk.aa_se_naermere_paa || []).map(t => `<p class="merk">${esc(t)}</p>`).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/kundekontroll">Se kundekontrollen →</a>`, { kilde: gk.kilde }) : '';
-    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}</div>${grunn}</div>`;
+    // Smilefjes fra Mattilsynet for spisestedene, bare når selskapet har hatt tilsyn
+    const smilRad = x => `<div class="rad"><span class="fjes-ikon ${FJES_KLASSE[x.smilefjes] || ''}">${fjes(x.smilefjes)}</span>
+      <span class="t"><a href="${esc(x.lenke)}" target="_blank" rel="noopener">${esc(x.spisested || 'Spisested')}</a><span class="s">${esc(x.adresse || '')}${x.adresse ? ' · ' : ''}${esc(dato(x.siste_tilsyn))}</span></span>
+      <span class="chips"><span class="${FJES_KLASSE[x.smilefjes] || ''}">${esc(x.smilefjes || '')}</span></span></div>`;
+    const steder = sm?.spisesteder || [], f = sm?.siste_tilsyn_per_sted || {};
+    const smil = sm?.antall_spisesteder ? kort('Smilefjes', `<p class="mut liten">${nf.format(sm.antall_spisesteder)} ${sm.antall_spisesteder === 1 ? 'spisested' : 'spisesteder'} med tilsyn fra Mattilsynet. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
+      <div class="rader">${steder.slice(0, 5).map(smilRad).join('')}</div>
+      ${steder.length > 5 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(steder.length)}</summary><div class="rader">${steder.slice(5).map(smilRad).join('')}</div></details>` : ''}`, { kilde: sm.kilde }) : '';
+    return `<div class="stabel">${nokkeltall}<div class="rutenett tre">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}${smil ? `<div class="spenn2">${smil}</div>` : ''}</div>${grunn}</div>`;
   },
 
   async regnskap(orgnr) {
