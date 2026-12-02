@@ -996,7 +996,7 @@ async function visKonto(mitt) {
   document.title = 'Konto og abonnement – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel">${sidehode('Konto og abonnement', 'Abonnementet ditt, bruken i dag og hvordan du kobler Kløver til Claude.')}
-    <div class="rutenett to"><div id="k-abo">${laster()}</div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
+    <div class="rutenett to"><div class="stabel"><div id="k-abo">${laster()}</div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
   let d;
   try { d = await kontoData(); } catch (e) { if (gjeldende(mitt)) vis.querySelector('#k-abo').innerHTML = feilKort(e); return; }
   if (!gjeldende(mitt)) return;
@@ -1036,12 +1036,35 @@ function tegnKonto(d, mitt) {
       try { await siOppAbo(ja.dataset.ja); } catch (x) { ja.disabled = false; ja.textContent = 'Ja, si opp'; ja.closest('.bekreft').insertAdjacentHTML('beforeend', `<p class="varsel">${esc(x.message)}</p>`); }
     }
   };
+  // Innloggede enheter: nettlesere i dashboardet og Claude-kontoer (høyst tre av hver)
+  const naar = v => { const t = new Date(v), i = new Date(); const dager = Math.floor((new Date(i.toDateString()) - new Date(t.toDateString())) / 864e5); return dager <= 0 ? 'i dag' : dager === 1 ? 'i går' : datoLang(v); };
+  const enh = d.enheter || [], kob = d.koblinger || [], maks = d.maks_enheter || 3;
+  const kEnh = $('#k-enheter');
+  kEnh.innerHTML = kort('Innloggede enheter', `<h3>Kløver Dashboard</h3>
+    <div class="rader">${enh.map(e => `<div class="rad enkel"><span class="t"><b>${esc(e.enhet)}${e.denne ? ' <span class="merke gronn">Denne</span>' : ''}</b><span class="s">Sist brukt ${esc(naar(e.brukt))}</span></span><button type="button" class="knapp liten" data-enhet="${esc(e.id)}">Logg ut</button></div>`).join('') || '<p class="tom">Ingen.</p>'}</div>
+    ${enh.some(e => !e.denne) ? '<button type="button" class="knapp liten" id="andre-ut">Logg ut på alle andre</button>' : ''}
+    <h3>Claude</h3>
+    <div class="rader">${kob.map(g => `<div class="rad enkel"><span class="t"><b>${esc(g.navn)}</b><span class="s">Koblet til ${esc(naar(g.opprettet))}</span></span><button type="button" class="knapp liten" data-kobling="${esc(g.id)}">Koble fra</button></div>`).join('') || '<p class="tom">Kløver er ikke koblet til Claude ennå.</p>'}</div>
+    <p class="kilde">Du kan være innlogget i dashboardet på høyst ${maks} nettlesere og ha Kløver koblet til høyst ${maks} Claude-kontoer. Logger du inn på en ny, blir den eldste logget ut.</p>`);
+  kEnh.onclick = async e => {
+    const b = e.target.closest('[data-enhet],[data-kobling],#andre-ut');
+    if (!b) return;
+    b.disabled = true;
+    const [sti, body] = b.dataset.enhet ? ['/api/konto/enhet', { id: b.dataset.enhet }] : b.dataset.kobling ? ['/api/konto/kobling', { id: b.dataset.kobling }] : ['/api/konto/andre-ut', {}];
+    const r = await fetch(sti, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+    if (svar.innlogget === false) { minne.clear(); kontoLast = null; history.replaceState(null, '', '/'); visInnlogging(); return; }
+    if (!r.ok) { b.disabled = false; kEnh.querySelector('.kilde').insertAdjacentHTML('beforebegin', `<p class="varsel">${esc(svar.feil || 'Noe gikk galt.')}</p>`); return; }
+    kontoLast = Promise.resolve(svar);
+    tegnKonto(svar, mitt);
+  };
   // Bruken i dag
   const b = d.bruk || {};
   const pst_ = (x, m) => (m ? Math.min(100, x / m * 100) : 0);
   $('#k-bruk').innerHTML = kort('Bruk i dag', `${stolpe('Oppslag', `${nf.format(b.kall || 0)} av ${nf.format(b.maks_kall || 5000)}`, pst_(b.kall, b.maks_kall))}
     ${stolpe('Søk i hele registre', `${nf.format(b.tunge || 0)} av ${nf.format(b.maks_tunge || 300)}`, pst_(b.tunge, b.maks_tunge))}
-    <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt. Søk i hele registre er segmentering, topplister og kundelister.</p>`);
+    ${stolpe('Oppslag på personer', `${nf.format(b.personer || 0)} av ${nf.format(b.maks_personer || 300)}`, pst_(b.personer, b.maks_personer))}
+    <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt. Søk i hele registre er segmentering, topplister og kundelister. Oppslag på personer er søk etter personer, eierskap og verv.</p>`);
   // Claude-koblingen
   $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Claude Kløver Connector. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post.</p>
     <div class="kode"><code id="mcp-url">${esc(d.claude)}</code><button type="button" class="knapp liten" id="kopier">Kopier</button></div>

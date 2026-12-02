@@ -55,24 +55,31 @@ const svar = o => {
 const feil = melding => ({ content: [{ type: 'text', text: melding }], isError: true });
 
 // Grenser per kunde per døgn (norsk tid), i tillegg til 120 kall i minuttet (KUNDE_GRENSE). De tunge verktøyene søker
-// gjennom hele registre, og D1 tar betalt per lest rad, så de har en egen, lavere grense. Tellerne slettes etter sju dager.
-const KALL_PER_DOGN = 5000, TUNGE_PER_DOGN = 300;
+// gjennom hele registre, og D1 tar betalt per lest rad, så de har en egen, lavere grense. Oppslag på personer har også
+// en egen grense, så ingen kan hente ut store deler av Aksjonærregisteret og rollene på én konto (interesseavveiningen).
+// Tellerne slettes etter sju dager.
+const KALL_PER_DOGN = 5000, TUNGE_PER_DOGN = 300, PERSONER_PER_DOGN = 300;
 const TUNGE = new Set(['segmentering', 'topplister', 'storste_regnskapsforere', 'regnskapsforer_kunder', 'rolleendringer']);
+const PERSONER = new Set(['sok_person', 'eierskap', 'verv']);
 const norskDato = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+// Tabellen med tellerne. Tabeller laget før persongrensen, får kolonnen «personer» her (feilen når den finnes, ignoreres).
 let brukTabell = null;
-async function dognGrense(kunde, tung) {
+const sikreBruk = () => (brukTabell ??= (async () => {
+  await env.MCP_DB.prepare('CREATE TABLE IF NOT EXISTS bruk (kunde TEXT NOT NULL, dag TEXT NOT NULL, kall INTEGER NOT NULL, tunge INTEGER NOT NULL, personer INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kunde, dag)) WITHOUT ROWID').run();
+  await env.MCP_DB.prepare('ALTER TABLE bruk ADD COLUMN personer INTEGER NOT NULL DEFAULT 0').run().catch(() => {});
+})().catch(e => { brukTabell = null; throw e; }));
+async function dognGrense(kunde, tung, person) {
   if (!env.MCP_DB) return null;
   try {
-    brukTabell ??= env.MCP_DB.prepare('CREATE TABLE IF NOT EXISTS bruk (kunde TEXT NOT NULL, dag TEXT NOT NULL, kall INTEGER NOT NULL, tunge INTEGER NOT NULL, PRIMARY KEY (kunde, dag)) WITHOUT ROWID').run();
-    await brukTabell;
-    const r = await env.MCP_DB.prepare('INSERT INTO bruk VALUES (?, ?, 1, ?) ON CONFLICT (kunde, dag) DO UPDATE SET kall = kall + 1, tunge = tunge + excluded.tunge RETURNING kall, tunge')
-      .bind(kunde, norskDato(), tung ? 1 : 0).first();
+    await sikreBruk();
+    const r = await env.MCP_DB.prepare('INSERT INTO bruk (kunde, dag, kall, tunge, personer) VALUES (?, ?, 1, ?, ?) ON CONFLICT (kunde, dag) DO UPDATE SET kall = kall + 1, tunge = tunge + excluded.tunge, personer = personer + excluded.personer RETURNING kall, tunge, personer')
+      .bind(kunde, norskDato(), tung ? 1 : 0, person ? 1 : 0).first();
     if (r.kall === 1) await env.MCP_DB.prepare('DELETE FROM bruk WHERE dag < ?').bind(norskDato(new Date(Date.now() - 7 * 86400000))).run();
     if (r.kall > KALL_PER_DOGN) return 'Du har nådd grensen på 5 000 oppslag i døgnet. Grensen gjelder abonnementet, i Claude og Kløver Dashboard til sammen, og nullstilles ved midnatt.';
     if (tung && r.tunge > TUNGE_PER_DOGN) return `Du har nådd grensen på ${TUNGE_PER_DOGN} søk i døgnet med segmentering, topplister og andre søk i hele registre. Grensen nullstilles ved midnatt. Oppslag på enkeltselskaper virker som før.`;
+    if (person && r.personer > PERSONER_PER_DOGN) return `Du har nådd grensen på ${PERSONER_PER_DOGN} oppslag på personer i døgnet (søk etter personer, eierskap og verv). Grensen nullstilles ved midnatt. Oppslag på selskaper virker som før.`;
   } catch (e) {
     // En feil i telleren skal ikke stoppe kunden
-    brukTabell = null;
     console.error('døgngrense', e?.message || e);
   }
   return null;
@@ -80,8 +87,8 @@ async function dognGrense(kunde, tung) {
 
 // Bruken i dag for en kunde, til kontosiden i dashboardet
 export async function brukIDag(kunde) {
-  const r = await env.MCP_DB?.prepare('SELECT kall, tunge FROM bruk WHERE kunde = ? AND dag = ?').bind(kunde, norskDato()).first().catch(() => null);
-  return { kall: r?.kall || 0, tunge: r?.tunge || 0, maks_kall: KALL_PER_DOGN, maks_tunge: TUNGE_PER_DOGN };
+  const r = env.MCP_DB ? await sikreBruk().then(() => env.MCP_DB.prepare('SELECT kall, tunge, personer FROM bruk WHERE kunde = ? AND dag = ?').bind(kunde, norskDato()).first()).catch(() => null) : null;
+  return { kall: r?.kall || 0, tunge: r?.tunge || 0, personer: r?.personer || 0, maks_kall: KALL_PER_DOGN, maks_tunge: TUNGE_PER_DOGN, maks_personer: PERSONER_PER_DOGN };
 }
 
 // Svarene fra segmenteringen og topplistene caches som på nettsiden, med det normaliserte søket som nøkkel
@@ -102,7 +109,7 @@ const KATALOG = new Map(), SKRIVENDE = new Set(), ALLE = new Map();
 // Brukes av MCP-en (kjor) og av dashboardet (dashboardFunksjon), så begge får de samme tallene og grensene.
 async function utfor(navn, fn, args, kunde) {
   if (!(await innenfor(env.KUNDE_GRENSE, kunde))) return { feil: 'For mange oppslag på kort tid. Vent et minutt og prøv igjen.', status: 429 };
-  const stopp = await dognGrense(kunde, TUNGE.has(navn));
+  const stopp = await dognGrense(kunde, TUNGE.has(navn), PERSONER.has(navn));
   if (stopp) return { feil: stopp, status: 429 };
   try {
     return { data: await fn(args, kunde) };

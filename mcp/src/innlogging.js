@@ -4,6 +4,7 @@
 import { AuthorizationError, CimdFetchError, authorizationErrorRedirect } from '@cloudflare/workers-oauth-provider';
 import { shopifyKlar, innloggingsUrl, byttKode, abonnement, tilfeldig } from './shopify.js';
 import { ikon } from './ikon.js';
+import { brukerId, begrensKoblinger } from './enheter.js';
 
 // Alt som kommer fra klienten (navn, adresser) velges av den som registrerer klienten, og må escapes
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -83,10 +84,11 @@ async function authorize(req, env) {
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, // fra lageret, ikke fra skjemaet
       userId: 'test',
-      metadata: {},
+      metadata: { klient: await klientnavn(oauth, approved.request.clientId) },
       scope: approved.request.scope,
       props: { kunde: 'test' },
     });
+    await begrensKoblinger(oauth, 'test').catch(e => console.error('koblinger', e?.message || e));
     approved.headers.set('Location', redirectTo);
     return new Response(null, { status: 302, headers: approved.headers });
   }
@@ -123,15 +125,19 @@ async function shopifyTilbake(req, env) {
   // OAuth-pakken godtar ikke kolon i bruker-ID-en, så «gid://shopify/Customer/123» blir «shopify-123»
   const { redirectTo } = await oauth.completeAuthorization({
     request: original,
-    userId: `shopify-${String(ab.kunde || '').split('/').pop()}`,
-    metadata: {},
+    userId: brukerId(ab.kunde),
+    metadata: { klient: await klientnavn(oauth, original.clientId) },
     scope: original.scope,
     // Shopify-tokenet trengs for å sjekke abonnementet ved hver fornyelse (index.js). props er kryptert.
     props: { kunde: ab.kunde, shopify: t.refresh_token, sjekket: Date.now() },
   });
+  // Høyst tre Claude-kontoer per kunde: de eldste koblingene fjernes (enheter.js)
+  await begrensKoblinger(oauth, ab.kunde).catch(e => console.error('koblinger', e?.message || e));
   headers.set('Location', redirectTo);
   return new Response(null, { status: 302, headers });
 }
+// Navnet på appen som kobler til (for eksempel «Claude»), til listen over koblinger på kontosiden
+const klientnavn = async (oauth, id) => (await oauth.lookupClient(id).catch(() => null))?.clientName || 'Claude';
 
 export async function innlogging(req, env) {
   const url = new URL(req.url);

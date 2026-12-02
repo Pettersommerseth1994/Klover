@@ -12,6 +12,8 @@
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen)
 //   GET  /api/konto         abonnementet (fra Shopify), bruken i dag og adressen til Claude-koblingen
 //   POST /api/konto/si-opp  sier opp et abonnement {id}
+//   POST /api/konto/enhet   logger ut en innlogget nettleser {id}; /api/konto/andre-ut logger ut alle andre
+//   POST /api/konto/kobling kobler fra en Claude-konto {id}. Høyst tre av hver per kunde (enheter.js).
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
 // Shopify-tokenene) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
@@ -23,6 +25,7 @@
 import { env } from 'cloudflare:workers';
 import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig, kassen, kontrakter, siOpp } from './shopify.js';
 import { dashboardFunksjon, brukIDag } from './verktoy.js';
+import { MAKS_ENHETER, enhetAv, nyOkt, merkBrukt, listOkter, slettOkt as slettEnhet, slettEgen, listKoblinger, fjernKobling } from './enheter.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 const OKT_DAGER = 30, SJEKK_MS = 3600_000;
@@ -63,6 +66,10 @@ async function lesOkt(id) {
   }
 }
 const slettOkt = async id => { if (id) await env.OAUTH_KV.delete(await kvNokkel(id)); };
+// Hashen av økt-ID-en, som i KV-nøkkelen. Den identifiserer innloggingen i listen over enheter (enheter.js).
+const oktHash = async id => (id ? (await kvNokkel(id)).slice(3) : null);
+// Innloggingen registreres i listen over enheter (høyst tre per kunde). En feil her skal ikke stoppe innloggingen.
+const registrer = async (req, kunde, id) => nyOkt(kunde, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
 
 // E-posten står i id-tokenet fra Shopify (kommer rett fra token-endepunktet over TLS, så det trengs ingen signatursjekk her)
 function epostFra(idToken) {
@@ -96,6 +103,7 @@ async function hentOkt(req, url) {
         okt.tilgang = t.access_token; okt.tilgangTil = Date.now() + ((t.expires_in || 3600) - 120) * 1000;
         okt.sjekket = Date.now();
         await lagreOkt(id, okt);
+        await merkBrukt(okt.kunde, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
         return { okt, forny: kake(url, 'kd', id, OKT_DAGER * 86400) };
       }
     } else if (t && !t.ok && t.status < 500) {
@@ -161,6 +169,7 @@ async function inn(req, url) {
   if (env.TESTINNLOGGING === '1') {
     const id = tilfeldig();
     await lagreOkt(id, { kunde: 'test', epost: 'test@kløver.lokal', sjekket: Date.now() });
+    await registrer(req, 'test', id);
     return videre(url, '/', { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
   }
   if (!shopifyKlar()) return videre(url, '/?feil=ikke-klar');
@@ -197,6 +206,7 @@ async function tilbake(req, url) {
   // id-tokenet trengs for å logge ut hos Shopify (/api/ut)
   await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, idToken: t.id_token || null,
     tilgang: t.access_token, tilgangTil: Date.now() + ((t.expires_in || 3600) - 120) * 1000, sjekket: Date.now() });
+  await registrer(req, ab.kunde, id);
   const h = new Headers({ Location: new URL('/', url.origin).href, 'Cache-Control': 'no-store' });
   h.append('Set-Cookie', kake(url, 'kd', id, OKT_DAGER * 86400));
   h.append('Set-Cookie', kake(url, 'kd_inn', '', 0));
@@ -223,13 +233,44 @@ function testAbonnement(okt) {
     neste_trekk: aktiv ? om.toISOString() : null, betalt_til: om.toISOString() }];
 }
 async function konto(req, okt) {
-  const [bruk, abonnementer] = await Promise.all([
+  const denne = await oktHash(lesKake(req, new URL(req.url), 'kd'));
+  // Denne innloggingen skal alltid stå i listen, også om den er fra før grensen kom
+  await merkBrukt(okt.kunde, denne, enhetAv(req.headers.get('User-Agent') || '')).catch(() => {});
+  const [bruk, abonnementer, enheter, koblinger] = await Promise.all([
     brukIDag(String(okt.kunde)),
     !okt.shopify ? (env.TESTINNLOGGING === '1' ? testAbonnement(okt) : [])
       : shopifyTilgang(req, okt).then(tok => (tok ? kontrakter(tok) : null)).catch(e => { console.error('dashboard konto', e?.message || e); return null; }),
+    listOkter(okt.kunde).catch(e => { console.error('enheter', e?.message || e); return []; }),
+    listKoblinger(okt.kunde).catch(e => { console.error('koblinger', e?.message || e); return []; }),
   ]);
   return json({ epost: okt.epost || null, abonnementer, bruk, claude: env.MCP_RESOURCE || null,
-    kundekonto: env.SHOPIFY_BUTIKK ? `https://${env.SHOPIFY_BUTIKK}/account` : null });
+    kundekonto: env.SHOPIFY_BUTIKK ? `https://${env.SHOPIFY_BUTIKK}/account` : null, maks_enheter: MAKS_ENHETER,
+    enheter: enheter.map(r => ({ id: r.id, enhet: r.enhet, brukt: r.brukt, opprettet: r.opprettet, denne: r.id === denne })),
+    koblinger: koblinger.map(g => ({ id: g.id, navn: g.metadata?.klient || 'Claude', opprettet: new Date(g.createdAt * 1000).toISOString() })) });
+}
+// Logg ut én enhet (eller denne), alle andre enheter, eller koble fra en Claude-konto
+const lesId = async req => String((await req.json().catch(() => null))?.id || '');
+async function kontoEnhet(req, okt) {
+  const id = await lesId(req);
+  if (!/^[0-9a-f]{64}$/.test(id)) return json({ feil: 'Ugyldig enhet.' }, 400);
+  const url = new URL(req.url);
+  if (id === await oktHash(lesKake(req, url, 'kd'))) {
+    await slettEnhet(okt.kunde, id);
+    return json({ innlogget: false }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
+  }
+  await slettEgen(okt.kunde, id);
+  return konto(req, okt);
+}
+async function kontoAndreUt(req, okt) {
+  const denne = await oktHash(lesKake(req, new URL(req.url), 'kd'));
+  await Promise.all((await listOkter(okt.kunde)).filter(r => r.id !== denne).map(r => slettEnhet(okt.kunde, r.id)));
+  return konto(req, okt);
+}
+async function kontoKobling(req, okt) {
+  const id = await lesId(req);
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(id)) return json({ feil: 'Ugyldig kobling.' }, 400);
+  await fjernKobling(okt.kunde, id);
+  return konto(req, okt);
 }
 async function kontoSiOpp(req, okt) {
   if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
@@ -261,6 +302,9 @@ async function innlogget(req, sti, okt) {
   if ((sti === '/api/segmenter' || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
   if (sti === '/api/konto' && req.method === 'GET') return await konto(req, okt);
   if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoSiOpp(req, okt);
+  if (sti === '/api/konto/enhet' && req.method === 'POST') return await kontoEnhet(req, okt);
+  if (sti === '/api/konto/andre-ut' && req.method === 'POST') return await kontoAndreUt(req, okt);
+  if (sti === '/api/konto/kobling' && req.method === 'POST') return await kontoKobling(req, okt);
   if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
   if (m && req.method === 'POST') {
@@ -291,6 +335,7 @@ export async function dashboard(req) {
       const id = lesKake(req, url, 'kd');
       const okt = await lesOkt(id);
       await slettOkt(id);
+      if (okt) await slettEnhet(okt.kunde, await oktHash(id)).catch(() => {});
       // Logg ut hos Shopify også, så neste innlogging i samme nettleser ber om e-post og kode igjen
       const videre = url.protocol === 'https:' ? utloggingsUrl(okt?.idToken, `${url.origin}/`) : null;
       return json({ innlogget: false, videre }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
