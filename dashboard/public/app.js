@@ -42,6 +42,8 @@ const IKON = {
   hjelp: ikon('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17h.01"/>'),
   meny: ikon('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   lukk: ikon('<path d="M6 6l12 12M18 6 6 18"/>'),
+  dok: ikon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h4"/>'),
+  revisor: ikon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="m9.8 14.2 2 2 3.6-4"/>'),
   pil: ikon('<path d="m9 6 6 6-6 6"/>'),
   opp: ikon('<path d="m7 14 5-5 5 5"/>'),
 };
@@ -755,7 +757,9 @@ const FANE = {
     const d = await api('aarsregnskap_pdf', { orgnr });
     if (d.funnet === false || !d.aar_med_kopi?.length) return kort('Årsregnskap og noter', `<p class="tom">${esc(d.merknad || 'Ingen kopier av årsregnskap.')}</p>`);
     return kort('Årsregnskap og noter', `<p class="mut">Det innsendte årsregnskapet med noter, disponering av årsresultatet og revisjonsberetning, som PDF fra Brønnøysundregistrene.</p>
-      <div class="aarliste">${d.aar_med_kopi.map(a => `<a class="knapp" href="${PDF}/${esc(orgnr)}/${esc(a)}" target="_blank" rel="noopener">Årsregnskap ${esc(a)} (PDF)</a>`).join('')}</div>`, { kilde: d.kilde });
+      <div class="aarliste">${d.aar_med_kopi.map(a => `<a class="knapp" href="${PDF}/${esc(orgnr)}/${esc(a)}" target="_blank" rel="noopener">Årsregnskap ${esc(a)} (PDF)</a>`).join('')}</div>
+      <button type="button" class="rev-rad" data-revisor data-aar="${esc(Math.max(...d.aar_med_kopi.map(Number)))}"><span class="rev-ikon">${IKON.revisor}</span>
+        <span class="rev-t"><b>Bemerkninger fra revisor</b><span>Konklusjon, forbehold og merknader i revisjonsberetningen</span></span>${IKON.pil}</button>`, { kilde: d.kilde });
   },
 
   async roller(orgnr) {
@@ -818,7 +822,38 @@ const FANE = {
 };
 
 // Fanene som kan endres etter at de er vist (bytte regnskapstype, sortere og bla i kundelisten)
+// «Bemerkninger fra revisor» i Årsregnskap og noter. Dashboardet leser ikke revisjonsberetningen selv: sidene er skannede
+// bilder og krever mye regnetid (se DASHBOARD_VERKTOY i mcp/src/dashboard.js). Modalen forklarer at Claude Kløver Connector
+// henter den automatisk, og hvordan man finner den i PDF-en.
+function revisorModal(navn, aar) {
+  const d = document.createElement('dialog');
+  d.className = 'modal';
+  d.setAttribute('aria-labelledby', 'modal-tittel');
+  d.innerHTML = `<div class="modal-inn">
+    <button type="button" class="ikonknapp modal-x" data-lukk aria-label="Lukk">${IKON.lukk}</button>
+    <h2 id="modal-tittel">Bemerkninger fra revisor</h2>
+    <p>Revisor skriver bemerkningene sine i revisjonsberetningen, som følger med årsregnskapet. Der står konklusjonen, og eventuelle forbehold, usikkerhet om fortsatt drift og brudd på andre lovkrav.</p>
+    <div class="modal-del"><h3>${IKON.claude}Automatisk med Claude</h3>
+      <p>Vil du ha bemerkningene hentet ut automatisk, bruker du Claude Kløver Connector, som er med i abonnementet ditt. Claude finner revisjonsberetningen og forklarer hva revisor skriver. Spør for eksempel:</p>
+      <p class="modal-sp">Har revisor tatt forbehold i årsregnskapet til ${esc(navn)} for ${esc(aar)}?</p></div>
+    <div class="modal-del"><h3>${IKON.dok}Selv i PDF-en</h3>
+      <p>Åpne årsregnskapet for året du vil se, og bla til revisjonsberetningen. Den står som regel bakerst, etter noter og årsberetning. Sidene er skannede bilder, så søk i PDF-en finner den ofte ikke.</p></div>
+    <p class="kilde">Har selskapet valgt bort revisjon, finnes det ingen revisjonsberetning.</p>
+    <div class="modal-knapper"><button type="button" class="knapp" data-lukk>Lukk</button>
+      <a class="knapp gul" href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Slik kobler du Kløver til Claude${IKON.pil}</a></div>
+  </div>`;
+  document.body.append(d);
+  // Lukk med knappene, Esc eller et klikk utenfor
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-lukk]')) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+}
+
 const FANE_ETTER = {
+  aarsregnskap(orgnr, s, boks) {
+    const b = $('[data-revisor]', boks);
+    if (b) b.onclick = () => revisorModal(s.navn, b.dataset.aar);
+  },
   // Ansattegrafen tegnes med bredden kortet faktisk fikk, og på nytt når bredden endres
   async oversikt(orgnr, s, boks) {
     // Tegner på nytt bare når bredden faktisk endres. Observatøren stopper når elementet er borte.

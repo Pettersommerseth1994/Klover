@@ -393,3 +393,30 @@ body.sok-apen{overflow:hidden}
   .gk-meny button{flex:none;min-width:140px}
   .gk-plot{padding:12px}
 }
+
+/* Bemerkninger fra revisor (Årsregnskap og noter) og modalen som forklarer hvordan man får dem */
+.rev-rad{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--ln);background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:border-color .2s}
+.rev-rad:hover{border-color:var(--ink)}
+.rev-ikon{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--peach);flex:none}
+.rev-ikon svg{width:18px;height:18px}
+.rev-t{flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.rev-t b{font-size:14px;font-weight:600}
+.rev-t span{font-size:12.5px;color:var(--mut)}
+.rev-rad>svg{width:16px;height:16px;color:var(--mut);flex:none}
+.modal{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;padding:0;border:1px solid var(--ln);border-radius:18px;color:var(--ink);background:linear-gradient(180deg,#f8f5e8 0,#fdfcf7 150px,#fff 100%);box-shadow:0 30px 80px rgba(10,20,30,.25)}
+.modal::backdrop{background:rgba(20,20,15,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.modal[open]{animation:modal-inn .25s ease}
+@keyframes modal-inn{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.modal-inn{position:relative;display:flex;flex-direction:column;gap:14px;padding:24px}
+.modal h2{font-size:19px;font-weight:600;letter-spacing:-.02em;padding-right:44px}
+.modal p{font-size:14px;line-height:1.5;color:#333}
+.modal .modal-x{display:grid;position:absolute;top:14px;right:14px}
+.modal-del{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:#fff;border:1px solid var(--ln)}
+.modal-del h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.modal-del h3 svg{width:17px;height:17px;flex:none}
+.modal .modal-sp{padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13.5px}
+.modal .kilde{font-size:12.5px;color:var(--mut)}
+.modal-knapper{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.modal-knapper svg{width:15px;height:15px}
+@media(max-width:560px){.modal-inn{padding:20px 18px}.modal-knapper{flex-direction:column-reverse}.modal-knapper .knapp{width:100%}}
+@media(prefers-reduced-motion:reduce){.modal[open]{animation:none}}
