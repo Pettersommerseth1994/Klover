@@ -260,6 +260,8 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 .rad-skjema{flex-direction:row;align-items:flex-end;flex-wrap:wrap}
 .rad-skjema .sfelt{flex:1 1 260px}
 .rad-skjema .knapp{height:40px}
+/* Knappen står på linje med feltet, ikke med etiketten over (.kort>.knapp legger den ellers øverst) */
+.kort.rad-skjema>.knapp{align-self:flex-end}
 .rutenett.seg{grid-template-columns:minmax(0,1fr) 280px}
 .lagre{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .lagre input{width:220px;height:36px}
