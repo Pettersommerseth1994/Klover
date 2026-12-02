@@ -91,7 +91,8 @@ const ETIKETT = {
   har_registrert: 'Har registrert', driftsresultat: 'Driftsresultat', aarsverk: 'Årsverk', bedrifter: 'Bedrifter',
   omsetning_mill_kr: 'Omsetning', produksjonsverdi_mill_kr: 'Produksjonsverdi', bearbeidingsverdi_mill_kr: 'Bearbeidingsverdi',
   revisor_og_regnskapsforer: 'Revisor og regnskapsfører', punkter_aa_se_naermere_paa: 'Verdt å se nærmere på', finanstilsynet: 'Finanstilsynet',
-  gyldig_til: 'Gyldig til', register: 'Register', godkjenninger: 'Godkjenninger og tillatelser',
+  gyldig_til: 'Gyldig til', register: 'Register', godkjenninger: 'Godkjenninger og tillatelser', lei: 'LEI (GLEIF)', neste_fornyelse: 'Neste fornyelse',
+  oeverste_morselskap: 'Øverste morselskap', morselskap: 'Morselskap', datterselskaper_i_utlandet: 'Datterselskaper i utlandet',
   brutto_driftsresultat_mill_kr: 'Brutto driftsresultat', lonnskostnader_mill_kr: 'Lønnskostnader', bruttoinvesteringer_mill_kr: 'Bruttoinvesteringer', lonn_mill_kr: 'Lønn',
 };
 const SKJUL = new Set(['lenke', 'kilde', 'person_id', 'verv_id', 'id', 'giver_orgnr', 'forbehold', 'merknad']);
@@ -822,12 +823,23 @@ const FANE = {
   },
 
   async eiere(orgnr) {
-    const [ei, ko, of] = await Promise.all([api('eiere', { orgnr, antall: 50 }).catch(e => ({ feil: e.message })), api('konsern', { orgnr }).catch(() => null), api('offentlig_eierskap', { orgnr }).catch(() => null)]);
+    const [ei, ko, of, le] = await Promise.all([api('eiere', { orgnr, antall: 50 }).catch(e => ({ feil: e.message })), api('konsern', { orgnr }).catch(() => null), api('offentlig_eierskap', { orgnr }).catch(() => null),
+      api('lei', { orgnr }).catch(() => null)]);
     const aksj = ei.feil ? feilKort(ei.feil) : kort(`Aksjonærer ${ei.aar || ''}`, ei.aksjonaerer?.length ? tabell(ei.aksjonaerer, ['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer']) : '<p class="tom">Ingen aksjonærer i Aksjonærregisteret.</p>', { kilde: ei.kilde });
     const endelige = ei.endelige_eiere?.length ? kort('Endelige eiere', tabell(ei.endelige_eiere.map(x => ({ ...x, eier_gjennom: (x.eier_gjennom || []).join(' → ') })), ['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom']), { merknad: ei.om_endelige_eiere }) : '';
     const konsern = ko?.i_konsern ? kort('Konsern', liste(ko)) : ko ? kort('Konsern', `<p class="tom">${esc(ko.merknad || 'Ikke del av et konsern.')}</p>`) : '';
     const offentlig = of && (of.statens_andel_prosent || of.kommunenes_andel_prosent) ? kort('Offentlig eierskap', `${liste({ sektor: of.sektor, statens_andel_prosent: of.statens_andel_prosent, kommunenes_andel_prosent: of.kommunenes_andel_prosent })}${of.offentlige_eiere?.length ? tabell(of.offentlige_eiere, ['navn', 'eier', 'sektor', 'andel_prosent']) : ''}`, { merknad: of.om_beregningen, kilde: of.kilde }) : '';
-    return `<div class="stabel">${aksj}${endelige}<div class="rutenett to">${konsern}${offentlig}</div></div>`;
+    // LEI fra GLEIF: morselskap og datterselskaper også i utlandet, bare for selskaper med LEI
+    const morRad = (tittel, m) => (m ? `<div class="rad enkel"><span class="mut">${tittel}</span>${m.navn ? `<span>${m.orgnr ? lenkeSelskap(m.orgnr, m.navn) : esc(m.navn)}${m.land ? ` <span class="mut">(${esc(m.land)})</span>` : ''}</span>` : `<span class="mut">${esc(m.ikke_oppgitt || '')}</span>`}</div>` : '');
+    const datter = le?.datterselskaper_direkte || [];
+    const leiKort = le?.har_lei ? kort('Konsern i utlandet (LEI)', `<div class="rader">
+        <div class="rad enkel"><span class="mut">LEI-kode</span><span>${esc(le.lei)} <span class="chips"><span class="${le.lei_status === 'Gyldig' ? 'aktiv' : 'stopp'}">${esc(le.lei_status || '')}</span></span></span></div>
+        ${morRad('Morselskap', le.morselskap)}${morRad('Øverste morselskap', le.oeverste_morselskap)}
+        ${le.antall_isin ? `<div class="rad enkel"><span class="mut">Verdipapirer (ISIN)</span><span>${nf.format(le.antall_isin)}</span></div>` : ''}</div>
+      ${datter.length ? `<h3>Datterselskaper med LEI (${nf.format(le.antall_datterselskaper_direkte || datter.length)})</h3>
+        ${tabell(datter.slice(0, 30), ['navn', 'land', 'sted'])}` : ''}
+      <a class="mer" href="${esc(le.lenke)}" target="_blank" rel="noopener">Se hos GLEIF →</a>`, { merknad: le.merknad, kilde: le.kilde }) : '';
+    return `<div class="stabel">${aksj}${endelige}<div class="rutenett to">${konsern}${offentlig}</div>${leiKort}</div>`;
   },
 
   async kunder() {

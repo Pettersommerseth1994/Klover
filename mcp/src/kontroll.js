@@ -5,6 +5,7 @@ import { selskap, roller, konsern, regnskap } from './brreg.js';
 import { aksjonaerer } from './eierskap.js';
 import { sjekk } from './sanksjoner.js';
 import { godkjenninger, finanstilsynet } from './godkjenninger.js';
+import { lei } from './lei.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 
@@ -79,12 +80,13 @@ export async function sanksjonssjekk(env, { orgnr: o, navn, fodselsaar, type }) 
 export async function kundekontroll(env, o) {
   const s = await selskap(o);
   if (s.funnet === false) return s;
-  const [ro, ei, ko, rs, gk] = await Promise.all([
+  const [ro, ei, ko, rs, gk, le] = await Promise.all([
     roller(env, o).catch(() => null),
     aksjonaerer(env, o, 15).catch(() => null),
     konsern(o).catch(() => null),
     regnskap(env, o).catch(() => null),
     godkjenninger(env, o, { selskap: s }).catch(() => null),
+    lei(o).catch(() => null),
   ]);
   const off = await offentligEierskap(env, o, { selskap: s, eiere: ei || {} }).catch(() => null);
   const alleRoller = (ro?.grupper || []).flatMap(g => g.roller.map(r => ({ ...r, gruppe: g.gruppe })));
@@ -115,6 +117,8 @@ export async function kundekontroll(env, o) {
     else if (!ft.tillatelser.some(t => /revisjon/i.test(t.type || ''))) punkter.push(`Revisoren ${r.navn} har ikke tillatelse som revisjonsselskap hos Finanstilsynet.`);
   });
   punkter.push(...(gk?.aa_se_naermere_paa || []));
+  if (le?.oeverste_morselskap_i_utlandet) punkter.push(`Øverste morselskap er i utlandet: ${le.oeverste_morselskap.navn} (${le.oeverste_morselskap.land}), ifølge GLEIF.`);
+  if (le?.har_lei && le.lei_status !== 'Gyldig') punkter.push(`LEI-koden er ${String(le.lei_status).toLowerCase()} hos GLEIF.`);
 
   const sanksjonssjekk = env.MCP_DB ? await sjekk(env, navnTilSjekk(s, alleRoller, ei)) : null;
 
@@ -135,6 +139,9 @@ export async function kundekontroll(env, o) {
         finanstilsynet: ft === undefined ? null : ft ? (ft.tillatelser.map(t => t.type).join(', ') || 'Står i registeret, uten egen tillatelse') : 'Står ikke i registeret' };
     }),
     godkjenninger: gk?.godkjenninger?.length ? gk.godkjenninger : null,
+    lei: le?.har_lei ? { lei: le.lei, status: le.lei_status, neste_fornyelse: le.neste_fornyelse, morselskap: le.morselskap?.navn ? `${le.morselskap.navn} (${le.morselskap.land})` : le.morselskap?.ikke_oppgitt,
+      oeverste_morselskap: le.oeverste_morselskap?.navn ? `${le.oeverste_morselskap.navn} (${le.oeverste_morselskap.land})` : le.oeverste_morselskap?.ikke_oppgitt,
+      datterselskaper_i_utlandet: le.antall_datterselskaper_i_utlandet || null } : null,
     eiere: ei?.i_registeret === false ? { merknad: ei.merknad } : {
       aar: ei?.aar,
       aksjonaerer_over_5_prosent: (ei?.aksjonaerer || []).filter(a => a.andel_prosent >= 5).map(a => ({ type: a.type, navn: a.navn, orgnr: a.orgnr, fodselsaar: a.fodselsaar, land: a.land, andel_prosent: a.andel_prosent })),
@@ -153,6 +160,6 @@ export async function kundekontroll(env, o) {
     sanksjonssjekk,
     punkter_aa_se_naermere_paa: punkter,
     lenke: lenke(o),
-    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), Finanstilsynets virksomhetsregister, Arbeidstilsynets registre for renhold, bemanningsforetak og bilpleie, sentral godkjenning (DiBK)' + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
+    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), Finanstilsynets virksomhetsregister, Arbeidstilsynets registre for renhold, bemanningsforetak og bilpleie, sentral godkjenning (DiBK)' + (le?.har_lei ? ', GLEIF' : '') + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
   });
 }

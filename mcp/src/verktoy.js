@@ -14,6 +14,7 @@ import { hentHolding, normaliserHolding } from '../../proxy/holding.js';
 import { innenfor } from '../../proxy/grenser.js';
 import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
 import { godkjenninger } from './godkjenninger.js';
+import { lei } from './lei.js';
 import { bransjetall } from './ssb.js';
 import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
@@ -23,7 +24,7 @@ import { overvaking, endringer } from './overvaking.js';
 
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
-- sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur
+- sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur. lei (gjennom flere_funksjoner): LEI-koden, morselskap og datterselskaper også i utlandet, og ISIN-koder, fra GLEIF
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
 - verv: alle verv en person har og nettverket rundt hen. rolleendringer: hvem som har kommet inn i og gått ut av roller
 - overvaking og endringer: en liste over selskaper brukeren følger, og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
@@ -153,6 +154,12 @@ const ORGNR = z.string().describe('Organisasjonsnummer (ni siffer, mellomrom er 
 // Listene i holdingselskaper og kolonnene i tabellen holding (proxy/holding.js)
 const HOLDING_LISTE = { egenkapital: 'eq', bankinnskudd_og_kontanter: 'bank', finansresultat: 'fin', aarsresultat: 'net', sum_eiendeler: 'ass' };
 const NYE = {
+  lei: {
+    tittel: 'LEI og konsern i utlandet',
+    beskrivelse: 'LEI-koden til et selskap fra GLEIF (Global Legal Entity Identifier Foundation): om den er gyldig og når den må fornyes, morselskapet og det øverste morselskapet (også i utlandet, med land, eller grunnen til at det ikke er oppgitt), de direkte datterselskapene med land og sted, antall datterselskaper i alle ledd, og ISIN-kodene til verdipapirene selskapet har utstedt. Konsern viser bare norske selskaper, så bruk denne for utenlandske eiere og datterselskaper. Bare selskaper med LEI står hos GLEIF (typisk børsnoterte, banker, forsikring og selskaper som handler verdipapirer eller derivater).',
+    input: { orgnr: ORGNR },
+    fn: a => lei(orgnr(a.orgnr)),
+  },
   godkjenninger: {
     tittel: 'Godkjenninger og tillatelser',
     beskrivelse: 'Godkjenninger og tillatelser et selskap har i offentlige registre: konsesjoner fra Finanstilsynet (bank, forsikring, verdipapirforetak, inkasso, eiendomsmegling, revisjonsselskap, regnskapsselskap og flere, og hvilke foretak selskapet er agent for), godkjenning fra Arbeidstilsynet for renhold, bemanningsforetak og bilpleie (også «Ikke godkjent» og søknader under behandling), og sentral godkjenning for ansvarsrett fra DiBK (godkjenningsområder og utløpsdato). Sier også fra når næringskoden tilsier renhold eller utleie av arbeidskraft uten at selskapet står i registeret. Ingen treff er vanlig, siden de fleste bransjer ikke har en godkjenningsordning. Kundekontrollen har det samme, og sjekker i tillegg revisoren og regnskapsføreren hos Finanstilsynet.',
@@ -197,7 +204,8 @@ const NYE = {
   },
 };
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = ['2. desember 2026: godkjenninger viser tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak og bilpleie) og sentral godkjenning fra DiBK. Kundekontrollen har dem også, og sjekker om revisoren og regnskapsføreren står hos Finanstilsynet.',
+const NYHETER = ['2. desember 2026: lei gir LEI-koden, morselskap og datterselskaper i utlandet og ISIN-koder fra GLEIF. Kundekontrollen har LEI-koden og sier fra når det øverste morselskapet er i utlandet.',
+  '2. desember 2026: godkjenninger viser tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak og bilpleie) og sentral godkjenning fra DiBK. Kundekontrollen har dem også, og sjekker om revisoren og regnskapsføreren står hos Finanstilsynet.',
   '2. desember 2026: holdingselskaper gir topplisten over personlige holdingselskaper, med eieren og holdingselskapets egne tall i regnskapet.',
   '2. desember 2026: revisjonsberetning leser revisors konklusjon, forbehold og merknader fra årsregnskapet.'];
 
