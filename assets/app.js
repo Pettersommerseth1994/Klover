@@ -504,9 +504,11 @@ $$('[data-kbd]').forEach(k => (k.textContent = /Mac|iPhone|iPad/.test(navigator.
 // Header: fremdrift, krymping, mobilmeny
 const onScroll = () => { document.body.classList.toggle('scr', scrollY > 40); };
 addEventListener('scroll', onScroll, { passive: true });
+// Produkter i mobilmenyen lukkes også når menyen lukkes (etter at den har tonet ut). Settes av mobilMeny.
+let lukkProdukter = null;
 const mb = $('[data-menu]');
-mb.addEventListener('click', () => { const o = document.body.classList.toggle('menu'); mb.setAttribute('aria-expanded', o); $('span', mb).textContent = o ? 'Lukk' : 'Meny'; });
-const closeMenu = () => { document.body.classList.remove('menu'); mb.setAttribute('aria-expanded', 'false'); $('span', mb).textContent = 'Meny'; };
+mb.addEventListener('click', () => { const o = document.body.classList.toggle('menu'); mb.setAttribute('aria-expanded', o); $('span', mb).textContent = o ? 'Lukk' : 'Meny'; if (!o) setTimeout(() => lukkProdukter?.(), 350); });
+const closeMenu = () => { document.body.classList.remove('menu'); mb.setAttribute('aria-expanded', 'false'); $('span', mb).textContent = 'Meny'; setTimeout(() => lukkProdukter?.(), 350); };
 // Lenkene i mobilmenyen lukker den, også de som legges inn senere (Produkter)
 $('#mnav').addEventListener('click', e => { if (e.target.closest('a')) closeMenu(); });
 
@@ -2419,10 +2421,29 @@ function oppsettNedtrekk(dd) {
 // Produkter i headeren: Claude Kløver Connector, Kløver Dashboard og abonnementet som gir begge
 const DASHBOARD = 'https://dashboard.xn--klver-wua.com';
 const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
+// Mobilmenyen: lenkene, Produkter som trekkspill (de to produktene og abonnementet) og «Logg inn» nederst.
+// Returnerer en funksjon som lukker Produkter igjen.
+function mobilMeny(nav) {
+  const lenke = (t, h) => `<a class="mv-l" href="${h}">${t}</a>`;
+  nav.innerHTML = `${[['Forside', '#/'], ['Topplister', '#/topplister'], ['Segmenter', '#/segmenter'], ['Eiersøk', '#/?til=eiersok']].map(([t, h]) => lenke(t, h)).join('')}
+    <button type="button" class="mv-l mv-pr" aria-expanded="false" aria-controls="mv-pr">Produkter${ic('down')}</button>
+    <div class="mv-fold" id="mv-pr" inert><div><div class="mv-fold-inn">
+      <a class="mv-rad" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span><b>Claude Kløver Connector</b><small>For deg som bruker Claude</small></span>${ic('right')}</a>
+      <a class="mv-rad" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span><b>Kløver Dashboard</b><small>For deg som ikke bruker Claude</small></span>${ic('right')}</a>
+      <div class="mv-abo"><span><b>${ABO.maaned.kr} ${ABO.maaned.per}</b><small>Begge produktene i ett abonnement</small></span><a class="mv-kjop" href="#/claude?til=pris">Kjøp${ic('arrow')}</a></div>
+    </div></div></div>
+    ${lenke('Om dataene', '#/om')}
+    <div class="mv-fot"><span>Har du abonnement?</span><a class="mv-inn" href="${DASHBOARD}/">Logg inn</a></div>`;
+  const knapp = $('.mv-pr', nav), fold = $('#mv-pr', nav);
+  const brett = apen => { knapp.setAttribute('aria-expanded', apen); fold.classList.toggle('open', apen); fold.inert = !apen; };
+  knapp.addEventListener('click', () => brett(knapp.getAttribute('aria-expanded') !== 'true'));
+  return () => brett(false);
+}
+
 (function produktMeny() {
   const panel = $('#dd-produkter');
   if (!panel) return;
-  // Det samme innholdet i megamenyen på desktop og under Produkter i mobilmenyen
+  // Megamenyen på desktop. Mobilmenyen har en kortere utgave (mobilMeny).
   const innhold = `
     <a class="pm-kort" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span class="pm-n"><b>Claude Kløver Connector</b><span>For deg som bruker Claude</span></span>
       <span class="pm-t">Spør Claude om alle norske selskaper, og få svar fra registrene med kilde på hvert tall.</span>
@@ -2441,11 +2462,8 @@ const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" w
       <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
   panel.innerHTML = innhold;
   panel.addEventListener('click', e => { kjopKlikk(e); });
-  const mob = $('[data-pr-meny]');
-  if (mob) {
-    mob.innerHTML = `<p class="mnav-h">Produkter</p>${innhold}`;
-    mob.addEventListener('click', e => { kjopKlikk(e); });
-  }
+  const mob = $('#mnav');
+  if (mob) lukkProdukter = mobilMeny(mob);
   panel.addEventListener('keydown', e => {
     const l = $$('a', panel), i = l.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
