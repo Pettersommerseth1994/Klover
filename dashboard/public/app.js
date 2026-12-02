@@ -550,6 +550,9 @@ async function visSelskap(orgnr, fane, mitt) {
     oppdaterFolg(orgnr);
   }
   vis.querySelectorAll('[data-fane]').forEach(a => (a.dataset.fane === fane ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  // På mobil kan fanene sveipes: vis fanen man står på
+  const fr = vis.querySelector('.faner'), valgt = fr?.querySelector('[aria-current]');
+  if (valgt && fr.scrollWidth > fr.clientWidth) fr.scrollLeft += valgt.getBoundingClientRect().left - fr.getBoundingClientRect().left - 16;
   const boks = $('#fane');
   boks.innerHTML = laster();
   try {

@@ -172,8 +172,11 @@ kbd{font:inherit;font-size:11px;font-weight:500;line-height:1;padding:3px 6px;bo
 .knapp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
 .knapp.liten{padding:7px 12px;font-size:13px}
 .knapp:disabled{opacity:.6;cursor:default}
-.faner{display:flex;gap:20px;font-size:14px;border-bottom:1px solid var(--ln);overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
-.faner a{padding:10px 0;color:#444;border-bottom:2px solid transparent;margin-bottom:-1px}
+/* Fanene: kan sveipes sidelengs, men uten rullefelt. Grunnlinjen er en skygge, så den aktive streken ikke stikker
+   utenfor og gir loddrett rulling. Streken ligger tett under ordet. */
+.faner{display:flex;gap:20px;font-size:14px;box-shadow:inset 0 -1px 0 var(--ln);overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.faner::-webkit-scrollbar{display:none}
+.faner a{padding:8px 0 5px;color:#444;border-bottom:2px solid transparent}
 .faner a:hover{color:var(--ink)}
 .faner a[aria-current]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
 .rutenett{display:grid;gap:14px;align-items:start}
