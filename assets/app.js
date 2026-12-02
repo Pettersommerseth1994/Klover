@@ -2655,19 +2655,20 @@ function eierkartModal(EK) {
     const lite = skjultN - skjultAsa && `${nf.format(skjultN - skjultAsa)} ${skjultN - skjultAsa === 1 ? 'selskap' : 'selskaper'} under selskaper der ${esc(navn)} eier under 1 %`;
     return `${asa && lite ? `${nf.format(skjultN)} selskaper lenger ned i kjeden er ikke tatt med: ${asa} og ${lite}` : `${asa || lite} er ikke tatt med`}, fordi det er selskapenes egen virksomhet.`;
   })();
-  const tekst = [
+  // Første setning vises alltid. Resten (hvordan prosentene er regnet, småpostene og det som ikke er med) bak «Les mer».
+  const [tekst, ...resten] = [
     agg.size > direkte
       ? `${esc(navn)} eier noe i ${nf.format(agg.size)} selskaper, ${nf.format(direkte)} direkte og ${nf.format(agg.size - direkte)} gjennom andre selskaper, ifølge Aksjonærregisteret.`
       : `${esc(navn)} eier aksjer i ${nf.format(direkte)} ${direkte === 1 ? 'selskap' : 'selskaper'}, ifølge Aksjonærregisteret.`,
     agg.size > direkte && 'Prosentene er den reelle andelen, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.',
     smaa.length && 'Små aksjeposter under 1 % er samlet i én boks.',
     skjult,
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean);
   const d = document.createElement('dialog');
   d.className = 'kmodal';
   d.setAttribute('aria-labelledby', 'kmodal-t');
   d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
-    <div class="kmodal-hd"><span class="ov-k">Eierkart · Aksjonærregisteret${EK.aar ? ` ${EK.aar}` : ''}</span><h2 id="kmodal-t">${esc(navn)}</h2><p>${tekst}</p><p class="kmodal-trykk">Trykk på et selskap for å se hele veien dit og hvordan andelen er regnet ut.</p></div>
+    <div class="kmodal-hd"><span class="ov-k">Eierkart · Aksjonærregisteret${EK.aar ? ` ${EK.aar}` : ''}</span><h2 id="kmodal-t">${esc(navn)}</h2><p>${tekst}${resten.length ? `<span class="kmodal-resten" id="kmodal-resten" hidden> ${resten.join(' ')}</span> <button type="button" class="lnk" data-les-mer aria-expanded="false" aria-controls="kmodal-resten">Les mer</button>` : ''}</p><p class="kmodal-trykk">Trykk på et selskap for å se hele veien dit og hvordan andelen er regnet ut.</p></div>
     <div class="kmodal-kart"></div></div>`;
   const boks = $('.kmodal-kart', d);
   // Som på personsidene: tegn strekene når boksene har fått plass, og fremhev veiene til valgt selskap. Høyden på kortet
@@ -2684,6 +2685,8 @@ function eierkartModal(EK) {
   // Lukk med knappen, Esc, et klikk utenfor eller når man går til et selskap
   d.addEventListener('click', e => {
     if (e.target === d || e.target.closest('[data-lukk]') || e.target.closest('a[href^="#/"]')) { d.close(); return; }
+    const lm = e.target.closest('[data-les-mer]');
+    if (lm) { const r = $('.kmodal-resten', d), apen = r.hidden; r.hidden = !apen; lm.textContent = apen ? 'Vis mindre' : 'Les mer'; lm.setAttribute('aria-expanded', apen); return; }
     const sm = e.target.closest('[data-smaa]');
     if (sm) { const v = sm.dataset.smaa; side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, side + +v); tegn(); return; }
     const f = e.target.closest('.fn'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; side = -1; tegn(); }
