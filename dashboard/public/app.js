@@ -35,7 +35,17 @@ const IKON = {
   bransjetall: ikon('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16V9"/>'),
   nettside: ikon('<path d="M14 4h6v6"/><path d="M20 4l-9.5 9.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>'),
   ut: ikon('<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 16.5 14.5 12 10 7.5"/><path d="M14.5 12H4"/>'),
+  konto: ikon('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5"/>'),
+  kort: ikon('<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>'),
+  claude: ikon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>'),
+  hjelp: ikon('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17h.01"/>'),
+  meny: ikon('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  lukk: ikon('<path d="M6 6l12 12M18 6 6 18"/>'),
+  pil: ikon('<path d="m9 6 6 6-6 6"/>'),
+  opp: ikon('<path d="m7 14 5-5 5 5"/>'),
 };
+// ⌘K på Mac, Ctrl K ellers
+const SOKTAST = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
 const PLUSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
 // ---------- Formatering ----------
@@ -114,7 +124,7 @@ const FEIL = {
   abonnement: 'Fant ikke et aktivt abonnement på e-posten du logget inn med. Logg inn med e-posten du kjøpte med, eller kjøp et abonnement.',
   avbrutt: 'Innloggingen ble avbrutt.',
   utlopt: 'Innloggingen tok for lang tid, eller ble startet i en annen nettleser. Prøv igjen.',
-  shopify: 'Vi fikk ikke kontakt med Shopify. Prøv igjen om litt.',
+  shopify: 'Vi fikk ikke kontakt med innloggingen. Prøv igjen om litt.',
   grense: 'For mange forsøk. Vent et minutt og prøv igjen.',
   'ikke-klar': 'Innloggingen er ikke klar ennå.',
 };
@@ -155,7 +165,7 @@ function visInnlogging(melding) {
         <div><h2>Logg inn i dashboardet</h2><p class="mut ingress">Bruk e-posten du kjøpte abonnementet med, den samme som i Claude Kløver Connector.</p></div>
         ${melding ? `<p class="varsel" role="alert">${esc(melding)}</p>` : ''}
         <a class="knapp gul stor" href="/api/inn">Logg inn med e-post</a>
-        <p class="mut liten">Du logger inn hos Shopify, og får en kode på e-post. Du trenger ikke passord.</p>
+        <p class="mut liten">Du får en kode på e-post. Du trenger ikke passord.</p>
         <div class="kjop">
           <span class="kjop-lab">Har du ikke abonnement?</span>
           <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
@@ -187,7 +197,7 @@ function visInnlogging(melding) {
   });
 }
 
-// ---------- Rammen: meny og søk ----------
+// ---------- Rammen: meny, søkepanel og profil ----------
 const menyPunkt = (sti, navn, tekst, ekstra = '') => `<a href="#/${sti}" data-meny="${navn}">${IKON[navn]}<span>${esc(tekst)}</span>${ekstra}</a>`;
 // «petter.sommerseth@…» blir «PS»
 function epostInitialer(epost) {
@@ -204,56 +214,162 @@ function oppdaterTeller() {
     t.setAttribute('aria-label', `Du følger ${ov.antall || 0} selskaper`);
   }).catch(() => {});
 }
+
+// Kontoen: abonnementet fra Shopify og bruken i dag (/api/konto). Hentes når den trengs, og huskes til den endres.
+let kontoLast = null;
+const kontoData = () => (kontoLast ??= fetch('/api/konto').then(r => (r.ok ? r.json() : Promise.reject(new Error('Klarte ikke å hente kontoen akkurat nå.')))).catch(e => { kontoLast = null; throw e; }));
+const PLAN = { maaned: 'Månedlig', aar: 'Årlig', annet: 'Abonnement' };
+const STATUS = { ACTIVE: 'Aktivt', CANCELLED: 'Sagt opp', PAUSED: 'Satt på pause', FAILED: 'Betalingen feilet', EXPIRED: 'Utløpt', STALE: 'Utløpt' };
+const hovedAbo = d => (d?.abonnementer || []).find(a => a.status === 'ACTIVE') || (d?.abonnementer || [])[0] || null;
+const datoLang = v => (v ? new Date(v).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+
 function visRamme(meg) {
   app.innerHTML = `<div class="ramme">
-    <aside class="meny">
-      <a class="logo" href="#/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
-      <nav aria-label="Dashboard">
-        ${menyPunkt('', 'oversikt', 'Oversikt')}
-        <p class="meny-h">Oppfølging</p>
-        ${menyPunkt('overvaking', 'overvaking', 'Overvåking', '<b class="teller" id="teller" hidden></b>')}
-        <p class="meny-h">Kontroll</p>
-        ${menyPunkt('kundekontroll', 'kundekontroll', 'Kundekontroll')}
-        ${menyPunkt('sanksjonssjekk', 'sanksjonssjekk', 'Sanksjonssjekk')}
-        <p class="meny-h">Analyse</p>
-        ${menyPunkt('segmentering', 'segmentering', 'Segmentering')}
-        ${menyPunkt('regnskapsforere', 'regnskapsforere', 'Regnskapsførere')}
-        ${menyPunkt('nyetableringer', 'nyetableringer', 'Nyetableringer')}
-        ${menyPunkt('bransjetall', 'bransjetall', 'Bransjetall')}
-      </nav>
-      <div class="meny-bunn">
-        <a class="meny-lenke ekstern" href="${NETTSIDE}/">${IKON.nettside}<span>Til kløver.com</span></a>
-        <button type="button" class="meny-lenke" id="ut">${IKON.ut}<span>Logg ut</span></button>
-        ${meg.epost ? `<div class="bruker"><span class="av">${esc(epostInitialer(meg.epost))}</span><span class="t"><b title="${esc(meg.epost)}">${esc(meg.epost)}</b><span>Aktivt abonnement</span></span></div>` : ''}
+    <aside class="meny" id="meny">
+      <div class="meny-topp">
+        <a class="logo" href="#/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
+        <button type="button" class="ikonknapp" id="sok-mob" aria-label="Søk">${SOK}</button>
+        <button type="button" class="ikonknapp" id="meny-knapp" aria-expanded="false" aria-controls="meny-innhold" aria-label="Åpne menyen">${IKON.meny}</button>
+      </div>
+      <div class="meny-innhold" id="meny-innhold">
+        <button type="button" class="meny-sok" id="sok-knapp">${SOK}<span>Søk</span><kbd>${SOKTAST}</kbd></button>
+        <nav aria-label="Dashboard">
+          ${menyPunkt('', 'oversikt', 'Oversikt')}
+          <p class="meny-h">Oppfølging</p>
+          ${menyPunkt('overvaking', 'overvaking', 'Overvåking', '<b class="teller" id="teller" hidden></b>')}
+          <p class="meny-h">Kontroll</p>
+          ${menyPunkt('kundekontroll', 'kundekontroll', 'Kundekontroll')}
+          ${menyPunkt('sanksjonssjekk', 'sanksjonssjekk', 'Sanksjonssjekk')}
+          <p class="meny-h">Analyse</p>
+          ${menyPunkt('segmentering', 'segmentering', 'Segmentering')}
+          ${menyPunkt('regnskapsforere', 'regnskapsforere', 'Regnskapsførere')}
+          ${menyPunkt('nyetableringer', 'nyetableringer', 'Nyetableringer')}
+          ${menyPunkt('bransjetall', 'bransjetall', 'Bransjetall')}
+        </nav>
+        <div class="meny-bunn">
+          <a class="meny-lenke" href="${NETTSIDE}/">${IKON.nettside}<span>Til kløver.com</span></a>
+          <div class="profilmeny" id="profilmeny" role="menu" aria-label="Profil" hidden>
+            <div class="pm-topp"><b>${esc(meg.epost || 'Innlogget')}</b><span id="pm-plan">Henter abonnementet …</span></div>
+            <a role="menuitem" href="#/konto">${IKON.kort}<span>Konto og abonnement</span></a>
+            <a role="menuitem" href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">${IKON.claude}<span>Koble Kløver til Claude</span></a>
+            <a role="menuitem" href="${NETTSIDE}/#/claude?til=faq" target="_blank" rel="noopener">${IKON.hjelp}<span>Hjelp og spørsmål</span></a>
+            <hr>
+            <button type="button" role="menuitem" id="ut">${IKON.ut}<span>Logg ut</span></button>
+          </div>
+          <button type="button" class="bruker" id="profil" aria-haspopup="menu" aria-expanded="false" aria-controls="profilmeny">
+            <span class="av">${esc(epostInitialer(meg.epost || '?'))}</span>
+            <span class="t"><b title="${esc(meg.epost || '')}">${esc(meg.epost || 'Innlogget')}</b><span>Konto og abonnement</span></span>${IKON.opp}
+          </button>
+        </div>
       </div>
     </aside>
-    <main class="innhold">
-      <div class="sokvegg">
-        <label class="sok">${SOK}<span class="sr">Søk</span><input id="sok" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"></label>
-        <div id="sokliste" class="sokliste" role="listbox" hidden></div>
+    <main class="innhold"><div id="vis"></div></main>
+    <div class="sokpanel" id="sokpanel" hidden>
+      <div class="sokpanel-boks" role="dialog" aria-modal="true" aria-label="Søk">
+        <label class="sok">${SOK}<span class="sr">Søk</span><input id="sok" type="search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"><kbd>Esc</kbd></label>
+        <div id="sokliste" class="sokpanel-liste" role="listbox"></div>
+        <p class="sokpanel-hint"><kbd>↑</kbd><kbd>↓</kbd> for å velge, <kbd>Enter</kbd> for å åpne</p>
       </div>
-      <div id="vis"></div>
-    </main>
+    </div>
   </div>`;
   oppdaterTeller();
   $('#ut').addEventListener('click', async () => {
     const d = await fetch('/api/ut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => ({}));
-    minne.clear();
+    minne.clear(); kontoLast = null;
     // Logger ut hos Shopify også, som sender tilbake til forsiden av dashboardet
     if (typeof d.videre === 'string' && d.videre.startsWith('https://shopify.com/')) { location.href = d.videre; return; }
     history.replaceState(null, '', '/');
     visInnlogging();
   });
-  const inp = $('#sok'), boks = $('#sokliste');
-  let t, nr = 0;
-  const lukk = () => { boks.hidden = true; inp.setAttribute('aria-expanded', 'false'); };
-  inp.addEventListener('input', () => { clearTimeout(t); const q = inp.value.trim(); t = setTimeout(() => sok(q, ++nr), 250); });
-  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { lukk(); inp.blur(); } });
-  document.addEventListener('click', e => { if (!e.target.closest('.sokvegg')) lukk(); });
-  boks.addEventListener('click', e => { if (e.target.closest('a')) { lukk(); inp.value = ''; } });
+  // Menyen på mobil
+  $('#meny-knapp').addEventListener('click', () => settMeny(!$('#meny').classList.contains('apen')));
+  // Søkepanelet
+  koblSok($('#sok'), $('#sokliste'), { panel: true, lukk: lukkSok });
+  $('#sok-knapp').addEventListener('click', apneSok);
+  $('#sok-mob').addEventListener('click', apneSok);
+  $('#sokpanel').addEventListener('mousedown', e => { if (e.target.id === 'sokpanel') lukkSok(); });
+  // Profilen
+  $('#profil').addEventListener('click', () => settProfil($('#profilmeny').hidden));
+  $('#profilmeny').addEventListener('click', e => { if (e.target.closest('a')) settProfil(false); });
+}
+function settMeny(apen) {
+  const m = $('#meny');
+  if (!m) return;
+  m.classList.toggle('apen', apen);
+  document.body.classList.toggle('meny-apen', apen);
+  $('#meny-knapp').setAttribute('aria-expanded', apen);
+  $('#meny-knapp').setAttribute('aria-label', apen ? 'Lukk menyen' : 'Åpne menyen');
+  $('#meny-knapp').innerHTML = apen ? IKON.lukk : IKON.meny;
+}
+function settProfil(apen) {
+  const pm = $('#profilmeny');
+  if (!pm) return;
+  pm.hidden = !apen;
+  $('#profil').setAttribute('aria-expanded', apen);
+  if (apen) kontoData().then(visPlan).catch(() => { $('#pm-plan').textContent = 'Se kontoen for abonnementet'; });
+}
+// Planen øverst i profilmenyen
+function visPlan(d) {
+  const a = hovedAbo(d);
+  $('#pm-plan').textContent = a ? `${PLAN[a.plan]} · ${STATUS[a.status] || a.status}${a.status === 'ACTIVE' && a.neste_trekk ? ` · fornyes ${dato(a.neste_trekk)}` : !a || a.status === 'ACTIVE' || !a.betalt_til ? '' : ` · tilgang til ${dato(a.betalt_til)}`}`
+    : d.abonnementer ? 'Ingen abonnement funnet' : 'Se kontoen for abonnementet';
+}
+// Sier opp et abonnement hos Shopify (/api/konto/si-opp). Gir den nye kontoen, eller kaster med feilmeldingen.
+async function siOppAbo(id) {
+  const r = await fetch('/api/konto/si-opp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok) throw new Error(svar.feil || 'Klarte ikke å si opp abonnementet.');
+  kontoLast = Promise.resolve(svar);
+  if ($('#k-abo')) tegnKonto(svar, ruteNr);
+  return svar;
+}
+function apneSok() {
+  const p = $('#sokpanel');
+  if (!p) return;
+  settMeny(false); settProfil(false);
+  p.hidden = false;
+  document.body.classList.add('sok-apen');
+  $('#sok').value = ''; $('#sokliste').innerHTML = '';
+  setTimeout(() => $('#sok').focus(), 0);
+}
+function lukkSok() {
+  const p = $('#sokpanel');
+  if (!p || p.hidden) return;
+  p.hidden = true;
+  document.body.classList.remove('sok-apen');
+}
+// Tastene: ⌘K eller Ctrl K og / åpner søket, Esc lukker paneler. Koblet én gang.
+document.addEventListener('keydown', e => {
+  if (!$('#sokpanel')) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#sokpanel').hidden ? apneSok() : lukkSok(); }
+  else if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && $('#sokpanel').hidden) { e.preventDefault(); apneSok(); }
+  else if (e.key === 'Escape') { settProfil(false); settMeny(false); }
+});
+document.addEventListener('click', e => { if ($('#profilmeny') && !e.target.closest('.meny-bunn')) settProfil(false); });
+
+// Søket: brukes i søkepanelet og i søkefeltet på oversikten. Piltastene velger, Enter åpner.
+function koblSok(inp, boks, { panel = false, lukk = () => {} } = {}) {
+  let t, nr = 0, aktiv = -1;
+  const valg = () => $$('a[role=option]', boks);
+  const marker = i => {
+    const l = valg();
+    aktiv = l.length ? (i + l.length) % l.length : -1;
+    l.forEach((a, j) => a.setAttribute('aria-selected', j === aktiv));
+    l[aktiv]?.scrollIntoView({ block: 'nearest' });
+  };
+  const skjul = () => { if (!panel) { boks.hidden = true; inp.setAttribute('aria-expanded', 'false'); } };
+  const ferdig = () => { inp.value = ''; boks.innerHTML = ''; skjul(); lukk(); };
+  inp.addEventListener('input', () => { clearTimeout(t); const q = inp.value.trim(); t = setTimeout(() => sok(q, ++nr), 220); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); marker(aktiv + (e.key === 'ArrowDown' ? 1 : -1)); }
+    else if (e.key === 'Enter') { const a = valg()[Math.max(aktiv, 0)]; if (a) { e.preventDefault(); location.hash = a.getAttribute('href'); ferdig(); } }
+    else if (e.key === 'Escape') { e.stopPropagation(); if (panel) lukk(); else { skjul(); inp.blur(); } }
+  });
+  if (!panel) inp.addEventListener('blur', () => setTimeout(skjul, 180));
+  boks.addEventListener('click', e => { if (e.target.closest('a')) ferdig(); });
   async function sok(q, mitt) {
-    if (q.length < 2) { lukk(); return; }
-    boks.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    if (q.length < 2) { boks.innerHTML = ''; skjul(); return; }
+    if (!panel) { boks.hidden = false; inp.setAttribute('aria-expanded', 'true'); }
     boks.innerHTML = '<p class="tom">Søker …</p>';
     const erOrgnr = /^\d[\d\s]{8,10}$/.test(q);
     const [s, p] = await Promise.all([
@@ -261,14 +377,25 @@ function visRamme(meg) {
       !erOrgnr && q.split(/\s+/).some(w => w.length >= 3) ? api('sok_person', { navn: q, antall: 5 }).catch(() => ({ treff: [] })) : { treff: [] },
     ]);
     if (mitt !== nr) return;
-    const pers = (p.treff || []).map(x => `<a role="option" href="#/person/${esc(x.person_id)}"><span class="av pe">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${[x.fodselsaar && `Født ${x.fodselsaar}`, x.sted, `Eier i ${x.antall_selskaper} selskap${x.antall_selskaper === 1 ? '' : 'er'}`].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
-    const sel = (s.selskaper || []).map(x => `<a role="option" href="#/selskap/${esc(x.orgnr)}"><span class="av">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${[orgnrTekst(x.orgnr), x.form, x.kommune, x.status].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
+    const pers = (p.treff || []).map(x => `<a role="option" aria-selected="false" href="#/person/${esc(x.person_id)}"><span class="av pe">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${[x.fodselsaar && `Født ${x.fodselsaar}`, x.sted, `Eier i ${x.antall_selskaper} selskap${x.antall_selskaper === 1 ? '' : 'er'}`].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
+    const sel = (s.selskaper || []).map(x => `<a role="option" aria-selected="false" href="#/selskap/${esc(x.orgnr)}"><span class="av">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${[orgnrTekst(x.orgnr), x.form, x.kommune, x.status].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
     boks.innerHTML = `${s.feil ? `<p class="varsel">${esc(s.feil)}</p>` : ''}
-      ${pers ? `<div class="sek">Personer</div>${pers}` : ''}
       ${sel ? `<div class="sek">Selskaper${s.treff_totalt > 8 ? ` (${nf.format(s.treff_totalt)} treff)` : ''}</div>${sel}` : ''}
+      ${pers ? `<div class="sek">Personer</div>${pers}` : ''}
       ${!pers && !sel && !s.feil ? `<p class="tom">Ingen treff på «${esc(q)}».</p>` : ''}`;
+    aktiv = -1;
   }
 }
+
+// Nylig sett: selskaper og personer du har åpnet, i denne nettleseren
+function huskNylig(href, navn, sub, type) {
+  try {
+    const l = JSON.parse(localStorage.getItem('kd-nylig') || '[]').filter(x => x.href !== href);
+    l.unshift({ href, navn, sub, type });
+    localStorage.setItem('kd-nylig', JSON.stringify(l.slice(0, 8)));
+  } catch { /* privat modus */ }
+}
+const nylig = () => { try { return JSON.parse(localStorage.getItem('kd-nylig') || '[]'); } catch { return []; } };
 
 // ---------- Adressene ----------
 let ruteNr = 0;
@@ -277,37 +404,74 @@ async function rute() {
   const mitt = ++ruteNr;
   const meny = !deler.length ? 'oversikt' : VERKTOY[deler[0]] || deler[0] === 'overvaking' ? deler[0] : '';
   document.querySelectorAll('[data-meny]').forEach(a => (a.dataset.meny === meny ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  // På mobil er menyen en vannrett rad: vis punktet man står på
-  const nav = $('.meny nav'), valgt = nav?.querySelector('[aria-current]');
-  if (valgt && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += valgt.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
+  settMeny(false); settProfil(false); lukkSok();
   window.scrollTo(0, 0);
   if (deler[0] === 'selskap' && /^\d{9}$/.test(deler[1] || '')) await visSelskap(deler[1], deler[2] || 'oversikt', mitt);
   else if (deler[0] === 'person' && deler[1]) await visPerson(deler[1], mitt);
   else if (deler[0] === 'overvaking') await visOvervaking(mitt);
+  else if (deler[0] === 'konto') await visKonto(mitt);
   else if (VERKTOY[deler[0]]) await VERKTOY[deler[0]](mitt, deler[1]);
   else await visOversikt(mitt);
 }
 const gjeldende = mitt => mitt === ruteNr;
 
 // ---------- Oversikt ----------
+const EKSEMPLER = [['923609016', 'Equinor'], ['819731322', 'NorgesGruppen'], ['982463718', 'Telenor'], ['922633452', 'Aider']];
+const SNARVEIER = [
+  ['segmentering', 'Segmentering', 'Finn alle virksomheter etter bransje, sted og størrelse'],
+  ['kundekontroll', 'Kundekontroll', 'Grunnlaget for KYC og hvitvasking i ett oppslag'],
+  ['sanksjonssjekk', 'Sanksjonssjekk', 'Sjekk navn mot EU, Storbritannia og USA'],
+  ['regnskapsforere', 'Regnskapsførere', 'Byråene med flest kunder, og hvem kundene er'],
+  ['nyetableringer', 'Nyetableringer', 'Nye selskaper, konkurser og avviklinger'],
+  ['bransjetall', 'Bransjetall', 'Offisiell statistikk fra SSB for en hel bransje'],
+];
 async function visOversikt(mitt) {
   document.title = 'Kløver Dashboard';
+  const h = new Date().getHours();
+  const hilsen = h < 5 ? 'God natt' : h < 10 ? 'God morgen' : h < 18 ? 'God dag' : 'God kveld';
   const vis = $('#vis');
-  vis.innerHTML = `<div class="stabel"><h1>God dag</h1><div class="rutenett to"><div id="ov-folger">${laster()}</div><div id="ov-endr">${laster()}</div></div></div>`;
+  vis.innerHTML = `<div class="stabel stor-gap">
+    <section class="velkommen">
+      <p class="hilsen">${hilsen}</p>
+      <h1>Hva vil du finne ut i dag?</h1>
+      <div class="sokvegg">
+        <label class="sok stor">${SOK}<span class="sr">Søk</span><input id="ov-sok" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ov-sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"></label>
+        <div id="ov-sokliste" class="sokliste" role="listbox" hidden></div>
+      </div>
+      <div class="forslag"><span>Prøv</span>${EKSEMPLER.map(([o, n]) => `<a href="#/selskap/${o}">${esc(n)}</a>`).join('')}<span class="mut liten skjul-mob">Tips: trykk ${SOKTAST} for å søke fra alle sider.</span></div>
+    </section>
+    <section class="stabel liten-gap">
+      <h2 class="seksjon-h">Verktøy</h2>
+      <div class="snarveier">${SNARVEIER.map(([k, t, d]) => `<a class="snarvei" href="#/${k}"><span class="ik">${IKON[k]}</span><span><b>${esc(t)}</b><span>${esc(d)}</span></span></a>`).join('')}</div>
+    </section>
+    <div class="rutenett to"><div id="ov-folger">${laster()}</div><div id="ov-hoyre">${laster()}</div></div>
+  </div>`;
+  koblSok($('#ov-sok'), $('#ov-sokliste'));
   const ov = await api('overvaking', {}).catch(e => ({ feil: e.message }));
   if (!gjeldende(mitt)) return;
   $('#ov-folger').innerHTML = folgerKort(ov);
-  if (!ov.selskaper?.length) { $('#ov-endr').innerHTML = kort('Endringer siste 7 dager', '<p class="tom">Når du følger selskaper, ser du her hva som har skjedd med dem.</p>'); return; }
+  // Ved siden av: endringene i selskapene du følger, eller det du har sett nylig og noen tips
+  if (!ov.selskaper?.length) { $('#ov-hoyre').innerHTML = nyligKort() || tipsKort(); return; }
   const e = await api('endringer', {}).catch(x => ({ feil: x.message }));
   if (!gjeldende(mitt)) return;
-  $('#ov-endr').innerHTML = endringKort('Endringer siste 7 dager', e);
+  $('#ov-hoyre').innerHTML = endringKort('Endringer siste 7 dager', e) + (nyligKort() ? `<div class="mellomrom"></div>${nyligKort()}` : '');
 }
 function folgerKort(ov) {
   if (ov.feil) return feilKort(ov.feil);
-  const rader = (ov.selskaper || []).map(s => `<a class="rad" href="#/selskap/${esc(s.orgnr)}"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><b>${esc(s.navn)}</b><span class="s">${[orgnrTekst(s.orgnr), s.kommune].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
+  const rader = (ov.selskaper || []).slice(0, 8).map(s => `<a class="rad" href="#/selskap/${esc(s.orgnr)}"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><b>${esc(s.navn)}</b><span class="s">${[orgnrTekst(s.orgnr), s.kommune].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
   return kort('Selskapene du følger', rader ? `<div class="rader">${rader}</div><a class="mer" href="#/overvaking">Se alle og endringene →</a>`
-    : '<p class="tom">Du følger ingen selskaper ennå. Søk etter et selskap og trykk «Følg selskapet». Listen er den samme som i Claude.</p>');
+    : `<div class="tomt"><span class="ik">${IKON.overvaking}</span><p><b>Følg selskapene du jobber med</b>Åpne et selskap og trykk «Følg selskapet». Da ser du her og under Overvåking hva som endrer seg: roller, adresse, regnskap, konkurs og mer. Listen er den samme som i Claude.</p></div>`);
 }
+function nyligKort() {
+  const l = nylig();
+  if (!l.length) return '';
+  return kort('Nylig sett', `<div class="rader">${l.slice(0, 6).map(x => `<a class="rad" href="${esc(x.href)}"><span class="av${x.type === 'person' ? ' pe' : ''}">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${esc(x.sub || '')}</span></span></a>`).join('')}</div>`);
+}
+const tipsKort = () => kort('Kom i gang', `<ul class="tips">
+  <li><span class="nr">1</span><span><b>Søk etter et selskap eller en person</b>Trykk ${SOKTAST} hvor som helst, eller bruk feltet over.</span></li>
+  <li><span class="nr">2</span><span><b>Følg selskapene du jobber med</b>Du får endringene samlet her og under Overvåking.</span></li>
+  <li><span class="nr">3</span><span><b>Bruk de samme tallene i Claude</b>Abonnementet gir også Claude Kløver Connector. <a href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Slik kobler du til</a></span></li>
+</ul>`);
 function endringKort(tittel, e) {
   if (e.feil) return feilKort(e.feil);
   const sel = (e.selskaper || []).filter(s => s.endringer?.length);
@@ -321,7 +485,7 @@ function endringKort(tittel, e) {
 async function visOvervaking(mitt) {
   document.title = 'Overvåking – Kløver Dashboard';
   const vis = $('#vis');
-  vis.innerHTML = `<div class="stabel"><h1>Overvåking</h1><p class="mut">Selskapene du følger, og hva som har skjedd med dem. Listen er den samme som i Claude Kløver Connector.</p>
+  vis.innerHTML = `<div class="stabel">${sidehode('Overvåking', 'Selskapene du følger, og hva som har skjedd med dem. Listen er den samme som i Claude Kløver Connector.')}
     <div class="rutenett to"><div id="ovv-liste">${laster()}</div><div id="ovv-endr">${laster()}</div></div></div>`;
   const ov = await api('overvaking', {}).catch(e => ({ feil: e.message }));
   if (!gjeldende(mitt)) return;
@@ -367,6 +531,7 @@ async function visSelskap(orgnr, fane, mitt) {
   const faner = FANER.filter(([k]) => k !== 'kunder' || erByraa(s));
   if (!faner.some(([k]) => k === fane)) fane = 'oversikt';
   document.title = `${s.navn} – Kløver Dashboard`;
+  huskNylig(`#/selskap/${orgnr}`, s.navn, [orgnrTekst(orgnr), s.kommune?.replace(/ \(\d+\)$/, '')].filter(Boolean).join(' · '), 'selskap');
   if (!vis.querySelector(`[data-selskap="${orgnr}"]`)) {
     const n = [].concat(s.naering || [])[0];
     vis.innerHTML = `<div class="stabel" data-selskap="${esc(orgnr)}">
@@ -443,11 +608,14 @@ const FANE = {
     ]);
     const aar = [...(r?.aar || [])].sort((a, b) => (a.aar > b.aar ? 1 : -1));
     const [siste, forrige] = [aar.at(-1), aar.at(-2)];
-    const tall = (navn, fn) => `<div class="kort tall"><span class="mut">${navn}</span><b>${kr(fn(siste))}</b>${forrige ? endringTekst(endring(fn(siste), fn(forrige)), forrige.aar) : ''}</div>`;
+    // Regnskap i annen valuta (Equinor fører i USD): beløpene får valutakoden, ikke «kr»
+    const v = siste?.valuta && siste.valuta !== 'NOK' ? siste.valuta : null;
+    const belop = n => (v && n != null && n !== '' ? kr(n).replace(/ kr$/, ` ${v}`) : kr(n));
+    const tall = (navn, fn) => `<div class="kort tall"><span class="mut">${navn}</span><b>${belop(fn(siste))}</b>${forrige ? endringTekst(endring(fn(siste), fn(forrige)), forrige.aar) : ''}</div>`;
     const nokkeltall = siste ? `<div class="kort-topp"><h2>Nøkkeltall ${esc(siste.aar)}</h2><span class="mut liten">${r.type === 'konsern' ? 'Konsernregnskap' : 'Selskapsregnskap'}${siste.valuta && siste.valuta !== 'NOK' ? `, ${esc(siste.valuta)}` : ''}</span></div>
       <div class="rutenett fire">${tall('Driftsinntekter', a => a.resultat?.sum_driftsinntekter)}${tall('Driftsresultat', a => a.resultat?.driftsresultat)}${tall('Årsresultat', a => a.resultat?.aarsresultat)}${tall('Egenkapital', a => a.balanse?.egenkapital)}</div>`
       : '<div class="kort"><p class="tom">Regnskapsregisteret har ingen regnskap for dette selskapet.</p></div>';
-    const utvikling = aar.length > 1 ? kort('Driftsinntekter', `${soyler(aar)}<p class="mut liten">Driftsresultat: ${aar.map(a => `${esc(a.aar)} ${esc(kr(a.resultat?.driftsresultat))}`).join(' · ')}</p>`, { kilde: r.kilde }) : '';
+    const utvikling = aar.length > 1 ? kort('Driftsinntekter', `${soyler(aar)}<p class="mut liten">Driftsresultat: ${aar.map(a => `${esc(a.aar)} ${esc(belop(a.resultat?.driftsresultat))}`).join(' · ')}${v ? `. Beløp i ${esc(v)}.` : ''}</p>`, { kilde: r.kilde }) : '';
     const finn = navn => (ro?.grupper || []).flatMap(g => g.roller).find(x => x.rolle === navn);
     const rolleRad = (navn, x) => (x ? `<div class="rad enkel"><span class="mut">${esc(navn)}</span>${x.person_id ? lenkePerson(x.person_id, x.navn) : x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : esc(x.navn)}</div>` : '');
     const roller = ro ? kort('Roller', `<div class="rader">${rolleRad('Daglig leder', finn('Daglig leder'))}${rolleRad('Styrets leder', finn('Styrets leder'))}${rolleRad('Revisor', finn('Revisor'))}${rolleRad('Regnskapsfører', finn('Regnskapsfører'))}</div>
@@ -823,6 +991,69 @@ const VERKTOY = {
   },
 };
 
+// ---------- Konto og abonnement ----------
+async function visKonto(mitt) {
+  document.title = 'Konto og abonnement – Kløver Dashboard';
+  const vis = $('#vis');
+  vis.innerHTML = `<div class="stabel">${sidehode('Konto og abonnement', 'Abonnementet ditt, bruken i dag og hvordan du kobler Kløver til Claude.')}
+    <div class="rutenett to"><div id="k-abo">${laster()}</div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
+  let d;
+  try { d = await kontoData(); } catch (e) { if (gjeldende(mitt)) vis.querySelector('#k-abo').innerHTML = feilKort(e); return; }
+  if (!gjeldende(mitt)) return;
+  tegnKonto(d, mitt);
+}
+function tegnKonto(d, mitt) {
+  const kundekonto = d.kundekonto ? `<a class="knapp liten" href="${esc(d.kundekonto)}" target="_blank" rel="noopener">Kvitteringer og betalinger</a>` : '';
+  // Abonnementene: de aktive først, så oppsagte som fortsatt gir tilgang
+  const naa = Date.now();
+  const abo = (d.abonnementer || []).filter(a => a.status === 'ACTIVE' || (a.betalt_til && Date.parse(a.betalt_til) > naa))
+    .sort((a, b) => (b.status === 'ACTIVE') - (a.status === 'ACTIVE'));
+  const aboHtml = a => {
+    const pris = a.pris != null ? `${nf.format(a.pris)} kr` : '';
+    const per = a.plan === 'aar' ? 'i året' : a.plan === 'maaned' ? 'i måneden' : '';
+    const aktiv = a.status === 'ACTIVE', annen = a.plan === 'aar' ? 'maaned' : 'aar';
+    return `<div class="abo">
+      <div class="abo-topp"><b>${PLAN[a.plan]} abonnement</b><span class="merke ${aktiv ? 'gronn' : 'rod'}">${esc(STATUS[a.status] || a.status)}</span></div>
+      ${pris ? `<p class="abo-pris">${pris} <span>${per}</span></p>` : ''}
+      <dl class="felt">${aktiv && a.neste_trekk ? `<div><dt>Neste trekk</dt><dd>${esc(datoLang(a.neste_trekk))}</dd></div>` : ''}${!aktiv && a.betalt_til ? `<div><dt>Tilgang til</dt><dd>${esc(datoLang(a.betalt_til))}</dd></div>` : ''}<div><dt>Gir tilgang til</dt><dd>Kløver Dashboard og Claude Kløver Connector</dd></div></dl>
+      ${aktiv ? `<div class="knapper"><a class="knapp liten" href="${ABO[annen].url}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</a><button type="button" class="knapp liten fare" data-si-opp="${esc(a.id)}">Si opp</button></div>
+        <p class="mut liten">Bytte gjør du ved å kjøpe ${annen === 'aar' ? 'årlig' : 'månedlig'} abonnement og si opp dette. Du har tilgang ut perioden du har betalt for.</p>` : ''}
+      <div class="bekreft" data-bekreft="${esc(a.id)}" hidden><p><b>Vil du si opp abonnementet?</b> Du har tilgang til dashboardet og Claude ut perioden du har betalt for. Etter det stopper tilgangen.</p>
+        <div class="knapper"><button type="button" class="knapp liten svart" data-ja="${esc(a.id)}">Ja, si opp</button><button type="button" class="knapp liten" data-avbryt>Avbryt</button></div></div>
+    </div>`;
+  };
+  const kAbo = $('#k-abo');
+  kAbo.innerHTML = kort('Abonnement', d.abonnementer === null
+    ? `<p class="varsel">Klarte ikke å hente abonnementet akkurat nå. Du kan se og endre det under kvitteringer og betalinger.</p>${kundekonto}`
+    : abo.length ? `<div class="stabel liten-gap">${abo.map(aboHtml).join('')}</div>${kundekonto}`
+    : `<p class="tom">Fant ingen aktive abonnementer på ${esc(d.epost || 'e-posten din')}.</p>${kundekonto}`);
+  kAbo.onclick = async e => {
+    const so = e.target.closest('[data-si-opp]'), ja = e.target.closest('[data-ja]'), nei = e.target.closest('[data-avbryt]');
+    if (so) { kAbo.querySelector(`[data-bekreft="${CSS.escape(so.dataset.siOpp)}"]`).hidden = false; so.disabled = true; }
+    if (nei) { const b = nei.closest('.bekreft'); b.hidden = true; kAbo.querySelector(`[data-si-opp="${CSS.escape(b.dataset.bekreft)}"]`).disabled = false; }
+    if (ja) {
+      ja.disabled = true; ja.textContent = 'Sier opp …';
+      try { await siOppAbo(ja.dataset.ja); } catch (x) { ja.disabled = false; ja.textContent = 'Ja, si opp'; ja.closest('.bekreft').insertAdjacentHTML('beforeend', `<p class="varsel">${esc(x.message)}</p>`); }
+    }
+  };
+  // Bruken i dag
+  const b = d.bruk || {};
+  const pst_ = (x, m) => (m ? Math.min(100, x / m * 100) : 0);
+  $('#k-bruk').innerHTML = kort('Bruk i dag', `${stolpe('Oppslag', `${nf.format(b.kall || 0)} av ${nf.format(b.maks_kall || 5000)}`, pst_(b.kall, b.maks_kall))}
+    ${stolpe('Søk i hele registre', `${nf.format(b.tunge || 0)} av ${nf.format(b.maks_tunge || 300)}`, pst_(b.tunge, b.maks_tunge))}
+    <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt. Søk i hele registre er segmentering, topplister og kundelister.</p>`);
+  // Claude-koblingen
+  $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Claude Kløver Connector. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post.</p>
+    <div class="kode"><code id="mcp-url">${esc(d.claude)}</code><button type="button" class="knapp liten" id="kopier">Kopier</button></div>
+    <a class="mer" href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Se hvordan du gjør det →</a>`) : '';
+  $('#kopier')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(d.claude); e.target.textContent = 'Kopiert'; } catch { /* ingen tilgang til utklippstavlen */ } });
+  // Kontoen
+  $('#k-konto').innerHTML = kort('Konto', `<dl class="felt"><div class="hel"><dt>E-post</dt><dd>${esc(d.epost || '')}</dd></div></dl>
+    <div class="knapper"><button type="button" class="knapp liten" id="k-ut">${IKON.ut}Logg ut</button></div>
+    <p class="kilde"><a href="${NETTSIDE}/#/vilkar" target="_blank" rel="noopener">Vilkår</a> · <a href="${NETTSIDE}/#/personvern" target="_blank" rel="noopener">Personvern</a> · <a href="${NETTSIDE}/#/angrerett" target="_blank" rel="noopener">Angrerett</a></p>`);
+  $('#k-ut').onclick = () => $('#ut').click();
+}
+
 // ---------- Personen ----------
 async function visPerson(id, mitt) {
   const vis = $('#vis');
@@ -832,6 +1063,7 @@ async function visPerson(id, mitt) {
   if (!gjeldende(mitt)) return;
   const p = d.eier || {};
   document.title = `${p.navn} – Kløver Dashboard`;
+  huskNylig(`#/person/${id}`, p.navn, [p.fodselsaar && `Født ${p.fodselsaar}`, p.sted].filter(Boolean).join(' · '), 'person');
   const eierskap = (d.selskaper || []).slice(0, 50).map(x => `<a class="rad" href="#/selskap/${esc(x.orgnr)}"><span class="av">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${esc(x.eierform)}</span></span><b>${pst(x.reell_andel_prosent)}</b></a>`).join('');
   vis.innerHTML = `<div class="stabel">
     <nav class="sti" aria-label="Brødsmuler"><a href="#/">Oversikt</a> / <span>${esc(p.navn)}</span></nav>

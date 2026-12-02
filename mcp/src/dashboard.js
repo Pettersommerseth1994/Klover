@@ -10,14 +10,16 @@
 //   GET  /api/kjop?valg=…   rett til kassen hos Shopify (maaned eller aar), uten innlogging
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen)
+//   GET  /api/konto         abonnementet (fra Shopify), bruken i dag og adressen til Claude-koblingen
+//   POST /api/konto/si-opp  sier opp et abonnement {id}
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
 // Shopify-tokenene) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
 // Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en. Innloggingen varer 30 dager etter
 // siste bruk: hver vellykkede sjekk gir økten og kaken 30 nye dager.
 import { env } from 'cloudflare:workers';
-import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig, kassen } from './shopify.js';
-import { dashboardFunksjon } from './verktoy.js';
+import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig, kassen, kontrakter, siOpp } from './shopify.js';
+import { dashboardFunksjon, brukIDag } from './verktoy.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 const OKT_DAGER = 30, SJEKK_MS = 3600_000;
@@ -88,6 +90,7 @@ async function hentOkt(req, url) {
       if (ab) {
         okt.shopify = t.refresh_token || okt.shopify;
         okt.idToken = t.id_token || okt.idToken;
+        okt.tilgang = t.access_token; okt.tilgangTil = Date.now() + ((t.expires_in || 3600) - 120) * 1000;
         okt.sjekket = Date.now();
         await lagreOkt(id, okt);
         return { okt, forny: kake(url, 'kd', id, OKT_DAGER * 86400) };
@@ -189,16 +192,63 @@ async function tilbake(req, url) {
   if (!ab.aktiv) return videre(url, '/?feil=abonnement', ryddInn);
   const id = tilfeldig();
   // id-tokenet trengs for å logge ut hos Shopify (/api/ut)
-  await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, idToken: t.id_token || null, sjekket: Date.now() });
+  await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, idToken: t.id_token || null,
+    tilgang: t.access_token, tilgangTil: Date.now() + ((t.expires_in || 3600) - 120) * 1000, sjekket: Date.now() });
   const h = new Headers({ Location: new URL('/', url.origin).href, 'Cache-Control': 'no-store' });
   h.append('Set-Cookie', kake(url, 'kd', id, OKT_DAGER * 86400));
   h.append('Set-Cookie', kake(url, 'kd_inn', '', 0));
   return new Response(null, { status: 302, headers: h });
 }
 
+// ---------- Kontoen ----------
+// Tilgangstoken hos Shopify for kontosiden: det i økten hvis det fortsatt gjelder, ellers et nytt (og et nytt
+// fornyelsestoken, som lagres i økten).
+async function shopifyTilgang(req, okt) {
+  if (!okt.shopify) return null;
+  if (okt.tilgang && okt.tilgangTil > Date.now()) return okt.tilgang;
+  const t = await fornyToken(okt.shopify).catch(() => null);
+  if (!t?.ok || !t.access_token) return null;
+  Object.assign(okt, { shopify: t.refresh_token || okt.shopify, idToken: t.id_token || okt.idToken, tilgang: t.access_token, tilgangTil: Date.now() + ((t.expires_in || 3600) - 120) * 1000 });
+  await lagreOkt(lesKake(req, new URL(req.url), 'kd'), okt);
+  return t.access_token;
+}
+// Testinnloggingen lokalt (TESTINNLOGGING=1) får et eksempelabonnement, så kontosiden og oppsigelsen kan prøves uten Shopify
+function testAbonnement(okt) {
+  const om = new Date(); om.setUTCMonth(om.getUTCMonth() + 1);
+  const aktiv = okt.testStatus !== 'CANCELLED';
+  return [{ id: 'gid://shopify/SubscriptionContract/0', status: aktiv ? 'ACTIVE' : 'CANCELLED', plan: 'maaned', pris: 159, valuta: 'NOK',
+    neste_trekk: aktiv ? om.toISOString() : null, betalt_til: om.toISOString() }];
+}
+async function konto(req, okt) {
+  const [bruk, abonnementer] = await Promise.all([
+    brukIDag(String(okt.kunde)),
+    !okt.shopify ? (env.TESTINNLOGGING === '1' ? testAbonnement(okt) : [])
+      : shopifyTilgang(req, okt).then(tok => (tok ? kontrakter(tok) : null)).catch(e => { console.error('dashboard konto', e?.message || e); return null; }),
+  ]);
+  return json({ epost: okt.epost || null, abonnementer, bruk, claude: env.MCP_RESOURCE || null,
+    kundekonto: env.SHOPIFY_BUTIKK ? `https://${env.SHOPIFY_BUTIKK}/account` : null });
+}
+async function kontoSiOpp(req, okt) {
+  if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
+  const id = String((await req.json().catch(() => null))?.id || '');
+  if (!/^gid:\/\/shopify\/SubscriptionContract\/\d+$/.test(id)) return json({ feil: 'Ugyldig abonnement.' }, 400);
+  if (!okt.shopify && env.TESTINNLOGGING === '1') {
+    okt.testStatus = 'CANCELLED';
+    await lagreOkt(lesKake(req, new URL(req.url), 'kd'), okt);
+    return konto(req, okt);
+  }
+  const tok = await shopifyTilgang(req, okt);
+  if (!tok) return json({ feil: 'Fikk ikke kontakt med betalingsløsningen. Prøv igjen, eller si opp under kvitteringer og betalinger.' }, 502);
+  const r = await siOpp(tok, id);
+  if (r.feil) return json({ feil: r.feil }, 400);
+  return konto(req, okt);
+}
+
 // Rutene som krever innlogging
 async function innlogget(req, sti, okt) {
   if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
+  if (sti === '/api/konto' && req.method === 'GET') return await konto(req, okt);
+  if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoSiOpp(req, okt);
   if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
   if (m && req.method === 'POST') {

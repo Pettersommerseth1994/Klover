@@ -23,13 +23,13 @@ const mcp = createMcpHandler(lagServer);
 async function sjekkAbonnement({ grantType, props }) {
   if (grantType !== 'refresh_token' || !props?.shopify) return;
   const t = await fornyToken(props.shopify).catch(() => null);
-  if (!t) throw new OAuthError('temporarily_unavailable', { description: 'Shopify svarte ikke. Prøv igjen om litt.', statusCode: 503 });
+  if (!t) throw new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
   if (!t.ok || !t.access_token) {
-    if (t.status >= 500) throw new OAuthError('temporarily_unavailable', { description: 'Shopify svarte ikke. Prøv igjen om litt.', statusCode: 503 });
-    throw new OAuthError('invalid_grant', { description: 'Innloggingen hos Shopify er utløpt. Koble til Kløver på nytt.' });
+    if (t.status >= 500) throw new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
+    throw new OAuthError('invalid_grant', { description: 'Innloggingen er utløpt. Koble til Kløver på nytt.' });
   }
   const ab = await abonnement(t.access_token).catch(() => null);
-  if (!ab) throw new OAuthError('temporarily_unavailable', { description: 'Shopify svarte ikke. Prøv igjen om litt.', statusCode: 503 });
+  if (!ab) throw new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
   if (!ab.aktiv) throw new OAuthError('invalid_grant', { description: 'Abonnementet på Kløver er ikke aktivt.' });
   return { newProps: { ...props, shopify: t.refresh_token || props.shopify, sjekket: Date.now() } };
 }

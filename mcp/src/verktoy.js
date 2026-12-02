@@ -78,6 +78,12 @@ async function dognGrense(kunde, tung) {
   return null;
 }
 
+// Bruken i dag for en kunde, til kontosiden i dashboardet
+export async function brukIDag(kunde) {
+  const r = await env.MCP_DB?.prepare('SELECT kall, tunge FROM bruk WHERE kunde = ? AND dag = ?').bind(kunde, norskDato()).first().catch(() => null);
+  return { kall: r?.kall || 0, tunge: r?.tunge || 0, maks_kall: KALL_PER_DOGN, maks_tunge: TUNGE_PER_DOGN };
+}
+
 // Svarene fra segmenteringen og topplistene caches som på nettsiden, med det normaliserte søket som nøkkel
 async function mellomlagret(sti, sekunder, fn) {
   const key = new Request(new URL(`/_mellomlager/${sti}`, env.MCP_RESOURCE || 'http://localhost/').href);

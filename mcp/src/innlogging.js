@@ -48,10 +48,10 @@ function samtykke(d, handle, test) {
 <p>${navn} får slå opp selskaper, regnskap, roller og eierskap i Kløver for deg.</p>
 <p>${opphav} Tilgangen sendes til <b>${esc(d.redirectHost)}</b>.</p>
 ${d.redirectIsLoopback ? '<p class="varsel">Tilgangen sendes til et program på denne maskinen. Fortsett bare hvis du nettopp startet tilkoblingen selv.</p>' : ''}
-${test ? '<p class="merk">Testinnlogging: virker bare på din egen maskin.</p>' : '<p class="merk">Du logger inn hos Shopify med e-posten du kjøpte abonnementet med. Shopify sender deg en kode på e-post.</p>'}
+${test ? '<p class="merk">Testinnlogging: virker bare på din egen maskin.</p>' : '<p class="merk">Du logger inn med e-posten du kjøpte abonnementet med, og får en kode på e-post.</p>'}
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
 <button type="submit" name="valg" value="avbryt">Avbryt</button>
-<button type="submit" name="valg" value="godta" class="ja">${test ? 'Godta' : 'Fortsett med Shopify'}</button></form>`;
+<button type="submit" name="valg" value="godta" class="ja">${test ? 'Godta' : 'Logg inn'}</button></form>`;
 }
 
 async function authorize(req, env) {
@@ -105,14 +105,14 @@ async function shopifyTilbake(req, env) {
   const t = await byttKode({ code: url.searchParams.get('code'), verifier: data.verifier, callback: `${url.origin}/shopify/callback` });
   if (!t.ok || !t.access_token) {
     console.error('shopify token', t.status, t.error);
-    return feilside('Innloggingen hos Shopify gikk ikke gjennom.', 502);
+    return feilside('Innloggingen gikk ikke gjennom. Prøv igjen.', 502);
   }
   let ab;
   try {
     ab = await abonnement(t.access_token);
   } catch (e) {
     console.error('abonnementssjekk', e?.message || e);
-    return feilside('Vi fikk ikke sjekket abonnementet ditt hos Shopify. Prøv å koble til på nytt om litt.', 502);
+    return feilside('Vi fikk ikke sjekket abonnementet ditt. Prøv å koble til på nytt om litt.', 502);
   }
   if (!ab.aktiv) {
     const kjop = env.KJOP_URL ? `<p><a href="${esc(env.KJOP_URL)}">Kjøp abonnement</a></p>` : '';

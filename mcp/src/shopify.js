@@ -10,7 +10,7 @@
 //   SHOPIFY_KLIENT_HEMMELIGHET klienthemmeligheten (wrangler secret put, aldri i filer)
 //   SHOPIFY_PRODUKT            produkt-ID-en (gid://shopify/Product/...) eller navnet på abonnementsproduktet
 import { env } from 'cloudflare:workers';
-import { vurderAbonnement } from './abonnementsregel.js';
+import { vurderAbonnement, leggTil } from './abonnementsregel.js';
 
 export const shopifyKlar = () => !!(env.SHOPIFY_BUTIKK && env.SHOPIFY_KLIENT_ID && env.SHOPIFY_KLIENT_HEMMELIGHET);
 
@@ -123,11 +123,11 @@ const SPORRING = `query {
     }
   }
 }`;
-async function kundeGql(api, accessToken, query) {
+async function kundeGql(api, accessToken, query, variables) {
   const r = await fetch(api.graphql_api, {
     method: 'POST',
     headers: { ...HODE, 'Content-Type': 'application/json', Authorization: accessToken },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, variables }),
   });
   return { ok: r.ok, status: r.status, d: await r.json().catch(() => ({})) };
 }
@@ -144,4 +144,55 @@ export async function abonnement(accessToken) {
   const kunde = d.data?.customer;
   const { aktiv, til } = vurderAbonnement(kunde?.subscriptionContracts?.nodes, env.SHOPIFY_PRODUKT);
   return { kunde: kunde?.id || null, aktiv, til };
+}
+
+// Abonnementene til kunden, til kontosiden i dashboardet: plan, pris, status, neste trekk og hvor lenge et oppsagt
+// abonnement varer. Bare abonnementer på Kløver (SHOPIFY_PRODUKT). Kaster ved feil fra Shopify.
+const KONTO_SPORRING = `query {
+  customer {
+    subscriptionContracts(first: 20) {
+      nodes {
+        id status
+        billingPolicy { interval intervalCount { count } }
+        lines(first: 5) { nodes { title currentPrice { amount currencyCode } } }
+        upcomingBillingCycles(first: 1) { nodes { billingAttemptExpectedDate } }
+        orders(first: 5) { nodes { processedAt } }
+      }
+    }
+  }
+}`;
+export async function kontrakter(accessToken) {
+  const { ok, status, d } = await kundeGql(await kundeApi(), accessToken, KONTO_SPORRING);
+  if (!ok || d.errors) {
+    console.error('shopify kontrakter', status, JSON.stringify(d.errors || '').slice(0, 600));
+    throw new Error(`Shopify kunde-API svarte ${status}`);
+  }
+  const p = String(env.SHOPIFY_PRODUKT || '').toLowerCase();
+  return (d.data?.customer?.subscriptionContracts?.nodes || [])
+    .filter(c => !p || c.lines?.nodes?.some(l => String(l.title || '').toLowerCase().includes(p)))
+    .map(c => {
+      const b = c.billingPolicy || {}, n = b.intervalCount?.count || 1;
+      const plan = b.interval === 'YEAR' || (b.interval === 'MONTH' && n === 12) ? 'aar' : b.interval === 'MONTH' && n === 1 ? 'maaned' : 'annet';
+      const linje = c.lines?.nodes?.[0];
+      const sist = (c.orders?.nodes || []).map(o => o.processedAt).filter(Boolean).sort().pop() || null;
+      return {
+        id: c.id, status: c.status, plan,
+        pris: linje?.currentPrice ? +linje.currentPrice.amount : null, valuta: linje?.currentPrice?.currencyCode || 'NOK',
+        neste_trekk: c.status === 'ACTIVE' ? c.upcomingBillingCycles?.nodes?.[0]?.billingAttemptExpectedDate || null : null,
+        betalt_til: sist ? leggTil(sist, b.interval, n).toISOString() : null,
+      };
+    });
+}
+
+// Sier opp et abonnement. Shopify sjekker selv at abonnementet tilhører kunden. Gir { status } eller { feil }.
+export async function siOpp(accessToken, id) {
+  const { ok, status, d } = await kundeGql(await kundeApi(), accessToken,
+    'mutation($id: ID!) { subscriptionContractCancel(subscriptionContractId: $id) { contract { id status } userErrors { message code } } }', { id });
+  const r = d.data?.subscriptionContractCancel;
+  if (!ok || d.errors || !r) {
+    console.error('shopify si opp', status, JSON.stringify(d.errors || '').slice(0, 600));
+    return { feil: 'Oppsigelsen gikk ikke gjennom. Prøv igjen, eller si opp under kvitteringer og betalinger.' };
+  }
+  if (r.userErrors?.length) return { feil: r.userErrors.map(e => e.message).join(' ') };
+  return { status: r.contract?.status || 'CANCELLED' };
 }
