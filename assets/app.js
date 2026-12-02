@@ -1722,7 +1722,7 @@ function utfyllendeKD(id, name, ys, ent) {
   const byraa = /^69\.2/.test(ent?.naeringskode1?.kode || '');
   if (byraa) return kdKunder(id, name);
   const L = ys.at(-1);
-  const tall = [L?.rev != null && [`Driftsinntekter ${L.y}`, kr(L.rev)], ent?.harRegistrertAntallAnsatte && ['Ansatte', nf.format(ent.antallAnsatte)], ent?.stiftelsesdato && ['Stiftet', ent.stiftelsesdato.slice(0, 4)]].filter(Boolean).slice(0, 2);
+  const tall = [L?.rev != null && [`Driftsinntekter ${L.y}`, kr(L.rev)], ent?.harRegistrertAntallAnsatte && Number.isFinite(ent.antallAnsatte) && ['Ansatte', nf.format(ent.antallAnsatte)], ent?.stiftelsesdato && ['Stiftet', ent.stiftelsesdato.slice(0, 4)]].filter(Boolean).slice(0, 2);
   const punkter = ['Regnskap og nøkkeltall', 'Årsregnskap med noter', 'Signatur og prokura', 'Endelige eiere og konsern', 'Kundekontroll (KYC)', 'Sanksjonssjekk', byraa ? 'Kundeliste' : 'Anbud og offentlig støtte', 'Endringer i roller'];
   const laast = byraa ? ['Signatur', 'Kundelisten', 'Sanksjonssjekk'] : ['Signatur', 'Endelige eiere', 'Sanksjonssjekk'];
   return `<section class="block ukd" id="kd" aria-labelledby="ukd-h"><div class="ukd-p">
@@ -1849,13 +1849,11 @@ async function company(id) {
   recent.add({ href: `#/selskap/${id}`, title: name, sub: demo ? 'Eksempelselskap' : `${fmtOrg(id)} · ${nice(ent.forretningsadresse?.poststed || '')}`, kind: 'co' });
   const [own, roleLinks, ks] = await Promise.all([ownership(id), demo ? new Map() : roleLinksFor(ro),
     !demo && ent?.erIKonsern ? api(`enhetsregisteret/api/konsernstruktur/${id}`).catch(() => null) : null]);
-  // Konsernkartet: konsernstrukturen fra Brønnøysund, ellers et kart fra Aksjonærregisteret når selskapet eier mer enn
-  // halvparten av minst ett selskap (konsernet er da ikke meldt til Brønnøysund, men finnes etter aksjeloven § 1-3)
+  // Konsernkart når Brønnøysund har konsernstruktur for selskapet. Ellers eierkart når selskapet eier aksjer i andre
+  // selskaper: det samme kartet over alt selskapet eier, fra Aksjonærregisteret, uten selskapene over.
   const KM = konsernModell(ks, id);
-  const kmAksj = !KM && !demo && own.src === 'reg' && own.holds.some(h => h.pct > 50);
-  // Eierkart: selskaper som eier aksjer i andre selskaper uten å være et konsern, får det samme kartet over alt de eier
-  const ekart = !KM && !kmAksj && !demo && own.src === 'reg' && own.holds.length > 0;
-  const KMp = KM ? Promise.resolve(KM) : kmAksj || ekart ? konsernFraAksjonaer(id, name, ekart ? 'eierkart' : 'konsern').catch(() => null) : null;
+  const ekart = !KM && !demo && own.src === 'reg' && own.holds.length > 0;
+  const KMp = KM ? Promise.resolve(KM) : ekart ? eierkartFraAksjonaer(id, name).catch(() => null) : null;
   // Konsern som leverer konsernregnskap, vises som konsern først: morselskapet alene kan være lite (NorgesGruppen ASA
   // omsatte for 674 mill. kr i 2025, konsernet for 125 mrd. kr). Bryteren «Konsern / Selskap» bytter mellom dem.
   const ysS = parseYears(rs), ysK = demo ? [] : parseYears(rs, 'KONSERN');
@@ -1875,7 +1873,7 @@ async function company(id) {
   const dl = demo ? [['Type', 'Oppdiktet eksempelselskap'], ['Sted', E(id).sted]] : [
     ['Org.nr', `${fmtOrg(id)}<button class="copy" type="button" data-copy="${id}" aria-label="Kopier organisasjonsnummer">${ic('copy')}</button>`],
     ['Selskapsform', esc(ent.organisasjonsform?.beskrivelse || '')], ['Stiftet', fmtDate(ent.stiftelsesdato) || '–'],
-    ['Ansatte', ent.harRegistrertAntallAnsatte ? nf.format(ent.antallAnsatte) : 'Ikke registrert'], ['Kommune', esc(nice(ent.forretningsadresse?.kommune || '–'))],
+    ['Ansatte', ent.harRegistrertAntallAnsatte && Number.isFinite(ent.antallAnsatte) ? nf.format(ent.antallAnsatte) : 'Ikke registrert'], ['Kommune', esc(nice(ent.forretningsadresse?.kommune || '–'))],
     ['Revisjon', ys.at(-1)?.fravalg ? 'Fravalgt' : ys.length ? 'Revidert' : '–'],
   ];
   V.innerHTML = `<div class="co-page">
@@ -2045,7 +2043,7 @@ async function company(id) {
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
   if (!demo) {
     endringerSeksjon(id); hendelserSeksjon(id); ansatteSeksjon(id, ent, ysK.length > 0);
-    if (kmAksj || ekart) KMp.then(m => { const b = $('[data-kons-apne]'); if (!b) return; if (!m?.antall) { b.remove(); return; } if (kmAksj) { const a = $('.kons-ant', b); a.textContent = nf.format(m.antall); a.hidden = false; } });
+    if (ekart) KMp.then(m => { if (!m?.antall) $('[data-kons-apne]')?.remove(); });
     tilpassUkdTittel();
     document.fonts?.ready.then(tilpassUkdTittel);
     let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tilpassUkdTittel, 100); }, { signal: pageAC.signal });
@@ -2633,41 +2631,28 @@ function konsernModell(d, org) {
 }
 // Når Brønnøysund ikke har konsernstruktur: selskapene selskapet eier mer enn halvparten av, i inntil fire ledd, og
 // selskapene over som eier mer enn halvparten, fra Aksjonærregisteret. Ett oppslag gir hele kjeden (regGet husker resten).
-// modus «eierkart»: alt selskapet eier aksjer i, og videre ned som i eiertrærne på personsidene: ikke inn i
-// allmennaksjeselskaper (ASA) eller i selskaper der eierandelen er under 1 %. Eierandelene sorteres størst først.
-async function konsernFraAksjonaer(org, navn, modus = 'konsern') {
+// Eierkartet for et selskap: alt det eier aksjer i, fra Aksjonærregisteret, og videre ned som i eiertrærne på
+// personsidene: ikke inn i allmennaksjeselskaper (ASA) eller i selskaper der eierandelen er under 1 %. Bare nedover,
+// uten selskapene som eier det. Største eierandel først.
+async function eierkartFraAksjonaer(org, navn) {
   if (!(await regMeta())) return null;
-  const eierkart = modus === 'eierkart';
   const node = { organisasjonsnummer: org, navn, children: [] };
   let antall = 0;
   const bygg = async (n, dybde, sett) => {
     if (dybde > 4 || antall > 400) return;
     const h = await regHold(n.organisasjonsnummer).catch(() => null);
-    n.children = (h?.h || []).filter(x => /^\d{9}$/.test(x[0]) && (eierkart || x[3] > 50) && !sett.has(x[0]))
-      .map(x => ({ organisasjonsnummer: x[0], navn: x[1], grunnlag: `${x[3]}%`, children: [], videre: !eierkart || (!isAsa(x[1]) && x[3] >= TREE_MIN) }));
+    n.children = (h?.h || []).filter(x => /^\d{9}$/.test(x[0]) && !sett.has(x[0]))
+      .map(x => ({ organisasjonsnummer: x[0], navn: x[1], grunnlag: `${x[3]}%`, children: [], videre: !isAsa(x[1]) && x[3] >= TREE_MIN }));
     antall += n.children.length;
     await Promise.all(n.children.filter(c => c.videre).map(c => bygg(c, dybde + 1, new Set([...sett, c.organisasjonsnummer]))));
   };
   await bygg(node, 1, new Set([org]));
-  let topp = node;
-  for (let i = 0, cur = node; i < 4; i++) {
-    const r = await regOwners(cur.organisasjonsnummer).catch(() => null);
-    const m = (r?.o || []).find(o => o[0] === 'c' && o[1] !== cur.organisasjonsnummer && o[6] > 50);
-    if (!m) break;
-    cur.grunnlag = `${m[6]}%`;
-    topp = { organisasjonsnummer: m[1], navn: m[2], children: [cur] };
-    cur = topp;
-  }
-  const KM = konsernModell(topp, org);
-  if (KM) {
-    KM.kilde = eierkart ? 'eierkart' : 'aksjonaer'; KM.aar = REG.meta?.år;
-    if (eierkart) {
-      // Største eierandel først, så flest selskaper under
-      const sorter = n => { (n.children || []).sort((a, c) => (konsTall(c.grunnlag) - konsTall(a.grunnlag)) || (konsUnder(KM, c) - konsUnder(KM, a))); (n.children || []).forEach(sorter); };
-      sorter(KM.node);
-      KM.direkte = (KM.node.children || []).length;
-    }
-  }
+  const KM = konsernModell(node, org);
+  if (!KM) return null;
+  KM.kilde = 'eierkart'; KM.aar = REG.meta?.år;
+  const sorter = n => { (n.children || []).sort((a, c) => (konsTall(c.grunnlag) - konsTall(a.grunnlag)) || (konsUnder(KM, c) - konsUnder(KM, a))); (n.children || []).forEach(sorter); };
+  sorter(KM.node);
+  KM.direkte = (KM.node.children || []).length;
   return KM;
 }
 function konsKart(KM) {
@@ -2714,25 +2699,22 @@ function konsKart(KM) {
   return `<div class="map-grid${lv ? ' lv' : ''}">${html}${kort}</div>
     <p class="ov-n">Strekene uten tall er heleide selskaper (100 %).${rest > 0 ? (KM.kilde === 'eierkart' ? ` Kartet viser de ${MAKS} største eierandelene. Resten står i kortet.` : ` Kartet viser de ${MAKS} datterselskapene med flest selskaper under seg.`) : ''} ${KM.kilde === 'eierkart'
       ? `Kartet er laget fra Aksjonærregisteret${KM.aar ? ` (eierskap per 31.12.${KM.aar})` : ''}: alt selskapet eier aksjer i, og videre ned der andelen er minst 1 % og selskapet ikke er et ASA.`
-      : KM.kilde === 'aksjonaer'
-      ? `Kartet er laget fra Aksjonærregisteret${KM.aar ? ` (eierskap per 31.12.${KM.aar})` : ''}: selskaper som eies mer enn 50 %, i inntil fire ledd. Det er ikke en konsernstruktur registrert hos Brønnøysund.`
       : 'Bare norske selskaper er med.'}</p>`;
 }
 function konsernModal(KM) {
   const n = KM.node, mor = KM.kjede.at(-1), topp = KM.kjede[0];
-  const aksj = KM.kilde === 'aksjonaer', ek = KM.kilde === 'eierkart';
+  const ek = KM.kilde === 'eierkart';
   const tekst = ek
-    ? `${esc(konsNavn(n))} eier aksjer i ${nf.format(KM.direkte)} ${KM.direkte === 1 ? 'selskap' : 'selskaper'} direkte${KM.antall > KM.direkte ? `, og ${nf.format(KM.antall - KM.direkte)} til lenger ned` : ''}, ifølge Aksjonærregisteret.${mor ? ` ${esc(konsNavn(n))} eies selv ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}.` : ''}`
+    ? `${esc(konsNavn(n))} eier aksjer i ${nf.format(KM.direkte)} ${KM.direkte === 1 ? 'selskap' : 'selskaper'} direkte${KM.antall > KM.direkte ? `, og ${nf.format(KM.antall - KM.direkte)} til lenger ned` : ''}, ifølge Aksjonærregisteret.`
     : KM.antall
-    ? `${aksj ? `${esc(konsNavn(n))} eier mer enn halvparten av ${nf.format(KM.antall)} ${KM.antall === 1 ? 'selskap' : 'selskaper'}${KM.nivaer > 1 ? ` i ${KM.nivaer} ledd` : ''}, ifølge Aksjonærregisteret. Konsernet er ikke registrert hos Brønnøysund, så kartet viser eierskapet.`
-      : `${nf.format(KM.antall)} norske ${KM.antall === 1 ? 'selskap' : 'selskaper'}${KM.nivaer > 1 ? ` i ${KM.nivaer} nivåer` : ''} under ${esc(konsNavn(n))}.`}${mor ? ` ${esc(konsNavn(n))} eies selv ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}.` : ''}`
+    ? `${nf.format(KM.antall)} norske ${KM.antall === 1 ? 'selskap' : 'selskaper'}${KM.nivaer > 1 ? ` i ${KM.nivaer} nivåer` : ''} under ${esc(konsNavn(n))}.${mor ? ` ${esc(konsNavn(n))} eies selv ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}.` : ''}`
     : `${esc(konsNavn(n))} eies ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}${topp !== mor ? `, i konsernet til ${esc(konsNavn(topp))}` : ''}.`;
   const d = document.createElement('dialog');
   d.className = 'kmodal';
   d.setAttribute('aria-labelledby', 'kmodal-t');
   const tegn = () => {
     d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
-      <div class="kmodal-hd"><span class="ov-k">${ek ? 'Eierkart' : 'Konsernkart'} · ${aksj || ek ? `Aksjonærregisteret${KM.aar ? ` ${KM.aar}` : ''}` : 'Enhetsregisteret'}</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
+      <div class="kmodal-hd"><span class="ov-k">${ek ? `Eierkart · Aksjonærregisteret${KM.aar ? ` ${KM.aar}` : ''}` : 'Konsernkart · Enhetsregisteret'}</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
       ${konsKart(KM)}</div>`;
     requestAnimationFrame(() => drawFlow($('.flow', d)));
   };
