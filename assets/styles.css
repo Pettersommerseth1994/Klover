@@ -2,6 +2,8 @@
 :root{
   --ac:#EBECA0;--ac-d:#C8C95E;--ink:#111;--mut:#6b6f76;--ln:#e3e3e3;--bg:#FEFDFA;--bg2:#F7F6F1;--peach:#F5F6D0;
   --star:#cfcfcf;--up:#1E8E4E;--down:#D23F31;--dark:#141414;--cream:#F4F1EA;
+  /* Plassgrafen: de som klatrer får samme gule som i eiertreet, de som faller blir mørkegrå */
+  --pg-opp:#C8C95E;--pg-ned:#6b6f76;
   --gl:rgba(232,231,227,.14);--gl-b:rgba(255,255,255,.7);--gl-sh:0 8px 30px rgba(10,20,30,.12);
   --ease:cubic-bezier(.2,.7,.2,1);--pad:32px;--max:1240px;
 }
@@ -1826,15 +1828,15 @@ a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-off
 .pg-aar{font-size:12px;font-weight:500;fill:var(--mut);font-family:'Inter Tight',sans-serif}
 .pg-navn li{height:var(--pg-h);display:flex;align-items:center;min-width:0}
 .pg-navn a{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14px;font-weight:500;color:#8a8d92;transition:opacity .25s,color .25s}
-.pg-navn li.opp a{color:var(--up)}
-.pg-navn li.ned a{color:var(--down)}
+.pg-navn li.opp a{color:var(--pg-opp)}
+.pg-navn li.ned a{color:var(--pg-ned)}
 .pg-navn li.pa a{color:var(--ink)}
 .pg-navn a:hover .pg-nn{text-decoration:underline;text-underline-offset:3px}
 .pg-nn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pg-v{font-size:12px;font-weight:400;color:var(--mut);white-space:nowrap;flex:none}
 .pg-s{--pg-c:#d6d3c9;transition:opacity .25s}
-.pg-s.opp{--pg-c:var(--up)}
-.pg-s.ned{--pg-c:var(--down)}
+.pg-s.opp{--pg-c:var(--pg-opp)}
+.pg-s.ned{--pg-c:var(--pg-ned)}
 .pg-s.lik.pa{--pg-c:#6b6f76}
 .pg-b{fill:none;stroke:var(--pg-c);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:stroke-width .2s}
 .pg-s.lik .pg-b{stroke-width:2.5}
@@ -1856,7 +1858,7 @@ a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-off
 @keyframes pg-prikk{to{opacity:1}}
 .pg-fot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:16px;font-size:12px;color:var(--mut)}
 .pg-fot i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:#d6d3c9}
-.pg-fot i.opp{background:var(--up)}.pg-fot i.ned{background:var(--down)}
+.pg-fot i.opp{background:var(--pg-opp)}.pg-fot i.ned{background:var(--pg-ned)}
 .pg-fot-t{margin-left:auto}
 .pg-sk{display:flex;flex-direction:column;gap:22px;padding:36px 0 14px}
 .pg-sk .skel{display:block;height:14px}
@@ -1865,7 +1867,7 @@ a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-off
    er skjult, men leses fortsatt av skjermlesere. */
 .pg-lab{transition:opacity .25s}
 .pg-lab text{font-size:12.5px;font-weight:500;fill:#8a8d92;paint-order:stroke;stroke:#FBFAF6;stroke-width:4px;stroke-linejoin:round;font-family:'Inter Tight',sans-serif}
-.pg-lab.opp text{fill:var(--up)}.pg-lab.ned text{fill:var(--down)}.pg-lab.lik.pa text{fill:var(--ink)}
+.pg-lab.opp text{fill:var(--pg-opp)}.pg-lab.ned text{fill:var(--pg-ned)}.pg-lab.lik.pa text{fill:var(--ink)}
 .pg-lab .pg-lab-v{font-size:11px;font-weight:400;fill:var(--mut)}
 .pg.aktiv .pg-lab:not(.pa){opacity:.2}
 .pg-l.tegn .pg-lab{opacity:0;animation:pg-prikk .35s .8s forwards}
