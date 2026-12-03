@@ -688,6 +688,9 @@ function tegnPlass(pg, P, ny) {
   const kort = t => (t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t);
   const navn = !PG_SMAL.matches ? '' : `<g>${rader.map(({ x, k }) => `<a href="#/selskap/${esc(x.org)}" tabindex="-1" class="pg-lab ${k}" data-org="${esc(x.org)}"><text x="${(W - pad + 5).toFixed(1)}" y="${(Y(x.plass[siste]) - 11).toFixed(1)}" text-anchor="end">${esc(kort(x.navn))}<tspan class="pg-lab-v" dx="6">${esc(P.f(x.v[siste]))}</tspan></text></a>`).join('')}</g>`;
   svg.classList.toggle('tegn', !!ny && !RM);
+  // Inntegningen skjer bare første gang. Klassen tas bort etterpå, ellers starter animasjonen på nytt (og linjen blir
+  // usynlig) hver gang en linje flyttes øverst når man peker på den.
+  if (ny && !RM) setTimeout(() => svg.classList.remove('tegn'), 1500);
   const felt = (y0, h) => `<rect class="pg-felt" x="0" y="${y0.toFixed(1)}" width="${W}" height="${h.toFixed(1)}" rx="8"/>`;
   svg.innerHTML = `${felt(TOP + til * rad + 3, rad - 6)}
     ${P.aar.map((y, i) => `<text class="pg-aar" x="${xs[i].toFixed(1)}" y="15" text-anchor="middle">${y}</text>`).join('')}
@@ -706,7 +709,10 @@ function visPlass(el, P, til) {
   const merk = org => {
     pg.classList.toggle('aktiv', !!org);
     $$('[data-org]', pg).forEach(x => x.classList.toggle('pa', x.dataset.org === org));
-    const g = org && $(`.pg-s[data-org="${org}"]`, pg); if (g) g.parentNode.append(g);
+    // Linjen legges øverst, så den ikke dekkes av de andre. Et element som flyttes, starter animasjonen sin på nytt, så er
+    // inntegningen ikke ferdig, vises grafen ferdig tegnet med en gang.
+    const g = org && $(`.pg-s[data-org="${org}"]`, pg);
+    if (g && g.nextElementSibling) { $('.pg-l', pg)?.classList.remove('tegn'); g.parentNode.append(g); }
   };
   // Mus: pek for å fremheve og se plassen. Mobil: bare trykk teller, så en finger som scroller over grafen ikke
   // fremhever linjer eller blinker med bobler. Et trykk fremhever selskapet og viser plassen i året nærmest trykket.
