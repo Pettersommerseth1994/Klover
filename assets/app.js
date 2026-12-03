@@ -1417,8 +1417,7 @@ async function holdingListe(q) {
     <h1 class="h1">Personlige holdingselskaper</h1>
     <p class="lead">Holdingselskapene der én person eier minst halvparten, rangert etter holdingselskapets egne tall i regnskapet.</p></div></section>
   <div class="wrap" style="padding-bottom:80px">
-    <section class="tl-build" aria-labelledby="hl-h2">
-      <div class="tl-sh"><div><h2 class="h2" id="hl-h2"></h2><p class="muted" id="hl-s"></p></div></div>
+    <section class="tl-build hl-build" aria-label="Topplisten">
       <div class="lists" role="tablist" aria-label="Velg tall fra regnskapet">${HOLD_LISTER.map(l => `<button class="chip" role="tab" data-hl="${l.k}">${esc(l.n)}</button>`).join('')}</div>
       <div class="tb glass" id="tb"></div>
       <p class="sr" aria-live="polite" id="cnt"></p>
@@ -1436,16 +1435,14 @@ async function holdingListe(q) {
     history.replaceState(null, '', `#/topplister/holding${String(o) ? `?${o}` : ''}`);
   };
   const render = async () => {
-    const my = ++tok, L = HOLD_LISTER.find(l => l.k === st.liste), hvor = st.fylke || 'hele Norge';
+    const my = ++tok, L = HOLD_LISTER.find(l => l.k === st.liste);
     document.title = `${L.t} – personlige holdingselskaper – Kløver`;
-    $('#hl-h2').innerHTML = `${esc(L.t)} <span class="muted">i ${esc(hvor)}</span>`;
     $$('[data-hl]').forEach(b => { b.classList.toggle('on', b.dataset.hl === st.liste); b.setAttribute('aria-selected', b.dataset.hl === st.liste); });
     $('#tb').innerHTML = `<label class="tl-f">Fylke${sel('fylke', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], st.fylke, 'Fylke')}</label>
       <label class="tl-f">Eierandel${sel('andel', [['', 'Minst 50 %'], ['100', 'Eier alt (100 %)']], st.andel, 'Eierandel')}</label>`;
     const rows = $('#rows');
     const d = await slow(holdingTopp(st), 150, () => { if (my === tok) rows.innerHTML = skelRrows(10); });
     if (my !== tok) return;
-    $('#hl-s').textContent = `${L.s} · regnskapsår ${d?.meta?.regnskapsår || 2025}.`;
     if (!d) {
       rows.innerHTML = '<div class="empty">Klarte ikke å hente listen akkurat nå. <button class="lnk" data-hl-igjen>Prøv igjen</button></div>';
       $('#more').innerHTML = '';
