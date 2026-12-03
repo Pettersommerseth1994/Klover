@@ -78,7 +78,7 @@ const trend = up => `<svg class="ar" viewBox="0 0 12 12" aria-hidden="true"><pat
 const arrow = v => (v == null ? '' : `<span class="${v >= 0 ? 'up' : 'dn'}">${trend(v >= 0)}${dec(Math.abs(v), 1)} %</span>`);
 const fmtOrg = o => String(o).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
 const fmtDate = d => (d ? d.slice(0, 10).split('-').reverse().join('.') : '');
-const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS', 'BDO', 'SMN', 'DNB', 'DNV', 'OBOS']);
+const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS', 'BDO', 'SMN', 'DNB', 'DNV', 'OBOS', 'IBM']);
 const SMALL = new Set(['og', 'i', 'av', 'for', 'på', 'til', 'med', 'fra', 'von', 'van', 'der', 'den', 'de', 'la', 'du']);
 // Pene navn fra STORE BOKSTAVER: «NÆRINGS- OG FISKERIDEPARTEMENTET» → «Nærings- og Fiskeridepartementet», «N.A.» beholdes
 const nice = n => String(n || '').toLowerCase().split(' ').map((w, i) => (UP.has(w.toUpperCase().replace(/,$/, '')) || (w.length <= 4 && /^[^aeiouyæøå\d]+$/.test(w)) || /^(\p{L}\.)+\p{L}?\.?,?$/u.test(w) ? w.toUpperCase()
@@ -654,7 +654,7 @@ function plassGraf(P, til) {
 // Strekene tegnes med bredden grafen faktisk fikk: rett ut fra hvert punkt, så en myk S-kurve til neste plass
 function tegnPlass(pg, P, ny) {
   const svg = $('.pg-l', pg); if (!svg?.clientWidth) return;
-  const W = svg.clientWidth, rad = $('.pg-navn li', pg)?.offsetHeight || 44, TOP = 30;
+  const W = svg.clientWidth, rad = $('.pg-nr li', pg)?.offsetHeight || 44, TOP = 30;
   const til = +pg.dataset.til, H = TOP + (til + 1) * rad;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
   const pad = 14, xs = P.aar.map((_, i) => (P.aar.length > 1 ? pad + i * (W - 2 * pad) / (P.aar.length - 1) : W / 2));
@@ -672,11 +672,15 @@ function tegnPlass(pg, P, ny) {
     const prikker = P.aar.map((y, i) => `<circle${inne(x.plass[y]) ? '' : ' class="ut"'} cx="${xs[i].toFixed(1)}" cy="${Y(x.plass[y]).toFixed(1)}" r="${inne(x.plass[y]) ? 5 : 4}" data-ar="${y}"/>`).join('');
     return `<g class="pg-s ${k}" data-org="${esc(x.org)}"><path class="pg-b" d="${d}" pathLength="1"/><path class="pg-h" d="${d}"/>${prikker}</g>`;
   };
+  // Mobil: navnet og verdien står over punktet for siste år, i stedet for i en egen kolonne, så linjene får hele bredden.
+  // Lenkene her er utenfor tabulatorrekkefølgen. Med tastatur og skjermleser brukes navnelista, som er skjult på mobil.
+  const kort = t => (t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t);
+  const navn = !PG_SMAL.matches ? '' : `<g>${rader.map(({ x, k }) => `<a href="#/selskap/${esc(x.org)}" tabindex="-1" class="pg-lab ${k}" data-org="${esc(x.org)}"><text x="${(W - pad + 5).toFixed(1)}" y="${(Y(x.plass[siste]) - 11).toFixed(1)}" text-anchor="end">${esc(kort(x.navn))}<tspan class="pg-lab-v" dx="6">${esc(P.f(x.v[siste]))}</tspan></text></a>`).join('')}</g>`;
   svg.classList.toggle('tegn', !!ny && !RM);
   const felt = (y0, h) => `<rect class="pg-felt" x="0" y="${y0.toFixed(1)}" width="${W}" height="${h.toFixed(1)}" rx="8"/>`;
   svg.innerHTML = `${felt(TOP + til * rad + 3, rad - 6)}
     ${P.aar.map((y, i) => `<text class="pg-aar" x="${xs[i].toFixed(1)}" y="15" text-anchor="middle">${y}</text>`).join('')}
-    <g>${rader.map(serie).join('')}</g>`;
+    <g>${rader.map(serie).join('')}</g>${navn}`;
   // Selskapet man peker på eller har trykket på, ligger øverst og er fortsatt fremhevet etter at grafen er tegnet på nytt
   const paOrg = $('.pg-navn li.pa', pg)?.dataset.org;
   if (paOrg) $(`.pg-s[data-org="${paOrg}"]`, svg)?.classList.add('pa');
@@ -710,17 +714,22 @@ function visPlass(el, P, til) {
   ro.observe(pg); el._pgRo = ro;
   pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
 }
+// Smal skjerm: navnene står i grafen (tegnPlass). Samme grense som i styles.css.
+const PG_SMAL = matchMedia('(max-width:560px)');
 const pgFot = (P, tekst) => `<div class="pg-fot"><span><i class="opp"></i>Steget siden ${P.aar[0]}</span><span><i class="ned"></i>Falt</span><span><i class="lik"></i>Samme plass</span><span class="pg-fot-t">${tekst}</span></div>`;
 const pgSkjelett = n => `<div class="pg-sk" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${skelW(i)}%"></span>`).join('')}</div>`;
 
-// Forsiden, under topplistene: de ti største selskapene i landet, år for år, etter omsetning, resultat eller egenkapital.
-// Knappen åpner den samme grafen på topplistesiden, der man kan velge fylke, bransje og de andre filtrene.
+// Forsiden, under topplistene: de ti største konsulentselskapene i Oslo (IT-konsulenter og bedriftsrådgivning, minst
+// fem ansatte, som på Nye topplister), år for år, etter omsetning, resultat eller egenkapital. Knappen åpner den samme
+// grafen på topplistesiden, der man kan endre filtrene.
+const PG_KONS = { fylke: 'Oslo', nace: '70.200,62.200', minans: 5 };
+const pgLenke = liste => `#/topplister?${new URLSearchParams({ liste, ...PG_KONS, vis: 'graf' })}`;
 function pgForside() {
   const el = $('#pg-f'); if (!el) return;
   let liste = 'oms', tok = 0;
   const vis = async () => {
     const my = ++tok;
-    const P = await slow(plassData(liste, {}, 40), 120, () => { if (my === tok) el.innerHTML = pgSkjelett(10); });
+    const P = await slow(plassData(liste, PG_KONS, 40), 120, () => { if (my === tok) el.innerHTML = pgSkjelett(10); });
     if (my !== tok || !el.isConnected) return;
     if (!P?.lengde) { el.innerHTML = '<p class="muted">Klarte ikke å hente topplistene akkurat nå.</p>'; return; }
     visPlass(el, P, Math.min(10, P.lengde));
@@ -730,7 +739,7 @@ function pgForside() {
     const b = e.target.closest('[data-pg]'); if (!b || b.dataset.pg === liste) return;
     liste = b.dataset.pg;
     $$('#pg-valg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
-    $('#pg-cta').href = `#/topplister?liste=${liste}&vis=graf`;
+    $('#pg-cta').href = pgLenke(liste);
     vis();
   });
   vis();
@@ -914,12 +923,11 @@ async function home(q) {
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv">${sel('fy', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], '', 'Velg fylke')}<a class="btn" href="#/topplister">Alle topplister ${ic('arrow')}</a></div></div>
     <div class="grid3 tl-prev" id="tlp">${skelCard(5).repeat(3)}</div>
   </div></section>
-  <section class="sec" id="pg-sec"><div class="wrap">
-    <div class="lab">Graf</div>
+  <section class="sec alt" id="pg-sec"><div class="wrap">
     <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span style="color:var(--mut)">år for år?</span></h2>
-      <p>De ti største aksjeselskapene i Norge og plassen deres på topplista de tre siste regnskapsårene.</p></div>
+      <p>De ti største konsulentselskapene i Oslo, innen IT og rådgivning, og plassen deres på topplista de tre siste regnskapsårene.</p></div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv"><div class="seg" id="pg-valg" data-thumb role="tablist" aria-label="Toppliste"><button type="button" role="tab" class="on" aria-selected="true" data-pg="oms">Omsetning</button><button type="button" role="tab" aria-selected="false" data-pg="tjente">Resultat</button><button type="button" role="tab" aria-selected="false" data-pg="ek">Egenkapital</button></div>
-        <a class="btn" id="pg-cta" href="#/topplister?liste=oms&vis=graf">Lag din egen graf ${ic('arrow')}</a></div></div>
+        <a class="btn" id="pg-cta" href="${pgLenke('oms')}">Lag din egen graf ${ic('arrow')}</a></div></div>
     <div class="pg-kort glass" id="pg-f">${pgSkjelett(10)}</div>
   </div></section>
   ${esSection()}
@@ -1393,7 +1401,10 @@ async function toplists(q) {
     liste: q.get('liste') || 'lonnsom', fylke: q.get('fylke') || '', kommune: q.get('kommune') || '', bransje: q.get('bransje') || '',
     år: q.get('år') || '2025', ans: q.get('ans') || '', form: q.get('form') || '', dir: +q.get('dir') || 0, n: +q.get('n') || 25,
     vis: q.get('vis') === 'graf' ? 'graf' : 'liste',
+    // Fra lenker (grafen på forsiden): næringskoder og minste antall ansatte. Uten minans gjelder listas egen grense.
+    nace: q.get('nace') || '', minans: q.has('minans') ? +q.get('minans') : undefined,
   };
+  if (st.nace) await lastNk();
   const p0 = PRESETS.find(x => x.k === st.liste) || PRESETS[0];
   st.liste = p0.k;
   st.min = q.has('min') ? +q.get('min') : p0.min || 0;
@@ -1452,7 +1463,7 @@ async function toplists(q) {
 
   const sync = () => {
     const o = new URLSearchParams();
-    Object.entries({ liste: st.liste, fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, år: st.år !== '2025' && st.år, ans: st.ans, form: st.form, dir: st.dir || '', n: st.n !== 25 && st.n, vis: st.vis === 'graf' && 'graf' }).forEach(([k, v]) => v && o.set(k, v));
+    Object.entries({ liste: st.liste, fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, år: st.år !== '2025' && st.år, ans: st.ans, form: st.form, dir: st.dir || '', n: st.n !== 25 && st.n, nace: st.nace, minans: st.minans, vis: st.vis === 'graf' && 'graf' }).forEach(([k, v]) => v && o.set(k, v));
     const p = PRESETS.find(x => x.k === st.liste); if (st.min !== (p.min || 0)) o.set('min', st.min);
     history.replaceState(null, '', '#/topplister?' + o);
   };
@@ -1478,6 +1489,7 @@ async function toplists(q) {
       <label>Selskapsform${sel('form', [['', 'AS og ASA'], ['AS', 'AS'], ['ASA', 'ASA (børsnotert)'], ['alle', 'Alle selskapsformer']], st.form, 'Selskapsform')}</label>`;
     const af = [
       st.fylke && ['fylke', st.fylke], st.kommune && ['kommune', kommuneNavn(st.kommune)], st.bransje && ['bransje', SECTIONS.find(s => s[0] === st.bransje)?.[3]],
+      ...st.nace.split(',').filter(Boolean).map(k => ['nace:' + k, nkTekst(k)]), st.minans != null && ['minans', `Minst ${st.minans} ansatte`],
       st.min && ['min', MIN_T[st.min] + ' i omsetning'], st.ans && ['ans', ANS_T[st.ans]], st.form && ['form', st.form === 'alle' ? 'Alle selskapsformer' : st.form], st.år !== '2025' && ['år', 'År ' + st.år],
     ].filter(Boolean);
     $('#af').innerHTML = af.length ? af.map(([k, t]) => `<button class="chip ex" data-rm="${k}" aria-label="Fjern filter ${esc(t)}">${esc(t)}<span class="x" aria-hidden="true">✕</span></button>`).join('') + '<button class="lnk" data-a="reset" style="font-size:13px;margin-left:6px">Nullstill</button>' : '';
@@ -1499,7 +1511,7 @@ async function toplists(q) {
     $('#rows').style.display = graf ? 'none' : ''; $('#more').style.display = graf ? 'none' : ''; $('#tl-pg').hidden = !graf;
     if (!graf) return;
     $('#tl-pg').innerHTML = pgSkjelett(Math.min(10, rows.length));
-    const P = await plassData(st.liste, { fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, ans: st.ans, form: st.form, dir: st.dir, min: st.min }, 40, st.år);
+    const P = await plassData(st.liste, { fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, nace: st.nace, ans: st.ans, form: st.form, dir: st.dir, min: st.min, ...(st.minans != null && { minans: st.minans }) }, 40, st.år);
     if (my !== tok || !$('#tl-pg')) return;
     if (!P?.lengde) { $('#tl-pg').innerHTML = '<p class="muted">Klarte ikke å hente listene for de andre årene.</p>'; return; }
     visPlass($('#tl-pg'), P, Math.min(10, P.lengde));
@@ -1518,14 +1530,16 @@ async function toplists(q) {
     if (t.dataset.pick) {
       // «Åpne og filtrer»: listen lastes inn i byggeren under, med samme filtre
       const x = picks[+t.dataset.pick], p = PRESETS.find(y => y.k === x.liste);
-      Object.assign(st, { liste: x.liste, fylke: x.fylke || '', kommune: x.kommune || '', bransje: x.bransje || '', ans: '', form: '', dir: 0, år: '2025', n: 25, min: p.min || 0 });
+      Object.assign(st, { liste: x.liste, fylke: x.fylke || '', kommune: x.kommune || '', bransje: x.bransje || '', nace: '', minans: undefined, ans: '', form: '', dir: 0, år: '2025', n: 25, min: p.min || 0 });
       render(); toBuild(); return;
     }
     if (t.dataset.l) { const p = PRESETS.find(x => x.k === t.dataset.l); Object.assign(st, { liste: p.k, min: p.min || 0, dir: 0, n: 25 }); }
     if (t.dataset.a === 'open') { open = !open; }
     if (t.dataset.a === 'more') st.n += 25;
-    if (t.dataset.a === 'reset') Object.assign(st, { fylke: '', kommune: '', bransje: '', ans: '', form: '', dir: 0, år: '2025', n: 25, min: PRESETS.find(x => x.k === st.liste).min || 0 });
-    if (t.dataset.rm) { st[t.dataset.rm] = t.dataset.rm === 'min' ? 0 : t.dataset.rm === 'år' ? '2025' : ''; if (t.dataset.rm === 'fylke') st.kommune = ''; }
+    if (t.dataset.a === 'reset') Object.assign(st, { fylke: '', kommune: '', bransje: '', nace: '', minans: undefined, ans: '', form: '', dir: 0, år: '2025', n: 25, min: PRESETS.find(x => x.k === st.liste).min || 0 });
+    if (t.dataset.rm?.startsWith('nace:')) st.nace = st.nace.split(',').filter(k => k !== t.dataset.rm.slice(5)).join(',');
+    else if (t.dataset.rm === 'minans') st.minans = undefined;
+    else if (t.dataset.rm) { st[t.dataset.rm] = t.dataset.rm === 'min' ? 0 : t.dataset.rm === 'år' ? '2025' : ''; if (t.dataset.rm === 'fylke') st.kommune = ''; }
     render();
   });
   onV('change', e => {

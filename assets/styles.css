@@ -81,6 +81,7 @@ p a.lnk,p button.lnk{display:inline;min-height:0;padding:0;border-bottom:0;text-
 a.chip:hover,button.chip:hover{border-color:var(--ink)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .chip.ex{background:var(--peach);border-color:transparent;color:var(--ink)}
+#af .chip.ex{white-space:normal;text-align:left}
 .chip .x{opacity:.6;margin-left:2px}
 .vt{font-size:13px;color:var(--mut);font-weight:500}
 
@@ -1739,12 +1740,18 @@ a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-off
 .pg-sk{display:flex;flex-direction:column;gap:22px;padding:36px 0 14px}
 .pg-sk .skel{display:block;height:14px}
 #tl-pg{margin-top:0}
+/* Mobil: linjene får hele bredden, og navnet og verdien står over punktet for siste år (tegnPlass i app.js). Navnelista
+   er skjult, men leses fortsatt av skjermlesere. */
+.pg-lab{transition:opacity .25s}
+.pg-lab text{font-size:12.5px;font-weight:500;fill:#8a8d92;paint-order:stroke;stroke:#FBFAF6;stroke-width:4px;stroke-linejoin:round;font-family:'Inter Tight',sans-serif}
+.pg-lab.opp text{fill:var(--up)}.pg-lab.ned text{fill:var(--down)}.pg-lab.lik.pa text{fill:var(--ink)}
+.pg-lab .pg-lab-v{font-size:11px;font-weight:400;fill:var(--mut)}
+.pg.aktiv .pg-lab:not(.pa){opacity:.2}
+.pg-l.tegn .pg-lab{opacity:0;animation:pg-prikk .35s .8s forwards}
 @media(max-width:560px){
   .pg-kort{padding:16px 12px 14px}
-  .pg{--pg-h:42px;grid-template-columns:minmax(18px,max-content) minmax(96px,1fr) minmax(0,1.25fr);column-gap:6px}
-  .pg-navn a{flex-direction:column;align-items:flex-start;gap:0;font-size:13px;line-height:1.25;max-width:100%}
-  .pg-nn{max-width:100%}
-  .pg-v{font-size:11.5px}
+  .pg{--pg-h:50px;grid-template-columns:minmax(18px,max-content) minmax(0,1fr);column-gap:6px}
+  .pg-navn{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0)}
   .pg-fot-t{margin-left:0}
 }
-@media(prefers-reduced-motion:reduce){.pg-l.tegn .pg-b,.pg-l.tegn circle{animation:none;stroke-dasharray:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.pg-l.tegn .pg-b,.pg-l.tegn circle,.pg-l.tegn .pg-lab{animation:none;stroke-dasharray:none;opacity:1}}
