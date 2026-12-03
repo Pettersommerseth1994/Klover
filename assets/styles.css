@@ -624,14 +624,37 @@ a.role:hover{transform:translateY(-3px)}
 .tl-page .rrow .val .s{font-size:11px;grid-column:1/-1}
 .fpanel[hidden]{display:none}
 /* Personlige holdingselskaper (#/topplister/holding): inngangen fra topplistesiden og radene med eieren */
-.hl-inng{display:flex;align-items:center;gap:16px;margin-top:18px;padding:16px 22px 16px 18px;border-radius:12px;color:#F4F1EA;background:radial-gradient(80% 160% at 100% 0,rgba(235,236,160,.2),transparent 60%),#141414;transition:box-shadow .25s,transform .35s var(--ease)}
-.hl-inng:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(10,20,30,.18)}
-.hl-inng-i{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--ac);color:#111;flex:none}
-.hl-inng-t span{font-size:14px;color:rgba(244,241,234,.66)}
-.hl-inng-i svg.i{width:18px;height:18px}
-.hl-inng-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.hl-inng-t b{font-size:16px;font-weight:600;letter-spacing:-.01em}
-.hl-inng>svg.i{width:18px;height:18px;flex:none}
+/* Samme bakgrunn som eiersøket (oliven med prikker), bare mørkere. Hele kortet går til lista.
+   Til venstre en tegning av personen og selskapene personen eier */
+.hl-inng{position:relative;isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px 26px;margin-top:18px;padding:20px 22px 20px 20px;border-radius:16px;color:#F4F1EA;background:radial-gradient(90% 150% at 92% 0%,rgba(235,236,160,.2),transparent 60%),linear-gradient(165deg,#4a4b3d 0%,#2e2f28 100%);transition:box-shadow .3s,transform .35s var(--ease)}
+.hl-inng:before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background-image:radial-gradient(circle,rgba(244,241,234,.55) 1px,transparent 1.4px);background-size:26px 26px;opacity:.22;pointer-events:none}
+.hl-inng:hover{transform:translateY(-2px);box-shadow:0 18px 40px rgba(20,22,14,.26)}
+.hl-inng:has(.hl-inng-a:focus-visible){outline:2px solid var(--ac);outline-offset:3px}
+.hl-tegn{width:72px;height:72px;overflow:visible}
+.hl-tegn-l{fill:none;stroke:rgba(244,241,234,.5);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.hl-tegn-p{fill:var(--ac)}
+.hl-tegn-d{fill:rgba(244,241,234,.06);stroke:rgba(244,241,234,.5);stroke-width:1.4;transition:fill .35s,stroke .35s}
+.hl-tegn-d:nth-of-type(2){transition-delay:.07s}
+.hl-tegn-d:nth-of-type(3){transition-delay:.14s}
+.hl-inng:hover .hl-tegn-d{fill:var(--ac);stroke:var(--ac)}
+.hl-inng-t{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hl-inng-lab{font-size:13px;font-weight:500;color:var(--ac)}
+.hl-inng-a{color:#fff;outline:none}
+.hl-inng-a:after{content:'';position:absolute;inset:0;z-index:1;border-radius:inherit}
+.hl-inng-t b{font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.hl-inng-tx{font-size:14px;color:rgba(244,241,234,.72)}
+.hl-inng-k{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 17px 12px 21px;border-radius:99px;background:var(--ac);color:#111;font-size:14.5px;font-weight:500;white-space:nowrap;transition:box-shadow .3s}
+.hl-inng-k svg.i{width:16px;height:16px;transition:transform .35s var(--ease)}
+.hl-inng:hover .hl-inng-k{box-shadow:0 0 0 4px rgba(235,236,160,.18)}
+.hl-inng:hover .hl-inng-k svg.i{transform:translateX(3px)}
+@media(max-width:760px){
+  /* Uten tegningen: teksten i full bredde, og knappen under */
+  .hl-inng{padding:20px 18px 18px;gap:16px;border-radius:12px}
+  .hl-tegn{display:none}
+  .hl-inng-t{grid-column:1/-1;grid-row:1}
+  .hl-inng-t b{font-size:19px}
+  .hl-inng-k{grid-column:1/-1;grid-row:2}
+}
 .hl-rad a{color:inherit}
 .hl-rad a:hover b{color:var(--mut)}
 .hl-rad .s a{color:var(--ink);font-weight:500}
@@ -1004,8 +1027,9 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .tl-sh h2{margin:4px 0 0}
 .tl-sh .muted{font-size:14px;margin-top:4px}
 /* Personlige holdingselskaper: mørk boks øverst med de fem første. Prikkene er de samme som på innloggingen i Dashboardet. */
-.hsp{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;margin:6px 0 72px;padding:44px 48px;border-radius:14px;color:#F4F1EA;background:radial-gradient(90% 130% at 100% 0,rgba(235,236,160,.17),transparent 60%),radial-gradient(60% 90% at 0 100%,rgba(235,236,160,.06),transparent 60%),#141414;overflow:hidden}
-.hsp:before{content:'';position:absolute;inset:0;z-index:-1;background-image:radial-gradient(circle,rgba(244,241,234,.6) 1px,transparent 1.4px);background-size:24px 24px;opacity:.12;-webkit-mask-image:linear-gradient(100deg,#000 0,transparent 55%);mask-image:linear-gradient(100deg,#000 0,transparent 55%);pointer-events:none}
+.hsp{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;margin:6px 0 72px;padding:44px 48px;border-radius:14px;color:#F4F1EA;background:radial-gradient(90% 130% at 92% 0%,rgba(235,236,160,.2),transparent 60%),linear-gradient(165deg,#4a4b3d 0%,#2e2f28 100%);overflow:hidden}
+/* Samme bakgrunn som holdingkortet på forsiden: eiersøkets oliven med prikker, bare mørkere */
+.hsp:before{content:'';position:absolute;inset:0;z-index:-1;background-image:radial-gradient(circle,rgba(244,241,234,.55) 1px,transparent 1.4px);background-size:26px 26px;opacity:.22;pointer-events:none}
 .hsp-lab{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--ac);margin-bottom:16px}
 .hsp-lab svg.i{width:15px;height:15px}
 .hsp-h{font-size:clamp(30px,3.3vw,46px);font-weight:500;letter-spacing:-.035em;line-height:1.05;margin-bottom:16px}

@@ -927,6 +927,15 @@ function pnStart() {
   });
 }
 
+// Tegningen på holdingkortet: personen øverst og selskapene under.
+// Når musa er over kortet, lyser selskapene opp ett etter ett.
+const HL_TEGN = `<svg class="hl-tegn" viewBox="0 0 72 72" aria-hidden="true">
+  <path class="hl-tegn-l" d="M36 33v9M14 51v-9h44v9M36 42v9"/>
+  <circle class="hl-tegn-p" cx="36" cy="21" r="12"/>
+  <circle cx="36" cy="18.5" r="3.9" fill="#2e2f28"/><path d="M28.8 29.4a7.2 6.2 0 0 1 14.4 0z" fill="#2e2f28"/>
+  <rect class="hl-tegn-d" x="6" y="51" width="16" height="13" rx="3"/><rect class="hl-tegn-d" x="28" y="51" width="16" height="13" rx="3"/><rect class="hl-tegn-d" x="50" y="51" width="16" height="13" rx="3"/>
+</svg>`;
+
 // Eiersøk på forsiden: mørkt panel med søket i midten, kjente navn å prøve og det Kløver gjør under
 const ES3_EX = [['#/person/p1a29bde700e0', 'Kjell Inge Røkke', 1], ['#/person/p415692fb019b', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
 const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
@@ -962,8 +971,9 @@ async function home(q) {
     <div class="block-h"><h2 class="h2 rv">Hvem tjener mest<br>der du bor?</h2>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv">${sel('fy', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], '', 'Velg fylke')}<a class="btn" href="#/topplister">Alle topplister ${ic('arrow')}</a></div></div>
     <div class="grid3 tl-prev" id="tlp">${skelCard(5).repeat(3)}</div>
-    <a class="hl-inng rv" href="#/topplister/holding"><span class="hl-inng-i">${ic('user')}</span>
-      <span class="hl-inng-t"><b>Hvem har mest i holdingselskapet?</b><span>Topplisten over personlige holdingselskaper: egenkapital, bankinnskudd og finansresultat.</span></span>${ic('arrow')}</a>
+    <div class="hl-inng rv">${HL_TEGN}
+      <div class="hl-inng-t"><span class="hl-inng-lab">Toppliste</span><a class="hl-inng-a" href="#/topplister/holding"><b>Hvem har mest i holdingselskapet?</b></a><span class="hl-inng-tx" id="hl-p">Holdingselskapene der én person eier minst halvparten, rangert etter egne tall i regnskapet.</span></div>
+      <span class="hl-inng-k" aria-hidden="true">Se hele lista${ic('arrow')}</span></div>
   </div></section>
   <section class="sec alt" id="pg-sec"><div class="wrap">
     <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span style="color:var(--mut)">år for år?</span></h2>
@@ -1013,6 +1023,11 @@ async function home(q) {
   regMeta().then(m => {
     const sub = $('#es-sub');
     if (sub && m) sub.textContent = `Søk blant ${nf.format(m.personer)} personer og ${nf.format(m.selskaper)} aksjeselskaper i Aksjonærregisteret. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.`;
+  });
+  // Antallet holdingselskaper på holdingkortet. Samme oppslag som boksen på topplistesiden, så svaret huskes dit.
+  holdingTopp({ liste: 'eq', n: 5 }).then(d => {
+    const p = $('#hl-p'), n = d?.meta?.holdingselskaper;
+    if (p && n) p.textContent = `${nf.format(n)} holdingselskaper der én person eier minst halvparten, rangert etter egne tall i regnskapet.`;
   });
   $$('[data-scroll]').forEach(el => el.addEventListener('click', () => $(el.dataset.scroll).scrollIntoView({ behavior: 'smooth', block: 'start' })));
   api('enhetsregisteret/api/enheter?size=1').then(d => {
