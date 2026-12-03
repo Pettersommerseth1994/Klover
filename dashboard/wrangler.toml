@@ -1,4 +1,4 @@
-# Kløver Dashboard på dashboard.kløver.com: Cloudflare Pages-prosjektet «klover-dashboard».
+# Kløver Dashboard på dashboard.kloverdata.no (dashboard.kløver.com sendes videre, functions/_middleware.js): Cloudflare Pages-prosjektet «klover-dashboard».
 # Sidene ligger i public/, og alt under /api/ sendes til klover-mcp (functions/api/[[sti]].js).
 # Lokalt (fra denne mappen, med klover-mcp kjørende lokalt på port 8788):  npx wrangler pages dev --port 8790
 # Publisering (fra denne mappen):                                          npx wrangler pages deploy

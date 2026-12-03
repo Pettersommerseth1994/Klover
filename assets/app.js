@@ -3160,7 +3160,7 @@ const CL_FAQ = [
   ['Kan jeg lage egne dashboards med tallene?', 'Ja. Be Claude lage et dashboard, en graf, en tabell eller en rapport med tallene fra Kløver, så lager Claude det som en artefakt du kan bruke videre. Hvordan du kan lagre og dele artefakter, avhenger av Claude-planen din.'],
   ['Hva er en kobling i Claude?', 'En kobling (connector) gir Claude tilgang til et verktøy. Med Kløver-koblingen slår Claude opp i de offentlige registrene mens dere snakker, og oppgir kilden for hvert tall.'],
   ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling, og Pro og Max tillater flere. I Team og Enterprise kan bare en eier i organisasjonen legge til egne koblinger, så be eieren legge til Kløver for dere.'],
-  ['Hvordan sier jeg opp?', `Logg inn i <a class="lnk" href="https://dashboard.xn--klver-wua.com/#/konto" target="_blank" rel="noopener">Kløver Dashboard</a> med e-posten du kjøpte med, åpne «Konto og abonnement» og trykk «Si opp». Du kan også gjøre det i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din</a>. Du kan si opp når du vil, og har tilgang ut perioden du har betalt for, enten du betaler månedlig eller årlig.`],
+  ['Hvordan sier jeg opp?', `Logg inn i <a class="lnk" href="https://dashboard.kloverdata.no/#/konto" target="_blank" rel="noopener">Kløver Dashboard</a> med e-posten du kjøpte med, åpne «Konto og abonnement» og trykk «Si opp». Du kan også gjøre det i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din</a>. Du kan si opp når du vil, og har tilgang ut perioden du har betalt for, enten du betaler månedlig eller årlig.`],
   ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
   ['Kan jeg følge med på selskaper?', 'Ja. Be Claude legge selskapene i overvåkingslisten din, og spør for eksempel hver mandag hva som har endret seg. Du får endringer i adresse, navn, ansatte, konkurs, avvikling og årsregnskap, hvem som har kommet inn i og gått ut av ledelse og styre, og ny offentlig støtte. Listen lagres på kontoen din, og er den samme i Kløver Dashboard.'],
   ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
@@ -3259,7 +3259,7 @@ function oppsettNedtrekk(dd) {
   dd.addEventListener('focusout', e => { if (e.relatedTarget && !dd.contains(e.relatedTarget)) sett(false); });
 }
 // Produkter i headeren: Claude Kløver Connector, Kløver Dashboard og abonnementet som gir begge
-const DASHBOARD = 'https://dashboard.xn--klver-wua.com';
+const DASHBOARD = 'https://dashboard.kloverdata.no';
 const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
 // Mobilmenyen: lenkene, Produkter som trekkspill (de to produktene og abonnementet) og «Logg inn» nederst.
 // Returnerer en funksjon som lukker Produkter igjen.

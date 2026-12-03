@@ -1,4 +1,4 @@
-// Kløver Dashboard (dashboard.kløver.com): innlogging med Shopify-kontoen, økter og API-et.
+// Kløver Dashboard (dashboard.kloverdata.no): innlogging med Shopify-kontoen, økter og API-et.
 // Pages-prosjektet i dashboard/ sender alt under /api/ hit gjennom en service-binding til klassen Dashboard i index.js.
 // Den kan ikke nås direkte fra nettet. Ett abonnement gir både Claude Kløver Connector og dashboardet, med samme kunde,
 // samme overvåkingsliste og de samme grensene (verktoy.js).
