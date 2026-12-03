@@ -1100,7 +1100,8 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
   .tl-page .tb .tl-f{flex:1 1 calc(50% - 8px);min-width:0}
   .tl-page .tb .tl-f select{width:100%}
 }
-#tl-h2 .muted{font-size:inherit;font-weight:inherit;letter-spacing:inherit}
+/* «i hele Norge» i overskriftene på topplistene: like stor som resten av overskriften, bare grå */
+#tl-h2 .muted,#hl-h2 .muted{font-size:inherit;font-weight:inherit;letter-spacing:inherit}
 /* Resultattabell i hero-kortet: årene som kolonner */
 .pc-tab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin-top:2px}
 .pc-tab th,.pc-tab td{padding:9px 0;border-top:1px solid #eeede8;text-align:right;white-space:nowrap}
