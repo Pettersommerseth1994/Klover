@@ -716,8 +716,27 @@ const pnPanels = () => `<div class="pn-row">${PN.map((P, i) => { const [it, rows
 // Bytter liste hvert 7. sekund: radene glir ut og de nye inn, én og én. Panelene bytter forskjøvet i tid.
 // Strekene i eierkartene tegnes når boksene har fått plass
 const pnDraw = el => el.querySelectorAll('.flow').forEach(drawFlow);
+// Alle kortene i toppen er like høye som det høyeste kortet noen av dem kan vise. Ellers endres høyden på raden når et
+// kort bytter, og alt under hopper opp og ned. Hvert kort måles i en usynlig kopi med samme bredde.
+function pnHoyde() {
+  const pn = $$('.pn-row > .pn');
+  if (!pn.length) return;
+  let maks = 0;
+  pn.forEach((el, pi) => {
+    const w = $('.pc-w', el), m = document.createElement('span');
+    m.className = 'pc-w pc-maal';
+    m.style.width = `${w.getBoundingClientRect().width}px`;
+    el.appendChild(m);
+    for (const [it, rows] of pnItems(pi)) { m.innerHTML = pnCard(it, rows, PN_ROWS); maks = Math.max(maks, m.getBoundingClientRect().height); }
+    m.remove();
+  });
+  if (maks) pn.forEach(el => { $('.pc-w', el).style.minHeight = `${Math.ceil(maks)}px`; });
+}
 function pnStart() {
   addEventListener('resize', () => pnDraw(V), { signal: pageAC.signal });
+  pnHoyde();
+  document.fonts?.ready.then(() => { if ($('.pn-row')?.isConnected) pnHoyde(); });
+  let rh; addEventListener('resize', () => { clearTimeout(rh); rh = setTimeout(pnHoyde, 150); }, { signal: pageAC.signal });
   // Bare kortene i toppen; Claude-samtalen bruker samme ramme, men har egen veksling
   $$('.pn-row > .pn').forEach((el, pi) => {
     const P = PN[pi], w = $('.pc-w', el), items = pnItems(pi);
