@@ -1756,8 +1756,8 @@ function ownershipBlock(own, name) {
   const top = U.slice(0, 6), other = U.slice(6).reduce((s, u) => s + u.pct, 0) + (rest?.pct || 0);
   const via = u => (u.paths || []).map(p => (p.via.length ? `${pcp(p.pct)} via ${p.via.map(esc).join(' → ')}` : `${pcp(p.pct)} direkte`)).join(' · ');
   const kind = u => (u.type === 'f' ? 'Utenlandsk eier · ' : u.type === 'self' ? 'Selskapets egne aksjer · ' : u.type === 'c' ? 'Ingen eiere i registeret · ' : u.type === 'h' ? 'Har bedt om å ikke bli vist · ' : '');
-  const row = (u, i) => { const t = u.href ? 'a' : 'div';
-    return `<${t} class="lg-row" ${u.href ? `href="${u.href}"` : ''}><span class="sw" style="background:${OWN_C[i % OWN_C.length]}"></span><div><b>${esc(u.name)}</b><div class="via">${kind(u)}${via(u)}</div></div><span class="pc num">${pcp(u.pct)}</span></${t}>`; };
+  const row = (u, i, farge = OWN_C[i % OWN_C.length]) => { const t = u.href ? 'a' : 'div';
+    return `<${t} class="lg-row" ${u.href ? `href="${u.href}"` : ''}><span class="sw" style="background:${farge}"></span><div><b>${esc(u.name)}</b><div class="via">${kind(u)}${via(u)}</div></div><span class="pc num">${pcp(u.pct)}</span></${t}>`; };
   const chg = d => {
     if (own.src !== 'reg' || !own.prevYear) return '';
     if (d.prev == null) return `<span class="new">Ny i ${own.year}</span>`;
@@ -1773,7 +1773,8 @@ function ownershipBlock(own, name) {
   return head + `<div class="own">
     ${U.length ? `<div class="glass card"><div class="vt">Endelige eiere</div>
       <div class="ownbar" role="img" aria-label="${top.map(u => `${esc(u.name)} ${pcp(u.pct)}`).join(', ')}">${top.map((u, i) => `<i style="width:${u.pct}%;background:${OWN_C[i % OWN_C.length]}"></i>`).join('')}${other > .05 ? `<i style="width:${other}%;background:var(--ln)"></i>` : ''}</div>
-      ${top.map(row).join('')}${other > .05 ? `<div class="lg-row"><span class="sw" style="background:var(--ln)"></span><div><b>Andre</b><div class="via">${rest ? esc(rest.name) + (U.length > 6 ? ' og flere' : '') : `${U.length - 6} flere eiere`}</div></div><span class="pc num">${pcp(other)}</span></div>` : ''}</div>` : ''}
+      ${top.map((u, i) => row(u, i)).join('')}${other > .05 ? `<div class="lg-row"><span class="sw" style="background:var(--ln)"></span><div><b>Andre</b><div class="via">${rest ? esc(rest.name) + (U.length > 6 ? ' og flere' : '') : `${U.length - 6} flere eiere`}${U.length > 6 ? ` · <button class="own-vis" type="button" data-andre aria-expanded="false" aria-controls="own-andre"><span>Vis</span>${ic('down')}</button>` : ''}</div></div><span class="pc num">${pcp(other)}</span></div>
+      ${U.length > 6 ? `<div class="own-andre" id="own-andre" hidden>${[...U.slice(6), ...(rest ? [rest] : [])].map(u => row(u, 0, 'var(--ln)')).join('')}</div>` : ''}` : ''}</div>` : ''}
     <div class="glass card">
       ${own.direct.length ? `<div class="vt">Direkte aksjonærer</div><table class="mini own-t">${hdr}${list(own.direct, 8)}</table>${more(own.direct, 8, own.direct.length)}${own.rest ? `<p class="muted" style="font-size:12px;margin-top:8px">+ ${nf.format(own.rest[0])} andre aksjonærer med til sammen ${pcp(own.rest[1])}</p>` : ''}` : ''}
       ${H.length ? `<div class="vt" style="margin-top:${own.direct.length ? 22 : 0}px">${esc(name)} eier selv${own.holdsN > H.length ? ` (${nf.format(own.holdsN)})` : ''}</div><table class="mini own-t"><tbody>${H.slice(0, 8).map(h => `<tr data-href="${h.href}"><td><span class="who"><span class="av">${esc(ini(h.name))}</span><span><b>${esc(h.name)}</b><small>${h.sub}</small></span></span></td><td class="num">${pcp(h.pct)}</td></tr>`).join('')}</tbody>${H.length > 8 ? `<tbody class="more-own" hidden>${H.slice(8).map(h => `<tr data-href="${h.href}"><td><span class="who"><span class="av">${esc(ini(h.name))}</span><span><b>${esc(h.name)}</b><small>${h.sub}</small></span></span></td><td class="num">${pcp(h.pct)}</td></tr>`).join('')}</tbody>` : ''}</table>${more(H, 8, H.length)}` : ''}
@@ -2179,6 +2180,9 @@ async function company(id) {
     if (sw) { cmp = !cmp; sw.setAttribute('aria-checked', cmp); try { localStorage.setItem('klover.cmp', cmp ? '1' : '0'); } catch (er) { /* */ } $('table.fin')?.classList.toggle('nocmp', !cmp); setUnit(); }
     const mr = e.target.closest('[data-more-roles]');
     if (mr) { const m = mr.parentElement.querySelector('.pp-more'); m.hidden = !m.hidden; mr.textContent = m.hidden ? `Vis alle ${mr.parentElement.querySelectorAll('.pp').length}` : 'Vis færre'; }
+    // «Andre» blant de endelige eierne: Vis åpner resten av eierne under
+    const an = e.target.closest('[data-andre]');
+    if (an) { const l = $('#own-andre'); if (l) { l.hidden = !l.hidden; $('span', an).textContent = l.hidden ? 'Vis' : 'Skjul'; an.setAttribute('aria-expanded', !l.hidden); } }
     const mw = e.target.closest('[data-more-own]');
     if (mw) { const tb = mw.previousElementSibling?.querySelector('.more-own'); if (tb) { tb.hidden = !tb.hidden; mw.textContent = tb.hidden ? mw.dataset.label : 'Vis færre'; } }
     const mo = e.target.closest('[data-more]');

@@ -461,6 +461,14 @@ svg.ar{display:inline-block;width:.9em;height:.9em;margin-right:.22em;vertical-a
 .lg-row b{font-weight:500;font-size:17px;transition:color .25s}
 .lg-row .via{font-size:13px;color:var(--mut);margin-top:2px}
 .lg-row .pc{font-size:22px;font-weight:500;letter-spacing:-.03em}
+/* Vis/Skjul under «Andre»: streken tett under ordet og en pil som snur når lista er åpen. Større trykkflate uten å
+   flytte linjen. */
+.own-vis{display:inline-flex;align-items:center;gap:2px;padding:6px 0;margin:-6px 0;font-size:13px;font-weight:500;color:var(--ink);cursor:pointer;transition:color .25s}
+.own-vis span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.own-vis svg.i{width:14px;height:14px;transition:transform .25s var(--ease)}
+.own-vis[aria-expanded="true"] svg.i{transform:rotate(180deg)}
+.own-vis:hover{color:var(--mut)}
+.own-andre .lg-row b{font-size:15px}.own-andre .lg-row .pc{font-size:17px}
 table.mini{width:100%;border-collapse:collapse;font-size:15px}
 table.mini td{padding:12px 0;border-top:1px solid var(--ln)}
 table.mini td:last-child{text-align:right;font-weight:500}
