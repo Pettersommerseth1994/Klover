@@ -613,6 +613,129 @@ async function rankRows(o) {
   if (!d) return { p, rows: [], total: 0, feil: true };
   return { p, total: d.total, over: d.over, rows: d.rader.map(r => ({ c: { org: r.org, navn: r.navn, kommune: r.kommune || '', bransje: r.bransje || '', ansatte: r.ans }, y: r, v: r.v })) };
 }
+// ---------- Plassering år for år ----------
+// Plasseringsgrafen: hvilken plass selskapene har hatt på en toppliste de tre siste regnskapsårene. Hvert selskap er en
+// linje, og plassen er høyden. Var et selskap utenfor plassene som vises et år (eller uten regnskap det året), kommer
+// linjen inn nedenfra. Grønn: steget siden første år. Rød: falt. Grå: samme plass.
+// Plassene på en toppliste: { aar, per: Map(org → { org, navn, plass: { år: nr }, v: { år: verdi } }), total, over, lengde }
+async function plassData(liste, q = {}, n = 40, tilAar) {
+  const p = PRESETS.find(x => x.k === liste) || PRESETS[0];
+  const aar = toppAar().filter(y => !tilAar || +y <= +tilAar).slice(0, 3).reverse().map(Number);
+  const svar = await Promise.all(aar.map((y, i) => topp({ minans: p.minans, min: p.min, ...q, liste: p.k, år: String(y), n, total: i === aar.length - 1 ? undefined : 0 })));
+  if (!svar.at(-1)) return null;
+  const per = new Map();
+  svar.forEach((s, i) => (s?.rader || []).forEach((r, k) => {
+    const x = per.get(r.org) || { org: r.org, navn: nice(r.navn), plass: {}, v: {} };
+    x.plass[aar[i]] = k + 1; x.v[aar[i]] = r.v; per.set(r.org, x);
+  }));
+  // hel: lista det året er kortere enn n, så et selskap som mangler, var ikke med i det hele tatt
+  const hel = Object.fromEntries(aar.map((y, i) => [y, (svar[i]?.rader?.length || 0) < n]));
+  return { aar, per, n, hel, total: svar.at(-1).total, over: svar.at(-1).over, lengde: svar.at(-1).rader.length, f: p.f };
+}
+// Steget, falt eller samme plass fra første til siste år. Uten plass første år: kommet inn utenfra, altså steget.
+const pgRetning = (P, x) => { const a = x.plass[P.aar[0]], b = x.plass[P.aar.at(-1)]; return a == null || a > b ? 'opp' : a < b ? 'ned' : 'lik'; };
+// Plass 1 til «til». Selskaper som var lenger ned et år, står i en egen rad under («11+») med åpne punkter, så man ser
+// at de kom inn utenfra.
+function plassGraf(P, til) {
+  const siste = P.aar.at(-1), nr = Array.from({ length: til }, (_, i) => i + 1);
+  const ved = new Map([...P.per.values()].filter(x => x.plass[siste] <= til).map(x => [x.plass[siste], x]));
+  return `<div class="pg" data-til="${til}">
+    <ol class="pg-nr" aria-hidden="true">${nr.map(r => `<li>${r}</li>`).join('')}<li class="pg-ut">${til + 1}+</li></ol>
+    <svg class="pg-l" aria-hidden="true"></svg>
+    <ol class="pg-navn" aria-label="Plassering i ${siste}">${nr.map(r => {
+      const x = ved.get(r);
+      if (!x) return '<li></li>';
+      const fr = P.aar.filter(y => y !== siste).map(y => `${y}: ${x.plass[y] ? `plass ${x.plass[y]}` : 'ikke med'}`).join(', ');
+      return `<li data-org="${esc(x.org)}" class="${pgRetning(P, x)}"><a href="#/selskap/${esc(x.org)}" aria-label="${r}. ${esc(x.navn)}, ${esc(P.f(x.v[siste]))}. ${fr}">
+        <span class="pg-nn">${esc(x.navn)}</span><span class="pg-v num">${P.f(x.v[siste])}</span></a></li>`;
+    }).join('')}<li class="pg-ut" aria-hidden="true"></li></ol>
+    <div class="pg-tips" hidden></div></div>`;
+}
+// Strekene tegnes med bredden grafen faktisk fikk: rett ut fra hvert punkt, så en myk S-kurve til neste plass
+function tegnPlass(pg, P, ny) {
+  const svg = $('.pg-l', pg); if (!svg?.clientWidth) return;
+  const W = svg.clientWidth, rad = $('.pg-navn li', pg)?.offsetHeight || 44, TOP = 30;
+  const til = +pg.dataset.til, H = TOP + (til + 1) * rad;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  const pad = 14, xs = P.aar.map((_, i) => (P.aar.length > 1 ? pad + i * (W - 2 * pad) / (P.aar.length - 1) : W / 2));
+  const inne = r => r != null && r <= til;
+  const Y = r => TOP + ((inne(r) ? r - 1 : til) + .5) * rad;
+  const kurve = pts => pts.map((p, i) => {
+    if (!i) return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    const q = pts[i - 1], dx = p[0] - q[0];
+    return `L${(q[0] + dx * .16).toFixed(1)} ${q[1].toFixed(1)}C${(q[0] + dx * .5).toFixed(1)} ${q[1].toFixed(1)} ${(p[0] - dx * .5).toFixed(1)} ${p[1].toFixed(1)} ${(p[0] - dx * .16).toFixed(1)} ${p[1].toFixed(1)}L${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+  }).join('');
+  const siste = P.aar.at(-1), orden = { lik: 0, ned: 1, opp: 2 };
+  const rader = [...P.per.values()].filter(x => inne(x.plass[siste])).map(x => ({ x, k: pgRetning(P, x) })).sort((a, b) => orden[a.k] - orden[b.k]);
+  const serie = ({ x, k }) => {
+    const d = kurve(P.aar.map((y, i) => [xs[i], Y(x.plass[y])]));
+    const prikker = P.aar.map((y, i) => `<circle${inne(x.plass[y]) ? '' : ' class="ut"'} cx="${xs[i].toFixed(1)}" cy="${Y(x.plass[y]).toFixed(1)}" r="${inne(x.plass[y]) ? 5 : 4}" data-ar="${y}"/>`).join('');
+    return `<g class="pg-s ${k}" data-org="${esc(x.org)}"><path class="pg-b" d="${d}" pathLength="1"/><path class="pg-h" d="${d}"/>${prikker}</g>`;
+  };
+  svg.classList.toggle('tegn', !!ny && !RM);
+  const felt = (y0, h) => `<rect class="pg-felt" x="0" y="${y0.toFixed(1)}" width="${W}" height="${h.toFixed(1)}" rx="8"/>`;
+  svg.innerHTML = `${felt(TOP + til * rad + 3, rad - 6)}
+    ${P.aar.map((y, i) => `<text class="pg-aar" x="${xs[i].toFixed(1)}" y="15" text-anchor="middle">${y}</text>`).join('')}
+    <g>${rader.map(serie).join('')}</g>`;
+  // Selskapet man peker på eller har trykket på, ligger øverst og er fortsatt fremhevet etter at grafen er tegnet på nytt
+  const paOrg = $('.pg-navn li.pa', pg)?.dataset.org;
+  if (paOrg) $(`.pg-s[data-org="${paOrg}"]`, svg)?.classList.add('pa');
+  const pa = $('.pg-s.pa', svg);
+  if (pa) pa.parentNode.append(pa);
+}
+// Pek på en linje eller et navn: det selskapet fremheves. Trykk på en linje: det blir stående fremhevet.
+function visPlass(el, P, til) {
+  el.innerHTML = plassGraf(P, til);
+  const pg = $('.pg', el), tips = $('.pg-tips', pg);
+  let fast = null;
+  const merk = org => {
+    pg.classList.toggle('aktiv', !!org);
+    $$('[data-org]', pg).forEach(x => x.classList.toggle('pa', x.dataset.org === org));
+    const g = org && $(`.pg-s[data-org="${org}"]`, pg); if (g) g.parentNode.append(g);
+  };
+  pg.addEventListener('pointerover', e => { const x = e.target.closest('[data-org]'); if (x) merk(x.dataset.org); });
+  pg.addEventListener('pointerleave', () => { merk(fast); tips.hidden = true; });
+  pg.addEventListener('pointermove', e => {
+    const c = e.target.closest('circle[data-ar]');
+    if (!c) { tips.hidden = true; return; }
+    const x = P.per.get(c.closest('[data-org]').dataset.org), y = +c.dataset.ar, R = pg.getBoundingClientRect();
+    tips.innerHTML = `<b>${esc(x.navn)}</b><br>${y}: ${x.plass[y] ? `plass ${x.plass[y]} · ${P.f(x.v[y])}` : (P.hel[y] ? 'ikke på lista' : `ikke blant de ${P.n} første`)}`;
+    tips.hidden = false; tips.style.left = `${e.clientX - R.left}px`; tips.style.top = `${e.clientY - R.top}px`;
+  });
+  pg.addEventListener('click', e => { const g = e.target.closest('.pg-s'); if (g) { fast = fast === g.dataset.org ? null : g.dataset.org; merk(fast); } });
+  requestAnimationFrame(() => tegnPlass(pg, P, true));
+  el._pgRo?.disconnect();
+  let bredde = 0;
+  const ro = new ResizeObserver(() => { if (pg.clientWidth !== bredde) { const forste = !bredde; bredde = pg.clientWidth; if (!forste) tegnPlass(pg, P); } });
+  ro.observe(pg); el._pgRo = ro;
+  pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
+}
+const pgFot = (P, tekst) => `<div class="pg-fot"><span><i class="opp"></i>Steget siden ${P.aar[0]}</span><span><i class="ned"></i>Falt</span><span><i class="lik"></i>Samme plass</span><span class="pg-fot-t">${tekst}</span></div>`;
+const pgSkjelett = n => `<div class="pg-sk" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${skelW(i)}%"></span>`).join('')}</div>`;
+
+// Forsiden, under topplistene: de ti største selskapene i landet, år for år, etter omsetning, resultat eller egenkapital.
+// Knappen åpner den samme grafen på topplistesiden, der man kan velge fylke, bransje og de andre filtrene.
+function pgForside() {
+  const el = $('#pg-f'); if (!el) return;
+  let liste = 'oms', tok = 0;
+  const vis = async () => {
+    const my = ++tok;
+    const P = await slow(plassData(liste, {}, 40), 120, () => { if (my === tok) el.innerHTML = pgSkjelett(10); });
+    if (my !== tok || !el.isConnected) return;
+    if (!P?.lengde) { el.innerHTML = '<p class="muted">Klarte ikke å hente topplistene akkurat nå.</p>'; return; }
+    visPlass(el, P, Math.min(10, P.lengde));
+    el.insertAdjacentHTML('beforeend', pgFot(P, 'Pek på et selskap for å følge det.'));
+  };
+  $('#pg-valg')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-pg]'); if (!b || b.dataset.pg === liste) return;
+    liste = b.dataset.pg;
+    $$('#pg-valg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+    $('#pg-cta').href = `#/topplister?liste=${liste}&vis=graf`;
+    vis();
+  });
+  vis();
+}
+
 const sel = (name, opts, cur, label) => `<span class="sel"><select data-f="${name}" aria-label="${esc(label)}">${opts.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></span>`;
 
 // ---------- Skjelett mens data lastes ----------
@@ -791,6 +914,14 @@ async function home(q) {
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv">${sel('fy', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], '', 'Velg fylke')}<a class="btn" href="#/topplister">Alle topplister ${ic('arrow')}</a></div></div>
     <div class="grid3 tl-prev" id="tlp">${skelCard(5).repeat(3)}</div>
   </div></section>
+  <section class="sec" id="pg-sec"><div class="wrap">
+    <div class="lab">Graf</div>
+    <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span style="color:var(--mut)">år for år?</span></h2>
+      <p>De ti største aksjeselskapene i Norge og plassen deres på topplista de tre siste regnskapsårene.</p></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv"><div class="seg" id="pg-valg" data-thumb role="tablist" aria-label="Toppliste"><button type="button" role="tab" class="on" aria-selected="true" data-pg="oms">Omsetning</button><button type="button" role="tab" aria-selected="false" data-pg="tjente">Resultat</button><button type="button" role="tab" aria-selected="false" data-pg="ek">Egenkapital</button></div>
+        <a class="btn" id="pg-cta" href="#/topplister?liste=oms&vis=graf">Lag din egen graf ${ic('arrow')}</a></div></div>
+    <div class="pg-kort glass" id="pg-f">${pgSkjelett(10)}</div>
+  </div></section>
   ${esSection()}
   <section class="sec cl-sec"><div class="wrap">${clTopp(false)}${clFunksjoner()}</div></section>
   <section class="sec alt"><div class="wrap">
@@ -859,6 +990,7 @@ async function home(q) {
   };
   fySel.addEventListener('change', () => { fy = fySel.value; try { localStorage.setItem('klover.fylke', fy); } catch (e) { /* */ } renderPrev(); });
   renderPrev();
+  pgForside();
   onV('click', kjopKlikk); // kjøpsknappen i Claude-seksjonen
   clVeksle();
   if (q?.get('til')) rullTil(q.get('til'), false);
@@ -1260,6 +1392,7 @@ async function toplists(q) {
   const st = {
     liste: q.get('liste') || 'lonnsom', fylke: q.get('fylke') || '', kommune: q.get('kommune') || '', bransje: q.get('bransje') || '',
     år: q.get('år') || '2025', ans: q.get('ans') || '', form: q.get('form') || '', dir: +q.get('dir') || 0, n: +q.get('n') || 25,
+    vis: q.get('vis') === 'graf' ? 'graf' : 'liste',
   };
   const p0 = PRESETS.find(x => x.k === st.liste) || PRESETS[0];
   st.liste = p0.k;
@@ -1279,13 +1412,15 @@ async function toplists(q) {
     <a class="hl-inng glass" href="#/topplister/holding"><span class="hl-inng-i">${ic('user')}</span>
       <span class="hl-inng-t"><b>Personlige holdingselskaper</b><span>Egenkapital, bankinnskudd og finansresultat i holdingselskapene til enkeltpersoner.</span></span>${ic('arrow')}</a>
     <section class="tl-build" id="bygg" aria-labelledby="tl-h2">
-      <div class="tl-sh"><div><span class="lab">Lag din egen liste</span><h2 class="h2" id="tl-h2"></h2><p class="muted" id="tl-s"></p></div></div>
+      <div class="tl-sh"><div><span class="lab">Lag din egen liste</span><h2 class="h2" id="tl-h2"></h2><p class="muted" id="tl-s"></p></div>
+        <div class="seg" id="tl-vis" data-thumb role="tablist" aria-label="Visning"><button type="button" role="tab" data-v="liste" class="${st.vis === 'graf' ? '' : 'on'}" aria-selected="${st.vis !== 'graf'}">Liste</button><button type="button" role="tab" data-v="graf" class="${st.vis === 'graf' ? 'on' : ''}" aria-selected="${st.vis === 'graf'}">Graf</button></div></div>
       <div class="lists" role="tablist" aria-label="Velg toppliste">${PRESETS.map(x => `<button class="chip" role="tab" data-l="${x.k}">${esc(x.t)}</button>`).join('')}</div>
       <div class="tb glass" id="tb"></div>
       <div class="fpanel glass" id="fp" hidden></div>
       <div class="active-f" id="af"></div>
       <p class="sr" aria-live="polite" id="cnt"></p>
       <div class="rows glass" id="rows">${skelRrows(10)}</div>
+      <div class="pg-kort glass" id="tl-pg" hidden></div>
       <div id="more" style="text-align:center;margin-top:16px"></div>
       <p class="note">${ic('info')} <span>Topplistene omfatter ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske selskaper med regnskap i Regnskapsregisteret${TMETA ? `, hentet ${fmtDate(TMETA.generert)}` : ''}. Selskaper som er konkurs eller under avvikling, og utenlandske foretak (NUF) er ikke med. Regnskap i utenlandsk valuta er regnet om til kroner med Norges Banks årssnitt. Mest lønnsomme og mest solide gjelder selskaper med ansatte. Omsetning per ansatt bruker dagens antall ansatte fra Enhetsregisteret.</span></p>
     </section>
@@ -1317,7 +1452,7 @@ async function toplists(q) {
 
   const sync = () => {
     const o = new URLSearchParams();
-    Object.entries({ liste: st.liste, fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, år: st.år !== '2025' && st.år, ans: st.ans, form: st.form, dir: st.dir || '', n: st.n !== 25 && st.n }).forEach(([k, v]) => v && o.set(k, v));
+    Object.entries({ liste: st.liste, fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, år: st.år !== '2025' && st.år, ans: st.ans, form: st.form, dir: st.dir || '', n: st.n !== 25 && st.n, vis: st.vis === 'graf' && 'graf' }).forEach(([k, v]) => v && o.set(k, v));
     const p = PRESETS.find(x => x.k === st.liste); if (st.min !== (p.min || 0)) o.set('min', st.min);
     history.replaceState(null, '', '#/topplister?' + o);
   };
@@ -1359,7 +1494,23 @@ async function toplists(q) {
       : feil ? '<div class="empty">Klarte ikke å hente topplisten akkurat nå. <button class="lnk" data-a="retry">Prøv igjen</button></div>'
       : '<div class="empty">Ingen selskaper passer filtrene. <button class="lnk" data-a="reset">Nullstill filtrene</button></div>';
     $('#more').innerHTML = total > rows.length && st.n < 500 ? `<button class="btn" data-a="more">Vis flere (${nf.format(Math.min(25, total - rows.length))} til)</button>` : '';
+    // Graf: de ti første på lista med de samme filtrene, og plassen deres de tre årene fram til året som er valgt
+    const graf = st.vis === 'graf' && rows.length > 0;
+    $('#rows').style.display = graf ? 'none' : ''; $('#more').style.display = graf ? 'none' : ''; $('#tl-pg').hidden = !graf;
+    if (!graf) return;
+    $('#tl-pg').innerHTML = pgSkjelett(Math.min(10, rows.length));
+    const P = await plassData(st.liste, { fylke: st.fylke, kommune: st.kommune, bransje: st.bransje, ans: st.ans, form: st.form, dir: st.dir, min: st.min }, 40, st.år);
+    if (my !== tok || !$('#tl-pg')) return;
+    if (!P?.lengde) { $('#tl-pg').innerHTML = '<p class="muted">Klarte ikke å hente listene for de andre årene.</p>'; return; }
+    visPlass($('#tl-pg'), P, Math.min(10, P.lengde));
+    $('#tl-pg').insertAdjacentHTML('beforeend', pgFot(P, 'Pek på et selskap for å følge det.'));
   };
+  $('#tl-vis').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b || b.dataset.v === st.vis) return;
+    st.vis = b.dataset.v;
+    $$('#tl-vis button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+    render();
+  });
   const toBuild = () => $('#bygg').scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
   onV('click', e => {
     const t = e.target.closest('[data-l],[data-a],[data-rm],[data-pick]'); if (!t) return;

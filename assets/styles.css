@@ -1694,3 +1694,57 @@ a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-off
 .map-faerre{align-self:flex-start;font-size:13px}
 .fn[data-n="smaa"]{border-style:dashed}
 .fn[data-n="smaa"] .av{display:none}
+
+/* Plasseringsgrafen: plassen på en toppliste år for år (plassGraf i app.js). Plassnummer, linjer og navn i tre kolonner,
+   der hver rad er like høy, så navnene står på høyde med punktene for siste år. */
+.pg-kort{padding:22px 24px 18px}
+.pg-kort[hidden]{display:none}
+.pg{--pg-h:44px;position:relative;display:grid;grid-template-columns:minmax(24px,max-content) minmax(150px,1fr) minmax(0,1.1fr);column-gap:10px}
+.pg-nr,.pg-navn{list-style:none;padding-top:30px}
+.pg-nr li{height:var(--pg-h);display:flex;align-items:center;justify-content:flex-end;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.pg-l{display:block;width:100%;overflow:visible}
+.pg-aar{font-size:12px;font-weight:500;fill:var(--mut);font-family:'Inter Tight',sans-serif}
+.pg-navn li{height:var(--pg-h);display:flex;align-items:center;min-width:0}
+.pg-navn a{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14px;font-weight:500;color:#8a8d92;transition:opacity .25s,color .25s}
+.pg-navn li.opp a{color:var(--up)}
+.pg-navn li.ned a{color:var(--down)}
+.pg-navn li.pa a{color:var(--ink)}
+.pg-navn a:hover .pg-nn{text-decoration:underline;text-underline-offset:3px}
+.pg-nn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-v{font-size:12px;font-weight:400;color:var(--mut);white-space:nowrap;flex:none}
+.pg-s{--pg-c:#d6d3c9;transition:opacity .25s}
+.pg-s.opp{--pg-c:var(--up)}
+.pg-s.ned{--pg-c:var(--down)}
+.pg-s.lik.pa{--pg-c:#6b6f76}
+.pg-b{fill:none;stroke:var(--pg-c);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:stroke-width .2s}
+.pg-s.lik .pg-b{stroke-width:2.5}
+.pg-s.pa .pg-b{stroke-width:4}
+.pg-h{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+.pg-s circle{fill:var(--pg-c);stroke:var(--bg);stroke-width:2}
+.pg-s circle.ut{fill:var(--bg);stroke:var(--pg-c);stroke-width:2}
+.pg-felt{fill:rgba(20,20,15,.035)}
+.pg-nr li.pg-ut{font-size:11px;white-space:nowrap;justify-content:flex-end}
+.pg.aktiv .pg-s:not(.pa){opacity:.18}
+.pg.aktiv .pg-navn li:not(.pa) a{opacity:.35}
+.pg-tips{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,calc(-100% - 14px));background:var(--ink);color:#fff;font-size:12px;line-height:1.4;padding:7px 10px;border-radius:8px;max-width:260px;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.pg-tips[hidden]{display:none}
+.pg-l.tegn .pg-b{stroke-dasharray:1;stroke-dashoffset:1;animation:pg-tegn 1.1s var(--ease) forwards}
+.pg-l.tegn circle{opacity:0;animation:pg-prikk .35s .7s forwards}
+@keyframes pg-tegn{to{stroke-dashoffset:0}}
+@keyframes pg-prikk{to{opacity:1}}
+.pg-fot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:16px;font-size:12px;color:var(--mut)}
+.pg-fot i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:#d6d3c9}
+.pg-fot i.opp{background:var(--up)}.pg-fot i.ned{background:var(--down)}
+.pg-fot-t{margin-left:auto}
+.pg-sk{display:flex;flex-direction:column;gap:22px;padding:36px 0 14px}
+.pg-sk .skel{display:block;height:14px}
+#tl-pg{margin-top:0}
+@media(max-width:560px){
+  .pg-kort{padding:16px 12px 14px}
+  .pg{--pg-h:42px;grid-template-columns:minmax(18px,max-content) minmax(96px,1fr) minmax(0,1.25fr);column-gap:6px}
+  .pg-navn a{flex-direction:column;align-items:flex-start;gap:0;font-size:13px;line-height:1.25;max-width:100%}
+  .pg-nn{max-width:100%}
+  .pg-v{font-size:11.5px}
+  .pg-fot-t{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){.pg-l.tegn .pg-b,.pg-l.tegn circle{animation:none;stroke-dasharray:none;opacity:1}}
