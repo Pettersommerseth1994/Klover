@@ -53,6 +53,55 @@ async function perKunde(env, d, orgnr) {
   }));
 }
 
+// Sammenligning av omsetning per kunde med andre byråer. Grunnlaget er byråene som er godkjent av Finanstilsynet, har
+// minst 20 kunder og et tall for omsetning per kunde (samme regel som over). Listen er lik for alle byråer, så den
+// mellomlagres i et døgn per bygging av kundetabellene. Tre grupper: de 50 nærmeste i antall kunder, samme fylke og alle.
+// Medianen brukes i stedet for gjennomsnittet, siden noen få byråer med svært få registrerte kunder trekker snittet langt opp.
+const FYLKE = { '03': 'Oslo', 11: 'Rogaland', 15: 'Møre og Romsdal', 18: 'Nordland', 31: 'Østfold', 32: 'Akershus', 33: 'Buskerud', 34: 'Innlandet',
+  39: 'Vestfold', 40: 'Telemark', 42: 'Agder', 46: 'Vestland', 50: 'Trøndelag', 55: 'Troms', 56: 'Finnmark' };
+const STEG = 10000, SOYLER = 11; // fordelingen: antall byråer per 10 000 kr, den siste er 100 000 kr og mer
+const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde. median er byrået i midten når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. nedre_kvartil og ovre_kvartil rammer inn den midterste halvdelen. fordeling er antall byråer per 10 000 kr i omsetning per kunde, fra 0 til 100 000 kr og mer.';
+
+async function grunnlag(env, d, hentet) {
+  const key = new Request(new URL(`/_mellomlager/byraa-per-kunde/${encodeURIComponent(hentet || 'ukjent')}`, env.MCP_RESOURCE || 'http://localhost/').href);
+  const hit = await caches.default.match(key).catch(() => null);
+  if (hit) return hit.json();
+  const b = (await d.prepare(`SELECT orgnr, max(navn) AS navn, max(knr) AS knr, sum(kunder) AS n FROM regnbyraa GROUP BY orgnr
+    HAVING n >= 20 AND max(godkjenning LIKE 'Godkjent%') = 1`).all()).results;
+  const oms = (await env.DB.prepare(`SELECT a.org, a.rev FROM aar a JOIN json_each(?) k ON k.value = a.org WHERE a.ar = (SELECT max(ar) FROM aar b WHERE b.org = a.org)`)
+    .bind(JSON.stringify(b.map(x => x.orgnr))).all()).results;
+  const rev = new Map(oms.map(x => [x.org, x.rev]));
+  const liste = b.map(x => ({ o: x.orgnr, navn: x.navn, knr: x.knr, n: x.n, pk: rev.get(x.orgnr) != null ? Math.round(rev.get(x.orgnr) / x.n) : 0 })).filter(x => x.pk >= 500);
+  await caches.default.put(key, new Response(JSON.stringify(liste), { headers: { 'Cache-Control': 'max-age=86400' } })).catch(() => {});
+  return liste;
+}
+
+const kvantil = (v, p) => { const i = p * (v.length - 1), l = Math.floor(i); return Math.round(v[l] + (v[Math.ceil(i)] - v[l]) * (i - l)); };
+function gruppe(liste, pk) {
+  const v = liste.map(x => x.pk).sort((a, b) => a - b), fordeling = Array(SOYLER).fill(0);
+  for (const x of v) fordeling[Math.min(SOYLER - 1, Math.floor(x / STEG))]++;
+  return { antall_byraaer: v.length, lavere: v.filter(x => x < pk).length, median: kvantil(v, 0.5), nedre_kvartil: kvantil(v, 0.25), ovre_kvartil: kvantil(v, 0.75), fordeling };
+}
+
+async function sammenlign(env, d, b, n, pk, hentet) {
+  if (!env.DB || !pk) return null;
+  const alle = (await grunnlag(env, d, hentet)).filter(x => x.o !== b.orgnr);
+  if (alle.length < 50) return null;
+  const naer = [...alle].sort((x, y) => Math.abs(x.n - n) - Math.abs(y.n - n) || y.n - x.n);
+  const str = naer.slice(0, 50), fra = Math.min(...str.map(x => x.n)), til = Math.max(...str.map(x => x.n));
+  const fnr = String(b.knr || '').slice(0, 2), fylke = FYLKE[fnr], iFylke = fylke ? alle.filter(x => String(x.knr || '').startsWith(fnr)) : [];
+  return {
+    grupper: [
+      { gruppe: 'storrelse', navn: 'Samme størrelse', beskrivelse: `de 50 byråene som ligner mest i antall kunder (${fra}–${til} kunder)`, fra_kunder: fra, til_kunder: til, ...gruppe(str, pk) },
+      ...(iFylke.length >= 10 ? [{ gruppe: 'fylke', navn: fylke, beskrivelse: `byråene i ${fylke}`, ...gruppe(iFylke, pk) }] : []),
+      { gruppe: 'alle', navn: 'Alle byråer', beskrivelse: 'alle godkjente byråer i Norge', ...gruppe(alle, pk) },
+    ],
+    naermest_i_storrelse: [...naer.slice(0, 6).map(x => ({ orgnr: x.o, navn: nice(x.navn), kunder: x.n, omsetning_per_kunde: x.pk })),
+      { orgnr: b.orgnr, navn: nice(b.navn), kunder: n, omsetning_per_kunde: pk, dette_byraaet: true }].sort((x, y) => y.omsetning_per_kunde - x.omsetning_per_kunde),
+    merknad: SAMMENLIGNING,
+  };
+}
+
 // Største kunder etter omsetning: omsetningen ligger i regnskapsdatabasen, så kundene sendes dit som én JSON-liste
 // (json_each slipper grensen på 100 parametere). Bare kunder med regnskap i Regnskapsregisteret kommer med.
 async function etterOmsetning(env, d, o, r, W, B, antall, side) {
@@ -103,8 +152,13 @@ export async function kunder(env, o, a = {}) {
     perKunde(env, d, [o]),
   ]);
   const bransje = k => (k ? `${k} ${nnavn.get(k) || ''}`.trim() : null);
+  // Sammenligningen med andre byråer bare på første side uten filtre (den gjelder byrået, ikke kundeutvalget)
+  const sam = !f.where.length && !side && pk.get(o)?.omsetning_per_kunde
+    ? await sammenlign(env, d, b, byr.reduce((s, x) => s + x.kunder, 0), pk.get(o).omsetning_per_kunde, m.hentet).catch(e => { console.error('sammenligning', e?.message || e); return null; })
+    : null;
   return rensk({
     byraa: { orgnr: o, navn: nice(b.navn), form: b.form, godkjenning: b.godkjenning, kommune: knavn.get(b.knr), rolle: NAVN[r], ...pk.get(o) },
+    sammenligning: sam,
     antall_kunder: tot.n,
     totalt_som_rolle: f.where.length ? b.kunder : null,
     nye_siste_12_maaneder: tot.nye,

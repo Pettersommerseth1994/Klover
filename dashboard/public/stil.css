@@ -574,3 +574,49 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
   .ek-ledd{top:-16px;font-size:10.5px}
 }
 @media(prefers-reduced-motion:reduce){.ekmodal[open],.ek-kort{animation:none}}
+
+/* Byråer: antall kunder og omsetning per kunde side om side, og sammenligningen med andre godkjente byråer
+   (perKundeTopp og sammenligning i app.js). Høyder og posisjoner settes fra data-attributtene i sammStil. */
+.to-tall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.to-tall>div{padding:14px 16px;border-radius:12px;background:var(--bg2);display:flex;flex-direction:column;gap:2px}
+.to-tall>div.hoved{background:var(--peach)}
+.to-tall b{font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}
+.to-tall span{font-size:13px;color:var(--mut)}
+.samm{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--ln);border-radius:12px;background:#fff}
+.samm-h{display:flex;flex-direction:column;gap:2px}
+.samm-h b{font-size:17px;font-weight:600;letter-spacing:-.015em}
+.samm-h span{font-size:13.5px;color:var(--mut)}
+.samm .grupper{display:flex;flex-wrap:wrap;gap:6px}
+.samm .grupper button{font:inherit;font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--ln);background:#fff;color:var(--ink);cursor:pointer}
+.samm .grupper button:hover{border-color:#cfcfc8}
+.samm .grupper button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.samm .hist{position:relative;padding-top:30px}
+.samm .soyler{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--ln)}
+.samm .soyler i{flex:1;min-height:2px;border-radius:3px 3px 0 0;background:#e6e5de}
+.samm .soyler i.midt{background:var(--ac)}
+.samm .merke-v{position:absolute;top:4px;transform:translateX(-50%);font-size:12px;font-weight:600;white-space:nowrap;line-height:1.2}
+.samm .merke-v.venstre{transform:translateX(-4px)}
+.samm .merke-v.hoyre{transform:translateX(calc(-100% + 4px))}
+.samm .medianlinje{position:absolute;top:30px;height:120px;width:0;border-left:1.5px dashed var(--mut)}
+.samm .byraalinje{position:absolute;top:22px;height:128px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
+.samm .hist-akse{position:relative;height:16px;margin-top:6px;font-size:12px;color:var(--mut)}
+.samm .hist-akse span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.samm .hist-akse span:first-child{transform:none}
+.samm .forklaring{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}
+.samm .forklaring span{display:inline-flex;align-items:center;gap:6px}
+.samm .forklaring i{width:10px;height:10px;border-radius:2px;display:inline-block;background:#e6e5de}
+.samm .forklaring i.midt{background:var(--ac)}
+.samm .forklaring i.strek{width:3px;height:12px;border-radius:1px;background:var(--ink)}
+.samm .forklaring i.strek.stiplet{width:0;border-left:1.5px dashed var(--mut);background:none;border-radius:0}
+.samm h3{margin-top:2px}
+.samm .naboer{display:flex;flex-direction:column}
+.samm .nabo{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,30%) auto;gap:12px;align-items:center;padding:8px 10px;border-radius:8px;font-size:14px}
+.samm .nabo a{text-decoration:none}
+.samm .nabo a:hover{text-decoration:underline}
+.samm .nabo.her{background:var(--peach);font-weight:600}
+.samm .nabo .s{display:block;font-size:12px;color:var(--mut);font-weight:400}
+.samm .nabo .bar{height:6px;border-radius:3px;background:#efefef;overflow:hidden}
+.samm .nabo .bar i{display:block;height:100%;background:var(--ink);border-radius:3px}
+.samm .nabo b{font-weight:600;white-space:nowrap;text-align:right;min-width:72px}
+@media (max-width:700px){.to-tall b{font-size:24px}}
+@media (max-width:560px){.to-tall{grid-template-columns:minmax(0,1fr)}.samm{padding:12px}.samm .nabo{grid-template-columns:minmax(0,1fr) auto}.samm .nabo .bar{display:none}}

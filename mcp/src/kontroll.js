@@ -6,6 +6,7 @@ import { aksjonaerer } from './eierskap.js';
 import { sjekk } from './sanksjoner.js';
 import { godkjenninger, finanstilsynet } from './godkjenninger.js';
 import { lei } from './lei.js';
+import { smilefjes } from './smilefjes.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
 
@@ -80,13 +81,14 @@ export async function sanksjonssjekk(env, { orgnr: o, navn, fodselsaar, type }) 
 export async function kundekontroll(env, o) {
   const s = await selskap(o);
   if (s.funnet === false) return s;
-  const [ro, ei, ko, rs, gk, le] = await Promise.all([
+  const [ro, ei, ko, rs, gk, le, sm] = await Promise.all([
     roller(env, o).catch(() => null),
     aksjonaerer(env, o, 15).catch(() => null),
     konsern(o).catch(() => null),
     regnskap(env, o).catch(() => null),
     godkjenninger(env, o, { selskap: s }).catch(() => null),
     lei(o).catch(() => null),
+    smilefjes(env, o).catch(() => null),
   ]);
   const off = await offentligEierskap(env, o, { selskap: s, eiere: ei || {} }).catch(() => null);
   const alleRoller = (ro?.grupper || []).flatMap(g => g.roller.map(r => ({ ...r, gruppe: g.gruppe })));
@@ -119,6 +121,11 @@ export async function kundekontroll(env, o) {
   punkter.push(...(gk?.aa_se_naermere_paa || []));
   if (le?.oeverste_morselskap_i_utlandet) punkter.push(`Øverste morselskap er i utlandet: ${le.oeverste_morselskap.navn} (${le.oeverste_morselskap.land}), ifølge GLEIF.`);
   if (le?.har_lei && le.lei_status !== 'Gyldig') punkter.push(`LEI-koden er ${String(le.lei_status).toLowerCase()} hos GLEIF.`);
+  // Smilefjes fra Mattilsynet: strekmunn og sur munn ved siste tilsyn er brudd på regelverket for mat
+  const fjes = sm?.siste_tilsyn_per_sted || {};
+  const steder = n => `${n} ${n === 1 ? 'spisested' : 'spisesteder'}`;
+  if (fjes.sur_munn) punkter.push(`Sur munn (alvorlige brudd) ved siste tilsyn fra Mattilsynet på ${steder(fjes.sur_munn)}.`);
+  if (fjes.strekmunn) punkter.push(`Strekmunn (brudd) ved siste tilsyn fra Mattilsynet på ${steder(fjes.strekmunn)}.`);
 
   const sanksjonssjekk = env.MCP_DB ? await sjekk(env, navnTilSjekk(s, alleRoller, ei)) : null;
 
@@ -157,9 +164,17 @@ export async function kundekontroll(env, o) {
       egenkapitalandel_prosent: sist.noekkeltall?.egenkapitalandel_prosent,
       revisjonsberetning: sist.revisjon === 'Revidert' ? 'Revisors konklusjon og merknader kan leses med flere_funksjoner, funksjonen «revisjonsberetning».' : null,
     } : null,
+    // Bare for selskaper med serveringssteder. Spisestedene med brudd ved siste tilsyn listes, de med smil telles.
+    tilsyn_mattilsynet: sm?.antall_spisesteder ? {
+      antall_spisesteder: sm.antall_spisesteder,
+      siste_tilsyn: { smil: fjes.smil || 0, strekmunn: fjes.strekmunn || 0, sur_munn: fjes.sur_munn || 0 },
+      spisesteder_med_brudd: (sm.spisesteder || []).filter(x => x.smilefjes && x.smilefjes !== 'Smil').slice(0, 25)
+        .map(x => ({ spisested: x.spisested, adresse: x.adresse, siste_tilsyn: x.siste_tilsyn, smilefjes: x.smilefjes, tema_med_brudd: x.tema_med_brudd, lenke: x.lenke })),
+      merknad: 'Smilefjeset gjelder det siste tilsynet ved hvert spisested. Strekmunn betyr brudd på regelverket og sur munn alvorlige brudd. Alle spisestedene finnes med funksjonen «smilefjes».',
+    } : null,
     sanksjonssjekk,
     punkter_aa_se_naermere_paa: punkter,
     lenke: lenke(o),
-    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), Finanstilsynets virksomhetsregister, Arbeidstilsynets registre for renhold, bemanningsforetak og bilpleie, sentral godkjenning (DiBK)' + (le?.har_lei ? ', GLEIF' : '') + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
+    kilder: 'Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), Finanstilsynets virksomhetsregister, Arbeidstilsynets registre for renhold, bemanningsforetak og bilpleie, sentral godkjenning (DiBK)' + (le?.har_lei ? ', GLEIF' : '') + (sm?.antall_spisesteder ? ', Mattilsynet (smilefjes)' : '') + (sanksjonssjekk ? ', sanksjonslistene fra EU (som også har FNs sanksjoner), Storbritannia og USA' : ''),
   });
 }

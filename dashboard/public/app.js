@@ -96,8 +96,69 @@ const orgnrTekst = o => String(o || '').replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $
 const dato = v => (/^\d{4}-\d{2}-\d{2}/.test(v || '') ? v.slice(0, 10).split('-').reverse().join('.') : v);
 const pst = p => (p == null || p === '' ? '' : `${nf1.format(+p)} %`);
 // Beløp kort: 1,61 mrd. kr, 21,6 mill. kr, 412 000 kr
-// Byråets omsetning delt på alle kundene (regnskapsforer_kunder og storste_regnskapsforere i MCP-en)
-const perKundeLinje = b => (b?.omsetning_per_kunde ? `<p class="mut">${kr(b.omsetning_per_kunde)} i omsetning per kunde <span class="liten">(omsetningen i ${esc(b.omsetning_aar)}, ${kr(b.omsetning)}, delt på alle kundene)</span></p>` : '');
+// Byråets omsetning delt på alle kundene (regnskapsforer_kunder i MCP-en): to store tall, og hvor byrået ligger blant
+// andre godkjente byråer (sammenligning). Gruppen (samme størrelse, fylke, alle) velges med knappene og tegnes på nytt
+// uten nytt kall. Høyder og posisjoner settes med CSSOM i sammStil, siden CSP-en ikke tillater style="…".
+const SAMM = new Map(); // byråets orgnr → { s: sammenligning, b: byraa }
+const SOYLE = 10000, SOYLER = 11; // som i MCP-en: antall byråer per 10 000 kr, den siste søylen er 100 000 kr og mer
+const sammX = v => (Math.min(v, SOYLE * SOYLER - 1) / (SOYLE * SOYLER)) * 100;
+const soyleNr = v => Math.min(SOYLER - 1, Math.floor(v / SOYLE));
+const plassering = (lavere, antall) => {
+  const p = (lavere / antall) * 100;
+  return p < 25 ? 'Blant de laveste' : p < 45 ? 'Under medianen' : p <= 55 ? 'Rundt medianen' : p <= 75 ? 'Over medianen' : 'Blant de høyeste';
+};
+const kortNavn = n => String(n || '').replace(/\s+(AS|ASA|SA|ANS|DA)$/i, '');
+function sammenligning(orgnr, valgt) {
+  const { s, b } = SAMM.get(orgnr) || {};
+  if (!s?.grupper?.length || !b?.omsetning_per_kunde) return '';
+  const g = s.grupper.find(x => x.gruppe === valgt) || s.grupper[0], pk = b.omsetning_per_kunde;
+  const maks = Math.max(1, ...g.fordeling), b25 = soyleNr(g.nedre_kvartil), b75 = soyleNr(g.ovre_kvartil);
+  const soyler = g.fordeling.map((n, i) => `<i class="${i >= b25 && i <= b75 ? 'midt' : ''}" data-hp="${(n / maks) * 100}" title="${nf.format(i * SOYLE)}${i === SOYLER - 1 ? ' kr og mer' : `–${nf.format((i + 1) * SOYLE)} kr`}: ${nf.format(n)} ${n === 1 ? 'byrå' : 'byråer'}"></i>`).join('');
+  const x = sammX(pk), kant = x < 15 ? ' venstre' : x > 85 ? ' hoyre' : '';
+  const naboer = s.naermest_i_storrelse || [], nmaks = Math.max(1, ...naboer.map(y => y.omsetning_per_kunde));
+  const hvem = g.gruppe === 'storrelse' ? `byråer med ${nf.format(g.fra_kunder)}–${nf.format(g.til_kunder)} kunder` : g.beskrivelse;
+  return `<div class="samm" data-samm="${esc(orgnr)}">
+    <div class="samm-h"><b>${plassering(g.lavere, g.antall_byraaer)} blant ${esc(hvem)}</b>
+      <span>${nf.format(g.lavere)} av ${nf.format(g.antall_byraaer)} har lavere omsetning per kunde. Medianen er ${kr(g.median)}: halvparten av byråene har mer, og halvparten har mindre.</span></div>
+    <div class="grupper" role="group" aria-label="Sammenlign med">${s.grupper.map(y => `<button type="button" data-g="${esc(y.gruppe)}" aria-pressed="${y.gruppe === g.gruppe}">${esc(y.navn)} · ${nf.format(y.antall_byraaer)}</button>`).join('')}</div>
+    <div class="hist" role="img" aria-label="Fordelingen av omsetning per kunde. ${esc(b.navn)} har ${kr(pk)}, og medianen er ${kr(g.median)}.">
+      <span class="merke-v${kant}" data-x="${x}">${esc(kortNavn(b.navn))} ${kr(pk)}</span>
+      <div class="soyler">${soyler}</div>
+      <span class="medianlinje" data-x="${sammX(g.median)}"></span><span class="byraalinje" data-x="${x}"></span>
+      <div class="hist-akse">${[0, 25000, 50000, 75000, 100000].map(v => `<span data-x="${sammX(v)}">${v ? `${nf.format(v)}${v === 100000 ? '+' : ''}` : '0 kr'}</span>`).join('')}</div>
+    </div>
+    <div class="forklaring"><span><i class="strek"></i>${esc(b.navn)}</span><span><i class="strek stiplet"></i>Medianen, ${kr(g.median)}</span>
+      <span><i class="midt"></i>Den midterste halvdelen, ${kr(g.nedre_kvartil)}–${kr(g.ovre_kvartil)}</span><span><i></i>Antall byråer</span></div>
+    ${naboer.length > 1 ? `<h3>Nærmest i størrelse</h3>
+    <div class="naboer">${naboer.map(y => `<div class="nabo${y.dette_byraaet ? ' her' : ''}"><span>${y.dette_byraaet ? esc(y.navn) : `<a href="#/selskap/${esc(y.orgnr)}/kunder">${esc(y.navn)}</a>`}<span class="s">${nf.format(y.kunder)} kunder</span></span>
+      <span class="bar"><i data-w="${(y.omsetning_per_kunde / nmaks) * 100}"></i></span><b>${kr(y.omsetning_per_kunde)}</b></div>`).join('')}</div>` : ''}
+  </div>`;
+}
+function sammStil(rot) {
+  $$('.samm [data-hp]', rot).forEach(el => { el.style.height = `${el.dataset.hp}%`; });
+  $$('.samm [data-x]', rot).forEach(el => { el.style.left = `${el.dataset.x}%`; });
+  $$('.samm [data-w]', rot).forEach(el => { el.style.width = `${el.dataset.w}%`; });
+}
+document.addEventListener('click', e => {
+  const k = e.target.closest('.samm .grupper button');
+  if (!k) return;
+  const gml = k.closest('.samm'), t = document.createElement('div');
+  t.innerHTML = sammenligning(gml.dataset.samm, k.dataset.g);
+  const ny = t.firstElementChild;
+  if (!ny) return;
+  gml.replaceWith(ny); sammStil(ny.parentNode);
+  $(`.grupper [data-g="${k.dataset.g}"]`, ny)?.focus();
+});
+// Toppen av kundekortet: antall kunder og omsetning per kunde side om side, forklaringen og sammenligningen
+function perKundeTopp(d, orgnr) {
+  const b = d.byraa || {};
+  if (d.sammenligning) SAMM.set(orgnr, { s: d.sammenligning, b });
+  if (!b.omsetning_per_kunde) return `<p class="stort">${nf.format(d.antall_kunder || 0)}</p>`;
+  return `<div class="to-tall"><div><b>${nf.format(d.antall_kunder || 0)}</b><span>kunder som ${esc(b.rolle || 'regnskapsfører')}</span></div>
+      <div class="hoved"><b>${kr(b.omsetning_per_kunde)}</b><span>i omsetning per kunde</span></div></div>
+    <p class="mut liten">Omsetningen i ${esc(b.omsetning_aar)} (${kr(b.omsetning)}) delt på alle kundene${d.annen_rolle ? ' byrået har som regnskapsfører og revisor' : ''}. Byrået kan også ha andre inntekter, så det er et snitt, ikke et honorar.</p>
+    ${sammenligning(orgnr)}`;
+}
 function kr(n) {
   if (n == null || n === '') return '';
   const a = Math.abs(n);
@@ -164,6 +225,11 @@ function tabell(rader, kolonner) {
 const FJES_KLASSE = { Smil: 'aktiv', Strekmunn: 'middels', 'Sur munn': 'stopp' };
 const fjes = f => `<svg class="fjes" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="fyll" cx="9" cy="10" r="1"/><circle class="fyll" cx="15" cy="10" r="1"/>
   <path d="${f === 'Smil' ? 'M8 14c1.1 1.7 2.4 2.5 4 2.5s2.9-.8 4-2.5' : f === 'Strekmunn' ? 'M8.5 15.5h7' : 'M8 16.8c1.1-1.7 2.4-2.5 4-2.5s2.9.8 4 2.5'}"/></svg>`;
+// Én rad per spisested med smilefjes, navn, adresse og dato. Med tema = true står bruddene under, som i Kundekontroll.
+const smilRad = (x, tema = false) => `<div class="rad"><span class="fjes-ikon ${FJES_KLASSE[x.smilefjes] || ''}">${fjes(x.smilefjes)}</span>
+  <span class="t"><a href="${esc(x.lenke)}" target="_blank" rel="noopener">${esc(x.spisested || 'Spisested')}</a><span class="s">${esc(x.adresse || '')}${x.adresse ? ' · ' : ''}${esc(dato(x.siste_tilsyn))}</span>
+  ${tema && x.tema_med_brudd?.length ? `<span class="s">${x.tema_med_brudd.map(esc).join('<br>')}</span>` : ''}</span>
+  <span class="chips"><span class="${FJES_KLASSE[x.smilefjes] || ''}">${esc(x.smilefjes || '')}</span></span></div>`;
 // Et kort med overskrift, og forbehold og merknad fra svaret under
 const kort = (tittel, innhold, d = {}) => `<section class="kort">${tittel ? `<h2>${esc(tittel)}</h2>` : ''}${innhold}
   ${d.forbehold ? `<p class="merk">${esc(d.forbehold)}</p>` : ''}${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</section>`;
@@ -852,9 +918,12 @@ const FANE = {
       <a class="mer" href="#/selskap/${esc(orgnr)}/roller">Signatur og prokura →</a>`) : '';
     const eiere = ei?.aksjonaerer?.length ? kort('Største aksjonærer', `${ei.aksjonaerer.slice(0, 5).map(a => stolpe(a.orgnr ? lenkeSelskap(a.orgnr, a.navn) : lenkePerson(a.person_id, a.navn), pst(a.andel_prosent), a.andel_prosent)).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/eiere">Endelige eiere og konsern →</a>`, { kilde: ei.kilde }) : '';
-    const kunder = ku?.antall_kunder ? kort(`Kunder som ${ku.byraa?.rolle || 'regnskapsfører'}`, `<p class="stort">${nf.format(ku.antall_kunder)}</p>${perKundeLinje(ku.byraa)}
-      ${(ku.fordeling?.organisasjonsform || []).slice(0, 4).map(f => stolpe(esc(f.form), nf.format(f.antall), (f.antall / ku.antall_kunder) * 100)).join('')}
-      <a class="mer" href="#/selskap/${esc(orgnr)}/kunder">Se kundelisten →</a>`, { kilde: ku.kilde }) : '';
+    const pkb = ku?.byraa?.omsetning_per_kunde;
+    const kunder = ku?.antall_kunder ? kort(pkb ? 'Kunder og omsetning per kunde' : `Kunder som ${ku.byraa?.rolle || 'regnskapsfører'}`, `${perKundeTopp(ku, orgnr)}
+      ${pkb ? '<h3>Kundene etter selskapsform</h3>' : ''}${(ku.fordeling?.organisasjonsform || []).slice(0, 4).map(f => stolpe(esc(f.form), nf.format(f.antall), (f.antall / ku.antall_kunder) * 100)).join('')}
+      <a class="mer" href="#/selskap/${esc(orgnr)}/kunder">Se kundelisten →</a>`, ku.sammenligning
+      ? { merknad: 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet og har minst 20 kunder.', kilde: `${ku.kilde}, Regnskapsregisteret (omsetning) og Finanstilsynet (godkjente byråer)` }
+      : { kilde: ku.kilde }) : '';
     const k = s.kontakt || {};
     const grunn = kort('Grunndata', liste({ organisasjonsform: s.organisasjonsform, naering: [].concat(s.naering || []), forretningsadresse: s.forretningsadresse, postadresse: s.postadresse,
       epost: k.epost, telefon: k.telefon || k.mobil, nettside: k.nettside, mva_registrert: s.mva_registrert, kapital: s.kapital, stiftet: s.stiftet, sektor: s.sektor,
@@ -867,13 +936,10 @@ const FANE = {
       ${(gk.aa_se_naermere_paa || []).map(t => `<p class="merk">${esc(t)}</p>`).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/kundekontroll">Se kundekontrollen →</a>`, { kilde: gk.kilde }) : '';
     // Smilefjes fra Mattilsynet for spisestedene, bare når selskapet har hatt tilsyn
-    const smilRad = x => `<div class="rad"><span class="fjes-ikon ${FJES_KLASSE[x.smilefjes] || ''}">${fjes(x.smilefjes)}</span>
-      <span class="t"><a href="${esc(x.lenke)}" target="_blank" rel="noopener">${esc(x.spisested || 'Spisested')}</a><span class="s">${esc(x.adresse || '')}${x.adresse ? ' · ' : ''}${esc(dato(x.siste_tilsyn))}</span></span>
-      <span class="chips"><span class="${FJES_KLASSE[x.smilefjes] || ''}">${esc(x.smilefjes || '')}</span></span></div>`;
     const steder = sm?.spisesteder || [], f = sm?.siste_tilsyn_per_sted || {};
     const smil = sm?.antall_spisesteder ? kort('Smilefjes', `<p class="mut liten">${nf.format(sm.antall_spisesteder)} ${sm.antall_spisesteder === 1 ? 'spisested' : 'spisesteder'} med tilsyn fra Mattilsynet. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
-      <div class="rader">${steder.slice(0, 5).map(smilRad).join('')}</div>
-      ${steder.length > 5 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(steder.length)}</summary><div class="rader">${steder.slice(5).map(smilRad).join('')}</div></details>` : ''}`, { kilde: sm.kilde }) : '';
+      <div class="rader">${steder.slice(0, 5).map(x => smilRad(x)).join('')}</div>
+      ${steder.length > 5 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(steder.length)}</summary><div class="rader">${steder.slice(5).map(x => smilRad(x)).join('')}</div></details>` : ''}`, { kilde: sm.kilde }) : '';
     return `<div class="stabel">${nokkeltall}<div class="rutenett tre lik">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}${smil ? `<div class="spenn2">${smil}</div>` : ''}</div>${grunn}</div>`;
   },
 
@@ -930,7 +996,16 @@ const FANE = {
   async kundekontroll(orgnr) {
     const d = await api('kundekontroll', { orgnr });
     const { forbehold, orgnr: _, kilde: k, lenke, ...resten } = d;
-    const deler = Object.entries(resten).map(([nokkel, v]) => (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
+    // Smilefjes fra Mattilsynet: oppsummering og spisestedene med brudd ved siste tilsyn, med temaene som hadde brudd
+    const mattilsynet = t => {
+      const f = t.siste_tilsyn || {}, b = t.spisesteder_med_brudd || [], n = t.antall_spisesteder, brudd = (f.strekmunn || 0) + (f.sur_munn || 0);
+      return kort('Tilsyn fra Mattilsynet', `<p class="mut liten">${nf.format(n)} ${n === 1 ? 'spisested' : 'spisesteder'} med tilsyn. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
+        ${b.length ? `<div class="rader">${b.map(x => smilRad(x, true)).join('')}</div>${brudd > b.length ? `<p class="mut liten">Viser ${nf.format(b.length)} av ${nf.format(brudd)} spisesteder med brudd.</p>` : ''}`
+          : `<p>${n === 1 ? 'Spisestedet' : `Alle ${nf.format(n)} spisestedene`} fikk smil ved siste tilsyn.</p>`}
+        <a class="mer" href="#/selskap/${esc(orgnr)}">Se alle spisestedene på oversikten →</a>`,
+      { merknad: 'Smilefjeset gjelder det siste tilsynet ved hvert spisested. Strekmunn betyr brudd på regelverket og sur munn alvorlige brudd.' });
+    };
+    const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
     return `<div class="stabel">${forbehold ? `<p class="varsel">${esc(forbehold)}</p>` : ''}${deler}${kilde(k)}</div>`;
   },
 
@@ -1271,6 +1346,7 @@ const FANE_ETTER = {
   },
   // Ansattegrafen tegnes med bredden kortet faktisk fikk, og på nytt når bredden endres
   async oversikt(orgnr, s, boks) {
+    sammStil(boks);
     // Tegner på nytt bare når bredden faktisk endres. Observatøren stopper når elementet er borte.
     const folgBredde = (el, tegn) => {
       let bredde = 0;
@@ -1337,12 +1413,13 @@ const FANE_ETTER = {
       try { d = await api('regnskapsforer_kunder', { orgnr, sortering, antall: 25, side }); } catch (e) { mal.innerHTML = feilKort(e); return; }
       const fordeling = (tittel, rader, felt) => (rader?.length ? `<div><h3>${tittel}</h3>${rader.slice(0, 6).map(r => stolpe(esc(r[felt]), nf.format(r.antall), (r.antall / d.antall_kunder) * 100)).join('')}</div>` : '');
       const sider = d.flere ? `<div class="bla">${side > 0 ? '<button type="button" class="knapp liten" data-side="-1">← Forrige</button>' : ''}<span class="mut liten">${esc(d.flere)}</span>${/Bruk side/.test(d.flere) ? '<button type="button" class="knapp liten" data-side="1">Neste →</button>' : ''}</div>` : '';
-      mal.innerHTML = `${kort(`Kunder som ${d.byraa?.rolle || 'regnskapsfører'}`, `<p class="stort">${nf.format(d.antall_kunder || 0)}</p>${perKundeLinje(d.byraa)}
+      mal.innerHTML = `${kort(d.byraa?.omsetning_per_kunde ? 'Kunder og omsetning per kunde' : `Kunder som ${d.byraa?.rolle || 'regnskapsfører'}`, `${perKundeTopp(d, orgnr)}
         ${d.konkurs_eller_avvikling ? `<p class="mut">${nf.format(d.konkurs_eller_avvikling)} av kundene er konkurs eller under avvikling.</p>` : ''}
         <div class="rutenett tre">${fordeling('Selskapsform', d.fordeling?.organisasjonsform, 'form')}${fordeling('Bransje', d.fordeling?.bransje, 'bransje')}${fordeling('Kommune', d.fordeling?.kommune, 'kommune')}</div>`, { merknad: d.merknad, kilde: d.kilde })}
         <section class="kort"><div class="kort-topp"><h2>Kundelisten</h2><label class="velg">Sorter <select id="ku-sort">
           <option value="storst_omsetning">Størst omsetning</option><option value="flest_ansatte">Flest ansatte</option><option value="nyeste">Sist registrert</option><option value="navn">Navn</option></select></label></div>
           ${tabell(d.kunder, ['navn', 'form', 'kommune', 'bransje', 'ansatte', 'omsetning', 'omsetning_aar'])}${sider}${d.sortering ? `<p class="kilde">${esc(d.sortering)}</p>` : ''}</section>`;
+      sammStil(mal);
       $('#ku-sort').value = sortering;
       $('#ku-sort').onchange = e => { sortering = e.target.value; side = 0; vis(); };
       mal.querySelectorAll('[data-side]').forEach(b => (b.onclick = () => { side = Math.max(0, side + +b.dataset.side); vis(); }));
@@ -1484,7 +1561,7 @@ const VERKTOY = {
 
   async kundekontroll(mitt, orgnr) {
     document.title = 'Kundekontroll – Kløver Dashboard';
-    $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontroll', 'Grunnlaget for kundekontroll (KYC og hvitvasking) av et selskap i ett oppslag: grunndata, ledelse, eiere over 5 og 25 %, konsern, offentlig eierskap, siste regnskap og sanksjonssjekk.')}
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontroll', 'Grunnlaget for kundekontroll (KYC og hvitvasking) av et selskap i ett oppslag: grunndata, ledelse, eiere over 5 og 25 %, konsern, offentlig eierskap, siste regnskap, smilefjes fra Mattilsynet og sanksjonssjekk.')}
       <form class="kort skjema rad-skjema" id="kk-f">${felt('Selskap', tekstfelt('q', 'Navn eller organisasjonsnummer', true))}<button type="submit" class="knapp svart">Finn selskapet</button></form>
       <div id="kk-res"></div></div>`;
     const res = $('#kk-res');

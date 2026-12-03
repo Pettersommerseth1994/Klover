@@ -427,7 +427,7 @@ export function lagServer() {
     a => offentligEierskap(env, orgnr(a.orgnr)));
 
   verktoy(server, 'kundekontroll', 'Kundekontroll (KYC/AML)',
-    'Samler grunnlaget for kundekontroll av et selskap i ett svar: grunndata og status, ledelse og styre, revisor og regnskapsfører, aksjonærer over 5 %, endelige eiere over 25 % og mellom 5 og 25 %, konsern, offentlig eierskap, siste regnskap, sanksjonssjekk og fakta som ofte ses nærmere på. Er et datagrunnlag fra registrene, ikke en vurdering.',
+    'Samler grunnlaget for kundekontroll av et selskap i ett svar: grunndata og status, ledelse og styre, revisor og regnskapsfører, aksjonærer over 5 %, endelige eiere over 25 % og mellom 5 og 25 %, konsern, offentlig eierskap, siste regnskap, smilefjes fra Mattilsynet for selskaper med spisesteder, sanksjonssjekk og fakta som ofte ses nærmere på. Er et datagrunnlag fra registrene, ikke en vurdering.',
     { orgnr: ORGNR },
     a => kundekontroll(env, orgnr(a.orgnr)));
 
@@ -500,7 +500,7 @@ export function lagServer() {
     organisasjonsform: z.string().regex(/^[A-Za-zÆØÅæøå]{2,5}$/).optional().describe('Bare kunder med denne organisasjonsformen, for eksempel AS eller ENK'),
   };
   verktoy(server, 'regnskapsforer_kunder', 'Kundene til en regnskapsfører eller revisor',
-    'Alle virksomhetene som har registrert et regnskapsbyrå som regnskapsfører, eller et revisjonsselskap som revisor, i Enhetsregisteret. Gir antall kunder, nye kunder siste 12 måneder, fordeling på organisasjonsform, bransje og kommune, og kundelisten med kommune, bransje, ansatte og siste omsetning. Kan filtreres på kundenes kommune, bransje og organisasjonsform. Oppgi byråets organisasjonsnummer (finn det med sok_selskap).',
+    'Alle virksomhetene som har registrert et regnskapsbyrå som regnskapsfører, eller et revisjonsselskap som revisor, i Enhetsregisteret. Gir antall kunder, nye kunder siste 12 måneder, fordeling på organisasjonsform, bransje og kommune, og kundelisten med kommune, bransje, ansatte og siste omsetning. Gir også byråets omsetning per kunde, sammenlignet med andre godkjente byråer av samme størrelse, i samme fylke og i hele landet (median, plassering og fordeling). Kan filtreres på kundenes kommune, bransje og organisasjonsform. Oppgi byråets organisasjonsnummer (finn det med sok_selskap).',
     {
       orgnr: ORGNR,
       rolle: z.enum(['regnskapsforer', 'revisor']).optional().describe('Standard: den rollen byrået har flest kunder i'),
