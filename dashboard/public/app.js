@@ -17,7 +17,7 @@ const ABO = {
   aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året', binding: 'Betales for ett år om gangen. Si opp når du vil' },
 };
 const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %.
-const NETTSIDE = 'https://xn--klver-wua.com';
+const NETTSIDE = 'https://kloverdata.no';
 const PDF = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 const HAKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
@@ -299,7 +299,7 @@ function visRamme(meg) {
           ${menyPunkt('bransjetall', 'bransjetall', 'Bransjetall')}
         </nav>
         <div class="meny-bunn">
-          <a class="meny-lenke" href="${NETTSIDE}/">${IKON.nettside}<span>Til kløver.com</span></a>
+          <a class="meny-lenke" href="${NETTSIDE}/">${IKON.nettside}<span>Til kloverdata.no</span></a>
           <div class="profilmeny" id="profilmeny" role="menu" aria-label="Profil" hidden>
             <div class="pm-topp"><b>${esc(meg.epost || 'Innlogget')}</b><span id="pm-plan">Henter abonnementet …</span></div>
             <a role="menuitem" href="#/konto">${IKON.kort}<span>Konto og abonnement</span></a>
@@ -604,7 +604,7 @@ async function visSelskap(orgnr, fane, mitt) {
           ${tidligere.length ? `<p class="st-tidl">Tidligere navn: ${tidligere.map(esc).join(', ')}</p>` : ''}
           ${n ? `<p class="st-naering">${esc(n)}</p>` : ''}
           <div class="knapper"><button type="button" class="knapp gul" id="folg" disabled>${PLUSS}Følg selskapet</button>
-            <a class="knapp" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">Åpne på kløver.com${IKON.nettside}</a></div>
+            <a class="knapp" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">Åpne på kloverdata.no${IKON.nettside}</a></div>
         </div>
         <dl class="kort st-fakta">${fakta.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       </div>

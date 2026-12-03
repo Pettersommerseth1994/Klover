@@ -1,7 +1,7 @@
 """Skjuler personer som har bedt om å ikke vises på Kløver (protest etter personvernforordningen artikkel 21).
 
 En skjult person vises som «Skjult person» i eierlistene (andelen står igjen, så summen stemmer), finnes ikke i
-personsøket, og personsiden svarer «Fant ikke eieren». Endringen synes på kløver.com innen en time.
+personsøket, og personsiden svarer «Fant ikke eieren». Endringen synes på kloverdata.no innen en time.
 
 Bruk:
     python3 scripts/skjul_person.py sok "Ola Nordmann" [fødselsår]   finn personen og nøkkelen (p + 12 tegn)
@@ -89,7 +89,7 @@ def main():
         r = local().execute("SELECT navn, yr FROM navn WHERE id = ? LIMIT 1", (a.id,)).fetchone() or (None, None)
         write("INSERT OR REPLACE INTO skjult (id, navn, yr, dato, grunn) VALUES "
               f"({q(a.id)}, {q(r[0])}, {q(r[1])}, {q(time.strftime('%Y-%m-%d'))}, {q(a.grunn)})")
-        print(f"Skjult: {a.id} {r[0] or ''} {r[1] or ''}. Synes på kløver.com innen en time.")
+        print(f"Skjult: {a.id} {r[0] or ''} {r[1] or ''}. Synes på kloverdata.no innen en time.")
     elif a.cmd == "vis":
         rows = d1("SELECT id, navn, yr, dato, grunn FROM skjult ORDER BY dato")
         for r in rows:
@@ -99,7 +99,7 @@ def main():
         if not KEY.match(a.id):
             sys.exit("Ugyldig nøkkel.")
         write(f"DELETE FROM skjult WHERE id = {q(a.id)}")
-        print(f"Vises igjen: {a.id}. Synes på kløver.com innen en time.")
+        print(f"Vises igjen: {a.id}. Synes på kloverdata.no innen en time.")
     elif a.cmd == "oppdater":
         hidden = d1("SELECT id, navn, yr, grunn FROM skjult")
         have = {r["id"] for r in hidden}

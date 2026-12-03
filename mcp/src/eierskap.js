@@ -188,7 +188,7 @@ export async function eierskap(env, id) {
       id, type: TYPE[i[0]] || (/^\d{9}$/.test(id) ? 'Selskap' : 'Person'),
       navn: nice(i[1]), fodselsaar: i[0] === 'p' ? i[2] : null,
       sted: i[0] === 'p' ? nice(sted(i[3])) : null, land: i[0] === 'f' ? nice(i[3]) : null,
-      lenke: /^\d{9}$/.test(id) ? lenke(id) : `https://kløver.com/#/person/${id}`,
+      lenke: /^\d{9}$/.test(id) ? lenke(id) : `https://kloverdata.no/#/person/${id}`,
     },
     aar: meta.år,
     antall_direkte: root.n,

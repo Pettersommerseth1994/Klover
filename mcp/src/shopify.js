@@ -15,7 +15,7 @@ import { vurderAbonnement, leggTil } from './abonnementsregel.js';
 export const shopifyKlar = () => !!(env.SHOPIFY_BUTIKK && env.SHOPIFY_KLIENT_ID && env.SHOPIFY_KLIENT_HEMMELIGHET);
 
 // Shopify avviser forespørsler fra Workers uten User-Agent (403), så alle kall har et navn
-const HODE = { 'User-Agent': 'Kloever-MCP/1.0 (+https://xn--klver-wua.com)' };
+const HODE = { 'User-Agent': 'Kloever-MCP/1.0 (+https://kloverdata.no)' };
 
 // Endepunktene. Med SHOPIFY_BUTIKK_ID brukes de faste adressene Shopify dokumenterer; ellers butikkens discovery-dokumenter.
 async function oppdag(sti) {

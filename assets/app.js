@@ -957,7 +957,7 @@ async function home(q) {
       <h2 class="h2 rv">Spørsmål eller innspill?<br><span style="color:var(--mut)">Skriv til oss.</span></h2>
       <div class="fs-t rv">
         <p>Om abonnementet, Claude Kløver Connector, Kløver Dashboard eller noe du savner. Ser du et tall som ikke stemmer, si fra, så sjekker vi det.</p>
-        <a class="fk-epost" href="mailto:kontakt@xn--klver-wua.com">${ic('mail')}kontakt@kløver.com</a>
+        <a class="fk-epost" href="mailto:kontakt@kloverdata.no">${ic('mail')}kontakt@kloverdata.no</a>
       </div>
     </div>
   </div></section>
@@ -3399,7 +3399,7 @@ const ksBilde = (fil, b, h, x, y) => `<div class="ks-bilde"><img src="assets/cla
 const ksOk = ic('check');
 function ksVis(v) {
   switch (v) {
-    case 'kjop': return ksRamme('kløver.com', `<div class="ks-m">
+    case 'kjop': return ksRamme('kloverdata.no', `<div class="ks-m">
       <div class="ks-rad"><span class="ks-merke">${KS_LOGO}Kløver</span><span class="ks-seg"><span class="on">Månedlig</span><span>Årlig</span></span></div>
       <div class="ks-pris">${ABO.maaned.tall} kr <small>/ mnd</small></div>
       <div class="ks-felt ks-hl"><span>E-post</span><b>deg@firma.no</b></div>
@@ -3530,7 +3530,7 @@ function claudePage(q) {
     <div>
       <div class="lab">Pris</div>
       <h2 class="h2 rv">Én pris.<br><span style="color:var(--mut)">Alt inkludert.</span></h2>
-      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg alle verktøyene. Nettsiden kløver.com er fortsatt gratis for alle.</p>
+      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg alle verktøyene. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
     </div>
     <div class="cl-pk glass rv">
       <div class="cl-pk-h">${CLAUDE_LOGO}<b>Kløver</b></div>
@@ -3577,8 +3577,8 @@ function claudePage(q) {
 
 // ---------- Juridiske sider: personvern, vilkår for bruk og angrerett ----------
 // Se dokumenter/interesseavveining.md (lokalt) for vurderingen bak personvernteksten. Tekstene bør gjennomgås av en jurist.
-const PERSONVERN_EPOST = 'kontakt@kløver.com', PERSONVERN_MAILTO = 'mailto:kontakt@xn--klver-wua.com'; // punycode, så alle e-postprogrammer forstår adressen
-const JUR_OPPDATERT = '2. desember 2026';
+const PERSONVERN_EPOST = 'kontakt@kloverdata.no', PERSONVERN_MAILTO = 'mailto:kontakt@kloverdata.no';
+const JUR_OPPDATERT = '3. desember 2026';
 const KLOVER_SELSKAP = 'Pesom Holding AS (org.nr 923 729 674)';
 const KLOVER_ADRESSE = 'Agathe Grøndahls gate 46, 0478 Oslo';
 const epost = () => `<a class="lnk" href="${PERSONVERN_MAILTO}">${esc(PERSONVERN_EPOST)}</a>`;
@@ -3634,14 +3634,14 @@ function privacy() {
 function vilkar() {
   juridiskSide({
     tittel: 'Vilkår for bruk', lab: 'Vilkår', h1: 'Vilkår for bruk',
-    lead: 'Vilkårene gjelder for bruk av kløver.com og abonnementet Kløver, som gir tilgang til Claude Kløver Connector og Kløver Dashboard.',
+    lead: 'Vilkårene gjelder for bruk av kloverdata.no og abonnementet Kløver, som gir tilgang til Claude Kløver Connector og Kløver Dashboard.',
     deler: [
       jSec('1. Om vilkårene', `<p>Vilkårene er en avtale mellom deg og ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE} («Kløver», «vi»). Når du kjøper eller bruker abonnementet, godtar du vilkårene. Er du forbruker, har du i tillegg rettighetene i forbrukerlovgivningen, og de går foran vilkårene.</p>`),
-      jSec('2. Tjenestene', `<p><b>Nettsiden kløver.com</b> er gratis og viser opplysninger fra offentlige registre om norske selskaper.</p>
+      jSec('2. Tjenestene', `<p><b>Nettsiden kloverdata.no</b> er gratis og viser opplysninger fra offentlige registre om norske selskaper.</p>
         <p><b>Abonnementet Kløver</b> gir tilgang til to tjenester med samme e-post: <b>Claude Kløver Connector</b>, som er Kløvers verktøy i Claude gjennom en kobling (MCP), og <b>Kløver Dashboard</b>, som gir de samme opplysningene i nettleseren. For Claude Kløver Connector trenger du en egen konto hos Claude. Claude leveres av Anthropic etter Anthropics vilkår, og Kløver er ikke ansvarlig for Claude, for hvordan Claude tolker opplysningene, eller for svarene Claude skriver.</p>`),
       jSec('3. Kjøp, pris og betaling', `<p>Abonnementet kjøpes i Kløver-butikken. Du velger månedlig eller årlig betaling:</p>
         <ul><li><b>Månedlig:</b> ${ABO.maaned.kr} i måneden.</li><li><b>Årlig:</b> ${ABO.aar.kr} i året. Det er lavere enn tolv måneder med månedlig betaling.</li></ul>
-        <p>Prisene er i norske kroner, og er det du betaler. Prisen vises også på kløver.com og i kassen før du betaler. Betalingen skjer forskuddsvis for en måned eller et år om gangen, og fornyes automatisk med samme intervall og samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
+        <p>Prisene er i norske kroner, og er det du betaler. Prisen vises også på kloverdata.no og i kassen før du betaler. Betalingen skjer forskuddsvis for en måned eller et år om gangen, og fornyes automatisk med samme intervall og samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
         <p>Endrer vi prisen, varsler vi deg på e-post minst 30 dager før den nye prisen gjelder. Du kan si opp før endringen trer i kraft.</p>`),
       jSec('4. Varighet og oppsigelse', `<p>Abonnementet løper fra periode til periode, en måned eller et år etter hva du har valgt. Det er ingen binding utover perioden du har betalt for. Du sier opp i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din i Kløver-butikken</a>. Etter oppsigelsen har du tilgang ut perioden du har betalt for. Vi refunderer ikke påbegynte perioder, med mindre du bruker angreretten eller loven gir deg rett til det.</p>`),
       jSec('5. Hvem som kan bruke abonnementet', `<p>Abonnementet gjelder for én bruker, og knyttes til e-postadressen det er kjøpt med. Du må ikke dele innloggingen med andre. Skal flere i en virksomhet bruke Kløver, trenger hver bruker sitt eget abonnement. Du kan være innlogget i Kløver Dashboard på høyst tre nettlesere samtidig, og ha Kløver koblet til høyst tre Claude-kontoer. Logger du inn på en ny, blir den eldste logget ut.</p>`),

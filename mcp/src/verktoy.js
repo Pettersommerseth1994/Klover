@@ -215,7 +215,7 @@ const NYE = {
           egenkapital: r[4], bankinnskudd_og_kontanter: r[5], finansresultat: r[6], aarsresultat: r[7], sum_eiendeler: r[8],
         })),
         merknad: 'Tallene er holdingselskapets egne fra regnskapet, i kroner, og sier ikke hva personen eier til sammen. Med er aksjeselskaper med næringskode for holding eller egeninvestering, eller med «Holding» eller «Invest» i navnet, der én person eier minst halvparten av aksjene. Utbytte holdingselskapet har betalt til eieren, står ikke i registrene.',
-        lenke: `https://kløver.com/#/topplister/holding?${new URLSearchParams({ liste: HOLDING_LISTE[a.liste], ...(a.fylke ? { fylke: a.fylke } : {}), ...(a.eier_alt ? { andel: '100' } : {}) })}`,
+        lenke: `https://kloverdata.no/#/topplister/holding?${new URLSearchParams({ liste: HOLDING_LISTE[a.liste], ...(a.fylke ? { fylke: a.fylke } : {}), ...(a.eier_alt ? { andel: '100' } : {}) })}`,
         kilde: `Regnskapsregisteret, Brønnøysundregistrene (årsregnskap ${ar}), og Aksjonærregisteret, Skatteetaten (eierskap per 31.12.${d.meta?.eierår || ar})`,
       });
     },
@@ -243,7 +243,7 @@ export function lagServer() {
     { src: new URL('/ikon-512.png', env.MCP_RESOURCE).href, mimeType: 'image/png', sizes: ['512x512'] },
     { src: new URL('/ikon.svg', env.MCP_RESOURCE).href, mimeType: 'image/svg+xml', sizes: ['any'] },
   ] : undefined;
-  const server = new McpServer({ name: 'Kløver', title: 'Kløver', version: '0.3.0', websiteUrl: 'https://xn--klver-wua.com', icons: ikoner }, { instructions: INSTRUKSJONER });
+  const server = new McpServer({ name: 'Kløver', title: 'Kløver', version: '0.3.0', websiteUrl: 'https://kloverdata.no', icons: ikoner }, { instructions: INSTRUKSJONER });
 
   verktoy(server, 'sok_selskap', 'Søk etter selskaper',
     'Søk i Enhetsregisteret etter navn eller organisasjonsnummer, og filtrer på kommune, næringskode, organisasjonsform, antall ansatte, stiftelsesdato og status. Gir organisasjonsnummeret som de andre verktøyene trenger. For å rangere selskaper etter omsetning, resultat eller vekst: bruk topplister.',
@@ -350,7 +350,7 @@ export function lagServer() {
           omsetning: r.rev, driftsresultat: r.op, aarsresultat: r.net, egenkapital: r.eq, sum_eiendeler: r.ass,
           verdi: ['lonnsom', 'solid', 'vekst'].includes(a.liste) ? `${Math.round(r.v * 10) / 10} %` : null,
         })),
-        lenke: 'https://kløver.com/#/topplister',
+        lenke: 'https://kloverdata.no/#/topplister',
         kilde: 'Regnskapsregisteret, Brønnøysundregistrene (årsregnskap for aksjeselskaper)',
       });
     });
@@ -416,7 +416,7 @@ export function lagServer() {
           siste_regnskap: r.ar ? { aar: r.ar, omsetning: r.rev, driftsresultat: r.op } : null,
           har_registrert: [r.tlf && 'telefon', r.epost && 'e-post', r.web && 'nettside', r.post && 'postadresse'].filter(Boolean),
         })),
-        lenke: 'https://kløver.com/#/segmenter',
+        lenke: 'https://kloverdata.no/#/segmenter',
         kilde: `Enhetsregisteret og Regnskapsregisteret, Brønnøysundregistrene${d.meta?.hentet ? `. Oppdatert ${d.meta.hentet}` : ''}`,
       });
     });

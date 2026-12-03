@@ -19,7 +19,7 @@ export const rensk = o => {
   return out;
 };
 export const runde = (x, d = 2) => (x == null || !isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
-export const lenke = org => `https://kløver.com/#/selskap/${org}`;
+export const lenke = org => `https://kloverdata.no/#/selskap/${org}`;
 
 // En feil i en kilde (registeret svarer ikke). Meldingen vises til brukeren.
 export class Kildefeil extends Error {}

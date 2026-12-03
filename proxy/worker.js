@@ -75,9 +75,9 @@ async function aarsregnskapPdf(org, aar, ctx) {
 
 // ---------- Aksjonærregisteret ----------
 // Persondata: bare oppslag på ett selskap eller én person om gangen, bare fra Kløver, og uten postnummer.
-// Forespørsler uten opphav (Origin) fra kløver.com avvises. Det stopper andre nettsider og enkle skript, men ikke
+// Forespørsler uten opphav (Origin) fra Kløver avvises. Det stopper andre nettsider og enkle skript, men ikke
 // den som forfalsker opphavet, så grensene per besøkende er den egentlige begrensningen.
-const EIER_ORIGINS = ['https://xn--klver-wua.com', 'https://www.xn--klver-wua.com', 'http://localhost:5173', 'http://127.0.0.1:5173'];
+const EIER_ORIGINS = ['https://kloverdata.no', 'https://www.kloverdata.no', 'https://xn--klver-wua.com', 'https://www.xn--klver-wua.com', 'http://localhost:5173', 'http://127.0.0.1:5173'];
 const eierHeaders = req => {
   const o = req.headers.get('Origin');
   return { 'Access-Control-Allow-Origin': EIER_ORIGINS.includes(o) ? o : EIER_ORIGINS[0], 'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin' };
@@ -120,7 +120,7 @@ export default {
     if (isEier) {
       const h = eierHeaders(req);
       if (!env.EIERE) return new Response('Ikke funnet', { status: 404, headers: h });
-      if (!EIER_ORIGINS.includes(req.headers.get('Origin'))) return new Response('Bare for kløver.com', { status: 403, headers: h });
+      if (!EIER_ORIGINS.includes(req.headers.get('Origin'))) return new Response('Bare for kloverdata.no', { status: 403, headers: h });
       // Grense per besøkende (binding EIER_GRENSE), så det tar lang tid å hente ut registeret automatisk
       if (!(await innenfor(env.EIER_GRENSE, ipNokkel(req)))) return forMange('For mange oppslag. Vent et minutt og prøv igjen.', h);
       // Svaret caches uten CORS-headere (de avhenger av hvem som spør) og får dem lagt på her
