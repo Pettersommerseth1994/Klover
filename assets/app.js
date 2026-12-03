@@ -542,8 +542,18 @@ addEventListener('scroll', onScroll, { passive: true });
 // Produkter i mobilmenyen lukkes også når menyen lukkes (etter at den har tonet ut). Settes av mobilMeny.
 let lukkProdukter = null;
 const mb = $('[data-menu]');
-mb.addEventListener('click', () => { const o = document.body.classList.toggle('menu'); mb.setAttribute('aria-expanded', o); $('span', mb).textContent = o ? 'Lukk' : 'Meny'; if (!o) setTimeout(() => lukkProdukter?.(), 350); });
-const closeMenu = () => { document.body.classList.remove('menu'); mb.setAttribute('aria-expanded', 'false'); $('span', mb).textContent = 'Meny'; setTimeout(() => lukkProdukter?.(), 350); };
+// Teksten «Meny»/«Lukk» og krysset animeres i CSS (body.menu). Skjermlesere får navnet fra aria-label.
+const settMeny = o => {
+  const varApen = document.body.classList.contains('menu');
+  document.body.classList.toggle('menu', o);
+  mb.setAttribute('aria-expanded', o); mb.setAttribute('aria-label', o ? 'Lukk menyen' : 'Åpne menyen');
+  if (!o && varApen) setTimeout(() => lukkProdukter?.(), 350);
+};
+mb.addEventListener('click', () => settMeny(!document.body.classList.contains('menu')));
+const closeMenu = () => settMeny(false);
+// Et trykk på den dempede siden bak, eller Escape, lukker menyen
+$('.mscrim')?.addEventListener('click', closeMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu')) { closeMenu(); mb.focus(); } });
 // Lenkene i mobilmenyen lukker den, også de som legges inn senere (Produkter)
 $('#mnav').addEventListener('click', e => { if (e.target.closest('a')) closeMenu(); });
 
@@ -572,6 +582,7 @@ async function route() {
   else if (seg[0] === 'om') await about();
   else if (seg[0] === 'personvern') privacy();
   else if (seg[0] === 'claude') claudePage(q);
+  else if (seg[0] === 'dashboard') dashboardPage(q);
   else if (seg[0] === 'vilkar') vilkar();
   else if (seg[0] === 'angrerett') angrerett();
   else await home();
@@ -697,16 +708,43 @@ function visPlass(el, P, til) {
     $$('[data-org]', pg).forEach(x => x.classList.toggle('pa', x.dataset.org === org));
     const g = org && $(`.pg-s[data-org="${org}"]`, pg); if (g) g.parentNode.append(g);
   };
-  pg.addEventListener('pointerover', e => { const x = e.target.closest('[data-org]'); if (x) merk(x.dataset.org); });
-  pg.addEventListener('pointerleave', () => { merk(fast); tips.hidden = true; });
+  // Mus: pek for å fremheve og se plassen. Mobil: bare trykk teller, så en finger som scroller over grafen ikke
+  // fremhever linjer eller blinker med bobler. Et trykk fremhever selskapet og viser plassen i året nærmest trykket.
+  const tipsTekst = c => {
+    const x = P.per.get(c.closest('[data-org]').dataset.org), y = +c.dataset.ar;
+    return `<b>${esc(x.navn)}</b><br>${y}: ${x.plass[y] ? `plass ${x.plass[y]} · ${P.f(x.v[y])}` : (P.hel[y] ? 'ikke på lista' : `ikke blant de ${P.n} første`)}`;
+  };
+  // Boblen står over punktet, og snus inn mot midten nær kantene så den ikke klippes
+  const visTips = (html, x, y) => {
+    tips.innerHTML = html; tips.hidden = false; tips.style.left = `${x}px`; tips.style.top = `${y}px`;
+    tips.classList.toggle('v', x < 90); tips.classList.toggle('h', x > pg.clientWidth - 90);
+  };
+  const skjulTips = () => { tips.hidden = true; };
+  let peker = 'mouse';
+  pg.addEventListener('pointerdown', e => { peker = e.pointerType; });
+  pg.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const x = e.target.closest('[data-org]'); if (x) merk(x.dataset.org); });
+  pg.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; merk(fast); skjulTips(); });
   pg.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
     const c = e.target.closest('circle[data-ar]');
-    if (!c) { tips.hidden = true; return; }
-    const x = P.per.get(c.closest('[data-org]').dataset.org), y = +c.dataset.ar, R = pg.getBoundingClientRect();
-    tips.innerHTML = `<b>${esc(x.navn)}</b><br>${y}: ${x.plass[y] ? `plass ${x.plass[y]} · ${P.f(x.v[y])}` : (P.hel[y] ? 'ikke på lista' : `ikke blant de ${P.n} første`)}`;
-    tips.hidden = false; tips.style.left = `${e.clientX - R.left}px`; tips.style.top = `${e.clientY - R.top}px`;
+    if (!c) { skjulTips(); return; }
+    const R = pg.getBoundingClientRect();
+    visTips(tipsTekst(c), e.clientX - R.left, e.clientY - R.top);
   });
-  pg.addEventListener('click', e => { const g = e.target.closest('.pg-s'); if (g) { fast = fast === g.dataset.org ? null : g.dataset.org; merk(fast); } });
+  pg.addEventListener('click', e => {
+    const g = e.target.closest('.pg-s, .pg-navn [data-org]');
+    if (!g) { if (peker !== 'mouse') { fast = null; merk(null); skjulTips(); } return; }
+    fast = fast === g.dataset.org ? null : g.dataset.org; merk(fast);
+    if (peker === 'mouse') return;
+    const punkter = fast ? $$(`.pg-s[data-org="${fast}"] circle[data-ar]`, pg) : [];
+    if (!punkter.length) { skjulTips(); return; }
+    const avstand = p => Math.abs(p.getBoundingClientRect().left - e.clientX);
+    const c = g.matches('.pg-s') ? punkter.reduce((b, p) => (avstand(p) < avstand(b) ? p : b)) : punkter[punkter.length - 1];
+    const R = pg.getBoundingClientRect(), r = c.getBoundingClientRect();
+    visTips(tipsTekst(c), r.left + r.width / 2 - R.left, r.top + r.height / 2 - R.top);
+  });
+  // Et trykk utenfor grafen slipper selskapet man trykket på
+  document.addEventListener('click', e => { if (fast && peker !== 'mouse' && !pg.contains(e.target)) { fast = null; merk(null); skjulTips(); } }, { signal: pageAC.signal });
   requestAnimationFrame(() => tegnPlass(pg, P, true));
   el._pgRo?.disconnect();
   let bredde = 0;
@@ -714,6 +752,8 @@ function visPlass(el, P, til) {
   ro.observe(pg); el._pgRo = ro;
   pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
 }
+// «Pek på» med mus, «Trykk på» på mobil
+const PEK = matchMedia('(hover: hover)').matches ? 'Pek på' : 'Trykk på';
 // Smal skjerm: navnene står i grafen (tegnPlass). Samme grense som i styles.css.
 const PG_SMAL = matchMedia('(max-width:560px)');
 const pgFot = (P, tekst) => `<div class="pg-fot"><span><i class="opp"></i>Steget siden ${P.aar[0]}</span><span><i class="ned"></i>Falt</span><span><i class="lik"></i>Samme plass</span><span class="pg-fot-t">${tekst}</span></div>`;
@@ -733,7 +773,7 @@ function pgForside() {
     if (my !== tok || !el.isConnected) return;
     if (!P?.lengde) { el.innerHTML = '<p class="muted">Klarte ikke å hente topplistene akkurat nå.</p>'; return; }
     visPlass(el, P, Math.min(10, P.lengde));
-    el.insertAdjacentHTML('beforeend', pgFot(P, 'Pek på et selskap for å følge det.'));
+    el.insertAdjacentHTML('beforeend', pgFot(P, `${PEK} et selskap for å følge det.`));
   };
   $('#pg-valg')?.addEventListener('click', e => {
     const b = e.target.closest('[data-pg]'); if (!b || b.dataset.pg === liste) return;
@@ -922,6 +962,8 @@ async function home(q) {
     <div class="block-h"><h2 class="h2 rv">Hvem tjener mest<br>der du bor?</h2>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv">${sel('fy', [['', 'Hele landet'], ...FYLKER.map(f => [f, f])], '', 'Velg fylke')}<a class="btn" href="#/topplister">Alle topplister ${ic('arrow')}</a></div></div>
     <div class="grid3 tl-prev" id="tlp">${skelCard(5).repeat(3)}</div>
+    <a class="hl-inng rv" href="#/topplister/holding"><span class="hl-inng-i">${ic('user')}</span>
+      <span class="hl-inng-t"><b>Hvem har mest i holdingselskapet?</b><span>Topplisten over personlige holdingselskaper: egenkapital, bankinnskudd og finansresultat.</span></span>${ic('arrow')}</a>
   </div></section>
   <section class="sec alt" id="pg-sec"><div class="wrap">
     <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span style="color:var(--mut)">år for år?</span></h2>
@@ -957,7 +999,7 @@ async function home(q) {
       <h2 class="h2 rv">Spørsmål eller innspill?<br><span style="color:var(--mut)">Skriv til oss.</span></h2>
       <div class="fs-t rv">
         <p>Om abonnementet, Claude Kløver Connector, Kløver Dashboard eller noe du savner. Ser du et tall som ikke stemmer, si fra, så sjekker vi det.</p>
-        <a class="fk-epost" href="mailto:kontakt@kloverdata.no">${ic('mail')}kontakt@kloverdata.no</a>
+        <div class="fk-epost"><span class="fk-adr">${ic('mail')}<span>kontakt@kloverdata.no</span></span><button class="fk-kopi" type="button" data-kopier="kontakt@kloverdata.no" aria-label="Kopier e-postadressen">${ic('copy')}<span data-t="Kopier">Kopier</span></button></div>
       </div>
     </div>
   </div></section>
@@ -1285,7 +1327,7 @@ async function listIdeas() {
   });
 }
 
-// Utvalgte lister øverst på topplistesiden: seks tilfeldige av disse, med «Vis andre lister»
+// Flere ideer på topplistesiden: fem tilfeldige av disse om gangen, som lastes inn i «Lag din egen liste»
 const TL_POOL = [
   { liste: 'tjente', fylke: 'Vestland', kommune: '4601', t: 'Tjente mest i Bergen' },
   { liste: 'vekst', fylke: 'Trøndelag', t: 'Raskest vekst i Trøndelag' },
@@ -1325,6 +1367,43 @@ function holdingTopp(o) {
   const url = `${REG_API}/holding?${qs}`;
   if (!HQ.has(url)) HQ.set(url, getJSON(url).then(d => { if (!d?.rader) HQ.delete(url); return d?.rader ? d : null; }));
   return HQ.get(url);
+}
+// Topplistesiden åpner med de personlige holdingselskapene i en mørk boks: de fem første, og faner for tallet det
+// rangeres etter. Hele lista med filtre er på #/topplister/holding.
+const HSP_VALG = [['eq', 'Egenkapital'], ['bank', 'Bankinnskudd'], ['fin', 'Finansresultat']];
+const hspSkel = () => Array.from({ length: 5 }, (_, i) => `<li class="hsp-rad"><span class="hsp-n num">${i + 1}</span><div class="hsp-m"><span class="skel hsp-sk1"></span><span class="skel hsp-sk2"></span></div><div class="hsp-v"><span class="skel hsp-sk3"></span></div></li>`).join('');
+const hspBoks = () => `<section class="hsp" aria-labelledby="hsp-h">
+  <div class="hsp-l">
+    <div class="hsp-lab">${ic('user')}Personlige holdingselskaper</div>
+    <h2 class="hsp-h" id="hsp-h">Hvem har mest i holding&shy;selskapet?</h2>
+    <p class="hsp-p" id="hsp-p">Holdingselskapene der én person eier minst halvparten, rangert etter holdingselskapets egne tall i regnskapet.</p>
+    <div class="hsp-t" role="tablist" aria-label="Ranger etter">${HSP_VALG.map(([k, t], i) => `<button type="button" role="tab" data-hsp="${k}" class="${i ? '' : 'on'}" aria-selected="${!i}" aria-controls="hsp-r">${t}</button>`).join('')}</div>
+    <a class="btn hsp-cta" id="hsp-cta" href="#/topplister/holding">Se topp 100 ${ic('arrow')}</a>
+  </div>
+  <ol class="hsp-r" id="hsp-r">${hspSkel()}</ol>
+</section>`;
+// Eieren og eierandelen er fra aksjonærregisteret, tallet er holdingselskapets eget fra regnskapet
+function hspRader(d, k) {
+  const L = HOLD_LISTER.find(l => l.k === k), maks = Math.max(...d.rader.map(x => Math.abs(x[L.i])), 1);
+  return d.rader.map((x, i) => {
+    const [pid, pnavn, fodt, andel] = x[9];
+    return `<li class="hsp-rad"><span class="hsp-n num">${i + 1}</span>
+      <div class="hsp-m"><a href="#/selskap/${x[0]}"><b>${esc(nice(x[1]))}</b></a><span>Eies av <a href="#/person/${esc(pid)}">${esc(nice(pnavn))}</a>${fodt ? `, f. ${esc(fodt)}` : ''} · ${pc(andel)}</span></div>
+      <div class="hsp-v"><strong class="num">${kr(x[L.i])}</strong><span class="hsp-bar"><i style="width:${Math.max(3, Math.abs(x[L.i]) / maks * 100)}%"></i></span></div></li>`;
+  }).join('');
+}
+// «Øverst på listene»: nummer én i hele landet på seks av listene, med nummer to og tre under
+const TL_REK = ['tjente', 'oms', 'ansatte', 'vekst', 'lonnsom', 'tapte'];
+function rekKort(k, res) {
+  const p = PRESETS.find(y => y.k === k), [a, ...rest] = res?.rows || [];
+  const under = `${p.s}${p.min ? ` · ${MIN_T[p.min].toLowerCase()} i omsetning` : ''}`;
+  const innhold = a ? `<strong class="rek-v num">${p.k === 'ansatte' ? `${nf.format(a.v)} ansatte` : p.f(a.v)}</strong>
+      <a class="rek-n" href="#/selskap/${a.c.org}">${esc(nice(a.c.navn))}</a>
+      <ol class="rek-f">${rest.map((r, i) => `<li><span class="num">${i + 2}</span><a href="#/selskap/${r.c.org}">${esc(nice(r.c.navn))}</a><span class="num">${p.f(r.v)}</span></li>`).join('')}</ol>`
+    : res ? `<p class="muted rek-tom">${res.feil ? 'Klarte ikke å hente listen akkurat nå.' : 'Ingen treff.'}</p>`
+    : '<span class="skel rek-sk1"></span><span class="skel rek-sk2"></span><span class="skel rek-sk3"></span>';
+  return `<article class="rek glass" data-rek="${k}"><div class="rek-h"><h3>${esc(p.t)}</h3><span>${esc(under)}</span></div>${innhold}
+    <button class="lnk rek-l" type="button" data-l="${k}" data-bygg>Se hele lista ${ic('arrow')}</button></article>`;
 }
 async function holdingListe(q) {
   const st = {
@@ -1415,13 +1494,12 @@ async function toplists(q) {
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">Topplister</div>
     <h1 class="h1">Topplister</h1><p class="lead">Hvem tjener mest, vokser raskest og har flest ansatte blant ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske aksjeselskaper.</p></div></section>
   <div class="wrap" style="padding-bottom:80px">
-    <section class="tl-picks" aria-labelledby="tl-pk">
-      <div class="tl-sh"><div><h2 class="h3" id="tl-pk">Utvalgte lister</h2><p class="muted">Et tilfeldig utvalg. Åpne en liste for å filtrere videre.</p></div>
-        <button class="btn ghost" type="button" data-a="shuffle">${ic('right')} Vis andre lister</button></div>
-      <div class="tl-grid" id="tl-grid"></div>
+    ${hspBoks()}
+    <section class="tl-rek" aria-labelledby="tl-rk">
+      <div class="tl-sh"><div><h2 class="h3" id="tl-rk">Øverst på listene</h2><p class="muted">Nummer én i hele landet i regnskapsåret 2025.</p></div></div>
+      <div class="rek-g" id="rek-g">${TL_REK.map(k => rekKort(k)).join('')}</div>
+      <div class="tl-ide"><span class="tl-ide-l">Flere ideer:</span><span class="tl-ide-c" id="tl-ide"></span><button class="lnk" type="button" data-a="shuffle">Vis andre</button></div>
     </section>
-    <a class="hl-inng glass" href="#/topplister/holding"><span class="hl-inng-i">${ic('user')}</span>
-      <span class="hl-inng-t"><b>Personlige holdingselskaper</b><span>Egenkapital, bankinnskudd og finansresultat i holdingselskapene til enkeltpersoner.</span></span>${ic('arrow')}</a>
     <section class="tl-build" id="bygg" aria-labelledby="tl-h2">
       <div class="tl-sh"><div><span class="lab">Lag din egen liste</span><h2 class="h2" id="tl-h2"></h2><p class="muted" id="tl-s"></p></div>
         <div class="seg" id="tl-vis" data-thumb role="tablist" aria-label="Visning"><button type="button" role="tab" data-v="liste" class="${st.vis === 'graf' ? '' : 'on'}" aria-selected="${st.vis !== 'graf'}">Liste</button><button type="button" role="tab" data-v="graf" class="${st.vis === 'graf' ? 'on' : ''}" aria-selected="${st.vis === 'graf'}">Graf</button></div></div>
@@ -1438,27 +1516,25 @@ async function toplists(q) {
   </div></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
 
-  // Utvalgte lister: seks tilfeldige, bare topp 5 og uten telling
+  // Flere ideer: fem tilfeldige lister med sted eller bransje, som lastes inn i byggeren under
   let pool = shuffle(TL_POOL), at = 0;
-  const pickCard = (x, j, rows, feil) => {
-    const p = PRESETS.find(y => y.k === x.liste);
-    return `<article class="card glass tl-card"><div class="vt">${esc(p.s)}</div><h3>${esc(x.t)}</h3>
-      ${rows ? rows.map((r, i) => `<a class="mrow" href="#/selskap/${r.c.org}"><span class="n">${i + 1}</span><b>${esc(nice(r.c.navn))}</b><span class="v num">${p.f(r.v)}</span></a>`).join('') || '<p class="muted">Ingen treff.</p>'
-        : feil ? '<p class="muted">Klarte ikke å hente listen akkurat nå.</p>' : skelRows(5)}
-      <button class="lnk tl-open" type="button" data-pick="${j}">Åpne og filtrer ${ic('arrow')}</button></article>`;
-  };
   const showPicks = () => {
-    picks = pool.slice(at, at + 6);
-    if (picks.length < 6) { pool = shuffle(TL_POOL); at = 0; picks = pool.slice(0, 6); }
-    at += 6;
-    const grid = $('#tl-grid'), mine = picks;
-    grid.innerHTML = picks.map((x, j) => pickCard(x, j)).join('');
-    picks.forEach(async (x, j) => {
-      const p = PRESETS.find(y => y.k === x.liste);
-      const res = await rankRows({ ...x, år: '2025', n: 5, total: 0, min: p.min || 0 });
-      if (picks !== mine || !grid.isConnected) return;
-      grid.children[j].outerHTML = pickCard(x, j, res.feil ? null : res.rows, res.feil);
-    });
+    picks = pool.slice(at, at + 5);
+    if (picks.length < 5) { pool = shuffle(TL_POOL); at = 0; picks = pool.slice(0, 5); }
+    at += 5;
+    $('#tl-ide').innerHTML = picks.map((x, j) => `<button class="chip" type="button" data-pick="${j}">${esc(x.t)}</button>`).join('');
+  };
+  // Holdingselskapene: de fem første etter tallet i fanen
+  let hspTok = 0;
+  const hspLast = async k => {
+    const my = ++hspTok, r = $('#hsp-r');
+    $$('.hsp-t [data-hsp]').forEach(b => { b.classList.toggle('on', b.dataset.hsp === k); b.setAttribute('aria-selected', b.dataset.hsp === k); });
+    $('#hsp-cta').href = `#/topplister/holding${k === 'eq' ? '' : `?liste=${k}`}`;
+    const d = await slow(holdingTopp({ liste: k, n: 5 }), 150, () => { if (my === hspTok && r.isConnected) r.innerHTML = hspSkel(); });
+    if (my !== hspTok || !r.isConnected) return;
+    if (!d?.rader?.length) { r.innerHTML = `<li class="hsp-tom">Klarte ikke å hente listen akkurat nå. <button class="lnk" type="button" data-hsp="${k}">Prøv igjen</button></li>`; return; }
+    if (d.meta?.holdingselskaper) $('#hsp-p').textContent = `${nf.format(d.meta.holdingselskaper)} holdingselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne tall i regnskapet for ${d.meta.regnskapsår || 2025}.`;
+    r.innerHTML = hspRader(d, k);
   };
 
   const sync = () => {
@@ -1515,7 +1591,7 @@ async function toplists(q) {
     if (my !== tok || !$('#tl-pg')) return;
     if (!P?.lengde) { $('#tl-pg').innerHTML = '<p class="muted">Klarte ikke å hente listene for de andre årene.</p>'; return; }
     visPlass($('#tl-pg'), P, Math.min(10, P.lengde));
-    $('#tl-pg').insertAdjacentHTML('beforeend', pgFot(P, 'Pek på et selskap for å følge det.'));
+    $('#tl-pg').insertAdjacentHTML('beforeend', pgFot(P, `${PEK} et selskap for å følge det.`));
   };
   $('#tl-vis').addEventListener('click', e => {
     const b = e.target.closest('[data-v]'); if (!b || b.dataset.v === st.vis) return;
@@ -1533,6 +1609,12 @@ async function toplists(q) {
       Object.assign(st, { liste: x.liste, fylke: x.fylke || '', kommune: x.kommune || '', bransje: x.bransje || '', nace: '', minans: undefined, ans: '', form: '', dir: 0, år: '2025', n: 25, min: p.min || 0 });
       render(); toBuild(); return;
     }
+    if ('bygg' in t.dataset) {
+      // «Se hele lista» under Øverst på listene: hele landet, regnskapsår 2025
+      const p = PRESETS.find(y => y.k === t.dataset.l);
+      Object.assign(st, { liste: p.k, fylke: '', kommune: '', bransje: '', nace: '', minans: undefined, ans: '', form: '', dir: 0, år: '2025', n: 25, min: p.min || 0 });
+      render(); toBuild(); return;
+    }
     if (t.dataset.l) { const p = PRESETS.find(x => x.k === t.dataset.l); Object.assign(st, { liste: p.k, min: p.min || 0, dir: 0, n: 25 }); }
     if (t.dataset.a === 'open') { open = !open; }
     if (t.dataset.a === 'more') st.n += 25;
@@ -1547,6 +1629,15 @@ async function toplists(q) {
     st[f] = ['min', 'dir'].includes(f) ? +e.target.value : e.target.value;
     if (f === 'fylke') { st.kommune = ''; kNy = !!st.fylke; }
     st.n = 25; render();
+  });
+  onV('click', e => { const b = e.target.closest('[data-hsp]'); if (b) hspLast(b.dataset.hsp); });
+  hspLast('eq');
+  // Nummer én på listene. Kortet byttes ut når lista har kommet.
+  TL_REK.forEach(async k => {
+    const p = PRESETS.find(y => y.k === k);
+    const res = await rankRows({ liste: k, år: '2025', n: 3, total: 0, min: p.min || 0 });
+    const el = $(`#rek-g [data-rek="${k}"]`);
+    if (el) el.outerHTML = rekKort(k, res);
   });
   showPicks();
   render();
@@ -1847,6 +1938,20 @@ const kopier = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Pr
   document.body.append(ta); ta.select();
   const ok = document.execCommand('copy'); ta.remove();
   if (!ok) throw new Error('Kunne ikke kopiere');
+});
+// Knapper med data-kopier (e-posten i Kontakt oss og i bunnteksten) kopierer adressen i stedet for å åpne e-postprogrammet.
+// Ikonet blir en hake, og teksten i [data-t] blir «Kopiert», en liten stund.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-kopier]');
+  if (!b) return;
+  kopier(b.dataset.kopier).then(() => {
+    const t = b.querySelector('[data-t]'), svg = b.querySelector('svg.i');
+    b.classList.add('ok');
+    if (svg) svg.innerHTML = P.check;
+    if (t) t.textContent = 'Kopiert';
+    clearTimeout(b.kopiTid);
+    b.kopiTid = setTimeout(() => { b.classList.remove('ok'); if (svg) svg.innerHTML = P.copy; if (t) t.textContent = t.dataset.t; }, 1800);
+  }).catch(() => {});
 });
 function kontaktKnapper(ent) {
   if (!ent) return '';
@@ -2776,6 +2881,8 @@ function ansatteMarkor(boks, s) {
   boks.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && pts.length) vis(naermest(e)); });
   boks.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') skjul(); });
   boks.addEventListener('click', e => { if (pts.length) vis(naermest(e)); });
+  // Et trykk utenfor grafen skjuler boblen (på mobil blir den ellers stående)
+  document.addEventListener('click', e => { if (valgt != null && !boks.contains(e.target)) skjul(); }, { signal: pageAC.signal });
   boks.addEventListener('keydown', e => {
     if (e.key === 'Escape') { skjul(); return; }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -3269,11 +3376,13 @@ function mobilMeny(nav) {
     <button type="button" class="mv-l mv-pr" aria-expanded="false" aria-controls="mv-pr">Produkter${ic('down')}</button>
     <div class="mv-fold" id="mv-pr" inert><div><div class="mv-fold-inn">
       <a class="mv-rad" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span><b>Claude Kløver Connector</b><small>En MCP for Claude</small></span>${ic('right')}</a>
-      <a class="mv-rad" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span><b>Kløver Dashboard</b><small>Fungerer i nettleser</small></span>${ic('right')}</a>
+      <a class="mv-rad" href="#/dashboard"><span class="pm-ikon mork">${KD_IKON}</span><span><b>Kløver Dashboard</b><small>Fungerer i nettleser</small></span>${ic('right')}</a>
       <div class="mv-abo"><span><b>${ABO.maaned.kr} ${ABO.maaned.per}</b><small>Begge produktene i ett abonnement</small></span><a class="mv-kjop" href="#/claude?til=pris">Kjøp${ic('arrow')}</a></div>
     </div></div></div>
     ${lenke('Om dataene', '#/om')}
     <div class="mv-fot"><span>Har du abonnement?</span><a class="mv-inn" href="${DASHBOARD}/">Logg inn</a></div>`;
+  // Radene glir inn etter hverandre når menyen åpnes (forsinkelsen regnes ut fra --i i CSS)
+  [...nav.children].forEach((el, i) => el.style.setProperty('--i', i));
   const knapp = $('.mv-pr', nav), fold = $('#mv-pr', nav);
   const brett = apen => { knapp.setAttribute('aria-expanded', apen); fold.classList.toggle('open', apen); fold.inert = !apen; };
   knapp.addEventListener('click', () => brett(knapp.getAttribute('aria-expanded') !== 'true'));
@@ -3289,10 +3398,10 @@ function mobilMeny(nav) {
       <span class="pm-t">Spør Claude om alle norske selskaper, og få svar fra registrene med kilde på hvert tall.</span>
       <span class="pm-l">${ic('check')}Alle verktøyene rett i samtalen</span><span class="pm-l">${ic('check')}Virker på alle Claude-planer</span>
       <span class="pm-mer">Med i abonnementet <i>Les mer ${ic('arrow')}</i></span></a>
-    <a class="pm-kort" href="${DASHBOARD}/"><span class="pm-ikon mork">${KD_IKON}</span><span class="pm-n"><b>Kløver Dashboard</b><span>Fungerer i nettleser</span></span>
+    <a class="pm-kort" href="#/dashboard"><span class="pm-ikon mork">${KD_IKON}</span><span class="pm-n"><b>Kløver Dashboard</b><span>Fungerer i nettleser</span></span>
       <span class="pm-t">De samme tallene i nettleseren: regnskap, roller, eiere, kunder og kundekontroll.</span>
       <span class="pm-l">${ic('check')}Utfyllende informasjon om hvert selskap</span><span class="pm-l">${ic('check')}Følg selskaper og se hva som endrer seg</span>
-      <span class="pm-mer">Med i abonnementet <i>Se dashboardet ${ic('arrow')}</i></span></a>
+      <span class="pm-mer">Med i abonnementet <i>Les mer ${ic('arrow')}</i></span></a>
     <div class="pm-abo"><span class="pm-lab">Ett abonnement, begge produktene</span>
       ${aboBryter()}
       <span class="pm-pris"><b data-abo-t="kr">${ABO[aboValg].kr}</b> ${aboTekst('per')}</span>
@@ -3573,6 +3682,147 @@ function claudePage(q) {
     const k = e.target.closest('[data-kopier]');
     if (k) navigator.clipboard?.writeText(CLAUDE_MCP).then(() => { $('span', k).textContent = 'Kopiert'; setTimeout(() => { $('span', k).textContent = 'Kopier'; }, 2000); });
   });
+}
+
+// ---------- Kløver Dashboard (#/dashboard) ----------
+// Infosiden om Dashboardet, bygget som Claude-siden. Bildet øverst er et utsnitt av Dashboardet med de samme ekte tallene
+// som artefakten på Claude-siden (CL_AR). Tekstene om verktøyene er de samme som i Dashboardet selv.
+const KDP_IK = {
+  oversikt: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
+  overvaking: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  kundekontroll: '<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+  sanksjonssjekk: '<path d="M5.5 21V4"/><path d="M5.5 4.5h12l-2.2 4 2.2 4h-12"/>',
+  segmentering: '<path d="M3.5 5h17l-6.5 7.8V19l-4 1.5v-7.7z"/>',
+  regnskapsforere: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>',
+  holding: '<rect x="9" y="3" width="6" height="5" rx="1.2"/><rect x="3" y="16" width="6" height="5" rx="1.2"/><rect x="15" y="16" width="6" height="5" rx="1.2"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  nyetableringer: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  bransjetall: '<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16V9"/>',
+};
+const kdpIk = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${KDP_IK[n]}</svg>`;
+const KDP_MENY = [['oversikt', 'Oversikt'], 'Oppfølging', ['overvaking', 'Overvåking'], 'Kontroll', ['kundekontroll', 'Kundekontroll'], ['sanksjonssjekk', 'Sanksjonssjekk'],
+  'Analyse', ['segmentering', 'Segmentering'], ['regnskapsforere', 'Regnskapsførere'], ['holding', 'Holdingselskaper'], ['nyetableringer', 'Nyetableringer'], ['bransjetall', 'Bransjetall']];
+const KDP_FANER = ['Oversikt', 'Regnskap', 'Årsregnskap og noter', 'Roller og signatur', 'Eiere og konsern', 'Kundekontroll', 'Sanksjoner', 'Anbud og støtte', 'Endringer', 'Kunder, for regnskapsførere og revisorer'];
+const KDP_VERKTOY = [
+  ['overvaking', 'Overvåking', 'Følg selskapene du jobber med, og se hva som har skjedd: roller, adresse, regnskap, konkurs og mer.'],
+  ['kundekontroll', 'Kundekontroll', 'Grunnlaget for KYC og hvitvasking i ett oppslag: ledelse, eiere over 5 og 25 %, konsern, siste regnskap og sanksjoner.'],
+  ['sanksjonssjekk', 'Sanksjonssjekk', 'Sjekk et navn mot sanksjonslistene til EU (med FNs sanksjoner), Storbritannia og USA.'],
+  ['segmentering', 'Segmentering', 'Finn alle virksomheter etter bransje, sted, størrelse og resultat. Lagre filtrene du bruker ofte.'],
+  ['regnskapsforere', 'Regnskapsførere', 'Byråene med flest kunder, og hvem kundene er. Avgrens til en kommune eller en bransje.'],
+  ['holding', 'Holdingselskaper', 'Holdingselskaper der én person eier minst halvparten, rangert etter tallene i regnskapet.'],
+  ['nyetableringer', 'Nyetableringer', 'Nye selskaper, konkurser, avviklinger og slettede enheter i en periode.'],
+  ['bransjetall', 'Bransjetall', 'Offisiell statistikk fra SSB for en hel bransje, også for ett fylke.'],
+];
+const KDP_FOR = [
+  ['regnskapsforere', 'Regnskapsførere og revisorer', ['Se hvem som er kunder hos byråene i kommunen din', 'Finn nye selskaper i området og bransjen du jobber i', 'Følg kundene dine og se endringer i roller og regnskap']],
+  ['kundekontroll', 'Banker, advokater og meglere', ['Kundekontroll av et selskap i ett oppslag', 'Eiere over 5 og 25 %, konsern og offentlig eierskap', 'Sanksjonssjekk mot EU, Storbritannia og USA']],
+  ['segmentering', 'Salg og markedsføring', ['Lag lister over virksomheter etter bransje, sted og størrelse', 'Lagre segmentene og bruk dem igjen', 'Se nye selskaper i bransjen din hver uke']],
+  ['bransjetall', 'Investorer, analytikere og journalister', ['Regnskap og årsregnskap med noter, flere år tilbake', 'Eiere, konsern og personlige holdingselskaper', 'Bransjetall fra SSB å sammenligne med']],
+];
+const KDP_FAQ = [
+  ['Trenger jeg Claude for å bruke Dashboardet?', 'Nei. Kløver Dashboard virker i nettleseren, uten Claude. Abonnementet gir deg begge, så du kan bruke det ene, det andre eller begge.'],
+  ['Hvordan logger jeg inn?', `Gå til <a class="lnk" href="${DASHBOARD}/">dashboard.kloverdata.no</a> og logg inn med e-posten du kjøpte abonnementet med. Du får en kode på e-post.`],
+  ['Virker det på mobil?', 'Ja. Dashboardet virker i nettleseren på PC, nettbrett og mobil.'],
+  ['Kan flere bruke samme abonnement?', 'Nei, abonnementet gjelder for én bruker. Du kan være innlogget på høyst tre nettlesere samtidig. Skal flere i en virksomhet bruke Kløver, trenger hver sitt eget abonnement.'],
+  ['Hvor kommer tallene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Kilden står ved tallene.'],
+  CL_FAQ.find(([q]) => q.startsWith('Er dette en fullstendig')),
+  CL_FAQ.find(([q]) => q.startsWith('Hvordan sier jeg opp')),
+];
+// Utsnitt av Dashboardet: menyen med fargeovergangen og siden for regnskapsførere. På smal skjerm vises toppen fra
+// mobilutgaven i stedet for menyen. Bare et bilde: ingenting her er klikkbart.
+const kdpBilde = () => `<div class="kdp-mock" aria-hidden="true">
+  <div class="cl-ar-top"><i></i><i></i><i></i><span>dashboard.kloverdata.no</span></div>
+  <div class="kdp-app">
+    <div class="kdp-meny">
+      <div class="kdp-logo">${KS_LOGO}Kløver <small>Dashboard</small></div>
+      <div class="kdp-sok">${ic('search')}<span>Søk</span><kbd>⌘K</kbd></div>
+      ${KDP_MENY.map(x => (typeof x === 'string' ? `<div class="kdp-h">${x}</div>` : `<div class="kdp-p${x[0] === 'regnskapsforere' ? ' on' : ''}">${kdpIk(x[0])}<span>${x[1]}</span></div>`)).join('')}
+    </div>
+    <div class="kdp-mtopp"><div class="kdp-logo">${KS_LOGO}Kløver <small>Dashboard</small></div><span>${ic('search')}<i></i></span></div>
+    <div class="kdp-inn">
+      <div class="kdp-tit"><b>Regnskapsførere og revisorer</b><span>Byråene med flest kunder i Enhetsregisteret</span></div>
+      <div class="kdp-filt"><span>Hele landet</span><span>Alle bransjer</span><span>Alle selskapsformer</span></div>
+      <div class="kdp-kort">
+        <div class="cl-ar-k"><div><span>Byråer</span><b class="num">2 628</b></div><div><span>Kundeforhold</span><b class="num">436 725</b></div><div><span>Størst</span><b>Aider AS</b></div></div>
+        <ol class="cl-ar-r">${CL_AR.map(([n, v]) => `<li><span class="n">${esc(n)}</span><span class="s"><i style="width:${(v / CL_AR[0][1] * 100).toFixed(1)}%"></i></span><span class="v num">${nf.format(v)}</span></li>`).join('')}</ol>
+        <p class="cl-ar-f">Kilde: Enhetsregisteret, Brønnøysundregistrene. Oppdatert 30.11.2026.</p>
+      </div>
+    </div>
+  </div>
+</div>`;
+function dashboardPage(q) {
+  document.title = 'Kløver Dashboard';
+  V.innerHTML = `
+  <section class="ph cl-hero kdp-hero" id="start"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="cl-hg">
+    <div class="cl-hl">
+      <div class="lab nl cl-lab"><span class="kdp-merke">${KD_IKON}</span>Kløver Dashboard</div>
+      <h1 class="h1 cl-h"><span>Hele næringslivet,</span><br><span>i ett dashboard.</span></h1>
+      <p class="lead" style="margin:22px 0 0">Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.</p>
+      <ul class="cl-ok"><li>${ic('check')}Ingenting å installere</li><li>${ic('check')}På PC og mobil</li><li>${ic('check')}Claude er med i prisen</li></ul>
+      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
+      <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
+    </div>
+    ${kdpBilde()}
+  </div></div></section>
+
+  <section class="sec" id="innhold" style="padding-top:60px"><div class="wrap">
+    <div class="kdp-sel">
+      <div><div class="lab">Selskapssiden</div><h2 class="h2 rv">Alt om et selskap.<br><span style="color:var(--mut)">På én side.</span></h2></div>
+      <div class="rv"><p class="lead">Søk opp et selskap eller en person, og få alt fra registrene samlet i faner. Regnskapet vises med grafer over flere år.</p>
+        <ul class="kdp-faner">${KDP_FANER.map(t => `<li>${t}</li>`).join('')}</ul></div>
+    </div>
+    <div class="lab kdp-vlab">Verktøyene</div>
+    <div class="kdp-vg">${KDP_VERKTOY.map(([k, t, d]) => `<div class="kdp-v rv"><span class="kdp-vi">${kdpIk(k)}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
+  </div></section>
+
+  <section class="sec alt" id="for"><div class="wrap">
+    <div class="lab">Hvem det er for</div>
+    <h2 class="h2 rv" style="margin-bottom:40px">For deg som jobber<br><span style="color:var(--mut)">med norske selskaper.</span></h2>
+    <div class="kdp-fg">${KDP_FOR.map(([k, t, l]) => `<div class="kdp-f rv"><span class="kdp-vi">${kdpIk(k)}</span><h3>${t}</h3><ul>${l.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
+  </div></section>
+
+  <section class="sec" id="claude"><div class="wrap cl-pg">
+    <div>
+      <div class="lab">Med i abonnementet</div>
+      <h2 class="h2 rv">Dashboardet og Claude.<br><span style="color:var(--mut)">Samme tall, to måter.</span></h2>
+      <p class="lead rv" style="margin-top:20px">Abonnementet gir deg både Kløver Dashboard og Claude Kløver Connector. Selskapene du følger, er de samme begge steder.</p>
+    </div>
+    <div class="kdp-to rv">
+      <div class="kdp-to-k"><span class="pm-ikon mork">${KD_IKON}</span><b>Kløver Dashboard</b><p>Når du vil se, bla og følge med. Alt er klikkbart, og du trenger ikke vite hva du skal spørre om.</p></div>
+      <a class="kdp-to-k" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><b>Claude Kløver Connector</b><p>Når du vil spørre med vanlige ord, sammenligne selskaper og lage rapporter med tallene.</p><span class="lnk">Les mer ${ic('arrow')}</span></a>
+    </div>
+  </div></section>
+
+  <section class="sec alt" id="pris"><div class="wrap cl-pg">
+    <div>
+      <div class="lab">Pris</div>
+      <h2 class="h2 rv">Én pris.<br><span style="color:var(--mut)">Begge produktene.</span></h2>
+      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg Kløver Dashboard og Claude Kløver Connector. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
+    </div>
+    <div class="cl-pk glass rv">
+      <div class="cl-pk-h"><span class="pm-ikon mork kdp-pk">${KD_IKON}</span><b>Kløver</b></div>
+      ${aboBryter()}
+      <div class="cl-pris"><span class="num">${aboTekst('tall')}</span>${aboTekst('enhet')}</div>
+      <p class="cl-pris-sub">${aboTekst('sub')}</p>
+      <ul>
+        <li>${ic('check')}Kløver Dashboard med alle verktøyene</li>
+        <li>${ic('check')}Claude Kløver Connector er med i prisen</li>
+        <li>${ic('check')}Følg opptil 200 selskaper og se hva som endrer seg</li>
+        <li>${ic('check')}Sanksjonslistene, Støtteregisteret og roller oppdatert hver natt</li>
+        <li>${ic('check')}${aboTekst('binding')}</li>
+      </ul>
+      <a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
+      <p class="cl-fine">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+    </div>
+  </div></section>
+
+  <section class="sec" id="faq"><div class="wrap cl-fg">
+    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
+    <div class="cl-faq">${KDP_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
+  </div></section>`;
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
+  if (q?.get('til')) rullTil(q.get('til'), false);
+  onV('click', kjopKlikk);
 }
 
 // ---------- Juridiske sider: personvern, vilkår for bruk og angrerett ----------

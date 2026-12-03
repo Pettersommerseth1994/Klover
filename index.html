@@ -47,11 +47,12 @@
   <div class="hd-r">
     <button class="sbtn" type="button" data-cmdk aria-label="Søk (Ctrl+K)"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="t">Søk</span><span class="kbd" data-kbd>⌘K</span></button>
     <a class="hd-inn" href="https://dashboard.kloverdata.no/">Logg inn</a>
-    <button class="mb" type="button" data-menu aria-expanded="false" aria-controls="mnav"><span>Meny</span></button>
+    <button class="mb" type="button" data-menu aria-expanded="false" aria-controls="mnav" aria-label="Åpne menyen"><span class="mb-t" aria-hidden="true"><span>Meny</span><span>Lukk</span></span><i class="mb-ik" aria-hidden="true"></i></button>
   </div>
 </header>
 <!-- Innholdet i mobilmenyen lages i app.js (mobilMeny) -->
 <nav class="mnav" id="mnav" aria-label="Mobilmeny"></nav>
+<div class="mscrim" aria-hidden="true"></div>
 
 <main id="view" tabindex="-1"></main>
 
@@ -61,9 +62,9 @@
     <div class="cols">
       <div><a class="lgo" href="#/" style="color:#fff;margin-bottom:16px" aria-label="Kløver – til forsiden"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>Kløver</a><p>Alt om norske selskaper, enkelt forklart.<br>Søk blant alle norske virksomheter. Se regnskap, eiere og topplister.</p></div>
       <div><h5>Utforsk</h5><a href="#/topplister">Topplister</a><a href="#/segmenter">Segmenter</a><a href="#/?til=eiersok">Eiersøk</a><a href="#/" data-cmdk-link>Søk: <span data-kbd>⌘K</span></a></div>
-      <div><h5>Produkter</h5><a href="#/claude">Claude Kløver Connector</a><a href="https://dashboard.kloverdata.no/">Kløver Dashboard</a><a href="#/claude?til=pris">Priser</a><a href="https://dashboard.kloverdata.no/">Logg inn</a></div>
+      <div><h5>Produkter</h5><a href="#/claude">Claude Kløver Connector</a><a href="#/dashboard">Kløver Dashboard</a><a href="#/claude?til=pris">Priser</a><a href="https://dashboard.kloverdata.no/">Logg inn</a></div>
       <div><h5>Data</h5><a href="#/om">Om dataene</a><a href="https://www.brreg.no/bruke-data-fra-bronnoysundregistrene/apne-data/" target="_blank" rel="noopener">Brønnøysundregistrene</a><a href="#/personvern">Personvern</a></div>
-      <div><h5>Kontakt</h5><a href="mailto:kontakt@kloverdata.no">kontakt@kloverdata.no</a><a href="#/claude?til=faq">Spørsmål og svar</a></div>
+      <div><h5>Kontakt</h5><button type="button" class="ft-kopi" data-kopier="kontakt@kloverdata.no" aria-label="Kopier e-postadressen kontakt@kloverdata.no"><span>kontakt@kloverdata.no</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><a href="#/claude?til=faq">Spørsmål og svar</a></div>
     </div>
     <div class="legal"><span>© 2026 Pesom Holding AS, org.nr 923 729 674</span><span>Data: Brønnøysundregistrene, NLOD</span><span>Eierskap: Aksjonærregisteret, Skatteetaten</span><nav class="legal-r" aria-label="Juridisk"><a href="#/vilkar">Vilkår for bruk</a><a href="#/angrerett">Angrerett</a><a href="#/personvern">Personvern</a></nav></div>
   </div>
