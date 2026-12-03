@@ -1491,7 +1491,7 @@ async function toplists(q) {
   if (st.kommune && !/^\d{4}$/.test(st.kommune)) st.kommune = TMETA?.kommuner.find(k => k[1].toLowerCase() === st.kommune.toLowerCase())?.[0] || '';
   let open = !!(st.ans || st.form || (st.min && st.min !== (p0.min || 0))), tok = 0, picks = [], kNy = false;
   V.innerHTML = `<div class="tl-page">
-  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">Topplister</div>
+  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
     <h1 class="h1">Topplister</h1><p class="lead">Hvem tjener mest, vokser raskest og har flest ansatte blant ${TMETA ? nf.format(TMETA.selskaper) : 'alle'} norske aksjeselskaper.</p></div></section>
   <div class="wrap" style="padding-bottom:80px">
     ${hspBoks()}
