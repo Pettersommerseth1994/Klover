@@ -2015,7 +2015,7 @@ function kdKunder(id, name) {
       <p>Kundelisten viser alle selskapene som har ${esc(name)} som regnskapsfører eller revisor, hentet fra rollene i Enhetsregisteret.</p>
       <ul>${KD_PUNKTER.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -2040,7 +2040,7 @@ function utfyllendeKD(id, name, ys, ent) {
       <p>I Kløver Dashboard får du det samme som i Claude Kløver Connector: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -3203,18 +3203,12 @@ async function endringerSeksjon(org) {
 }
 
 // ---------- Claude Kløver Connector ----------
-// Salgssiden for MCP-en (mcp/). Kjøpet skjer i Shopify, og Claude kobles til adressen under.
-const CLAUDE_KJOP = 'https://1j6h7k-qz.myshopify.com/products/klover-for-claude';
-// Kjøpsknappen lager en handlekurv i Shopify (Storefront API, åpen tilgang uten nøkkel) med abonnementsplanen
-// og sender kunden rett til kassen. Går det ikke, går den til produktsiden over.
-const SHOPIFY_API = 'https://1j6h7k-qz.myshopify.com/api/2026-10/graphql.json';
-async function shopifyGql(query, variables) {
-  const r = await fetch(SHOPIFY_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) });
-  return r.json();
-}
-// Abonnementet: månedlig eller årlig. Prisene må stemme med planen «Kløver» i Shopify Subscriptions. Kjøpsknappen finner
-// planen etter hvor ofte den fornyes (månedlig eller årlig), så nye plan-ID-er i Shopify ikke ødelegger kjøpet.
-// AAR_KLAR: årsvalget vises bare når årsplanen finnes på produktet i Shopify.
+// Salgssiden for MCP-en (mcp/). Kjøpsknappene går til kassen gjennom Kløver Dashboard (/api/kjop, mcp/src/dashboard.js):
+// først innlogging med e-post, så betalingen. Første gang er de første PROEVE_DAGER dagene gratis.
+const kjopUrl = (valg = aboValg) => `https://dashboard.kloverdata.no/api/kjop?valg=${valg === 'aar' ? 'aar' : 'maaned'}`;
+const PROEVE_DAGER = 7;
+// Abonnementet: månedlig eller årlig. Prisene må stemme med prisene i betalingsløsningen (oppslagsnøklene klover_maaned
+// og klover_aar). AAR_KLAR: årsvalget vises bare når årsprisen finnes.
 const AAR_KLAR = true;
 const ABO = {
   maaned: { tall: '159', kr: '159 kr', per: 'i måneden', enhet: 'kr / mnd', sub: 'Betales hver måned', binding: 'Ingen binding. Si opp når du vil', kort: 'Ingen binding' },
@@ -3231,39 +3225,12 @@ function settAbo(valg) {
   $$('[data-abo]').forEach(b => { b.classList.toggle('on', b.dataset.abo === valg); b.setAttribute('aria-pressed', b.dataset.abo === valg); });
   $$('[data-abo-t]').forEach(el => { el.textContent = ABO[valg][el.dataset.aboT]; });
   $$('.abo-seg[data-thumb]').forEach(thumb);
+  $$('a[data-kjop]').forEach(a => { a.href = kjopUrl(valg); });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-abo]'); if (b) { e.preventDefault(); settAbo(b.dataset.abo); } });
-const erPlan = (valg, b) => !!b && (valg === 'aar'
-  ? (b.interval === 'YEAR' && b.intervalCount === 1) || (b.interval === 'MONTH' && b.intervalCount === 12)
-  : b.interval === 'MONTH' && b.intervalCount === 1);
-// Månedlig og årlig ligger som to produkter i Shopify: klover-for-claude (159 kr i måneden) og klover (1 499 kr i året)
-const SHOPIFY_PRODUKTER = ['klover-for-claude', 'klover'];
-async function tilKassen(knapp) {
-  const tekst = knapp.innerHTML;
-  knapp.setAttribute('aria-busy', 'true');
-  knapp.innerHTML = 'Åpner kassen …';
-  try {
-    const p = await shopifyGql(`query { ${SHOPIFY_PRODUKTER.map((h, i) => `p${i}: product(handle: "${h}") { variants(first: 1) { nodes { id } } sellingPlanGroups(first: 10) { nodes { sellingPlans(first: 20) { nodes { id billingPolicy { ... on SellingPlanRecurringBillingPolicy { interval intervalCount } } } } } } }`).join(' ')} }`);
-    let plan = null, variant = null;
-    for (const prod of Object.values(p?.data || {})) {
-      plan = (prod?.sellingPlanGroups?.nodes || []).flatMap(g => g.sellingPlans.nodes).find(x => erPlan(aboValg, x.billingPolicy))?.id;
-      variant = prod?.variants?.nodes?.[0]?.id;
-      if (plan && variant) break;
-    }
-    if (!plan || !variant) throw new Error(`fant ingen plan for ${aboValg}`);
-    const c = await shopifyGql('mutation($l: [CartLineInput!]!) { cartCreate(input: { lines: $l }) { cart { checkoutUrl } userErrors { message } } }',
-      { l: [{ merchandiseId: variant, quantity: 1, sellingPlanId: plan }] });
-    const url = c?.data?.cartCreate?.cart?.checkoutUrl;
-    if (url) { location.href = url; return; }
-    console.warn('Shopify-kassen', c?.data?.cartCreate?.userErrors || c?.errors);
-  } catch (e) { console.warn('Shopify-kassen', e); }
-  knapp.removeAttribute('aria-busy');
-  knapp.innerHTML = tekst;
-  location.href = aboValg === 'aar' ? 'https://1j6h7k-qz.myshopify.com/products/klover' : CLAUDE_KJOP;
-}
 const CLAUDE_MCP = 'https://klover-mcp.klover.workers.dev/mcp';
-// Kundekontoen i Kløver-butikken, der abonnementet sies opp
-const CLAUDE_KONTO = 'https://1j6h7k-qz.myshopify.com/account';
+// Kontosiden i Kløver Dashboard, der abonnementet sies opp og kvitteringene ligger
+const CLAUDE_KONTO = 'https://dashboard.kloverdata.no/#/konto';
 // Claude-merket: en stjerne i Claudes farge
 const CLAUDE_LOGO = `<svg class="cl-logo" viewBox="0 0 24 24" aria-hidden="true">${Array.from({ length: 12 }, (_, i) =>
   `<rect x="11.1" y="${i % 2 ? 3.4 : 1.6}" width="1.8" height="${i % 2 ? 8 : 9.6}" rx=".9" transform="rotate(${i * 30 + (i % 3) * 3} 12 12)"/>`).join('')}</svg>`;
@@ -3285,7 +3252,9 @@ const CL_FAQ = [
   ['Kan jeg lage egne dashboards med tallene?', 'Ja. Be Claude lage et dashboard, en graf, en tabell eller en rapport med tallene fra Kløver, så lager Claude det som en artefakt du kan bruke videre. Hvordan du kan lagre og dele artefakter, avhenger av Claude-planen din.'],
   ['Hva er en kobling i Claude?', 'En kobling (connector) gir Claude tilgang til et verktøy. Med Kløver-koblingen slår Claude opp i de offentlige registrene mens dere snakker, og oppgir kilden for hvert tall.'],
   ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling, og Pro og Max tillater flere. I Team og Enterprise kan bare en eier i organisasjonen legge til egne koblinger, så be eieren legge til Kløver for dere.'],
-  ['Hvordan sier jeg opp?', `Logg inn i <a class="lnk" href="https://dashboard.kloverdata.no/#/konto" target="_blank" rel="noopener">Kløver Dashboard</a> med e-posten du kjøpte med, åpne «Konto og abonnement» og trykk «Si opp». Du kan også gjøre det i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din</a>. Du kan si opp når du vil, og har tilgang ut perioden du har betalt for, enten du betaler månedlig eller årlig.`],
+  ['Hvordan sier jeg opp?', `Logg inn i <a class="lnk" href="https://dashboard.kloverdata.no/#/konto" target="_blank" rel="noopener">Kløver Dashboard</a> med e-posten du kjøpte med, åpne «Konto og abonnement» og trykk «Si opp». Du kan si opp når du vil, og har tilgang ut perioden du har betalt for, enten du betaler månedlig eller årlig.`],
+  ['Kan jeg prøve gratis?', `Ja. Første gang er de første ${PROEVE_DAGER} dagene gratis. Du legger inn kort når du starter, men ingenting trekkes før prøveperioden er over. Sier du opp i prøveperioden, betaler du ingenting.`],
+  ['Hvor finner jeg kvitteringene?', 'I Kløver Dashboard, under «Konto og abonnement». Der kan du også bytte kort og plan. Vi sender ikke e-post hver gang abonnementet fornyes.'],
   ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
   ['Kan jeg følge med på selskaper?', 'Ja. Be Claude legge selskapene i overvåkingslisten din, og spør for eksempel hver mandag hva som har endret seg. Du får endringer i adresse, navn, ansatte, konkurs, avvikling og årsregnskap, hvem som har kommet inn i og gått ut av ledelse og styre, og ny offentlig støtte. Listen lagres på kontoen din, og er den samme i Kløver Dashboard.'],
   ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
@@ -3424,8 +3393,8 @@ function mobilMeny(nav) {
       ${aboBryter()}
       <span class="pm-pris"><b data-abo-t="kr">${ABO[aboValg].kr}</b> ${aboTekst('per')}</span>
       <span class="pm-t">Du får både Claude Kløver Connector og Kløver Dashboard. Bruk samme e-post begge steder.</span>
-      <span class="pm-l">${ic('check')}${aboTekst('kort')}</span><span class="pm-l">${ic('check')}Si opp når du vil, på kontoen din</span>
-      <a class="btn solid pm-kjop" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
+      <span class="pm-l">${ic('check')}${PROEVE_DAGER} dager gratis første gang</span><span class="pm-l">${ic('check')}${aboTekst('kort')}. Si opp når du vil</span>
+      <a class="btn solid pm-kjop" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a>
       <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
   panel.innerHTML = innhold;
   thumb($('.abo-seg', panel));
@@ -3474,8 +3443,8 @@ function clTopp(side) {
       <div class="lab nl cl-lab">${CLAUDE_LOGO}Claude Kløver Connector</div>
       <${H} class="h1 cl-h"><span>Spør Claude om alle</span><br><span>norske selskaper.</span></${H}>
       <p class="lead" style="margin:22px 0 0">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
-      <ul class="cl-ok"><li>${ic('check')}Ingen binding</li><li>${ic('check')}Virker på alle Claude-planer</li><li>${ic('check')}Lag egne dashboards</li></ul>
-      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kom i gang med Claude ${ic('arrow')}</a>${side
+      <ul class="cl-ok"><li>${ic('check')}${PROEVE_DAGER} dager gratis</li><li>${ic('check')}Ingen binding</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
+      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Kom i gang med Claude ${ic('arrow')}</a>${side
         ? '<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>'
         : `<a class="btn ghost lg" href="#/claude">Les mer ${ic('arrow')}</a>`}</div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
@@ -3483,12 +3452,11 @@ function clTopp(side) {
     ${clChat()}
   </div>`;
 }
-// Kjøpsknappene: lag handlekurv og gå rett til kassen
+// Kjøpsknappene: til kassen med planen som er valgt (månedlig eller årlig). Lenken følges som vanlig.
 function kjopKlikk(e) {
-  const k = e.target.closest('[data-kjop]');
+  const k = e.target.closest('a[data-kjop]');
   if (!k) return false;
-  e.preventDefault();
-  if (!k.hasAttribute('aria-busy')) tilKassen(k);
+  k.href = kjopUrl();
   return true;
 }
 
@@ -3624,7 +3592,7 @@ function ksSerie(rot, start = 0) {
 
 function claudePage(q) {
   document.title = 'Claude Kløver Connector';
-  // Fra Shopify etter kjøpet: takk og rett til stegene
+  // Etter kjøpet (?steg=oppsett): takk og rett til stegene
   const etterKjop = q?.get('steg') === 'oppsett';
   V.innerHTML = `
   <section class="ph cl-hero" id="start"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">${clTopp(true)}</div></section>
@@ -3671,8 +3639,8 @@ function claudePage(q) {
         <li>${ic('check')}Kløver Dashboard i nettleseren er med i prisen</li>
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
-      <a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
-      <p class="cl-fine">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a>
+      <p class="cl-fine">${PROEVE_DAGER} dager gratis første gang, og ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
     </div>
   </div></section>
 
@@ -3775,8 +3743,8 @@ function dashboardPage(q) {
       <div class="lab nl cl-lab"><span class="kdp-merke">${KD_IKON}</span>Kløver Dashboard</div>
       <h1 class="h1 cl-h"><span>Hele næringslivet,</span><br><span>i ett dashboard.</span></h1>
       <p class="lead" style="margin:22px 0 0">Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.</p>
-      <ul class="cl-ok"><li>${ic('check')}Ingenting å installere</li><li>${ic('check')}På PC og mobil</li><li>${ic('check')}Claude er med i prisen</li></ul>
-      <div class="cl-cta"><a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
+      <ul class="cl-ok"><li>${ic('check')}${PROEVE_DAGER} dager gratis</li><li>${ic('check')}På PC og mobil</li><li>${ic('check')}Claude er med i prisen</li></ul>
+      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
     </div>
     ${kdpBilde()}
@@ -3828,8 +3796,8 @@ function dashboardPage(q) {
         <li>${ic('check')}Sanksjonslistene, Støtteregisteret og roller oppdatert hver natt</li>
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
-      <a class="btn solid lg" href="${CLAUDE_KJOP}" data-kjop>Kjøp abonnement ${ic('arrow')}</a>
-      <p class="cl-fine">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a>
+      <p class="cl-fine">${PROEVE_DAGER} dager gratis første gang, og ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
     </div>
   </div></section>
 
@@ -3880,21 +3848,22 @@ function privacy() {
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Abonnementet Kløver gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
       jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Topplisten over personlige holdingselskaper viser høyst 100 om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Claude Kløver Connector og i Kløver Dashboard.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
-      jSec('Når du kjøper abonnementet Kløver', `<p><b>Kjøp og betaling.</b> Abonnementet kjøpes i Kløver-butikken hos Shopify. Shopify behandler navn, e-post, faktureringsadresse, telefonnummer og betalingsopplysninger for oss. Vi bruker opplysningene til å levere abonnementet, sende kvitteringer og oppfylle regnskapsplikten.</p>
-        <p><b>Innlogging.</b> Når du kobler Claude til Kløver, logger du inn med Shopify-kundekontoen din. Vi lagrer kundenummeret ditt hos Shopify og en innloggingsnøkkel, kryptert, slik at vi kan sjekke at abonnementet er aktivt. Vi lagrer ikke navnet eller e-posten din i Kløver.</p>
+      jSec('Når du kjøper abonnementet Kløver', `<p><b>Kjøp og betaling.</b> Abonnementet betales med kort gjennom Stripe. Stripe behandler navn, e-post, faktureringsadresse, eventuelt organisasjonsnummer og betalingsopplysninger. Kortnummeret lagres hos Stripe, ikke hos Kløver. Vi bruker opplysningene til å levere abonnementet, vise kvitteringene dine og oppfylle regnskapsplikten.</p>
+        <p><b>Innlogging.</b> Du logger inn i Kløver Dashboard og kobler Claude til Kløver med e-posten din og en engangskode vi sender på e-post. Innloggingen leveres av Clerk, som lagrer e-posten din og opplysninger om innloggingene, som tidspunkt, nettleser og IP-adresse, for å sikre kontoen. I Kløver lagrer vi kundenummeret ditt, e-posten din, kundenummeret hos Stripe og status for abonnementet, slik at vi kan gi deg tilgang og vise kvitteringene.</p>
         <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>
         <p><b>Bruk og logger.</b> For å drive tjenesten, hindre misbruk og rette feil registrerer vi tekniske opplysninger om oppslagene, som tidspunkt, IP-adresse, hvilket verktøy som ble brukt og eventuelle feilmeldinger. Loggene slettes automatisk etter kort tid, og senest etter 30 dager.</p>
         <p><b>Grunnlag.</b> Behandlingen er nødvendig for å oppfylle avtalen med deg (artikkel 6 nr. 1 bokstav b) og for å oppfylle regnskapsplikten (bokstav c). Sikkerhetslogger behandles på grunnlag av berettiget interesse (bokstav f).</p>
         <p><b>Claude.</b> Når du bruker Kløver i Claude, sender Claude spørsmål til Kløver og får svarene tilbake. Anthropic, som leverer Claude, behandler samtalene dine etter sine egne vilkår og sin egen personvernerklæring. Kløver ser bare oppslagene Claude gjør hos oss, ikke resten av samtalen.</p>
         <p><b>Opplysninger i svarene.</b> Svarene kan inneholde opplysninger om personer fra offentlige registre. Du er selv ansvarlig for at din videre bruk av dem er lovlig.</p>`),
       jSec('Hvem som behandler opplysningene for oss', `<p><b>Cloudflare</b> drifter Kløver og lagrer eieropplysningene, sanksjonslistene og innloggingene for oss, etter Cloudflares databehandleravtale. Databasene ligger i EU. Når opplysningene leveres, kan Cloudflare behandle dem utenfor EØS, og bruker da EU-US Data Privacy Framework og EUs standardavtaler.</p>
-        <p><b>Shopify</b> behandler kjøp, betaling og kundekontoen for abonnementet. Opplysningene kan overføres til Canada og USA, med grunnlag i EUs vedtak om tilstrekkelig beskyttelsesnivå og EUs standardavtaler.</p>
+        <p><b>Stripe</b> (Stripe Payments Europe, Irland) behandler betalingen og kvitteringene for abonnementet. Stripe er selv ansvarlig for noe av behandlingen, som kontroll mot svindel og hvitvasking, etter Stripes egen personvernerklæring. Opplysningene kan overføres til USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
+        <p><b>Clerk</b> leverer innloggingen og lagrer e-posten din og opplysninger om innloggingene i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>GitHub</b> driver selve nettsiden, men har ikke eieropplysningene eller kundeopplysningene. Vi selger ikke opplysninger.</p>`),
       jSec('Hvor lenge', `<p>Vi viser de tre siste årene fra aksjonærregisteret. Når et nytt år blir tilgjengelig, i mai, erstatter det det eldste, og opplysninger som ikke lenger er med, slettes.</p>
         <p>Innloggingen til Claude Kløver Connector og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
       jSec('Dine rettigheter', `<p>Du kan be om innsyn i hva vi har registrert om deg, og om retting hvis noe er feil. Du kan be om sletting, og du kan protestere mot behandling som bygger på berettiget interesse. Har du særlige grunner, for eksempel beskyttet adresse eller trusler, fjerner vi deg fra eieropplysningene. Vi svarer innen 30 dager. Send henvendelsen til ${epost()}.</p>
         <p>Du kan klage til <a class="lnk" href="https://www.datatilsynet.no/" target="_blank" rel="noopener">Datatilsynet</a> hvis du mener vi behandler opplysningene dine i strid med reglene.</p>`),
-      jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Claude Kløver Connector og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen. Kassen og kundekontoen hos Shopify bruker Shopifys egne informasjonskapsler.</p>`),
+      jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Claude Kløver Connector og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen, også fra Clerk, som leverer innloggingen. Kassen hos Stripe bruker Stripes egne informasjonskapsler, blant annet for å hindre svindel.</p>`),
     ],
   });
 }
@@ -3907,11 +3876,13 @@ function vilkar() {
       jSec('1. Om vilkårene', `<p>Vilkårene er en avtale mellom deg og ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE} («Kløver», «vi»). Når du kjøper eller bruker abonnementet, godtar du vilkårene. Er du forbruker, har du i tillegg rettighetene i forbrukerlovgivningen, og de går foran vilkårene.</p>`),
       jSec('2. Tjenestene', `<p><b>Nettsiden kloverdata.no</b> er gratis og viser opplysninger fra offentlige registre om norske selskaper.</p>
         <p><b>Abonnementet Kløver</b> gir tilgang til to tjenester med samme e-post: <b>Claude Kløver Connector</b>, som er Kløvers verktøy i Claude gjennom en kobling (MCP), og <b>Kløver Dashboard</b>, som gir de samme opplysningene i nettleseren. For Claude Kløver Connector trenger du en egen konto hos Claude. Claude leveres av Anthropic etter Anthropics vilkår, og Kløver er ikke ansvarlig for Claude, for hvordan Claude tolker opplysningene, eller for svarene Claude skriver.</p>`),
-      jSec('3. Kjøp, pris og betaling', `<p>Abonnementet kjøpes i Kløver-butikken. Du velger månedlig eller årlig betaling:</p>
+      jSec('3. Kjøp, pris og betaling', `<p>Abonnementet kjøpes på kloverdata.no og betales med kort gjennom betalingsløsningen vår. Du velger månedlig eller årlig betaling:</p>
         <ul><li><b>Månedlig:</b> ${ABO.maaned.kr} i måneden.</li><li><b>Årlig:</b> ${ABO.aar.kr} i året. Det er lavere enn tolv måneder med månedlig betaling.</li></ul>
         <p>Prisene er i norske kroner, og er det du betaler. Prisen vises også på kloverdata.no og i kassen før du betaler. Betalingen skjer forskuddsvis for en måned eller et år om gangen, og fornyes automatisk med samme intervall og samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
+        <p><b>Prøveperiode.</b> Første gang du kjøper abonnementet, er de første ${PROEVE_DAGER} dagene gratis. Du legger inn kort når prøveperioden starter, men ingenting trekkes før den er over. Sier du ikke opp før prøveperioden er over, går abonnementet over til betalt, og første betaling trekkes da. Prøveperioden gjelder én gang per person og e-postadresse.</p>
+        <p><b>Kvitteringer.</b> Kvitteringene ligger under «Konto og abonnement» i Kløver Dashboard. Vi sender ikke kvittering på e-post hver gang abonnementet fornyes.</p>
         <p>Endrer vi prisen, varsler vi deg på e-post minst 30 dager før den nye prisen gjelder. Du kan si opp før endringen trer i kraft.</p>`),
-      jSec('4. Varighet og oppsigelse', `<p>Abonnementet løper fra periode til periode, en måned eller et år etter hva du har valgt. Det er ingen binding utover perioden du har betalt for. Du sier opp i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din i Kløver-butikken</a>. Etter oppsigelsen har du tilgang ut perioden du har betalt for. Vi refunderer ikke påbegynte perioder, med mindre du bruker angreretten eller loven gir deg rett til det.</p>`),
+      jSec('4. Varighet og oppsigelse', `<p>Abonnementet løper fra periode til periode, en måned eller et år etter hva du har valgt. Det er ingen binding utover perioden du har betalt for. Du sier opp under <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">«Konto og abonnement» i Kløver Dashboard</a>. Etter oppsigelsen har du tilgang ut perioden du har betalt for. Sier du opp i prøveperioden, har du tilgang ut prøveperioden, og ingenting blir trukket. Vi refunderer ikke påbegynte perioder, med mindre du bruker angreretten eller loven gir deg rett til det.</p>`),
       jSec('5. Hvem som kan bruke abonnementet', `<p>Abonnementet gjelder for én bruker, og knyttes til e-postadressen det er kjøpt med. Du må ikke dele innloggingen med andre. Skal flere i en virksomhet bruke Kløver, trenger hver bruker sitt eget abonnement. Du kan være innlogget i Kløver Dashboard på høyst tre nettlesere samtidig, og ha Kløver koblet til høyst tre Claude-kontoer. Logger du inn på en ny, blir den eldste logget ut.</p>`),
       jSec('6. Tillatt bruk', `<p>Du kan bruke Kløver til lovlige formål i egen virksomhet eller privat. Du kan ikke:</p>
         <ul><li>selge videre, leie ut eller på annen måte gjøre tjenesten eller opplysningene tilgjengelige for andre som en egen tjeneste</li><li>laste ned, kopiere eller bygge opp egne registre eller databaser fra Kløver, automatisk eller i stort omfang</li><li>omgå grensene for antall oppslag eller andre tekniske begrensninger</li><li>bruke opplysninger om personer på en måte som bryter personvernregelverket, for eksempel til uønsket markedsføring eller kartlegging av enkeltpersoner</li></ul>
@@ -3936,16 +3907,16 @@ function angrerett() {
     lead: 'Kjøper du abonnementet Kløver som forbruker, har du 14 dagers angrerett etter angrerettloven.',
     deler: [
       jSec('Hvem som har angrerett', `<p>Angreretten gjelder når du kjøper som privatperson (forbruker). Kjøper du på vegne av en virksomhet, gjelder ikke angrerettloven, men du kan fortsatt si opp abonnementet når du vil, se <a class="lnk" href="#/vilkar">vilkår for bruk</a>.</p>`),
-      jSec('Angrefristen', `<p>Angrefristen er 14 dager fra dagen avtalen ble inngått, altså dagen du kjøpte abonnementet. Det er nok at du sender meldingen før fristen går ut.</p>`),
-      jSec('Slik bruker du angreretten', `<p>Gi oss beskjed innen fristen, med e-post til ${epost()}, i brev til ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, eller med skjemaet under. Skriv at du vil gå fra avtalen, og ta med ordrenummeret og e-posten du kjøpte med. Vi bekrefter at vi har fått meldingen.</p>`),
+      jSec('Angrefristen', `<p>Angrefristen er 14 dager fra dagen avtalen ble inngått, altså dagen du kjøpte abonnementet, også når abonnementet startet med en gratis prøveperiode. Det er nok at du sender meldingen før fristen går ut.</p>`),
+      jSec('Slik bruker du angreretten', `<p>Gi oss beskjed innen fristen, med e-post til ${epost()}, i brev til ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, eller med skjemaet under. Skriv at du vil gå fra avtalen, og ta med e-posten du kjøpte med, og kvitteringsnummeret hvis du har det. Vi bekrefter at vi har fått meldingen.</p>`),
       jSec('Tilbakebetaling', `<p>Vi betaler tilbake det du har betalt senest 14 dager etter at vi fikk beskjeden, med samme betalingsmiddel som du brukte da du kjøpte. Tilgangen til Claude Kløver Connector og Kløver Dashboard stopper når avtalen er avsluttet.</p>`),
       jSec('Hvis du har begynt å bruke tjenesten', `<p>Abonnementet er en tjeneste som starter med en gang du har kjøpt, og som du tar i bruk når du logger inn i Kløver Dashboard eller kobler Kløver til Claude. Når du kjøper, ber du om at tjenesten starter i angrefristen. Ber du om at tjenesten starter i angrefristen, og deretter angrer, må du betale for den delen av tjenesten som er levert fram til du ga beskjed. Beløpet regnes forholdsmessig av prisen for perioden du har betalt for (måned eller år), etter angrerettloven § 25. Resten betaler vi tilbake.</p>`),
-      jSec('Etter angrefristen', `<p>Etter 14 dager kan du si opp abonnementet når du vil i <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">kundekontoen din</a>, og du har tilgang ut perioden du har betalt for.</p>`),
+      jSec('Etter angrefristen', `<p>Etter 14 dager kan du si opp abonnementet når du vil under <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">«Konto og abonnement» i Kløver Dashboard</a>, og du har tilgang ut perioden du har betalt for.</p>`),
       jSec('Angreskjema', `<p>Fyll ut og send skjemaet bare hvis du vil gå fra avtalen. Du kan kopiere teksten inn i en e-post.</p>
         <div class="pv-skjema"><p><b>Til:</b> ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, ${esc(PERSONVERN_EPOST)}</p>
         <p>Jeg underretter herved om at jeg ønsker å gå fra min avtale om kjøp av følgende tjeneste: Kløver (abonnement).</p>
         <p>Avtalen ble inngått den (dato): ………………</p>
-        <p>Ordrenummer: ………………</p>
+        <p>Kvitteringsnummer (hvis du har det): ………………</p>
         <p>Forbrukerens navn: ………………</p>
         <p>E-post brukt ved kjøpet: ………………</p>
         <p>Dato: ………………</p>

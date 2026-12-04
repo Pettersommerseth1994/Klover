@@ -1,10 +1,19 @@
 // Innloggingen og samtykket når en kunde kobler Claude til Kløver.
-// I drift: kunden godtar koblingen, logger inn hos Shopify (shopify.js), og vi sjekker at abonnementet er aktivt.
-// Lokalt (TESTINNLOGGING=1 i wrangler.dev.toml): en testinnlogging uten Shopify.
-import { AuthorizationError, CimdFetchError, authorizationErrorRedirect } from '@cloudflare/workers-oauth-provider';
-import { shopifyKlar, innloggingsUrl, byttKode, abonnement, tilfeldig } from './shopify.js';
+// I drift: kunden godtar koblingen her, logger inn på innloggingssiden i dashboardet (dashboard.kloverdata.no/logg-inn,
+// med Clerk bak, se clerk.js), og kommer tilbake til /klover/tilbake med en engangskode. Vi sjekker at abonnementet er
+// aktivt (betaling.js) og fullfører koblingen.
+// Lokalt (TESTINNLOGGING=1 i wrangler.dev.toml): en testinnlogging uten innlogging og betaling.
+import { AuthorizationError, CimdFetchError } from '@cloudflare/workers-oauth-provider';
+import { env as miljo } from 'cloudflare:workers';
+import { clerkKlar } from './clerk.js';
+import { tilgang } from './betaling.js';
 import { ikon } from './ikon.js';
 import { brukerId, begrensKoblinger } from './enheter.js';
+
+// Innloggingssiden i dashboardet. Den lager engangskoden (dashboard.js, POST /api/inn) og sender kunden tilbake hit.
+export const innloggingsside = () => `${miljo.DASHBOARD_URL || 'https://dashboard.kloverdata.no'}/logg-inn`;
+// Engangskoden fra innloggingssiden: i KV i to minutter, knyttet til state fra OAuth-pakken
+export const KODE_SEKUNDER = 120;
 
 // Alt som kommer fra klienten (navn, adresser) velges av den som registrerer klienten, og må escapes
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -49,7 +58,7 @@ function samtykke(d, handle, test) {
 <p>${navn} får slå opp selskaper, regnskap, roller og eierskap i Kløver for deg.</p>
 <p>${opphav} Tilgangen sendes til <b>${esc(d.redirectHost)}</b>.</p>
 ${d.redirectIsLoopback ? '<p class="varsel">Tilgangen sendes til et program på denne maskinen. Fortsett bare hvis du nettopp startet tilkoblingen selv.</p>' : ''}
-${test ? '<p class="merk">Testinnlogging: virker bare på din egen maskin.</p>' : '<p class="merk">Du logger inn med e-posten du kjøpte abonnementet med, og får en kode på e-post.</p>'}
+${test ? '<p class="merk">Testinnlogging: virker bare på din egen maskin.</p>' : '<p class="merk">Du logger inn med e-posten du har abonnementet på, og får en kode på e-post.</p>'}
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
 <button type="submit" name="valg" value="avbryt">Avbryt</button>
 <button type="submit" name="valg" value="godta" class="ja">${test ? 'Godta' : 'Logg inn'}</button></form>`;
@@ -57,7 +66,7 @@ ${test ? '<p class="merk">Testinnlogging: virker bare på din egen maskin.</p>' 
 
 async function authorize(req, env) {
   const oauth = env.OAUTH_PROVIDER, test = env.TESTINNLOGGING === '1';
-  if (!test && !shopifyKlar()) {
+  if (!test && !clerkKlar()) {
     return side('Ikke klar ennå', '<h1>Innloggingen er ikke klar ennå</h1><p>Kløver åpner snart.</p>', 503);
   }
   if (req.method === 'GET') {
@@ -75,10 +84,9 @@ async function authorize(req, env) {
     }
     const approved = await oauth.approveConsent(req, handle);
     if (!test) {
-      // Videre til Shopify. PKCE-nøkkelen lagres kryptert hos OAuth-pakken og kommer tilbake i callback.
-      const verifier = tilfeldig();
-      const { state, headers } = await oauth.beginUpstream(approved.request, { data: { verifier }, headers: approved.headers });
-      headers.set('Location', await innloggingsUrl({ state, verifier, callback: `${new URL(req.url).origin}/shopify/callback` }));
+      // Videre til innloggingssiden. state binder innloggingen til denne nettleseren (en kake fra OAuth-pakken).
+      const { state, headers } = await oauth.beginUpstream(approved.request, { headers: approved.headers });
+      headers.set('Location', `${innloggingsside()}?mcp=${encodeURIComponent(state)}`);
       return new Response(null, { status: 302, headers });
     }
     const { redirectTo } = await oauth.completeAuthorization({
@@ -95,44 +103,39 @@ async function authorize(req, env) {
   return new Response('Metoden er ikke støttet', { status: 405 });
 }
 
-// Shopify sender kunden hit etter innloggingen
-async function shopifyTilbake(req, env) {
+// Innloggingssiden sender kunden hit med engangskoden: /klover/tilbake?state=…&kode=…
+async function tilbake(req, env) {
   const oauth = env.OAUTH_PROVIDER;
   const url = new URL(req.url);
-  const { request: original, data, headers } = await oauth.finishUpstream(req);
-  if (url.searchParams.get('error')) {
-    headers.set('Location', authorizationErrorRedirect(original, 'access_denied'));
-    return new Response(null, { status: 302, headers });
-  }
-  const t = await byttKode({ code: url.searchParams.get('code'), verifier: data.verifier, callback: `${url.origin}/shopify/callback` });
-  if (!t.ok || !t.access_token) {
-    console.error('shopify token', t.status, t.error);
-    return feilside('Innloggingen gikk ikke gjennom. Prøv igjen.', 502);
-  }
-  let ab;
+  const { request: original, headers } = await oauth.finishUpstream(req);
+  const kode = url.searchParams.get('kode') || '';
+  const lagret = /^[A-Za-z0-9_-]{30,80}$/.test(kode) ? await env.OAUTH_KV.get(`mcp-kode:${kode}`, 'json') : null;
+  if (lagret) await env.OAUTH_KV.delete(`mcp-kode:${kode}`);
+  if (!lagret || lagret.state !== url.searchParams.get('state')) return feilside('Innloggingen er utløpt eller allerede brukt. Prøv igjen.');
+  let aktiv;
   try {
-    ab = await abonnement(t.access_token);
+    aktiv = await tilgang(lagret.kunde);
   } catch (e) {
     console.error('abonnementssjekk', e?.message || e);
     return feilside('Vi fikk ikke sjekket abonnementet ditt. Prøv å koble til på nytt om litt.', 502);
   }
-  if (!ab.aktiv) {
-    const kjop = env.KJOP_URL ? `<p><a href="${esc(env.KJOP_URL)}">Kjøp abonnement</a></p>` : '';
+  if (!aktiv) {
+    const kjop = `${env.DASHBOARD_URL || 'https://dashboard.kloverdata.no'}/api/kjop?valg=maaned`;
     return side('Ingen aktivt abonnement', `<h1>Fant ikke et aktivt abonnement</h1>
-<p>Kontoen du logget inn med, har ikke et aktivt abonnement på Kløver.</p>
-<p>Logg inn med den samme e-posten som du brukte da du kjøpte, eller kjøp et abonnement først.</p>${kjop}`, 403);
+<p>Du er logget inn som <b>${esc(lagret.epost)}</b>, men har ikke et aktivt abonnement på Kløver.</p>
+<p>Start abonnementet, og koble til fra Claude på nytt etterpå.</p>
+<form method="get" action="${esc(kjop)}"><input type="hidden" name="valg" value="maaned"><button type="submit" class="ja">Velg abonnement</button></form>`, 403);
   }
-  // OAuth-pakken godtar ikke kolon i bruker-ID-en, så «gid://shopify/Customer/123» blir «shopify-123»
   const { redirectTo } = await oauth.completeAuthorization({
     request: original,
-    userId: brukerId(ab.kunde),
+    userId: brukerId(lagret.kunde),
     metadata: { klient: await klientnavn(oauth, original.clientId) },
     scope: original.scope,
-    // Shopify-tokenet trengs for å sjekke abonnementet ved hver fornyelse (index.js). props er kryptert.
-    props: { kunde: ab.kunde, shopify: t.refresh_token, sjekket: Date.now() },
+    // Abonnementet sjekkes på nytt ved hver fornyelse (index.js). props er kryptert hos OAuth-pakken.
+    props: { kunde: lagret.kunde, sjekket: Date.now() },
   });
   // Høyst tre Claude-kontoer per kunde: de eldste koblingene fjernes (enheter.js)
-  await begrensKoblinger(oauth, ab.kunde).catch(e => console.error('koblinger', e?.message || e));
+  await begrensKoblinger(oauth, lagret.kunde).catch(e => console.error('koblinger', e?.message || e));
   headers.set('Location', redirectTo);
   return new Response(null, { status: 302, headers });
 }
@@ -143,9 +146,9 @@ export async function innlogging(req, env) {
   const url = new URL(req.url);
   const bilde = ikon(url.pathname);
   if (bilde) return bilde;
-  if (url.pathname === '/authorize' || url.pathname === '/shopify/callback') {
+  if (url.pathname === '/authorize' || url.pathname === '/klover/tilbake') {
     try {
-      return await (url.pathname === '/authorize' ? authorize(req, env) : shopifyTilbake(req, env));
+      return await (url.pathname === '/authorize' ? authorize(req, env) : tilbake(req, env));
     } catch (e) {
       // Feil der klienten og adressen er godkjent sendes tilbake til klienten, alt annet vises her
       if (e instanceof AuthorizationError && e.redirectTo) return Response.redirect(e.redirectTo, 302);

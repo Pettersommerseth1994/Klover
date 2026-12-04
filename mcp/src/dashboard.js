@@ -1,31 +1,40 @@
-// Kløver Dashboard (dashboard.kloverdata.no): innlogging med Shopify-kontoen, økter og API-et.
-// Pages-prosjektet i dashboard/ sender alt under /api/ hit gjennom en service-binding til klassen Dashboard i index.js.
-// Den kan ikke nås direkte fra nettet. Ett abonnement gir både Claude Kløver Connector og dashboardet, med samme kunde,
-// samme overvåkingsliste og de samme grensene (verktoy.js).
+// Kløver Dashboard (dashboard.kloverdata.no): innloggingen, øktene, kjøpet og API-et.
+// Pages-prosjektet i dashboard/ sender alt under /api/ og /logg-inn hit gjennom en service-binding til klassen Dashboard
+// i index.js. Den kan ikke nås direkte fra nettet. Ett abonnement gir både Claude Kløver Connector og dashboardet, med
+// samme kunde, samme overvåkingsliste og de samme grensene (verktoy.js).
 //
-//   GET  /api/inn           innloggingen hos Shopify (lokalt med TESTINNLOGGING=1: testinnlogging)
-//   GET  /api/tilbake       Shopify sender kunden hit; lager økten og sender kunden til dashboardet
-//   GET  /api/meg           hvem som er logget inn, eller 401
-//   POST /api/ut            logger ut, og gir adressen som logger ut hos Shopify også
-//   GET  /api/kjop?valg=…   rett til kassen hos Shopify (maaned eller aar), uten innlogging
-//   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON
-//   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen)
-//   GET  /api/konto         abonnementet (fra Shopify), bruken i dag og adressen til Claude-koblingen
-//   POST /api/konto/si-opp  sier opp et abonnement {id}
+//   GET  /logg-inn          innloggingssiden (innloggingsside.js og dashboard/public/logg-inn.js, med Clerk bak)
+//   POST /api/inn           innloggingsbeviset fra siden {bevis, mcp?, kjop?, til?}: lager økten i dashboardet, eller
+//                           engangskoden som sender kunden tilbake til Claude-koblingen (innlogging.js)
+//   GET  /api/inn           gamle lenker: videre til /logg-inn
+//   GET  /api/meg           hvem som er logget inn, og om abonnementet gir tilgang, eller 401
+//   POST /api/ut            logger ut. Siden logger ut hos Clerk også (/logg-inn?ut=1).
+//   GET  /api/kjop?valg=…   kassen hos Stripe (maaned eller aar). Uten innlogging går det via innloggingssiden.
+//   GET  /api/kjop/ferdig   Stripe sender kunden hit etter kjøpet
+//   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON. Krever abonnement.
+//   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen). Krever abonnement.
+//   GET  /api/konto         abonnementene, kvitteringene, bruken i dag og adressen til Claude-koblingen
+//   POST /api/konto/si-opp  sier opp et abonnement ved periodens slutt {id}; /api/konto/fortsett angrer oppsigelsen {id}
+//   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}
 //   POST /api/konto/enhet   logger ut en innlogget nettleser {id}; /api/konto/andre-ut logger ut alle andre
 //   POST /api/konto/kobling kobler fra en Claude-konto {id}. Høyst tre av hver per kunde (enheter.js).
 //
-// Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID, e-post og
-// Shopify-tokenene) er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
+// Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID og e-post)
+// er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
 // Grenser: 300 /api/-kall i minuttet per IP (DASH_GRENSE, før økten sjekkes), 30 innlogginger og kjøp i minuttet per IP
 // og 120 til sammen (INNLOGGING_GRENSE, INNLOGGING_ALLE), og 120 kall i minuttet per kunde (KUNDE_GRENSE), i tillegg
 // til døgngrensene i verktøyene. Dashboardet slipper bare til verktøyene det bruker (DASHBOARD_VERKTOY).
-// Abonnementet sjekkes hos Shopify ved innlogging og deretter hver time, som i MCP-en. Innloggingen varer 30 dager etter
-// siste bruk: hver vellykkede sjekk gir økten og kaken 30 nye dager.
+// Abonnementet sjekkes i Kløvers egen tabell (betaling.js, oppdatert av varslene fra Stripe) ved hvert kall som krever det.
+// Én gang i timen sjekkes det at kontoen fortsatt finnes hos Clerk. Innloggingen varer 30 dager etter siste bruk.
 import { env } from 'cloudflare:workers';
-import { shopifyKlar, innloggingsUrl, utloggingsUrl, byttKode, fornyToken, abonnement, tilfeldig, kassen, kontrakter, siOpp } from './shopify.js';
 import { dashboardFunksjon, brukIDag } from './verktoy.js';
 import { MAKS_ENHETER, enhetAv, nyOkt, merkBrukt, listOkter, slettOkt as slettEnhet, slettEgen, listKoblinger, fjernKobling } from './enheter.js';
+import { clerkKlar, innloggingFra, brukerGyldig } from './clerk.js';
+import { stripeKlar, lagKunde, lagKasse, hentKasse, endreOppsigelse, kvitteringer, portal, PROEVE_DAGER } from './stripe.js';
+import { lagreInnlogging, hentKunde, settStripeKunde, proeveLov, abonnementer, harLopende, lagreAbonnement, lagreFraStripe } from './betaling.js';
+import { fraStripe, harTilgang } from './abonnementsregel.js';
+import { KODE_SEKUNDER } from './innlogging.js';
+import { loggInnSide } from './innloggingsside.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 const OKT_DAGER = 30, SJEKK_MS = 3600_000;
@@ -33,6 +42,9 @@ const tekst = s => new TextEncoder().encode(s);
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const fraB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64url = buf => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const tilfeldig = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+const TEST = () => env.TESTINNLOGGING === '1';
 
 // Kakene: med https «__Host-», Secure og bare for dette domenet; lokalt (http) uten
 const kakenavn = (url, navn) => (url.protocol === 'https:' ? `__Host-${navn}` : navn);
@@ -71,47 +83,33 @@ const oktHash = async id => (id ? (await kvNokkel(id)).slice(3) : null);
 // Innloggingen registreres i listen over enheter (høyst tre per kunde). En feil her skal ikke stoppe innloggingen.
 const registrer = async (req, kunde, id) => nyOkt(kunde, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
 
-// E-posten står i id-tokenet fra Shopify (kommer rett fra token-endepunktet over TLS, så det trengs ingen signatursjekk her)
-function epostFra(idToken) {
-  try {
-    const del = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(new TextDecoder().decode(fraB64(del + '='.repeat((4 - (del.length % 4)) % 4)))).email || null;
-  } catch {
-    return null;
-  }
-}
-
-// Økten til den som spør, med abonnementet sjekket hos Shopify hvis det er over en time siden sist.
-// Gir { okt } eller { svar } (et ferdig svar når kunden ikke er logget inn eller abonnementet er slutt).
-// Når sjekken går bra, forlenges innloggingen: { forny } er en ny kake med 30 nye dager, og lagreOkt gir KV det samme.
-// Den som bruker dashboardet, forblir dermed innlogget, og innloggingen går ut 30 dager etter siste bruk.
+// Økten til den som spør. Én gang i timen sjekkes det at kontoen fortsatt finnes og ikke er sperret hos Clerk.
+// Gir { okt } eller { svar } (et ferdig svar når kunden ikke er logget inn). Når sjekken går bra, forlenges innloggingen:
+// { forny } er en ny kake med 30 nye dager, og lagreOkt gir KV det samme. Økter fra før byttet av innlogging
+// (med Shopify-tokener) slettes, så kunden logger inn på nytt.
 async function hentOkt(req, url) {
   const id = lesKake(req, url, 'kd');
   const okt = await lesOkt(id);
+  const ute = feil => ({ svar: json({ innlogget: false, feil }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }) });
   if (!okt) return { svar: json({ innlogget: false }, 401) };
-  if (okt.shopify && Date.now() - (okt.sjekket || 0) > SJEKK_MS) {
-    const t = await fornyToken(okt.shopify).catch(() => null);
-    if (t?.ok && t.access_token) {
-      const ab = await abonnement(t.access_token).catch(() => null);
-      if (ab && !ab.aktiv) {
-        await slettOkt(id);
-        return { svar: json({ innlogget: false, feil: 'Abonnementet er ikke aktivt lenger.' }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }) };
-      }
-      if (ab) {
-        okt.shopify = t.refresh_token || okt.shopify;
-        okt.idToken = t.id_token || okt.idToken;
-        okt.tilgang = t.access_token; okt.tilgangTil = Date.now() + ((t.expires_in || 3600) - 120) * 1000;
-        okt.sjekket = Date.now();
-        await lagreOkt(id, okt);
-        await merkBrukt(okt.kunde, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
-        return { okt, forny: kake(url, 'kd', id, OKT_DAGER * 86400) };
-      }
-    } else if (t && !t.ok && t.status < 500) {
-      // Innloggingen hos Shopify er utløpt eller trukket tilbake
+  if (okt.shopify || String(okt.kunde).startsWith('gid://')) {
+    await slettOkt(id);
+    return ute('Innloggingen er byttet. Logg inn på nytt.');
+  }
+  if (okt.kunde !== 'test' && Date.now() - (okt.sjekket || 0) > SJEKK_MS) {
+    const gyldig = await brukerGyldig(okt.kunde);
+    if (gyldig === false) {
       await slettOkt(id);
-      return { svar: json({ innlogget: false, feil: 'Innloggingen er utløpt. Logg inn på nytt.' }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }) };
+      await slettEnhet(okt.kunde, await oktHash(id)).catch(() => {});
+      return ute('Innloggingen er utløpt. Logg inn på nytt.');
     }
-    // Svarer ikke Shopify, får kunden fortsette, og sjekken prøves igjen ved neste kall
+    if (gyldig) {
+      okt.sjekket = Date.now();
+      await lagreOkt(id, okt);
+      await merkBrukt(okt.kunde, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
+      return { okt, forny: kake(url, 'kd', id, OKT_DAGER * 86400) };
+    }
+    // Svarer ikke Clerk, får kunden fortsette, og sjekken prøves igjen ved neste kall
   }
   return { okt };
 }
@@ -119,6 +117,8 @@ async function hentOkt(req, url) {
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
 const videre = (url, sti, headers = {}) => new Response(null, { status: 302, headers: { Location: new URL(sti, url.origin).href, 'Cache-Control': 'no-store', ...headers } });
+const FOR_MANGE = () => json({ feil: 'For mange forespørsler på kort tid. Vent et minutt og prøv igjen.' }, 429);
+const erJson = req => (req.headers.get('Content-Type') || '').startsWith('application/json');
 
 // ---------- Lagrede segmenter ----------
 // Filtrene kunden har lagret i segmenteringen, per kunde i klover-mcp (som overvåkingslisten). Høyst 50 per kunde.
@@ -153,98 +153,117 @@ async function segmenter(req, kunde) {
   return json({ segmenter: await liste() });
 }
 
-// ---------- Rutene ----------
-// Kjøpsknappen: lager handlekurven med riktig plan og sender kunden til kassen. Finnes ikke planen, eller svarer ikke
-// Shopify, går den til produktsiden i butikken.
+// ---------- Innloggingen ----------
+// Siden sender innloggingsbeviset fra Clerk hit. Fra Claude (mcp = state fra OAuth-pakken): en engangskode i KV, og
+// adressen tilbake til klover-mcp. Fra dashboardet: en ny økt, og videre til kjøpet eller siden kunden ville til.
+async function inn(req, url) {
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-inn'))) return json({ feil: 'For mange forsøk. Vent et minutt og prøv igjen.' }, 429);
+  if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
+  const b = (await req.json().catch(() => null)) || {};
+  let person;
+  if (TEST() && b.test === true) person = { kunde: 'test', epost: 'test@kløver.lokal' };
+  else {
+    try {
+      person = await innloggingFra(b.bevis, url.origin);
+    } catch (e) {
+      console.error('innlogging', e?.message || e);
+      return json({ feil: 'Vi fikk ikke kontakt med innloggingen. Prøv igjen om litt.' }, 502);
+    }
+  }
+  if (!person) return json({ feil: 'Innloggingen gikk ikke gjennom. Prøv igjen.' }, 401);
+  await lagreInnlogging(person.kunde, person.epost);
+  if (b.mcp) {
+    const state = String(b.mcp);
+    if (!/^[A-Za-z0-9_-]{16,200}$/.test(state)) return json({ feil: 'Innloggingen fra Claude er ugyldig. Start tilkoblingen på nytt fra Claude.' }, 400);
+    const kode = tilfeldig();
+    await env.OAUTH_KV.put(`mcp-kode:${kode}`, JSON.stringify({ kunde: person.kunde, epost: person.epost, state }), { expirationTtl: KODE_SEKUNDER });
+    const tilbake = new URL('/klover/tilbake', env.MCP_RESOURCE);
+    tilbake.searchParams.set('state', state);
+    tilbake.searchParams.set('kode', kode);
+    return json({ videre: tilbake.href });
+  }
+  const id = tilfeldig();
+  await lagreOkt(id, { kunde: person.kunde, epost: person.epost, sjekket: Date.now() });
+  await registrer(req, person.kunde, id);
+  const kjop = b.kjop === 'aar' || b.kjop === 'maaned' ? b.kjop : null;
+  const til = typeof b.til === 'string' && /^#\/[\w/-]{0,120}$/.test(b.til) ? b.til : '';
+  return json({ videre: kjop ? `/api/kjop?valg=${kjop}` : `/${til}` }, 200, { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
+}
+
+// ---------- Kjøpet ----------
+// Lokalt uten Stripe (TESTINNLOGGING=1): et eksempelabonnement med prøveperiode, så kontosiden og oppsigelsen kan prøves
+const testAbo = (plan, avsluttes, slutt = Date.now() / 1000 + PROEVE_DAGER * 86400) => fraStripe({
+  id: `sub_test${plan}`, customer: 'cus_test', metadata: { kunde: 'test' }, status: 'trialing', trial_end: Math.floor(slutt),
+  current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(slutt), cancel_at_period_end: avsluttes,
+  items: { data: [{ price: { lookup_key: plan === 'aar' ? 'klover_aar' : 'klover_maaned', unit_amount: plan === 'aar' ? 149900 : 15900, currency: 'nok' } }] },
+});
+const TEST_KVITTERINGER = [{ id: 'in_test2', nummer: 'TEST-0002', dato: '2026-11-04T10:00:00.000Z', belop: 159, valuta: 'NOK', betalt: true, url: null, pdf: null },
+  { id: 'in_test1', nummer: 'TEST-0001', dato: '2026-10-04T10:00:00.000Z', belop: 159, valuta: 'NOK', betalt: true, url: null, pdf: null }];
+
+// Kjøpsknappen: innlogging først, så kassen hos Stripe. Har kunden et abonnement som løper, går det til kontosiden.
 async function kjop(req, url) {
   const valg = url.searchParams.get('valg') === 'aar' ? 'aar' : 'maaned';
-  const butikk = `https://${env.SHOPIFY_BUTIKK}/products/${valg === 'aar' ? 'klover' : 'klover-for-claude'}`;
-  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-kjop'))) return videre(url, butikk);
-  const til = await kassen(valg).catch(e => { console.error('dashboard kassen', e?.message || e); return null; });
-  return new Response(null, { status: 302, headers: { Location: til || butikk, 'Cache-Control': 'no-store' } });
-}
-
-async function inn(req, url) {
-  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-inn ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-inn'))) return videre(url, '/?feil=grense');
-  if (env.TESTINNLOGGING === '1') {
-    const id = tilfeldig();
-    await lagreOkt(id, { kunde: 'test', epost: 'test@kløver.lokal', sjekket: Date.now() });
-    await registrer(req, 'test', id);
-    return videre(url, '/', { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
+  if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-kjop'))) return videre(url, '/?feil=grense');
+  const okt = await lesOkt(lesKake(req, url, 'kd'));
+  if (!okt || okt.shopify) return videre(url, `/logg-inn?kjop=${valg}`);
+  if (await harLopende(okt.kunde)) return videre(url, '/#/konto');
+  if (!stripeKlar()) {
+    if (!TEST()) return videre(url, '/?feil=ikke-klar');
+    await lagreAbonnement(testAbo(valg, false), 'test');
+    return videre(url, '/?kjopt=1#/konto');
   }
-  if (!shopifyKlar()) return videre(url, '/?feil=ikke-klar');
-  const state = tilfeldig(), verifier = tilfeldig();
-  await env.OAUTH_KV.put(`kd-inn:${state}`, JSON.stringify({ verifier }), { expirationTtl: 600 });
-  const location = await innloggingsUrl({ state, verifier, callback: `${url.origin}/api/tilbake` });
-  // Kaken binder innloggingen til denne nettleseren, så ingen kan logge deg inn på en annen konto
-  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store', 'Set-Cookie': kake(url, 'kd_inn', state, 600) } });
-}
-
-async function tilbake(req, url) {
-  const state = url.searchParams.get('state') || '';
-  const ryddInn = { 'Set-Cookie': kake(url, 'kd_inn', '', 0) };
-  if (!state || state !== lesKake(req, url, 'kd_inn')) return videre(url, '/?feil=utlopt', ryddInn);
-  const lagret = await env.OAUTH_KV.get(`kd-inn:${state}`);
-  await env.OAUTH_KV.delete(`kd-inn:${state}`);
-  if (!lagret) return videre(url, '/?feil=utlopt', ryddInn);
-  if (url.searchParams.get('error') || !url.searchParams.get('code')) return videre(url, '/?feil=avbrutt', ryddInn);
-  const { verifier } = JSON.parse(lagret);
-  const t = await byttKode({ code: url.searchParams.get('code'), verifier, callback: `${url.origin}/api/tilbake` });
-  if (!t.ok || !t.access_token) {
-    console.error('dashboard shopify token', t.status, t.error);
-    return videre(url, '/?feil=shopify', ryddInn);
-  }
-  let ab;
   try {
-    ab = await abonnement(t.access_token);
+    let k = await hentKunde(okt.kunde);
+    if (!k) { await lagreInnlogging(okt.kunde, okt.epost); k = await hentKunde(okt.kunde); }
+    let stripeKunde = k.stripe;
+    if (!stripeKunde) {
+      stripeKunde = (await lagKunde(okt.kunde, k.epost)).id;
+      await settStripeKunde(okt.kunde, stripeKunde);
+    }
+    const til = await lagKasse({ kunde: okt.kunde, stripeKunde, valg, proeve: await proeveLov(okt.kunde), origin: url.origin });
+    return new Response(null, { status: 303, headers: { Location: til, 'Cache-Control': 'no-store' } });
   } catch (e) {
-    console.error('dashboard abonnement', e?.message || e);
-    return videre(url, '/?feil=shopify', ryddInn);
+    console.error('kassen', e?.message || e);
+    return videre(url, '/?feil=betaling');
   }
-  if (!ab.aktiv) return videre(url, '/?feil=abonnement', ryddInn);
-  const id = tilfeldig();
-  // id-tokenet trengs for å logge ut hos Shopify (/api/ut)
-  await lagreOkt(id, { kunde: ab.kunde, epost: epostFra(t.id_token), shopify: t.refresh_token, idToken: t.id_token || null,
-    tilgang: t.access_token, tilgangTil: Date.now() + ((t.expires_in || 3600) - 120) * 1000, sjekket: Date.now() });
-  await registrer(req, ab.kunde, id);
-  const h = new Headers({ Location: new URL('/', url.origin).href, 'Cache-Control': 'no-store' });
-  h.append('Set-Cookie', kake(url, 'kd', id, OKT_DAGER * 86400));
-  h.append('Set-Cookie', kake(url, 'kd_inn', '', 0));
-  return new Response(null, { status: 302, headers: h });
+}
+
+// Etter kjøpet: abonnementet hentes fra Stripe med en gang, så kunden har tilgang før varselet fra Stripe er kommet
+async function kjopFerdig(req, url) {
+  const okt = await lesOkt(lesKake(req, url, 'kd'));
+  const id = url.searchParams.get('okt') || '';
+  if (okt && stripeKlar() && /^cs_[A-Za-z0-9_]{10,200}$/.test(id)) {
+    try {
+      const s = await hentKasse(id);
+      if (s.client_reference_id === okt.kunde && s.subscription && typeof s.subscription === 'object') await lagreFraStripe(s.subscription);
+    } catch (e) {
+      console.error('etter kjøpet', e?.message || e);
+    }
+  }
+  return videre(url, '/?kjopt=1#/konto');
 }
 
 // ---------- Kontoen ----------
-// Tilgangstoken hos Shopify for kontosiden: det i økten hvis det fortsatt gjelder, ellers et nytt (og et nytt
-// fornyelsestoken, som lagres i økten).
-async function shopifyTilgang(req, okt) {
-  if (!okt.shopify) return null;
-  if (okt.tilgang && okt.tilgangTil > Date.now()) return okt.tilgang;
-  const t = await fornyToken(okt.shopify).catch(() => null);
-  if (!t?.ok || !t.access_token) return null;
-  Object.assign(okt, { shopify: t.refresh_token || okt.shopify, idToken: t.id_token || okt.idToken, tilgang: t.access_token, tilgangTil: Date.now() + ((t.expires_in || 3600) - 120) * 1000 });
-  await lagreOkt(lesKake(req, new URL(req.url), 'kd'), okt);
-  return t.access_token;
-}
-// Testinnloggingen lokalt (TESTINNLOGGING=1) får et eksempelabonnement, så kontosiden og oppsigelsen kan prøves uten Shopify
-function testAbonnement(okt) {
-  const om = new Date(); om.setUTCMonth(om.getUTCMonth() + 1);
-  const aktiv = okt.testStatus !== 'CANCELLED';
-  return [{ id: 'gid://shopify/SubscriptionContract/0', status: aktiv ? 'ACTIVE' : 'CANCELLED', plan: 'maaned', pris: 159, valuta: 'NOK',
-    neste_trekk: aktiv ? om.toISOString() : null, betalt_til: om.toISOString() }];
-}
+// Abonnementet slik kontosiden viser det
+const visAbo = a => ({ id: a.id, status: a.status, plan: a.plan, pris: a.pris, valuta: a.valuta || 'NOK', avsluttes: !!a.avsluttes,
+  periode_slutt: a.periode_slutt, slutter: a.slutter, proeve_til: a.proeve_til, tilgang: harTilgang([a]) });
+
 async function konto(req, okt) {
   const denne = await oktHash(lesKake(req, new URL(req.url), 'kd'));
   // Denne innloggingen skal alltid stå i listen, også om den er fra før grensen kom
   await merkBrukt(okt.kunde, denne, enhetAv(req.headers.get('User-Agent') || '')).catch(() => {});
-  const [bruk, abonnementer, enheter, koblinger] = await Promise.all([
+  const k = await hentKunde(okt.kunde).catch(() => null);
+  const [bruk, abo, kvitt, proeve, enheter, koblinger] = await Promise.all([
     brukIDag(String(okt.kunde)),
-    !okt.shopify ? (env.TESTINNLOGGING === '1' ? testAbonnement(okt) : [])
-      : shopifyTilgang(req, okt).then(tok => (tok ? kontrakter(tok) : null)).catch(e => { console.error('dashboard konto', e?.message || e); return null; }),
+    abonnementer(okt.kunde).catch(e => { console.error('dashboard abonnementer', e?.message || e); return null; }),
+    okt.kunde === 'test' && TEST() ? TEST_KVITTERINGER
+      : k?.stripe && stripeKlar() ? kvitteringer(k.stripe).catch(e => { console.error('kvitteringer', e?.message || e); return null; }) : [],
+    proeveLov(okt.kunde).catch(() => false),
     listOkter(okt.kunde).catch(e => { console.error('enheter', e?.message || e); return []; }),
     listKoblinger(okt.kunde).catch(e => { console.error('koblinger', e?.message || e); return []; }),
   ]);
-  return json({ epost: okt.epost || null, abonnementer, bruk, claude: env.MCP_RESOURCE || null,
-    kundekonto: env.SHOPIFY_BUTIKK ? `https://${env.SHOPIFY_BUTIKK}/account` : null, maks_enheter: MAKS_ENHETER,
+  return json({ epost: okt.epost || null, abonnementer: abo && abo.map(visAbo), kvitteringer: kvitt, proeve, proeve_dager: PROEVE_DAGER,
+    portal: !!(k?.stripe && stripeKlar()), bruk, claude: env.MCP_RESOURCE || null, maks_enheter: MAKS_ENHETER,
     enheter: enheter.map(r => ({ id: r.id, enhet: r.enhet, brukt: r.brukt, opprettet: r.opprettet, denne: r.id === denne })),
     koblinger: koblinger.map(g => ({ id: g.id, navn: g.metadata?.klient || 'Claude', opprettet: new Date(g.createdAt * 1000).toISOString() })) });
 }
@@ -272,20 +291,43 @@ async function kontoKobling(req, okt) {
   await fjernKobling(okt.kunde, id);
   return konto(req, okt);
 }
-async function kontoSiOpp(req, okt) {
-  if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
-  const id = String((await req.json().catch(() => null))?.id || '');
-  if (!/^gid:\/\/shopify\/SubscriptionContract\/\d+$/.test(id)) return json({ feil: 'Ugyldig abonnement.' }, 400);
-  if (!okt.shopify && env.TESTINNLOGGING === '1') {
-    okt.testStatus = 'CANCELLED';
-    await lagreOkt(lesKake(req, new URL(req.url), 'kd'), okt);
+// Abonnementet med denne ID-en, hvis det tilhører kunden
+async function eget(okt, id) {
+  if (!/^sub_[A-Za-z0-9]{1,100}$/.test(id)) return null;
+  return (await abonnementer(okt.kunde)).find(a => a.id === id) || null;
+}
+// Si opp ved periodens slutt (avslutt = true), eller angre oppsigelsen
+async function kontoOppsigelse(req, okt, avslutt) {
+  if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
+  const a = await eget(okt, await lesId(req));
+  if (!a) return json({ feil: 'Fant ikke abonnementet.' }, 400);
+  if (okt.kunde === 'test' && !stripeKlar() && TEST()) {
+    await lagreAbonnement(testAbo(a.plan, avslutt, Date.parse(a.periode_slutt) / 1000), 'test');
     return konto(req, okt);
   }
-  const tok = await shopifyTilgang(req, okt);
-  if (!tok) return json({ feil: 'Fikk ikke kontakt med betalingsløsningen. Prøv igjen, eller si opp under kvitteringer og betalinger.' }, 502);
-  const r = await siOpp(tok, id);
-  if (r.feil) return json({ feil: r.feil }, 400);
+  try {
+    await lagreFraStripe(await endreOppsigelse(a.id, avslutt));
+  } catch (e) {
+    console.error('oppsigelse', e?.message || e);
+    return json({ feil: avslutt ? 'Oppsigelsen gikk ikke gjennom. Prøv igjen om litt.' : 'Fikk ikke angret oppsigelsen. Prøv igjen om litt.' }, 502);
+  }
   return konto(req, okt);
+}
+// Kundeportalen hos Stripe: bytt kort, bytt plan eller se alt. Gir { url }.
+async function kontoPortal(req, okt) {
+  if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
+  const b = (await req.json().catch(() => null)) || {};
+  const hva = ['kort', 'plan'].includes(b.hva) ? b.hva : 'oversikt';
+  const k = await hentKunde(okt.kunde);
+  if (!k?.stripe || !stripeKlar()) return json({ feil: 'Betalingsløsningen er ikke tilgjengelig her.' }, 400);
+  const a = hva === 'plan' ? await eget(okt, String(b.id || '')) : null;
+  if (hva === 'plan' && !a) return json({ feil: 'Fant ikke abonnementet.' }, 400);
+  try {
+    return json({ url: await portal(k.stripe, `${new URL(req.url).origin}/#/konto`, hva, a?.id) });
+  } catch (e) {
+    console.error('portal', e?.message || e);
+    return json({ feil: 'Fikk ikke åpnet betalingsløsningen. Prøv igjen om litt.' }, 502);
+  }
 }
 
 // Verktøyene dashboardet bruker. De andre (som topplister) er bare i Claude. Årsregnskapet slippes bare til uten år:
@@ -293,30 +335,33 @@ async function kontoSiOpp(req, okt) {
 const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'bransjetall_ssb', 'eiere', 'eierkart', 'eierskap', 'endringer', 'forskningsmidler', 'godkjenninger', 'holdingselskaper', 'konsern', 'kundekontroll', 'lei',
   'nyetableringer_og_avviklinger', 'offentlig_eierskap', 'offentlig_stotte', 'overvaking', 'regnskap', 'regnskapsforer_kunder', 'rolleendringer',
   'roller', 'sanksjonssjekk', 'segmentering', 'selskap', 'smilefjes', 'sok_person', 'sok_selskap', 'storste_regnskapsforere', 'verv']);
-const FOR_MANGE = () => json({ feil: 'For mange forespørsler på kort tid. Vent et minutt og prøv igjen.' }, 429);
 
-// Rutene som krever innlogging
+// Rutene som krever innlogging. Funksjonene og segmentene krever i tillegg et abonnement som gir tilgang (402 ellers).
 async function innlogget(req, sti, okt) {
-  if (sti === '/api/meg' && req.method === 'GET') return json({ innlogget: true, epost: okt.epost || null });
-  // Segmentene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Shopify)
+  if (sti === '/api/meg' && req.method === 'GET') {
+    const [abo, proeve] = await Promise.all([abonnementer(okt.kunde), proeveLov(okt.kunde).catch(() => false)]);
+    return json({ innlogget: true, epost: okt.epost || null, aktiv: harTilgang(abo), proeve, proeve_dager: PROEVE_DAGER, har_hatt: abo.length > 0 });
+  }
+  // Segmentene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
   if ((sti === '/api/segmenter' || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
   if (sti === '/api/konto' && req.method === 'GET') return await konto(req, okt);
-  if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoSiOpp(req, okt);
+  if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoOppsigelse(req, okt, true);
+  if (sti === '/api/konto/fortsett' && req.method === 'POST') return await kontoOppsigelse(req, okt, false);
+  if (sti === '/api/konto/portal' && req.method === 'POST') return await kontoPortal(req, okt);
   if (sti === '/api/konto/enhet' && req.method === 'POST') return await kontoEnhet(req, okt);
   if (sti === '/api/konto/andre-ut' && req.method === 'POST') return await kontoAndreUt(req, okt);
   if (sti === '/api/konto/kobling' && req.method === 'POST') return await kontoKobling(req, okt);
-  if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
-  if (m && req.method === 'POST') {
-    if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
-    const args = await req.json().catch(() => null);
-    if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
-    if (!DASHBOARD_VERKTOY.has(m[1])) return json({ feil: `Funksjonen «${m[1]}» finnes ikke i dashboardet.` }, 404);
-    if (m[1] === 'aarsregnskap_pdf' && args.aar != null) return json({ feil: 'Årsregnskapet åpnes som PDF i dashboardet.' }, 400);
-    const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
-    return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
-  }
-  return json({ feil: 'Ikke funnet' }, 404);
+  if (sti !== '/api/segmenter' && !(m && req.method === 'POST')) return json({ feil: 'Ikke funnet' }, 404);
+  if (!harTilgang(await abonnementer(okt.kunde))) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
+  if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
+  if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
+  const args = await req.json().catch(() => null);
+  if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
+  if (!DASHBOARD_VERKTOY.has(m[1])) return json({ feil: `Funksjonen «${m[1]}» finnes ikke i dashboardet.` }, 404);
+  if (m[1] === 'aarsregnskap_pdf' && args.aar != null) return json({ feil: 'Årsregnskapet åpnes som PDF i dashboardet.' }, 400);
+  const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
+  return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
 }
 
 export async function dashboard(req) {
@@ -325,20 +370,22 @@ export async function dashboard(req) {
   try {
     // Grense per IP-adresse før noe annet, også før økten leses fra KV
     if (!(await innenfor(env.DASH_GRENSE, `kd ${ipNokkel(req)}`))) return FOR_MANGE();
-    if (sti === '/api/inn' && req.method === 'GET') return await inn(req, url);
-    if (sti === '/api/tilbake' && req.method === 'GET') return await tilbake(req, url);
+    if (sti === '/logg-inn' && req.method === 'GET') return loggInnSide(url, { test: TEST() && !clerkKlar() });
+    // Gamle lenker til innloggingen (og Shopify-innloggingen) går til innloggingssiden
+    if ((sti === '/api/inn' || sti === '/api/tilbake') && req.method === 'GET') return videre(url, '/logg-inn');
     if (sti === '/api/kjop' && req.method === 'GET') return await kjop(req, url);
+    if (sti === '/api/kjop/ferdig' && req.method === 'GET') return await kjopFerdig(req, url);
     // Alt annet er kall fra dashboardet selv. Kall som endrer noe, må ha dashboardet som avsender (Origin), så andre
     // sider ikke kan sende dem på vegne av en innlogget bruker. Nettlesere sender alltid Origin på slike kall.
     if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);
+    if (sti === '/api/inn' && req.method === 'POST') return await inn(req, url);
     if (sti === '/api/ut' && req.method === 'POST') {
       const id = lesKake(req, url, 'kd');
       const okt = await lesOkt(id);
       await slettOkt(id);
       if (okt) await slettEnhet(okt.kunde, await oktHash(id)).catch(() => {});
-      // Logg ut hos Shopify også, så neste innlogging i samme nettleser ber om e-post og kode igjen
-      const videre = url.protocol === 'https:' ? utloggingsUrl(okt?.idToken, `${url.origin}/`) : null;
-      return json({ innlogget: false, videre }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
+      // Siden logger ut hos Clerk også, så neste innlogging i samme nettleser ber om e-post og kode igjen
+      return json({ innlogget: false, videre: clerkKlar() ? '/logg-inn?ut=1' : null }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
     }
     const { okt, svar, forny } = await hentOkt(req, url);
     if (svar) return svar;

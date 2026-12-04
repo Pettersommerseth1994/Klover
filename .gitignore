@@ -31,3 +31,6 @@ data/renhold/
 data/smilefjes/
 # Forskningsprosjekter fra Forskningsrådet og EU (lastes ned hver uke av scripts/bygg_fou.py)
 data/fou/
+
+# Lokale hemmeligheter for wrangler dev (testnøkler til Clerk og Stripe)
+.dev.vars

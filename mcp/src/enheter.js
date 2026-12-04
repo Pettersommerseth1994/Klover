@@ -11,8 +11,12 @@ import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
 export const MAKS_ENHETER = 3;
 const OKT_DAGER = 30;
 
-// Bruker-ID-en hos OAuth-pakken (innlogging.js): «gid://shopify/Customer/123» blir «shopify-123», testinnloggingen «test»
-export const brukerId = kunde => (String(kunde) === 'test' ? 'test' : `shopify-${String(kunde || '').split('/').pop()}`);
+// Bruker-ID-en hos OAuth-pakken (innlogging.js), som ikke godtar kolon: kunde-ID-en fra innloggingen (user_…) og
+// testinnloggingen («test») brukes som de er. Koblinger fra før byttet av innlogging har «shopify-123».
+export const brukerId = kunde => {
+  const k = String(kunde || '');
+  return k.startsWith('gid://shopify/') ? `shopify-${k.split('/').pop()}` : k;
+};
 
 // «Chrome på Mac» fra User-Agent. Bare nettleser og type enhet, ingen IP-adresse.
 export function enhetAv(ua = '') {

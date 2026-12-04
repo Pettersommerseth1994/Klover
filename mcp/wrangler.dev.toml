@@ -11,10 +11,13 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 [vars]
 # Adressen Claude kobler til. Tokenene gjelder bare for denne adressen.
 MCP_RESOURCE = "http://localhost:8788/mcp"
-# Testinnlogging uten betaling. Skal aldri settes i wrangler.toml (den ekte Workeren).
+# Testinnlogging uten innlogging og betaling. Skal aldri settes i wrangler.toml (den ekte Workeren).
+# Uten Clerk-nøkler viser innloggingssiden en testknapp, og uten Stripe gir kjøpsknappen et eksempelabonnement.
+# Med testnøkler i .dev.vars (CLERK_SECRET_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET) og pk_test_… under,
+# kan hele flyten prøves mot Clerk og Stripe i testmodus.
 TESTINNLOGGING = "1"
-# Butikken, for kjøpsknappen (/api/kjop). Innloggingen hos Shopify er ikke satt opp lokalt.
-SHOPIFY_BUTIKK = "1j6h7k-qz.myshopify.com"
+DASHBOARD_URL = "http://localhost:8790"
+CLERK_PUBLISHABLE_KEY = ""
 
 # Innloggingene (klienter, koder og tokener), bare lokalt her
 [[kv_namespaces]]

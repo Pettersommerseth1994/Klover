@@ -1,7 +1,8 @@
 // klover-mcp: Kløvers MCP-server for Claude.
 //   /mcp               MCP-endepunktet. Krever innlogging (token fra /oauth/token).
-//   /authorize         Innloggingen og samtykket (innlogging.js).
-//   /shopify/callback  Shopify sender kunden hit etter innloggingen (innlogging.js).
+//   /authorize         Samtykket, og videre til innloggingssiden i dashboardet (innlogging.js).
+//   /klover/tilbake    Innloggingssiden sender kunden hit med en engangskode (innlogging.js).
+//   /stripe/webhook    Varsler fra betalingsløsningen om abonnementene (betaling.js).
 //   /oauth/*           Tokener og registrering av klienter, håndteres av OAuth-pakken.
 // Klassen Dashboard er API-et til Kløver Dashboard (dashboard.js). Den nås bare gjennom service-bindingen fra
 // Pages-prosjektet klover-dashboard, ikke fra nettet.
@@ -12,26 +13,25 @@ import { env, WorkerEntrypoint } from 'cloudflare:workers';
 import { lagServer } from './verktoy.js';
 import { innlogging } from './innlogging.js';
 import { dashboard } from './dashboard.js';
-import { fornyToken, abonnement } from './shopify.js';
+import { tilgang, stripeVarsel } from './betaling.js';
+import { brukerGyldig } from './clerk.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 // Én ny MCP-server per forespørsel (ingen tilstand mellom kallene)
 const mcp = createMcpHandler(lagServer);
 
-// Ved hver fornyelse (omtrent hver time) sjekkes abonnementet hos Shopify på nytt. Er det sagt opp og perioden
-// er over, stoppes innloggingen, og Claude ber kunden logge inn igjen.
+// Ved hver fornyelse (omtrent hver time) sjekkes abonnementet på nytt (betaling.js, oppdatert av varslene fra Stripe),
+// og at kontoen ikke er slettet eller sperret i innloggingen. Er abonnementet over, stoppes innloggingen, og Claude ber
+// kunden logge inn igjen. Koblinger fra før byttet av betalingsløsning (props.shopify) må kobles til på nytt.
+const UTE = () => new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
 async function sjekkAbonnement({ grantType, props }) {
-  if (grantType !== 'refresh_token' || !props?.shopify) return;
-  const t = await fornyToken(props.shopify).catch(() => null);
-  if (!t) throw new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
-  if (!t.ok || !t.access_token) {
-    if (t.status >= 500) throw new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
-    throw new OAuthError('invalid_grant', { description: 'Innloggingen er utløpt. Koble til Kløver på nytt.' });
-  }
-  const ab = await abonnement(t.access_token).catch(() => null);
-  if (!ab) throw new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
-  if (!ab.aktiv) throw new OAuthError('invalid_grant', { description: 'Abonnementet på Kløver er ikke aktivt.' });
-  return { newProps: { ...props, shopify: t.refresh_token || props.shopify, sjekket: Date.now() } };
+  if (grantType !== 'refresh_token' || !props?.kunde || props.kunde === 'test') return;
+  if (props.shopify) throw new OAuthError('invalid_grant', { description: 'Innloggingen er byttet. Koble til Kløver på nytt.' });
+  const [aktiv, gyldig] = await Promise.all([tilgang(props.kunde).catch(() => null), brukerGyldig(props.kunde)]);
+  if (aktiv === null) throw UTE();
+  if (gyldig === false) throw new OAuthError('invalid_grant', { description: 'Kontoen finnes ikke lenger. Koble til Kløver på nytt.' });
+  if (!aktiv) throw new OAuthError('invalid_grant', { description: 'Abonnementet på Kløver er ikke aktivt.' });
+  return { newProps: { ...props, sjekket: Date.now() } };
 }
 
 const oauth = new OAuthProvider({
@@ -55,11 +55,13 @@ const oauth = new OAuthProvider({
 // Registrering av klienter og innloggingssidene skriver til KV for hvert kall, så de har en grense per IP-adresse
 // (INNLOGGING_GRENSE, 30 i minuttet per side). /mcp og /oauth/token har ingen slik grense: de kalles fra Anthropics
 // servere for alle kundene samlet, og kundegrensene ligger i verktøyene (verktoy.js).
-const BEGRENSET = new Set(['/oauth/register', '/authorize', '/shopify/callback']);
+const BEGRENSET = new Set(['/oauth/register', '/authorize', '/klover/tilbake']);
 
 export default {
   async fetch(req, env, ctx) {
     const sti = new URL(req.url).pathname;
+    // Varslene fra Stripe har sin egen sjekk (signaturen) og skal aldri stoppes av grensene
+    if (sti === '/stripe/webhook') return stripeVarsel(req);
     if (BEGRENSET.has(sti) && !(await innenfor(env.INNLOGGING_GRENSE, `${sti} ${ipNokkel(req)}`)))
       return new Response(JSON.stringify({ error: 'rate_limited', error_description: 'For mange forsøk. Vent et minutt og prøv igjen.' }),
         { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60' } });

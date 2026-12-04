@@ -9,8 +9,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const nf = new Intl.NumberFormat('nb-NO');
 const nf1 = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 1 });
 const app = $('#app');
-// Abonnementet: månedlig eller årlig, som på kløver.com. /api/kjop (mcp/src/dashboard.js) finner planen i Shopify og
-// sender kunden rett til kassen. AAR_KLAR: årsvalget vises bare når årsplanen finnes på produktet i Shopify.
+// Abonnementet: månedlig eller årlig, som på kloverdata.no. /api/kjop (mcp/src/dashboard.js) sender kunden til kassen
+// hos betalingsløsningen, med prøveperiode første gang. AAR_KLAR: årsvalget vises bare når årsprisen finnes.
 const AAR_KLAR = true;
 const ABO = {
   maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden', binding: 'Ingen binding. Si opp når du vil' },
@@ -238,12 +238,9 @@ const stolpe = (tekst, verdiTekst, p) => `<div class="stolpe"><div><span>${tekst
 
 // ---------- API ----------
 const FEIL = {
-  abonnement: 'Fant ikke et aktivt abonnement på e-posten du logget inn med. Logg inn med e-posten du kjøpte med, eller kjøp et abonnement.',
-  avbrutt: 'Innloggingen ble avbrutt.',
-  utlopt: 'Innloggingen tok for lang tid, eller ble startet i en annen nettleser. Prøv igjen.',
-  shopify: 'Vi fikk ikke kontakt med innloggingen. Prøv igjen om litt.',
+  betaling: 'Vi fikk ikke åpnet betalingen. Prøv igjen om litt.',
   grense: 'For mange forsøk. Vent et minutt og prøv igjen.',
-  'ikke-klar': 'Innloggingen er ikke klar ennå.',
+  'ikke-klar': 'Betalingen er ikke klar ennå.',
 };
 // Svarene huskes i økten, så det å bytte fane ikke henter det samme på nytt (og ikke teller mot døgngrensen)
 const minne = new Map();
@@ -253,6 +250,7 @@ async function api(navn, args, { husk = true } = {}) {
   const kall = (async () => {
     const r = await fetch(`/api/f/${navn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
     if (r.status === 401) { visInnlogging((await r.json().catch(() => ({}))).feil); throw new Error('Du er logget ut.'); }
+    if (r.status === 402) { visKjop(await hentMeg()); throw new Error('Abonnementet er ikke aktivt.'); }
     const d = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
     if (!r.ok) throw new Error(d.feil || 'Noe gikk galt.');
     return d;
@@ -262,40 +260,54 @@ async function api(navn, args, { husk = true } = {}) {
 }
 const glem = navn => { for (const k of minne.keys()) if (k.startsWith(navn + '{')) minne.delete(k); };
 
-// ---------- Innlogging ----------
+// ---------- Innlogging og kjøp ----------
+// Innloggingen skjer på en egen side (/logg-inn, logg-inn.js). Siden man ville til (for eksempel et selskap fra
+// kloverdata.no) tas med dit og tilbake.
 function visInnlogging(melding) {
-  document.title = 'Logg inn – Kløver Dashboard';
+  const p = new URLSearchParams();
+  if (/^#\/(selskap|person|overvaking|konto)/.test(location.hash)) p.set('til', location.hash);
+  if (melding) p.set('feil', 'igjen');
+  location.replace(`/logg-inn${p.toString() ? `?${p}` : ''}`);
+}
+const hentMeg = () => fetch('/api/meg').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+
+// Innlogget, men uten et abonnement som gir tilgang: velg månedlig eller årlig, med prøveperiode første gang.
+// Har kunden hatt abonnement før, vises kvitteringene under.
+function visKjop(meg = {}, melding) {
+  document.title = 'Velg abonnement – Kløver Dashboard';
+  const proeve = !!meg.proeve, dager = meg.proeve_dager || 7;
+  const knappTekst = proeve ? `Start ${dager} dager gratis →` : 'Kjøp abonnement →';
   app.innerHTML = `<div class="inn">
     <aside class="inn-side">
       <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver</a>
       <h1>Alt om norske selskaper.<br><span>Enkelt forklart.</span></h1>
-      <p>De samme dataene som i Claude Kløver Connector, i nettleseren. Søk, filtrer og følg selskapene du jobber med.</p>
+      <p>Ett abonnement gir deg både Kløver Dashboard i nettleseren og Claude Kløver Connector i Claude.</p>
       <ul>
         <li>${HAKE}Regnskap, roller, eiere og konsern for alle selskaper</li>
         <li>${HAKE}Kundekontroll og sanksjonssjekk</li>
-        <li>${HAKE}Samme tall som i Claude, med kilde på hvert tall</li>
+        <li>${HAKE}Samme tall i dashboardet og i Claude, med kilde på hvert tall</li>
       </ul>
     </aside>
     <main class="inn-hoved">
       <div class="inn-boks">
         <a class="logo inn-logo" href="${NETTSIDE}/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
-        <div><h2>Logg inn i dashboardet</h2><p class="mut ingress">Bruk e-posten du kjøpte abonnementet med, den samme som i Claude Kløver Connector.</p></div>
+        <div><h2>${meg.har_hatt ? 'Abonnementet er ikke aktivt' : 'Velg abonnement'}</h2><p class="mut ingress">${proeve
+          ? `Prøv gratis i ${dager} dager. Du legger inn kort nå, men ingenting trekkes før prøveperioden er over. Sier du opp før det, betaler du ingenting.`
+          : meg.har_hatt ? 'Velg abonnement for å få tilgang til dashboardet og Claude igjen.' : 'Ett abonnement gir deg både dashboardet og Claude Kløver Connector.'}</p></div>
         ${melding ? `<p class="varsel" role="alert">${esc(melding)}</p>` : ''}
-        <a class="knapp gul stor" href="/api/inn">Logg inn med e-post</a>
-        <p class="mut liten">Du får en kode på e-post. Du trenger ikke passord.</p>
         <div class="kjop">
-          <span class="kjop-lab">Har du ikke abonnement?</span>
           <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
           <div class="kjop-pris"><b data-abo-t="kr">${ABO.maaned.kr}</b><span data-abo-t="per">${ABO.maaned.per}</span></div>
-          <p>Ett abonnement gir deg både dashboardet og Claude Kløver Connector.</p>
           <ul>
+            ${proeve ? `<li>${HAKE}<span>${dager} dager gratis første gang</span></li>` : ''}
             <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
-            <li>${HAKE}Samme e-post begge steder</li>
+            <li>${HAKE}Dashboardet og Claude Kløver Connector</li>
           </ul>
-          <a class="knapp stor" id="kjop" href="${ABO.maaned.url}">Kjøp abonnement →</a>
-          <p class="mut liten">Tilgangen starter med en gang du har kjøpt. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
+          <a class="knapp gul stor" id="kjop" href="${ABO.maaned.url}">${knappTekst}</a>
+          <p class="mut liten">Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
         </div>
-        <p class="mut liten">Ved å logge inn godtar du <a href="${NETTSIDE}/#/vilkar">vilkår for bruk</a> og <a href="${NETTSIDE}/#/personvern">personvernerklæringen</a>.</p>
+        <div id="kjop-kvitt"></div>
+        <p class="mut liten">Innlogget som <b>${esc(meg.epost || '')}</b>. <button type="button" class="lenkeknapp" id="kjop-ut">Logg ut</button></p>
       </div>
     </main>
   </div>`;
@@ -308,10 +320,18 @@ function visInnlogging(melding) {
     $$('[data-abo-t]', app).forEach(el => { el.textContent = v[el.dataset.aboT]; });
     $('#kjop', app).href = v.url;
   });
-  // Siden man ville til (for eksempel et selskap fra kløver.com) huskes gjennom innloggingen hos Shopify
-  $('.knapp.gul', app).addEventListener('click', () => {
-    try { if (/^#\/(selskap|person|overvaking)/.test(location.hash)) sessionStorage.setItem('kd-til', location.hash); } catch { /* privat modus */ }
-  });
+  $('#kjop-ut').addEventListener('click', loggUt);
+  if (meg.har_hatt) {
+    kontoData().then(d => {
+      if (d.kvitteringer?.length && $('#kjop-kvitt')) $('#kjop-kvitt').innerHTML = `<div class="stabel liten-gap"><h3>Kvitteringer</h3>${kvitteringerHtml(d.kvitteringer)}</div>`;
+    }).catch(() => {});
+  }
+}
+// Logger ut i dashboardet, og hos innloggingen (/logg-inn?ut=1)
+async function loggUt() {
+  const d = await fetch('/api/ut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => ({}));
+  minne.clear(); kontoLast = null;
+  location.replace(typeof d.videre === 'string' && d.videre.startsWith('/logg-inn') ? d.videre : '/logg-inn');
 }
 
 // ---------- Rammen: meny, søkepanel og profil ----------
@@ -332,12 +352,15 @@ function oppdaterTeller() {
   }).catch(() => {});
 }
 
-// Kontoen: abonnementet fra Shopify og bruken i dag (/api/konto). Hentes når den trengs, og huskes til den endres.
+// Kontoen: abonnementet, kvitteringene og bruken i dag (/api/konto). Hentes når den trengs, og huskes til den endres.
 let kontoLast = null;
+// Rett etter kjøpet (?kjopt=1): en takk øverst på kontosiden
+let velkommen = false;
 const kontoData = () => (kontoLast ??= fetch('/api/konto').then(r => (r.ok ? r.json() : Promise.reject(new Error('Klarte ikke å hente kontoen akkurat nå.')))).catch(e => { kontoLast = null; throw e; }));
 const PLAN = { maaned: 'Månedlig', aar: 'Årlig', annet: 'Abonnement' };
-const STATUS = { ACTIVE: 'Aktivt', CANCELLED: 'Sagt opp', PAUSED: 'Satt på pause', FAILED: 'Betalingen feilet', EXPIRED: 'Utløpt', STALE: 'Utløpt' };
-const hovedAbo = d => (d?.abonnementer || []).find(a => a.status === 'ACTIVE') || (d?.abonnementer || [])[0] || null;
+const STATUS = { trialing: 'Prøveperiode', active: 'Aktivt', past_due: 'Betalingen feilet', canceled: 'Avsluttet', unpaid: 'Ubetalt', incomplete: 'Ikke fullført', incomplete_expired: 'Utløpt', paused: 'Satt på pause' };
+const statusAv = a => (a.avsluttes && a.tilgang ? 'Sagt opp' : STATUS[a.status] || a.status);
+const hovedAbo = d => (d?.abonnementer || []).find(a => a.tilgang) || (d?.abonnementer || [])[0] || null;
 const datoLang = v => (v ? new Date(v).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
 function visRamme(meg) {
@@ -391,14 +414,7 @@ function visRamme(meg) {
     </div>
   </div>`;
   oppdaterTeller();
-  $('#ut').addEventListener('click', async () => {
-    const d = await fetch('/api/ut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => r.json()).catch(() => ({}));
-    minne.clear(); kontoLast = null;
-    // Logger ut hos Shopify også, som sender tilbake til forsiden av dashboardet
-    if (typeof d.videre === 'string' && d.videre.startsWith('https://shopify.com/')) { location.href = d.videre; return; }
-    history.replaceState(null, '', '/');
-    visInnlogging();
-  });
+  $('#ut').addEventListener('click', loggUt);
   // Menyen på mobil
   $('#meny-knapp').addEventListener('click', () => settMeny(!$('#meny').classList.contains('apen')));
   // Søkepanelet
@@ -429,18 +445,30 @@ function settProfil(apen) {
 // Planen øverst i profilmenyen
 function visPlan(d) {
   const a = hovedAbo(d);
-  $('#pm-plan').textContent = a ? `${PLAN[a.plan]} · ${STATUS[a.status] || a.status}${a.status === 'ACTIVE' && a.neste_trekk ? ` · fornyes ${dato(a.neste_trekk)}` : !a || a.status === 'ACTIVE' || !a.betalt_til ? '' : ` · tilgang til ${dato(a.betalt_til)}`}`
-    : d.abonnementer ? 'Ingen abonnement funnet' : 'Se kontoen for abonnementet';
+  const nar = !a ? '' : a.avsluttes && a.tilgang ? ` · tilgang til ${dato(a.slutter)}` : a.status === 'trialing' ? ` · gratis til ${dato(a.proeve_til)}`
+    : a.status === 'active' ? ` · fornyes ${dato(a.periode_slutt)}` : '';
+  $('#pm-plan').textContent = a ? `${PLAN[a.plan] || 'Abonnement'} · ${statusAv(a)}${nar}` : d.abonnementer ? 'Ingen abonnement funnet' : 'Se kontoen for abonnementet';
 }
-// Sier opp et abonnement hos Shopify (/api/konto/si-opp). Gir den nye kontoen, eller kaster med feilmeldingen.
-async function siOppAbo(id) {
-  const r = await fetch('/api/konto/si-opp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+// Endringer i abonnementet (/api/konto/si-opp og /api/konto/fortsett). Gir den nye kontoen, eller kaster med feilmeldingen.
+async function endreAbo(sti, id) {
+  const r = await fetch(sti, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
   const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
-  if (!r.ok) throw new Error(svar.feil || 'Klarte ikke å si opp abonnementet.');
+  if (!r.ok) throw new Error(svar.feil || 'Klarte ikke å endre abonnementet.');
   kontoLast = Promise.resolve(svar);
   if ($('#k-abo')) tegnKonto(svar, ruteNr);
   return svar;
 }
+// Kundeportalen hos betalingsløsningen: bytt kort, bytt plan eller se alle betalinger
+async function tilPortal(hva, id) {
+  const r = await fetch('/api/konto/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hva, id }) });
+  const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok || typeof svar.url !== 'string' || !svar.url.startsWith('https://')) throw new Error(svar.feil || 'Fikk ikke åpnet betalingsløsningen.');
+  location.href = svar.url;
+}
+// Kvitteringene: dato, beløp og lenker til kvitteringen og PDF-en hos betalingsløsningen
+const pengar = (b, valuta = 'NOK') => `${nf.format(b)} ${valuta === 'NOK' ? 'kr' : esc(valuta)}`;
+const kvitteringerHtml = liste => `<div class="rader">${liste.map(k => `<div class="rad enkel kvitt"><span class="t"><b>${pengar(k.belop, k.valuta)}${k.betalt ? '' : ' <span class="merke rod">Ikke betalt</span>'}</b><span class="s">${esc(datoLang(k.dato))}${k.nummer ? ` · ${esc(k.nummer)}` : ''}</span></span>
+  <span class="knapper">${k.url ? `<a class="knapp liten" href="${esc(k.url)}" target="_blank" rel="noopener">${k.betalt ? 'Vis' : 'Betal'}</a>` : ''}${k.pdf ? `<a class="knapp liten" href="${esc(k.pdf)}" target="_blank" rel="noopener">PDF</a>` : ''}</span></div>`).join('')}</div>`;
 function apneSok() {
   const p = $('#sokpanel');
   if (!p) return;
@@ -1708,46 +1736,72 @@ async function visKonto(mitt) {
   document.title = 'Konto og abonnement – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel">${sidehode('Konto og abonnement', 'Abonnementet ditt, bruken i dag og hvordan du kobler Kløver til Claude.')}
-    <div class="rutenett to"><div class="stabel"><div id="k-abo">${laster()}</div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
+    <div class="rutenett to"><div class="stabel"><div id="k-abo" class="stabel">${laster()}</div><div id="k-kvitt"></div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
   let d;
   try { d = await kontoData(); } catch (e) { if (gjeldende(mitt)) vis.querySelector('#k-abo').innerHTML = feilKort(e); return; }
   if (!gjeldende(mitt)) return;
   tegnKonto(d, mitt);
 }
 function tegnKonto(d, mitt) {
-  const kundekonto = d.kundekonto ? `<a class="knapp liten" href="${esc(d.kundekonto)}" target="_blank" rel="noopener">Kvitteringer og betalinger</a>` : '';
-  // Abonnementene: de aktive først, så oppsagte som fortsatt gir tilgang
-  const naa = Date.now();
-  const abo = (d.abonnementer || []).filter(a => a.status === 'ACTIVE' || (a.betalt_til && Date.parse(a.betalt_til) > naa))
-    .sort((a, b) => (b.status === 'ACTIVE') - (a.status === 'ACTIVE'));
+  // Abonnementene som gir tilgang, eller som har en betaling som har feilet
+  const abo = (d.abonnementer || []).filter(a => a.tilgang || a.status === 'past_due');
   const aboHtml = a => {
-    const pris = a.pris != null ? `${nf.format(a.pris)} kr` : '';
+    const pris = a.pris != null ? pengar(a.pris, a.valuta) : '';
     const per = a.plan === 'aar' ? 'i året' : a.plan === 'maaned' ? 'i måneden' : '';
-    const aktiv = a.status === 'ACTIVE', annen = a.plan === 'aar' ? 'maaned' : 'aar';
+    const proeve = a.status === 'trialing', feilet = a.status === 'past_due', annen = a.plan === 'aar' ? 'maaned' : 'aar';
+    const merke = a.avsluttes || feilet ? 'rod' : 'gronn';
+    const felt = [
+      proeve && !a.avsluttes ? ['Første trekk', `${datoLang(a.proeve_til)}, når prøveperioden er over`] : null,
+      a.status === 'active' && !a.avsluttes ? ['Neste trekk', datoLang(a.periode_slutt)] : null,
+      a.avsluttes ? ['Tilgang til', datoLang(a.slutter)] : null,
+      ['Gir tilgang til', 'Kløver Dashboard og Claude Kløver Connector'],
+    ].filter(Boolean);
+    const knapper = a.avsluttes
+      ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
+      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}<button type="button" class="knapp liten fare" data-si-opp="${esc(a.id)}">Si opp</button>`;
     return `<div class="abo">
-      <div class="abo-topp"><b>${PLAN[a.plan]} abonnement</b><span class="merke ${aktiv ? 'gronn' : 'rod'}">${esc(STATUS[a.status] || a.status)}</span></div>
+      <div class="abo-topp"><b>${PLAN[a.plan] || 'Abonnement'} abonnement</b><span class="merke ${merke}">${esc(statusAv(a))}</span></div>
       ${pris ? `<p class="abo-pris">${pris} <span>${per}</span></p>` : ''}
-      <dl class="felt">${aktiv && a.neste_trekk ? `<div><dt>Neste trekk</dt><dd>${esc(datoLang(a.neste_trekk))}</dd></div>` : ''}${!aktiv && a.betalt_til ? `<div><dt>Tilgang til</dt><dd>${esc(datoLang(a.betalt_til))}</dd></div>` : ''}<div><dt>Gir tilgang til</dt><dd>Kløver Dashboard og Claude Kløver Connector</dd></div></dl>
-      ${aktiv ? `<div class="knapper"><a class="knapp liten" href="${ABO[annen].url}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</a><button type="button" class="knapp liten fare" data-si-opp="${esc(a.id)}">Si opp</button></div>
-        <p class="mut liten">Bytte gjør du ved å kjøpe ${annen === 'aar' ? 'årlig' : 'månedlig'} abonnement og si opp dette. Du har tilgang ut perioden du har betalt for.</p>` : ''}
-      <div class="bekreft" data-bekreft="${esc(a.id)}" hidden><p><b>Vil du si opp abonnementet?</b> Du har tilgang til dashboardet og Claude ut perioden du har betalt for. Etter det stopper tilgangen.</p>
+      ${feilet ? '<p class="varsel">Siste betaling gikk ikke gjennom. Oppdater kortet for å beholde tilgangen.</p>' : ''}
+      <dl class="felt">${felt.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <div class="knapper">${knapper}</div>
+      ${a.avsluttes ? '<p class="mut liten">Angrer du oppsigelsen, fortsetter abonnementet som før.</p>' : ''}
+      <div class="bekreft" data-bekreft="${esc(a.id)}" hidden><p><b>Vil du si opp abonnementet?</b> ${proeve
+        ? `Du har tilgang ut prøveperioden, til ${esc(datoLang(a.proeve_til))}, og ingenting blir trukket.`
+        : `Du har tilgang til dashboardet og Claude ut perioden du har betalt for, til ${esc(datoLang(a.periode_slutt))}. Etter det stopper tilgangen.`}</p>
         <div class="knapper"><button type="button" class="knapp liten svart" data-ja="${esc(a.id)}">Ja, si opp</button><button type="button" class="knapp liten" data-avbryt>Avbryt</button></div></div>
     </div>`;
   };
   const kAbo = $('#k-abo');
-  kAbo.innerHTML = kort('Abonnement', d.abonnementer === null
-    ? `<p class="varsel">Klarte ikke å hente abonnementet akkurat nå. Du kan se og endre det under kvitteringer og betalinger.</p>${kundekonto}`
-    : abo.length ? `<div class="stabel liten-gap">${abo.map(aboHtml).join('')}</div>${kundekonto}`
-    : `<p class="tom">Fant ingen aktive abonnementer på ${esc(d.epost || 'e-posten din')}.</p>${kundekonto}`);
+  kAbo.innerHTML = `${velkommen ? `<section class="kort ok"><h2>Takk! Abonnementet er i gang.</h2><p>Du har nå tilgang til dashboardet og Claude Kløver Connector. Koble Kløver til Claude med adressen på denne siden.</p></section>` : ''}${kort('Abonnement', d.abonnementer === null
+    ? '<p class="varsel">Klarte ikke å hente abonnementet akkurat nå. Prøv igjen om litt.</p>'
+    : abo.length ? `<div class="stabel liten-gap">${abo.map(aboHtml).join('')}</div>`
+    : `<p class="tom">Du har ikke et aktivt abonnement.</p><a class="knapp gul" href="${ABO.maaned.url}">Velg abonnement</a>`)}`;
+  velkommen = false;
   kAbo.onclick = async e => {
     const so = e.target.closest('[data-si-opp]'), ja = e.target.closest('[data-ja]'), nei = e.target.closest('[data-avbryt]');
+    const fo = e.target.closest('[data-fortsett]'), po = e.target.closest('[data-portal]');
     if (so) { kAbo.querySelector(`[data-bekreft="${CSS.escape(so.dataset.siOpp)}"]`).hidden = false; so.disabled = true; }
     if (nei) { const b = nei.closest('.bekreft'); b.hidden = true; kAbo.querySelector(`[data-si-opp="${CSS.escape(b.dataset.bekreft)}"]`).disabled = false; }
-    if (ja) {
-      ja.disabled = true; ja.textContent = 'Sier opp …';
-      try { await siOppAbo(ja.dataset.ja); } catch (x) { ja.disabled = false; ja.textContent = 'Ja, si opp'; ja.closest('.bekreft').insertAdjacentHTML('beforeend', `<p class="varsel">${esc(x.message)}</p>`); }
-    }
+    const prov = async (knapp, tekst, fn) => {
+      const for_ = knapp.textContent;
+      knapp.disabled = true; knapp.textContent = tekst;
+      try { await fn(); } catch (x) { knapp.disabled = false; knapp.textContent = for_; knapp.closest('.abo').insertAdjacentHTML('beforeend', `<p class="varsel">${esc(x.message)}</p>`); }
+    };
+    if (ja) await prov(ja, 'Sier opp …', () => endreAbo('/api/konto/si-opp', ja.dataset.ja));
+    if (fo) await prov(fo, 'Fortsetter …', () => endreAbo('/api/konto/fortsett', fo.dataset.fortsett));
+    if (po) await prov(po, 'Åpner …', () => tilPortal(po.dataset.portal, po.dataset.id));
   };
+  // Kvitteringene
+  const kv = d.kvitteringer, harProeve = abo.some(a => a.status === 'trialing' && !a.avsluttes);
+  $('#k-kvitt').innerHTML = kort('Kvitteringer', kv === null
+    ? '<p class="varsel">Klarte ikke å hente kvitteringene akkurat nå. Prøv igjen om litt.</p>'
+    : kv?.length ? kvitteringerHtml(kv)
+    : `<p class="tom">Ingen kvitteringer ennå.${harProeve ? ' Den første kommer når prøveperioden er over.' : ''}</p>`);
+  if (d.portal) {
+    $('#k-kvitt .kort').insertAdjacentHTML('beforeend', '<p class="kilde">Kvitteringene ligger også hos betalingsløsningen. <button type="button" class="lenkeknapp" data-portal="oversikt">Se alle betalinger</button></p>');
+    $('#k-kvitt').onclick = e => { const b = e.target.closest('[data-portal]'); if (b) tilPortal('oversikt').catch(x => { b.insertAdjacentHTML('afterend', ` <span class="varsel">${esc(x.message)}</span>`); }); };
+  }
   // Innloggede enheter: nettlesere i dashboardet og Claude-kontoer (høyst tre av hver)
   const naar = v => { const t = new Date(v), i = new Date(); const dager = Math.floor((new Date(i.toDateString()) - new Date(t.toDateString())) / 864e5); return dager <= 0 ? 'i dag' : dager === 1 ? 'i går' : datoLang(v); };
   const enh = d.enheter || [], kob = d.koblinger || [], maks = d.maks_enheter || 3;
@@ -1765,7 +1819,7 @@ function tegnKonto(d, mitt) {
     const [sti, body] = b.dataset.enhet ? ['/api/konto/enhet', { id: b.dataset.enhet }] : b.dataset.kobling ? ['/api/konto/kobling', { id: b.dataset.kobling }] : ['/api/konto/andre-ut', {}];
     const r = await fetch(sti, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
-    if (svar.innlogget === false) { minne.clear(); kontoLast = null; history.replaceState(null, '', '/'); visInnlogging(); return; }
+    if (svar.innlogget === false) { minne.clear(); kontoLast = null; location.replace('/logg-inn'); return; }
     if (!r.ok) { b.disabled = false; kEnh.querySelector('.kilde').insertAdjacentHTML('beforebegin', `<p class="varsel">${esc(svar.feil || 'Noe gikk galt.')}</p>`); return; }
     kontoLast = Promise.resolve(svar);
     tegnKonto(svar, mitt);
@@ -1778,7 +1832,7 @@ function tegnKonto(d, mitt) {
     ${stolpe('Oppslag på personer', `${nf.format(b.personer || 0)} av ${nf.format(b.maks_personer || 300)}`, pst_(b.personer, b.maks_personer))}
     <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt. Søk i hele registre er segmentering, topplister og kundelister. Oppslag på personer er søk etter personer, eierskap og verv.</p>`);
   // Claude-koblingen
-  $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Claude Kløver Connector. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post.</p>
+  $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Claude Kløver Connector. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post (${esc(d.epost || '')}).</p>
     <div class="kode"><code id="mcp-url">${esc(d.claude)}</code><button type="button" class="knapp liten" id="kopier">Kopier</button></div>
     <a class="mer" href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Se hvordan du gjør det →</a>`) : '';
   $('#kopier')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(d.claude); e.target.textContent = 'Kopiert'; } catch { /* ingen tilgang til utklippstavlen */ } });
@@ -1818,12 +1872,16 @@ async function visPerson(id, mitt) {
 // ---------- Start ----------
 (async function start() {
   const q = new URLSearchParams(location.search);
-  const feil = q.get('feil');
-  if (feil) history.replaceState(null, '', '/' + location.hash);
+  const feil = q.get('feil'), avbrutt = q.get('kjop') === 'avbrutt';
+  velkommen = q.get('kjopt') === '1';
+  if (q.toString()) history.replaceState(null, '', '/' + location.hash);
   const r = await fetch('/api/meg').catch(() => null);
   if (!r) { app.innerHTML = '<p class="laster">Fikk ikke kontakt med Kløver. Prøv igjen om litt.</p>'; return; }
-  if (r.status === 401) { const d = await r.json().catch(() => ({})); visInnlogging(FEIL[feil] || d.feil); return; }
-  visRamme(await r.json());
+  if (r.status === 401) { const d = await r.json().catch(() => ({})); visInnlogging(d.feil); return; }
+  const meg = await r.json();
+  // Uten abonnement som gir tilgang: velg abonnement (også når kjøpet ble avbrutt)
+  if (!meg.aktiv) { visKjop(meg, avbrutt ? 'Kjøpet ble avbrutt. Ingenting er trukket.' : FEIL[feil]); return; }
+  visRamme(meg);
   try {
     const til = sessionStorage.getItem('kd-til');
     sessionStorage.removeItem('kd-til');

@@ -63,6 +63,27 @@ a{color:inherit;text-decoration:none}
 .kjop li svg{flex:none;width:16px;height:16px;margin-top:2px;fill:none;stroke:#1E8E4E;stroke-width:2.2}
 .kjop .knapp{margin-top:4px;height:48px;background:#fff}
 .varsel{padding:12px 14px;border-radius:10px;background:#fff6e0;color:#7a4f00;font-size:14px}
+/* Innloggingssiden (/logg-inn, logg-inn.js): e-post, kode, og «Fortsett» når kunden allerede er logget inn */
+#boks{display:flex;flex-direction:column;gap:18px}
+.inn-tekst h2{font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
+.inn-skjema{display:flex;flex-direction:column;gap:14px}
+.inn-felt{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--mut)}
+.inn-felt input{width:100%;height:52px;padding:0 16px;font:inherit;font-size:16px;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--ln);border-radius:12px;transition:border-color .2s}
+.inn-felt input:hover{border-color:#bfbfbf}
+.inn-felt input:focus-visible{outline:2px solid var(--ink);outline-offset:0;border-color:var(--ink)}
+.kode-felt input{font-size:22px;letter-spacing:.35em;font-variant-numeric:tabular-nums}
+.inn-sendt{font-size:15px;color:#333;overflow-wrap:anywhere}
+.inn-valg{display:flex;flex-wrap:wrap;gap:6px 18px}
+.lenkeknapp{font:inherit;font-size:13.5px;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.lenkeknapp:disabled{color:var(--mut);cursor:default}
+.lenkeknapp:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+.eller{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--mut)}
+.eller:before,.eller:after{content:'';flex:1;height:1px;background:var(--ln)}
+.knapp.google{background:#fff;border-color:var(--ln);font-weight:600}
+.knapp.google:hover{border-color:var(--ink)}
+.knapp.google .g{width:18px;height:18px}
+.merk{padding:12px 14px;border-radius:10px;background:var(--bg2);font-size:14px;color:#333}
+#clerk-captcha:empty{display:none}
 
 /* Dashboardet */
 .ramme{display:flex;flex-wrap:wrap;min-height:100vh}
@@ -369,6 +390,9 @@ body.sok-apen{overflow:hidden}
 .knapp.fare:hover{background:#fbe3e0}
 .bekreft{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:10px;background:#fff6e0;font-size:13.5px}
 .bekreft[hidden]{display:none}
+.kort.ok{background:#eef6ea;border-color:#cfe6c6}
+.kort.ok h2{color:var(--up)}
+.kvitt .knapper{flex:none}
 .kode{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:10px;border:1px solid var(--ln);background:#fff;font-size:12.5px}
 .kode code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace}
 .kilde a{text-decoration:underline;text-underline-offset:3px}

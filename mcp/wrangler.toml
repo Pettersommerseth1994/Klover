@@ -12,18 +12,19 @@ enabled = true
 [vars]
 # Adressen Claude kobler til. Tokenene gjelder bare for denne adressen.
 MCP_RESOURCE = "https://klover-mcp.klover.workers.dev/mcp"
-# Shopify-butikken og Customer Account API-klienten (Headless-kanalen). Klienthemmeligheten settes med
-# «npx wrangler secret put SHOPIFY_KLIENT_HEMMELIGHET -c mcp/wrangler.toml», aldri her.
-SHOPIFY_BUTIKK = "1j6h7k-qz.myshopify.com"
-# Butikkens nummer i innloggingsadressene og versjonen av kunde-API-et (fra /.well-known/openid-configuration)
-SHOPIFY_BUTIKK_ID = "79752495296"
-SHOPIFY_API_VERSJON = "2026-10"
-SHOPIFY_KLIENT_ID = "eb1925e6-f0f9-464c-ad77-8dedf0f2190e"
-# Abonnementsproduktet: produkt-ID (gid://shopify/Product/...) eller navnet. Navnet sammenlignes med «inneholder», så
-# «Kløver» gjelder både abonnementene kjøpt før produktet byttet navn («Kløver for Claude») og de nye («Kløver»).
-SHOPIFY_PRODUKT = "Kløver"
-# «Kjøp abonnement» når innloggingen ikke finner et abonnement: prisboksen på kloverdata.no, der man velger månedlig eller årlig
-KJOP_URL = "https://kloverdata.no/#/claude?til=pris"
+# Innloggingssiden i dashboardet (dashboard.kloverdata.no/logg-inn). Claude-koblingen sender kunden dit, og den sender
+# kunden tilbake til /klover/tilbake her (innlogging.js). Kjøpsknappen i MCP-en går også dit.
+DASHBOARD_URL = "https://dashboard.kloverdata.no"
+# Innloggingen (Clerk): den publiserbare nøkkelen (pk_live_…) er offentlig og står her. Den hemmelige settes med
+# «npx wrangler secret put CLERK_SECRET_KEY -c mcp/wrangler.toml», aldri her. Uten begge er innloggingen stengt.
+CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsua2xvdmVyZGF0YS5ubyQ"
+# «Fortsett med Google» på innloggingssiden: "1" når Google er satt opp i Clerk med egen klient-ID (se clerk.js)
+INNLOGGING_GOOGLE = ""
+# Betalingen (Stripe, stripe.js og betaling.js). Hemmelighetene settes med wrangler secret put, aldri her:
+#   STRIPE_SECRET_KEY      den hemmelige (eller begrensede) nøkkelen
+#   STRIPE_WEBHOOK_SECRET  hemmeligheten for varslene til https://klover-mcp.klover.workers.dev/stripe/webhook
+# Prisene finnes med oppslagsnøklene klover_maaned og klover_aar. Momssatsen (25 %, inkludert i prisen):
+STRIPE_MVA = "txr_1Uiscu9krynMY0yAbrB9mGPG"
 # Den hemmelige nøkkelen for verv_id (scripts/personnokkel.py) er hemmeligheten ID_NOKKEL, satt med
 # «npx wrangler secret put ID_NOKKEL -c mcp/wrangler.toml», aldri her. Den må være lik nøkkelen i nøkkelringen og i GitHub.
 

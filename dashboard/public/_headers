@@ -6,3 +6,8 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Robots-Tag: noindex
   Strict-Transport-Security: max-age=31536000
+
+# Innloggingssiden lages i klover-mcp med egne regler som slipper til Clerk (mcp/src/innloggingsside.js). De vanlige
+# reglene over skal ikke legges oppå (to CSP-er gjelder begge, og den strengeste ville stoppet innloggingen).
+/logg-inn
+  ! Content-Security-Policy

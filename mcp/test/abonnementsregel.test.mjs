@@ -1,68 +1,97 @@
-// Tester regelen for om et abonnement gir tilgang. Kjør: node --test mcp/test/
+// Tester regelen for om et abonnement gir tilgang, og hvordan abonnementet fra Stripe lagres. Kjør: node --test mcp/test/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { vurderAbonnement } from '../src/abonnementsregel.js';
+import { fraStripe, harTilgang, loper, planAv, FORNYING_DAGER } from '../src/abonnementsregel.js';
 
 const DAG = 864e5;
+const s = iso => Date.parse(iso) / 1000;
 const naa = Date.parse('2026-12-15T12:00:00Z');
-const kontrakt = (status, sisteOrdre, linje = 'Kløver for Claude') => ({
-  status,
-  billingPolicy: { interval: 'MONTH', intervalCount: { count: 1 } },
-  lines: { nodes: [{ title: linje }] },
-  orders: { nodes: sisteOrdre ? [{ processedAt: '2026-09-01T10:00:00Z' }, { processedAt: sisteOrdre }] : [] },
+const MND = { id: 'price_m', lookup_key: 'klover_maaned', unit_amount: 15900, currency: 'nok', recurring: { interval: 'month', interval_count: 1 } };
+const AAR = { id: 'price_a', lookup_key: 'klover_aar', unit_amount: 149900, currency: 'nok', recurring: { interval: 'year', interval_count: 1 } };
+// Abonnementet slik Stripe sender det. ny: perioden på linjen (nyere API-versjoner), ellers på abonnementet.
+const sub = (status, { start = '2026-12-01T10:00:00Z', slutt = '2027-01-01T10:00:00Z', pris = MND, ny = false, ...resten } = {}) => {
+  const periode = { current_period_start: s(start), current_period_end: s(slutt) };
+  return { id: 'sub_1', object: 'subscription', customer: 'cus_1', metadata: { kunde: 'user_1' }, status,
+    items: { data: [{ price: pris, ...(ny ? periode : {}) }] }, ...(ny ? {} : periode), cancel_at_period_end: false, cancel_at: null, ...resten };
+};
+const gir = (x, t = naa) => harTilgang([fraStripe(x)], t);
+
+test('aktivt abonnement gir tilgang ut perioden og noen dager til mens det fornyes', () => {
+  const a = sub('active');
+  assert.equal(gir(a), true);
+  assert.equal(gir(a, Date.parse('2027-01-01T10:00:00Z') + (FORNYING_DAGER - 1) * DAG), true);
+  assert.equal(gir(a, Date.parse('2027-01-01T10:00:00Z') + (FORNYING_DAGER + 1) * DAG), false);
 });
 
-test('aktivt abonnement gir tilgang', () => {
-  assert.equal(vurderAbonnement([kontrakt('ACTIVE', '2026-12-01T10:00:00Z')], 'Kløver for Claude', naa).aktiv, true);
+test('perioden leses både fra abonnementet og fra linjen', () => {
+  assert.equal(fraStripe(sub('active')).periode_slutt, '2027-01-01T10:00:00.000Z');
+  assert.equal(fraStripe(sub('active', { ny: true })).periode_slutt, '2027-01-01T10:00:00.000Z');
+  assert.equal(gir(sub('active', { ny: true })), true);
 });
 
-test('oppsagt abonnement gir tilgang ut den betalte perioden', () => {
-  const r = vurderAbonnement([kontrakt('CANCELLED', '2026-11-30T10:00:00Z')], 'Kløver for Claude', naa);
-  assert.equal(r.aktiv, true);
-  assert.equal(r.til, '2026-12-30T10:00:00.000Z');
+test('prøveperioden gir tilgang, og merkes som brukt', () => {
+  const a = fraStripe(sub('trialing', { start: '2026-12-14T10:00:00Z', slutt: '2026-12-21T10:00:00Z', trial_end: s('2026-12-21T10:00:00Z') }));
+  assert.equal(harTilgang([a], naa), true);
+  assert.equal(a.proeve_til, '2026-12-21T10:00:00.000Z');
+  assert.equal(a.hadde_proeve, true);
+  assert.equal(fraStripe(sub('active')).hadde_proeve, false);
 });
 
-test('oppsagt abonnement stenger når perioden er over', () => {
-  const r = vurderAbonnement([kontrakt('CANCELLED', '2026-11-30T10:00:00Z')], 'Kløver for Claude', Date.parse('2026-12-30T10:00:01Z'));
-  assert.equal(r.aktiv, false);
+test('oppsagt abonnement gir tilgang nøyaktig ut perioden, uten ekstra dager', () => {
+  const a = sub('active', { cancel_at_period_end: true });
+  assert.equal(fraStripe(a).avsluttes, 1);
+  assert.equal(fraStripe(a).slutter, '2027-01-01T10:00:00.000Z');
+  assert.equal(gir(a, Date.parse('2027-01-01T09:59:59Z')), true);
+  assert.equal(gir(a, Date.parse('2027-01-01T10:00:01Z')), false);
 });
 
-test('oppsagt uten betalte ordre gir ikke tilgang', () => {
-  assert.equal(vurderAbonnement([kontrakt('CANCELLED', null)], 'Kløver for Claude', naa).aktiv, false);
+test('oppsigelse med dato (cancel_at) stopper på datoen', () => {
+  const a = sub('active', { cancel_at: s('2026-12-20T00:00:00Z') });
+  assert.equal(fraStripe(a).slutter, '2026-12-20T00:00:00.000Z');
+  assert.equal(gir(a), true);
+  assert.equal(gir(a, Date.parse('2026-12-20T00:00:01Z')), false);
 });
 
-test('pause, mislykket betaling og utløpt gir ikke tilgang', () => {
-  for (const s of ['PAUSED', 'FAILED', 'EXPIRED', 'STALE']) {
-    assert.equal(vurderAbonnement([kontrakt(s, '2026-12-14T10:00:00Z')], 'Kløver for Claude', naa).aktiv, false, s);
-  }
+test('oppsagt i prøveperioden: tilgang ut prøveperioden', () => {
+  const a = sub('trialing', { start: '2026-12-14T10:00:00Z', slutt: '2026-12-21T10:00:00Z', trial_end: s('2026-12-21T10:00:00Z'), cancel_at_period_end: true });
+  assert.equal(gir(a), true);
+  assert.equal(gir(a, Date.parse('2026-12-21T10:00:01Z')), false);
 });
 
-test('abonnement på et annet produkt gir ikke tilgang', () => {
-  assert.equal(vurderAbonnement([kontrakt('ACTIVE', '2026-12-01T10:00:00Z', 'Noe annet')], 'Kløver for Claude', naa).aktiv, false);
+test('mislykket betaling: tilgang i høyst 14 dager fra periodens start', () => {
+  const a = sub('past_due');
+  assert.equal(gir(a, Date.parse('2026-12-14T10:00:00Z')), true);
+  assert.equal(gir(a, Date.parse('2026-12-15T10:00:01Z')), false);
 });
 
-test('ingen abonnement gir ikke tilgang', () => {
-  assert.equal(vurderAbonnement([], 'Kløver for Claude', naa).aktiv, false);
-  assert.equal(vurderAbonnement(undefined, 'Kløver for Claude', naa).aktiv, false);
+test('avsluttet, ubetalt, ufullført og pause gir ikke tilgang', () => {
+  for (const st of ['canceled', 'unpaid', 'incomplete', 'incomplete_expired', 'paused']) assert.equal(gir(sub(st, { ended_at: s('2026-12-10T00:00:00Z') })), false, st);
 });
 
-test('ett aktivt av flere abonnement er nok', () => {
-  const r = vurderAbonnement([kontrakt('CANCELLED', '2026-01-01T10:00:00Z'), kontrakt('ACTIVE', '2026-12-01T10:00:00Z')], 'Kløver for Claude', naa);
-  assert.equal(r.aktiv, true);
+test('ett abonnement med tilgang av flere er nok', () => {
+  assert.equal(harTilgang([fraStripe(sub('canceled')), fraStripe(sub('active'))], naa), true);
+  assert.equal(harTilgang([], naa), false);
+  assert.equal(harTilgang(undefined, naa), false);
 });
 
-test('årsabonnement varer ett år etter siste betaling', () => {
-  const k = { ...kontrakt('CANCELLED', null), orders: { nodes: [{ processedAt: '2026-03-01T10:00:00Z' }] }, billingPolicy: { interval: 'YEAR', intervalCount: { count: 1 } } };
-  assert.equal(vurderAbonnement([k], 'Kløver for Claude', naa).aktiv, true);
-  assert.equal(vurderAbonnement([k], 'Kløver for Claude', naa + 100 * DAG).aktiv, false);
+test('planen leses fra oppslagsnøkkelen eller intervallet', () => {
+  assert.equal(planAv(MND), 'maaned');
+  assert.equal(planAv(AAR), 'aar');
+  assert.equal(planAv({ recurring: { interval: 'month', interval_count: 12 } }), 'aar');
+  assert.equal(planAv({ recurring: { interval: 'week', interval_count: 1 } }), 'annet');
+  const a = fraStripe(sub('active', { pris: AAR }));
+  assert.deepEqual([a.plan, a.pris, a.valuta], ['aar', 1499, 'NOK']);
 });
 
-test('siste betaling teller, ikke den første', () => {
-  const k = kontrakt('CANCELLED', '2026-12-01T10:00:00Z'); // har også en ordre fra september
-  assert.equal(vurderAbonnement([k], 'Kløver for Claude', naa).til, '2027-01-01T10:00:00.000Z');
+test('et oppsagt abonnement løper ikke videre, så kunden kan kjøpe nytt', () => {
+  assert.equal(loper([fraStripe(sub('active'))], naa), true);
+  assert.equal(loper([fraStripe(sub('trialing', { trial_end: s('2026-12-21T10:00:00Z') }))], naa), true);
+  assert.equal(loper([fraStripe(sub('active', { cancel_at_period_end: true }))], naa), false);
+  assert.equal(loper([fraStripe(sub('canceled'))], naa), false);
 });
 
-test('produktnavnet Kløver gjelder både gamle («Kløver for Claude») og nye abonnementer', () => {
-  assert.equal(vurderAbonnement([kontrakt('ACTIVE', '2026-12-01T10:00:00Z', 'Kløver for Claude')], 'Kløver', naa).aktiv, true);
-  assert.equal(vurderAbonnement([kontrakt('ACTIVE', '2026-12-01T10:00:00Z', 'Kløver')], 'Kløver', naa).aktiv, true);
+test('kunde-ID og Stripe-kunden følger med', () => {
+  const a = fraStripe(sub('active', { customer: { id: 'cus_9' } }));
+  assert.equal(a.kunde, 'user_1');
+  assert.equal(a.stripe_kunde, 'cus_9');
 });
