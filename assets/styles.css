@@ -1217,8 +1217,10 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 /* Fast bakgrunn, så mønsteret bak ikke skinner gjennom */
 .cl-cta .btn.ghost{background:var(--bg)}
 .cl-cta .btn.ghost:hover{background:#fff}
-.cl-ok{list-style:none;display:flex;gap:20px;flex-wrap:wrap;margin:20px 0 28px;font-size:14px;color:#444}
-.cl-ok li{display:inline-flex;align-items:center;gap:7px}
+/* Tre korte punkter på én linje, skilt med strek. Skriften krymper på smale skjermer, så linjen aldri brytes. */
+.cl-ok{list-style:none;display:flex;flex-wrap:nowrap;white-space:nowrap;margin:20px 0 28px;font-size:min(14px,3.2vw);color:#444}
+.cl-ok li{display:inline-flex;align-items:center}
+.cl-ok li+li:before{content:'|';margin:0 .75em;color:#c4c4bc}
 .cl-ok svg.i,.cl-pk li svg.i{width:16px;height:16px;color:var(--up);flex:none}
 /* Eksempelsamtalen */
 .cl-ramme{align-self:center}
@@ -1301,7 +1303,8 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 }
 @media(max-width:860px){
   .cl-hg,.cl-pg,.cl-fg{grid-template-columns:1fr;gap:36px}
-  .cl-hg{grid-template-rows:none}
+  .cl-hg{grid-template-rows:auto minmax(var(--cl-maks,0px),auto)}
+  .cl-hg>.cl-ramme{align-self:start}
 }
 @media(max-width:560px){
   .cl-ev{grid-template-columns:1fr}
@@ -1615,6 +1618,7 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .pm-ikon.mork svg{fill:none;stroke:var(--ac);stroke-width:1.8}
 .dd-mega span.pm-t{font-size:13.5px;color:#444;line-height:1.45}
 .dd-mega span.pm-l{display:flex;gap:8px;font-size:13px;color:var(--ink);line-height:1.4}
+.dd-mega span.pm-l>span{color:inherit;font:inherit}
 .pm-l svg.i{width:15px;height:15px;flex:none;margin-top:1px;color:var(--up)}
 .dd-mega span.pm-mer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--ln);font-size:13px;color:var(--mut)}
 .pm-mer i{font-style:normal;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;gap:4px}

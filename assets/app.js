@@ -2015,7 +2015,7 @@ function kdKunder(id, name) {
       <p>Kundelisten viser alle selskapene som har ${esc(name)} som regnskapsfører eller revisor, hentet fra rollene i Enhetsregisteret.</p>
       <ul>${KD_PUNKTER.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -2040,7 +2040,7 @@ function utfyllendeKD(id, name, ys, ent) {
       <p>I Kløver Dashboard får du det samme som i Claude Kløver Connector: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -3211,8 +3211,8 @@ const PROEVE_DAGER = 7;
 // og klover_aar). Prisene er uten mva., og 25 % mva. legges på i kassen (medMva). AAR_KLAR: årsvalget vises bare når årsprisen finnes.
 const AAR_KLAR = true;
 const ABO = {
-  maaned: { tall: '159', kr: '159 kr', medMva: '198,75 kr', per: 'i måneden eks. mva.', enhet: 'kr / mnd', sub: 'Eks. mva. (198,75 kr med mva.) Betales hver måned', binding: 'Ingen binding. Si opp når du vil', kort: 'Ingen binding' },
-  aar: { tall: '1 499', kr: '1 499 kr', medMva: '1 873,75 kr', per: 'i året eks. mva.', enhet: 'kr / år', sub: 'Eks. mva. (1 873,75 kr med mva.) Rundt 125 kr i måneden', binding: 'Betales for ett år om gangen. Si opp når du vil', kort: 'Rundt 125 kr i måneden' },
+  maaned: { tall: '159', kr: '159 kr', medMva: '198,75 kr', per: 'i måneden eks. mva.', enhet: 'kr / mnd', sub: 'Eks. mva.', binding: 'Ingen binding. Si opp når du vil' },
+  aar: { tall: '1 499', kr: '1 499 kr', medMva: '1 873,75 kr', per: 'i året eks. mva.', enhet: 'kr / år', sub: 'Eks. mva.', binding: 'Betales for ett år om gangen. Si opp når du vil' },
 };
 // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %, som kunden i alle fall sparer.
 const ABO_SPAR = 20;
@@ -3253,7 +3253,7 @@ const CL_FAQ = [
   ['Hva er en kobling i Claude?', 'En kobling (connector) gir Claude tilgang til et verktøy. Med Kløver-koblingen slår Claude opp i de offentlige registrene mens dere snakker, og oppgir kilden for hvert tall.'],
   ['Hvilke Claude-planer virker det med?', 'Alle. På gratisplanen kan du ha én egen kobling, og Pro og Max tillater flere. I Team og Enterprise kan bare en eier i organisasjonen legge til egne koblinger, så be eieren legge til Kløver for dere.'],
   ['Hvordan sier jeg opp?', `Logg inn i <a class="lnk" href="https://dashboard.kloverdata.no/#/konto" target="_blank" rel="noopener">Kløver Dashboard</a> med e-posten du kjøpte med, åpne «Konto og abonnement» og trykk «Si opp». Du kan si opp når du vil, og har tilgang ut perioden du har betalt for, enten du betaler månedlig eller årlig.`],
-  ['Kan jeg prøve gratis?', `Ja. Første gang er de første ${PROEVE_DAGER} dagene gratis. Du legger inn kort når du starter, men ingenting trekkes før prøveperioden er over. Sier du opp i prøveperioden, betaler du ingenting.`],
+  ['Kan jeg prøve gratis?', `Ja. Første gang kan du prøve gratis i ${PROEVE_DAGER} dager. Du legger inn kort når du starter, men ingenting trekkes før prøveperioden er over. Sier du opp i prøveperioden, betaler du ingenting.`],
   ['Hvor finner jeg kvitteringene?', 'I Kløver Dashboard, under «Konto og abonnement». Der kan du også bytte kort og plan. Vi sender ikke e-post hver gang abonnementet fornyes.'],
   ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
   ['Kan jeg følge med på selskaper?', 'Ja. Be Claude legge selskapene i overvåkingslisten din, og spør for eksempel hver mandag hva som har endret seg. Du får endringer i adresse, navn, ansatte, konkurs, avvikling og årsregnskap, hvem som har kommet inn i og gått ut av ledelse og styre, og ny offentlig støtte. Listen lagres på kontoen din, og er den samme i Kløver Dashboard.'],
@@ -3393,8 +3393,8 @@ function mobilMeny(nav) {
       ${aboBryter()}
       <span class="pm-pris"><b data-abo-t="kr">${ABO[aboValg].kr}</b> ${aboTekst('per')}</span>
       <span class="pm-t">Du får både Claude Kløver Connector og Kløver Dashboard. Bruk samme e-post begge steder.</span>
-      <span class="pm-l">${ic('check')}${PROEVE_DAGER} dager gratis første gang</span><span class="pm-l">${ic('check')}${aboTekst('kort')}. Si opp når du vil</span>
-      <a class="btn solid pm-kjop" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a>
+      <span class="pm-l">${ic('check')}Prøv gratis i ${PROEVE_DAGER} dager</span><span class="pm-l">${ic('check')}${aboTekst('binding')}</span>
+      <a class="btn solid pm-kjop" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
       <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
   panel.innerHTML = innhold;
   thumb($('.abo-seg', panel));
@@ -3443,8 +3443,8 @@ function clTopp(side) {
       <div class="lab nl cl-lab">${CLAUDE_LOGO}Claude Kløver Connector</div>
       <${H} class="h1 cl-h"><span>Spør Claude om alle</span><br><span>norske selskaper.</span></${H}>
       <p class="lead" style="margin:22px 0 0">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
-      <ul class="cl-ok"><li>${ic('check')}${PROEVE_DAGER} dager gratis</li><li>${ic('check')}Ingen binding</li><li>${ic('check')}Virker på alle Claude-planer</li></ul>
-      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Kom i gang med Claude ${ic('arrow')}</a>${side
+      <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>Ingen binding</li><li>Alle Claude-planer</li></ul>
+      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>${side
         ? '<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>'
         : `<a class="btn ghost lg" href="#/claude">Les mer ${ic('arrow')}</a>`}</div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
@@ -3639,8 +3639,8 @@ function claudePage(q) {
         <li>${ic('check')}Kløver Dashboard i nettleseren er med i prisen</li>
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
-      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a>
-      <p class="cl-fine">${PROEVE_DAGER} dager gratis første gang, og ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
+      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
     </div>
   </div></section>
 
@@ -3743,8 +3743,8 @@ function dashboardPage(q) {
       <div class="lab nl cl-lab"><span class="kdp-merke">${KD_IKON}</span>Kløver Dashboard</div>
       <h1 class="h1 cl-h"><span>Hele næringslivet,</span><br><span>i ett dashboard.</span></h1>
       <p class="lead" style="margin:22px 0 0">Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.</p>
-      <ul class="cl-ok"><li>${ic('check')}${PROEVE_DAGER} dager gratis</li><li>${ic('check')}På PC og mobil</li><li>${ic('check')}Claude er med i prisen</li></ul>
-      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
+      <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>PC og mobil</li><li>Claude med i prisen</li></ul>
+      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
     </div>
     ${kdpBilde()}
@@ -3796,8 +3796,8 @@ function dashboardPage(q) {
         <li>${ic('check')}Sanksjonslistene, Støtteregisteret og roller oppdatert hver natt</li>
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
-      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv ${PROEVE_DAGER} dager gratis ${ic('arrow')}</a>
-      <p class="cl-fine">${PROEVE_DAGER} dager gratis første gang, og ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
+      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
     </div>
   </div></section>
 

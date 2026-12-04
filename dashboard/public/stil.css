@@ -36,6 +36,7 @@ a{color:inherit;text-decoration:none}
 .inn-side ul{list-style:none;display:flex;flex-direction:column;gap:10px;margin-bottom:auto}
 .inn-side li{display:flex;gap:10px}
 .inn-side li svg{flex:none;width:18px;height:18px;margin-top:3px;fill:none;stroke:var(--ac);stroke-width:2.2}
+@media (max-width:700px){.inn-side .logo{display:none}}
 .inn-hoved{flex:1 1 480px;display:flex;align-items:center;justify-content:center;padding:44px 24px}
 .inn-boks{width:100%;max-width:420px;display:flex;flex-direction:column;gap:20px}
 .inn-boks h2{font-size:32px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
@@ -56,7 +57,6 @@ a{color:inherit;text-decoration:none}
 .periode .spar{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--ac);color:var(--ink)}
 .kjop-pris b{font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1}
 .kjop-pris span{font-size:14px;color:#444}
-.kjop .kjop-mva{margin-top:-8px;font-size:13px;color:var(--mut)}
 .kjop p{font-size:14px;color:#333}
 .kjop ul{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 .kjop p.liten{font-size:12.5px;color:var(--mut);line-height:1.45}

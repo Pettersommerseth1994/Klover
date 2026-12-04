@@ -13,8 +13,8 @@ const app = $('#app');
 // hos betalingsløsningen, med prøveperiode første gang. AAR_KLAR: årsvalget vises bare når årsprisen finnes.
 const AAR_KLAR = true;
 const ABO = {
-  maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden eks. mva.', mva: '198,75 kr med mva.', binding: 'Ingen binding. Si opp når du vil' },
-  aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året eks. mva.', mva: '1 873,75 kr med mva.', binding: 'Betales for ett år om gangen. Si opp når du vil' },
+  maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden eks. mva.', binding: 'Ingen binding. Si opp når du vil' },
+  aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året eks. mva.', binding: 'Betales for ett år om gangen. Si opp når du vil' },
 };
 const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %.
 const NETTSIDE = 'https://kloverdata.no';
@@ -276,7 +276,7 @@ const hentMeg = () => fetch('/api/meg').then(r => (r.ok ? r.json() : {})).catch(
 function visKjop(meg = {}, melding) {
   document.title = 'Velg abonnement – Kløver Dashboard';
   const proeve = !!meg.proeve, dager = meg.proeve_dager || 7;
-  const knappTekst = proeve ? `Start ${dager} dager gratis →` : 'Kjøp abonnement →';
+  const knappTekst = proeve ? `Prøv gratis i ${dager} dager →` : 'Kjøp abonnement →';
   app.innerHTML = `<div class="inn">
     <aside class="inn-side">
       <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver</a>
@@ -298,9 +298,8 @@ function visKjop(meg = {}, melding) {
         <div class="kjop">
           <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
           <div class="kjop-pris"><b data-abo-t="kr">${ABO.maaned.kr}</b><span data-abo-t="per">${ABO.maaned.per}</span></div>
-          <p class="kjop-mva" data-abo-t="mva">${ABO.maaned.mva}</p>
           <ul>
-            ${proeve ? `<li>${HAKE}<span>${dager} dager gratis første gang</span></li>` : ''}
+            ${proeve ? `<li>${HAKE}<span>Prøv gratis i ${dager} dager</span></li>` : ''}
             <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
             <li>${HAKE}Dashboardet og Claude Kløver Connector</li>
           </ul>
