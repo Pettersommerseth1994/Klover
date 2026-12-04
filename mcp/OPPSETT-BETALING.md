@@ -15,11 +15,14 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
 1. Opprett konto på stripe.com med firmaopplysningene (navn, org.nr., adresse, bankkonto).
 2. **Produkt og priser.** ✅ Gjort 2026-12-04 gjennom Stripe-koblingen i Claude (live):
    produktet «Kløver» (`prod_VkNGgA3wVbg3qG`, kontoutskrift «KLOVERDATA.NO») med
-   - 159 kr per måned, oppslagsnøkkel `klover_maaned`
-   - 1 499 kr per år, oppslagsnøkkel `klover_aar`
-   begge med MVA inkludert i prisen. Koden finner prisene etter oppslagsnøkkelen.
-3. **MVA.** ✅ Gjort 2026-12-04: «MVA» 25 %, inkludert, `txr_1Uiscu9krynMY0yAbrB9mGPG`, lagt i
-   `STRIPE_MVA` i `wrangler.toml`.
+   - 159 kr per måned **eks. mva.** (198,75 kr med mva.), oppslagsnøkkel `klover_maaned` (`price_1UiyOx9krynMY0yAtIbby7dN`)
+   - 1 499 kr per år **eks. mva.** (1 873,75 kr med mva.), oppslagsnøkkel `klover_aar` (`price_1UiyOy9krynMY0yA4xP2T0kr`)
+   Koden finner prisene etter oppslagsnøkkelen. Prisene er uten mva. (tax behavior «exclusive»), og det står
+   «eks. mva.» på nettsiden og i dashboardet. De første prisene (med mva. inkludert) ble arkivert 2026-12-04,
+   fordi de ikke passet med momssatsen. Nye priser lages med samme oppslagsnøkkel og «transfer lookup key».
+3. **MVA.** ✅ Gjort 2026-12-04: «MVA» 25 %, lagt på toppen (exclusive), `txr_1Uiscu9krynMY0yAbrB9mGPG`, lagt i
+   `STRIPE_MVA` i `wrangler.toml`. Prisene og momssatsen må ha samme type (begge exclusive), ellers avviser
+   Stripe kassen.
 4. **Webhook** (varslene om abonnementene):
    1. Åpne https://dashboard.stripe.com/webhooks. Sjekk at det ikke står «Test mode» eller
       «Sandbox» øverst.
@@ -47,7 +50,8 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
 7. **Kundeportalen.** ✅ Gjort 2026-12-04. https://dashboard.stripe.com/settings/billing/portal:
    - «Payment methods»: kunden kan bytte kort (på).
    - «Subscriptions» → «Customers can switch plans» (på): legg til produktet «Kløver» med begge
-     prisene. Uten dette virker ikke «Bytt plan» i dashboardet. «Let customers apply promotion
+     prisene. Uten dette virker ikke «Bytt plan» i dashboardet. Byttes prisene, må de nye prisene
+     velges her også (prisene eks. mva. fra 2026-12-04 må legges inn her). «Let customers apply promotion
      codes»: på. «End trials on subscription updates»: **av**, ellers trekkes kunden med en gang hvis
      de bytter plan i prøveperioden. «When changes take effect»: endringen skjer **straks**, ikke ved
      slutten av perioden (da lager Stripe en tidsplan som hindrer «Si opp» i dashboardet).
@@ -62,7 +66,10 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
    - https://dashboard.stripe.com/settings/billing/invoice: bunntekst «Pesom Holding AS ·
      Org.nr. 923 729 674 MVA · Agathe Grøndahls gate 46, 0478 Oslo», og legg inn
      MVA-nummeret (`NO923729674MVA`) som firmaets tax ID.
-9. **Nøkkelen** (`STRIPE_SECRET_KEY`). ✅ Lagt inn 2026-12-04.
+9. **Nøkkelen** (`STRIPE_SECRET_KEY`). ✅ Lagt inn 2026-12-04: den hemmelige nøkkelen «klover-mcp»
+   (https://dashboard.stripe.com/apikeys → Create a secret key → «Full access—except sensitive
+   operations»). Ikke den publiserbare (`pk_live_…`): da svarer Stripe `secret_key_required`. Stripe
+   viser den hemmelige nøkkelen bare én gang, når den lages.
 10. **Utseendet.** ✅ Farger og font satt 2026-12-04 gjennom koblingen: merkefarge #EBECA0, knapper
     #111, bakgrunn i kassen #F7F6F1 (som dashboardet), fonten Inter (nærmest Inter Tight), avrundede
     hjørner. Logo og ikon lastet opp for hånd 2026-12-04 (ikon `Kløver shopify logo.png`, logo

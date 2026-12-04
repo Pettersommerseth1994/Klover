@@ -13,8 +13,8 @@ const app = $('#app');
 // hos betalingsløsningen, med prøveperiode første gang. AAR_KLAR: årsvalget vises bare når årsprisen finnes.
 const AAR_KLAR = true;
 const ABO = {
-  maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden', binding: 'Ingen binding. Si opp når du vil' },
-  aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året', binding: 'Betales for ett år om gangen. Si opp når du vil' },
+  maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden eks. mva.', mva: '198,75 kr med mva.', binding: 'Ingen binding. Si opp når du vil' },
+  aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året eks. mva.', mva: '1 873,75 kr med mva.', binding: 'Betales for ett år om gangen. Si opp når du vil' },
 };
 const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %.
 const NETTSIDE = 'https://kloverdata.no';
@@ -298,6 +298,7 @@ function visKjop(meg = {}, melding) {
         <div class="kjop">
           <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
           <div class="kjop-pris"><b data-abo-t="kr">${ABO.maaned.kr}</b><span data-abo-t="per">${ABO.maaned.per}</span></div>
+          <p class="kjop-mva" data-abo-t="mva">${ABO.maaned.mva}</p>
           <ul>
             ${proeve ? `<li>${HAKE}<span>${dager} dager gratis første gang</span></li>` : ''}
             <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
@@ -1747,7 +1748,7 @@ function tegnKonto(d, mitt) {
   const abo = (d.abonnementer || []).filter(a => a.tilgang || a.status === 'past_due');
   const aboHtml = a => {
     const pris = a.pris != null ? pengar(a.pris, a.valuta) : '';
-    const per = a.plan === 'aar' ? 'i året' : a.plan === 'maaned' ? 'i måneden' : '';
+    const per = a.plan === 'aar' ? 'i året eks. mva.' : a.plan === 'maaned' ? 'i måneden eks. mva.' : 'eks. mva.';
     const proeve = a.status === 'trialing', feilet = a.status === 'past_due', annen = a.plan === 'aar' ? 'maaned' : 'aar';
     const merke = a.avsluttes || feilet ? 'rod' : 'gronn';
     const felt = [

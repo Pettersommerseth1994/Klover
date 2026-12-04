@@ -33,7 +33,9 @@ export async function stripe(metode, sti, data, { idempotens } = {}) {
   const r = await fetch(url, { method: metode, headers, body });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const e = new Error(`Stripe ${metode} ${sti.replace(/\/[a-z]+_[A-Za-z0-9]+/g, '/…')} svarte ${r.status} ${d.error?.code || d.error?.type || ''}`.trim());
+    // Navnet på feltet Stripe klager på (param) tas med, men ikke meldingen, som kan inneholde verdier
+    const felt = /^[\w[\].]{1,80}$/.test(d.error?.param || '') ? ` (${d.error.param})` : '';
+    const e = new Error(`Stripe ${metode} ${sti.replace(/\/[a-z]+_[A-Za-z0-9]+/g, '/…')} svarte ${r.status} ${d.error?.code || d.error?.type || ''}${felt}`.trim());
     e.status = r.status;
     e.kode = d.error?.code || null;
     throw e;

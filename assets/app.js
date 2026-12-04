@@ -2015,7 +2015,7 @@ function kdKunder(id, name) {
       <p>Kundelisten viser alle selskapene som har ${esc(name)} som regnskapsfører eller revisor, hentet fra rollene i Enhetsregisteret.</p>
       <ul>${KD_PUNKTER.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -2040,7 +2040,7 @@ function utfyllendeKD(id, name, ys, ent) {
       <p>I Kløver Dashboard får du det samme som i Claude Kløver Connector: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">${PROEVE_DAGER} dager gratis, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -3208,11 +3208,11 @@ async function endringerSeksjon(org) {
 const kjopUrl = (valg = aboValg) => `https://dashboard.kloverdata.no/api/kjop?valg=${valg === 'aar' ? 'aar' : 'maaned'}`;
 const PROEVE_DAGER = 7;
 // Abonnementet: månedlig eller årlig. Prisene må stemme med prisene i betalingsløsningen (oppslagsnøklene klover_maaned
-// og klover_aar). AAR_KLAR: årsvalget vises bare når årsprisen finnes.
+// og klover_aar). Prisene er uten mva., og 25 % mva. legges på i kassen (medMva). AAR_KLAR: årsvalget vises bare når årsprisen finnes.
 const AAR_KLAR = true;
 const ABO = {
-  maaned: { tall: '159', kr: '159 kr', per: 'i måneden', enhet: 'kr / mnd', sub: 'Betales hver måned', binding: 'Ingen binding. Si opp når du vil', kort: 'Ingen binding' },
-  aar: { tall: '1 499', kr: '1 499 kr', per: 'i året', enhet: 'kr / år', sub: 'Rundt 125 kr i måneden', binding: 'Betales for ett år om gangen. Si opp når du vil', kort: 'Rundt 125 kr i måneden' },
+  maaned: { tall: '159', kr: '159 kr', medMva: '198,75 kr', per: 'i måneden eks. mva.', enhet: 'kr / mnd', sub: 'Eks. mva. (198,75 kr med mva.) Betales hver måned', binding: 'Ingen binding. Si opp når du vil', kort: 'Ingen binding' },
+  aar: { tall: '1 499', kr: '1 499 kr', medMva: '1 873,75 kr', per: 'i året eks. mva.', enhet: 'kr / år', sub: 'Eks. mva. (1 873,75 kr med mva.) Rundt 125 kr i måneden', binding: 'Betales for ett år om gangen. Si opp når du vil', kort: 'Rundt 125 kr i måneden' },
 };
 // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %, som kunden i alle fall sparer.
 const ABO_SPAR = 20;
@@ -3496,7 +3496,7 @@ function ksVis(v) {
   switch (v) {
     case 'kjop': return ksRamme('kloverdata.no', `<div class="ks-m">
       <div class="ks-rad"><span class="ks-merke">${KS_LOGO}Kløver</span><span class="ks-seg"><span class="on">Månedlig</span><span>Årlig</span></span></div>
-      <div class="ks-pris">${ABO.maaned.tall} kr <small>/ mnd</small></div>
+      <div class="ks-pris">${ABO.maaned.tall} kr <small>/ mnd eks. mva.</small></div>
       <div class="ks-felt ks-hl"><span>E-post</span><b>deg@firma.no</b></div>
       <div class="ks-hint">${ksOk}Med denne logger du inn i Claude</div>
       <span class="ks-knapp ks-bred ks-trykk">Gå til betaling</span></div>`);
@@ -3877,8 +3877,8 @@ function vilkar() {
       jSec('2. Tjenestene', `<p><b>Nettsiden kloverdata.no</b> er gratis og viser opplysninger fra offentlige registre om norske selskaper.</p>
         <p><b>Abonnementet Kløver</b> gir tilgang til to tjenester med samme e-post: <b>Claude Kløver Connector</b>, som er Kløvers verktøy i Claude gjennom en kobling (MCP), og <b>Kløver Dashboard</b>, som gir de samme opplysningene i nettleseren. For Claude Kløver Connector trenger du en egen konto hos Claude. Claude leveres av Anthropic etter Anthropics vilkår, og Kløver er ikke ansvarlig for Claude, for hvordan Claude tolker opplysningene, eller for svarene Claude skriver.</p>`),
       jSec('3. Kjøp, pris og betaling', `<p>Abonnementet kjøpes på kloverdata.no og betales med kort gjennom betalingsløsningen vår. Du velger månedlig eller årlig betaling:</p>
-        <ul><li><b>Månedlig:</b> ${ABO.maaned.kr} i måneden.</li><li><b>Årlig:</b> ${ABO.aar.kr} i året. Det er lavere enn tolv måneder med månedlig betaling.</li></ul>
-        <p>Prisene er i norske kroner, og er det du betaler. Prisen vises også på kloverdata.no og i kassen før du betaler. Betalingen skjer forskuddsvis for en måned eller et år om gangen, og fornyes automatisk med samme intervall og samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
+        <ul><li><b>Månedlig:</b> ${ABO.maaned.kr} i måneden uten mva., ${ABO.maaned.medMva} med mva.</li><li><b>Årlig:</b> ${ABO.aar.kr} i året uten mva., ${ABO.aar.medMva} med mva. Det er lavere enn tolv måneder med månedlig betaling.</li></ul>
+        <p>Prisene er i norske kroner og oppgis uten merverdiavgift (mva.). Mva. på 25 % kommer i tillegg, og i kassen ser du hele beløpet med mva. før du betaler. Betalingen skjer forskuddsvis for en måned eller et år om gangen, og fornyes automatisk med samme intervall og samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
         <p><b>Prøveperiode.</b> Første gang du kjøper abonnementet, er de første ${PROEVE_DAGER} dagene gratis. Du legger inn kort når prøveperioden starter, men ingenting trekkes før den er over. Sier du ikke opp før prøveperioden er over, går abonnementet over til betalt, og første betaling trekkes da. Prøveperioden gjelder én gang per person og e-postadresse.</p>
         <p><b>Kvitteringer.</b> Kvitteringene ligger under «Konto og abonnement» i Kløver Dashboard. Vi sender ikke kvittering på e-post hver gang abonnementet fornyes.</p>
         <p>Endrer vi prisen, varsler vi deg på e-post minst 30 dager før den nye prisen gjelder. Du kan si opp før endringen trer i kraft.</p>`),
