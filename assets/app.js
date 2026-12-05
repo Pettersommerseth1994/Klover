@@ -3462,9 +3462,10 @@ function kjopKlikk(e) {
 }
 
 // ---------- Kom i gang: oppsettet som lysbildeserie ----------
-// Sju steg i fire faser, ett steg om gangen med et bilde ved siden av. Bildene er de to skjermbildene fra Claude og enkle
+// Åtte steg i fire faser, ett steg om gangen med et bilde ved siden av. Bildene er fire skjermbilder fra Claude og enkle
 // tegnede utsnitt av resten, og den oransje prikken viser hvor man trykker. Norske navn først, så de engelske slik de står
-// i Claude. Privat konto og Team/Enterprise har ulike steg 2–4 (og ulik tekst i steg 5).
+// i Claude. Privat konto og Team/Enterprise har ulike steg 2–3 (og ulik tekst i steg 4–6). Vinduet for egendefinert
+// tilkobling har to sider i Claude: først adressen, så navnet og innloggingen (steg 4 og 5).
 const KS_FASER = [['Kjøp', 'kort'], ['Legg til i Claude', 'plugg'], ['Logg inn', 'las'], ['Spør', 'prat']];
 const KS_LOGO = '<svg class="ks-kl" viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 const ksSteg = team => [
@@ -3472,11 +3473,13 @@ const ksSteg = team => [
   ...(team ? [
     { fase: 1, t: 'Åpne Tilkoblinger', p: 'En eier i organisasjonen (Owner eller Primary Owner) går til «Organisasjonsinnstillinger / Organization settings» og velger «Tilkoblinger / Connectors».', v: 'org', x: 'claude' },
     { fase: 1, t: 'Velg egendefinert', p: 'Eieren trykker «Legg til / Add», velger «Egendefinert / Custom» og deretter «Web» hvis Claude spør.', v: 'orgleggtil' },
-    { fase: 1, t: 'Lim inn adressen', p: 'Eieren skriver Kløver som navn, limer inn adressen under og trykker «Fortsett / Continue» og «Legg til / Add».', v: 'dialog', x: 'url' },
+    { fase: 1, t: 'Lim inn adressen', p: 'Eieren limer inn adressen under og trykker «Fortsett / Continue».', v: 'adresse', x: 'url' },
+    { fase: 1, t: 'Gi den navnet Kløver', p: 'Eieren skriver Kløver som navn. La innloggingsmetoden stå på «OAuth» og OAuth-klienten på «Claudes OAuth-klient (CIMD)», slik Claude foreslår. Trykk så «Legg til / Add».', v: 'navn' },
   ] : [
     { fase: 1, t: 'Åpne Programtillegg', p: 'Gå til claude.ai og velg «Programtillegg / Customize» i menyen til venstre.', v: 'programtillegg', x: 'claude' },
     { fase: 1, t: 'Velg egendefinert tilkobling', p: 'Trykk «Legg til / Add» øverst til høyre, og velg «Legg til egendefinert tilkobling / Add custom connector».', v: 'leggtil' },
-    { fase: 1, t: 'Lim inn adressen', p: 'Skriv Kløver som navn og lim inn adressen under. Trykk «Fortsett / Continue» og så «Legg til / Add».', v: 'dialog', x: 'url' },
+    { fase: 1, t: 'Lim inn adressen', p: 'Lim inn adressen under og trykk «Fortsett / Continue».', v: 'adresse', x: 'url' },
+    { fase: 1, t: 'Gi den navnet Kløver', p: 'Skriv Kløver som navn. La innloggingsmetoden stå på «OAuth» og OAuth-klienten på «Claudes OAuth-klient (CIMD)», slik Claude foreslår. Trykk så «Legg til / Add».', v: 'navn' },
   ]),
   { fase: 2, t: 'Koble til og logg inn', p: `${team ? 'Hver bruker går til «Programtillegg / Customize», finner Kløver under «Tilkoblinger / Connectors» og trykker «Koble til / Connect».' : 'Trykk «Koble til / Connect» på Kløver.'} Logg inn med e-posten fra kjøpet og koden du får på e-post.`, v: 'koble' },
   { fase: 2, t: 'Tillat alltid', p: 'Åpne «Tillatelser / Permissions» for Kløver og velg «Tillat alltid / Always allow». Da slipper du å godkjenne hvert oppslag. Det gjør du bare én gang.', v: 'tillat' },
@@ -3503,10 +3506,8 @@ function ksVis(v) {
       <span class="ks-knapp ks-bred ks-trykk">Gå til betaling</span></div>`);
     case 'programtillegg': return ksRamme('claude.ai', ksBilde('programtillegg.webp', 372, 340, 86, 89.5));
     case 'leggtil': return ksRamme('claude.ai', ksBilde('legg-til.webp', 470, 288, 97.5, 48));
-    case 'dialog': return ksRamme('claude.ai', `<div class="ks-m"><h4>Legg til egendefinert tilkobling</h4>
-      <div class="ks-felt"><span>Navn</span><b>Kløver</b></div>
-      <div class="ks-felt ks-hl"><span>URL</span><b>${CLAUDE_MCP.replace('https://', '')}</b></div>
-      <div class="ks-knapper"><span class="ks-knapp ks-k2">Avbryt</span><span class="ks-knapp ks-trykk">Legg til</span></div></div>`);
+    case 'adresse': return ksRamme('claude.ai', ksBilde('dialog-adresse.webp', 712, 326, 92.1, 89.2));
+    case 'navn': return ksRamme('claude.ai', ksBilde('dialog-navn.webp', 712, 363, 92.4, 90.4));
     case 'koble': return ksRamme('claude.ai', `<div class="ks-stabel">
       <div class="ks-m ks-con"><span class="ks-app">${KS_LOGO}</span><span class="ks-con-t"><b>Kløver</b><small>Egendefinert</small></span><span class="ks-knapp ks-trykk">Koble til</span></div>
       <span class="ks-ned">${ic('down')}</span>

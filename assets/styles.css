@@ -1402,10 +1402,8 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .ks-hint{display:flex;align-items:center;gap:.4em;font-size:.74em;color:var(--mut);margin-top:-.25em}
 .ks-hint svg.i,.ks-verk svg.i{width:1.1em;height:1.1em;color:var(--up)}
 .ks-knapp{display:inline-flex;align-items:center;justify-content:center;gap:.3em;align-self:flex-end;background:#1f1e1c;color:#fff;border:1px solid #1f1e1c;border-radius:.6em;padding:.5em .95em;font-size:.82em;font-weight:500;white-space:nowrap}
-.ks-knapp.ks-k2{background:#fff;color:var(--ink);border-color:#e3e1d9}
 .ks-knapp svg.i,.ks-velg svg.i,.ks-meny svg.i{width:1em;height:1em}
 .ks-bred{align-self:stretch}
-.ks-knapper{display:flex;justify-content:flex-end;gap:.5em}
 .ks-stabel{display:flex;flex-direction:column;align-items:center;gap:.45em;width:min(100%,22em)}
 .ks-con{flex-direction:row;align-items:center}
 .ks-app{width:2.2em;height:2.2em;border-radius:.6em;background:var(--ac);display:grid;place-items:center;flex:none}
