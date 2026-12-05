@@ -72,8 +72,8 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
    viser den hemmelige nøkkelen bare én gang, når den lages.
 10. **Utseendet.** ✅ Farger og font satt 2026-12-04 gjennom koblingen: merkefarge #EBECA0, knapper
     #111, bakgrunn i kassen #F7F6F1 (som dashboardet), fonten Inter (nærmest Inter Tight), avrundede
-    hjørner. Logo og ikon lastet opp for hånd 2026-12-04 (ikon `Kløver shopify logo.png`, logo
-    `klover-logo.png`). Kassen viser ikonet med navnet «Kløver», ikke hele logoen (valgt).
+    hjørner. Logo og ikon lastet opp for hånd 2026-12-04 (logo `klover-logo.png`). Ikonet ble byttet
+    2026-12-05 til `klover-ikon-svart.png`: gult kløver på svart, kvadratisk uten runde hjørner. Kassen viser ikonet med navnet «Kløver», ikke hele logoen (valgt).
 
 ## 2. Clerk (rett i produksjon, valgt 2026-12-04)
 
@@ -157,4 +157,5 @@ I denne rekkefølgen, når nøklene er lagt inn (gjøres etter «Commit og push�
    ```
 2. **Claude-koblingene** fra før byttet slutter å virke ved neste fornyelse (innen en time). De
    må kobles til på nytt i Claude.
-3. **Shopify:** si opp testabonnementet, og legg ned butikken når alt virker.
+3. **Shopify:** ✅ Alt i Shopify er fjernet 2026-12-05, og `SHOPIFY_KLIENT_HEMMELIGHET` er slettet fra
+   Workeren samme dag. Koden har bare igjen det som avviser gamle Shopify-innlogginger.
