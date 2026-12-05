@@ -1957,7 +1957,8 @@ const kopier = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Pr
   const ok = document.execCommand('copy'); ta.remove();
   if (!ok) throw new Error('Kunne ikke kopiere');
 });
-// Knapper med data-kopier (e-posten i Kontakt oss og i bunnteksten) kopierer adressen i stedet for å åpne e-postprogrammet.
+// Knapper med data-kopier kopierer teksten i attributtet: e-posten i Kontakt oss og i bunnteksten (i stedet for å åpne
+// e-postprogrammet) og adressen til Kløver i oppsettet på Claude-siden.
 // Ikonet blir en hake, og teksten i [data-t] blir «Kopiert», en liten stund.
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-kopier]');
@@ -3484,7 +3485,7 @@ const ksSteg = team => [
 function ksEkstra(x) {
   if (x === 'kjop') return `<div class="ks-x"><button type="button" class="btn solid sm" data-til="pris">Se prisene${ic('arrow')}</button></div>`;
   if (x === 'claude') return `<div class="ks-x"><a class="btn ghost sm" href="https://claude.ai/" target="_blank" rel="noopener">Åpne claude.ai${ic('ext')}</a></div>`;
-  if (x === 'url') return `<div class="ks-x cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier>${ic('copy')}<span>Kopier</span></button></div>`;
+  if (x === 'url') return `<div class="ks-x cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier="${CLAUDE_MCP}" aria-label="Kopier adressen">${ic('copy')}<span data-t="Kopier">Kopier</span></button></div>`;
   if (x === 'sporsmal') return `<div class="ks-x ks-chips">${['Hvem sitter i styret i Kiwi Norge?', 'Hva eier Petter Stordalen?', 'Hvilke regnskapsførere i Tromsø har flest kunder?'].map(q => `<span class="chip">${q}</span>`).join('')}</div>`;
   return '';
 }
@@ -3665,8 +3666,6 @@ function claudePage(q) {
     if (kjopKlikk(e)) return;
     const til = e.target.closest('[data-til]');
     if (til) $(`#${til.dataset.til}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const k = e.target.closest('[data-kopier]');
-    if (k) navigator.clipboard?.writeText(CLAUDE_MCP).then(() => { $('span', k).textContent = 'Kopiert'; setTimeout(() => { $('span', k).textContent = 'Kopier'; }, 2000); });
   });
 }
 
