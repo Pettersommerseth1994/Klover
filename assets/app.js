@@ -3743,7 +3743,7 @@ function dashboardPage(q) {
       <div class="lab nl cl-lab"><span class="kdp-merke">${KD_IKON}</span>Kløver Dashboard</div>
       <h1 class="h1 cl-h"><span>Hele næringslivet,</span><br><span>i ett dashboard.</span></h1>
       <p class="lead" style="margin:22px 0 0">Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.</p>
-      <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>PC og mobil</li><li>Claude med i prisen</li></ul>
+      <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>PC og mobil</li><li>Kløver MCP med i prisen</li></ul>
       <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
     </div>

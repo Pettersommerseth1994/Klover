@@ -62,7 +62,7 @@ a{color:inherit;text-decoration:none}
 .kjop p.liten{font-size:12.5px;color:var(--mut);line-height:1.45}
 .kjop li{display:flex;gap:8px}
 .kjop li svg{flex:none;width:16px;height:16px;margin-top:2px;fill:none;stroke:#1E8E4E;stroke-width:2.2}
-.kjop .knapp{margin-top:4px;height:48px;background:#fff}
+.kjop .knapp{margin-top:4px;height:48px;font-weight:600}
 .varsel{padding:12px 14px;border-radius:10px;background:#fff6e0;color:#7a4f00;font-size:14px}
 /* Innloggingssiden (/logg-inn, logg-inn.js): e-post, kode, og «Fortsett» når kunden allerede er logget inn */
 #boks{display:flex;flex-direction:column;gap:18px}

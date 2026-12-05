@@ -303,7 +303,7 @@ function visKjop(meg = {}, melding) {
             <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
             <li>${HAKE}Dashboardet og Claude Kløver Connector</li>
           </ul>
-          <a class="knapp gul stor" id="kjop" href="${ABO.maaned.url}">${knappTekst}</a>
+          <a class="knapp svart stor" id="kjop" href="${ABO.maaned.url}">${knappTekst}</a>
           <p class="mut liten">Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
         </div>
         <div id="kjop-kvitt"></div>

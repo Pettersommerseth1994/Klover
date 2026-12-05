@@ -1218,7 +1218,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-cta .btn.ghost{background:var(--bg)}
 .cl-cta .btn.ghost:hover{background:#fff}
 /* Tre korte punkter på én linje, skilt med strek. Skriften krymper på smale skjermer, så linjen aldri brytes. */
-.cl-ok{list-style:none;display:flex;flex-wrap:nowrap;white-space:nowrap;margin:20px 0 28px;font-size:min(14px,3.2vw);color:#444}
+.cl-ok{list-style:none;display:flex;flex-wrap:nowrap;white-space:nowrap;margin:20px 0 28px;font-size:min(14px,3vw);color:#444}
 .cl-ok li{display:inline-flex;align-items:center}
 .cl-ok li+li:before{content:'|';margin:0 .75em;color:#c4c4bc}
 .cl-ok svg.i,.cl-pk li svg.i{width:16px;height:16px;color:var(--up);flex:none}
