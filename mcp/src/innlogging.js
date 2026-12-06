@@ -18,6 +18,11 @@ export const KODE_SEKUNDER = 120;
 // Alt som kommer fra klienten (navn, adresser) velges av den som registrerer klienten, og må escapes
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+// Bekreftelsen for Google Search Console (GOOGLE_BEKREFTELSE i wrangler.toml, flere skilles med komma). Står bare på
+// forsiden. Da kan Google lese adressen og hente favikonet, som Claude viser ved koblingen (Claude henter det fra Google).
+const googleBekreftelse = env => String(env.GOOGLE_BEKREFTELSE || '').split(',').map(k => k.trim())
+  .filter(k => /^[\w-]{20,100}$/.test(k)).map(k => `<meta name="google-site-verification" content="${k}">`).join('');
+
 // Kløver-logoen, samme som på kløver.com
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 
@@ -39,11 +44,11 @@ button.ja{background:var(--ink);color:#fff}
 button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 `;
 
-function side(tittel, innhold, status = 200, headers = new Headers()) {
+function side(tittel, innhold, status = 200, headers = new Headers(), hode = '') {
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
   return new Response(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(tittel)}</title><link rel="icon" type="image/svg+xml" href="/ikon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/ikon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>${esc(tittel)}</title><link rel="icon" type="image/svg+xml" href="/ikon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/ikon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${hode}
 <style>${STIL}</style></head><body><main><div class="logo">${LOGO}Kløver</div>${innhold}</main></body></html>`, { status, headers });
 }
 
@@ -160,7 +165,7 @@ export async function innlogging(req, env) {
   if (url.pathname === '/') {
     const mcp = esc(env.MCP_RESOURCE);
     return side('Claude Kløver Connector', `<h1>Claude Kløver Connector</h1><p>Spør Claude om norske selskaper, regnskap, roller og eierskap.</p>
-<p class="merk">Legg til <b>${mcp}</b> som egen kobling i Claude.</p>`);
+<p class="merk">Legg til <b>${mcp}</b> som egen kobling i Claude.</p>`, 200, undefined, googleBekreftelse(env));
   }
   return new Response('Ikke funnet', { status: 404 });
 }

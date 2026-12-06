@@ -4,7 +4,7 @@
 // Innstillinger (wrangler.toml / hemmeligheter):
 //   STRIPE_SECRET_KEY      den hemmelige nøkkelen (wrangler secret put, aldri i filer). En begrenset nøkkel (rk_…) holder.
 //   STRIPE_WEBHOOK_SECRET  hemmeligheten for varslene (whsec_…), wrangler secret put
-//   STRIPE_MVA             valgfri: ID-en til momssatsen (txr_…), 25 % og inkludert i prisen
+//   STRIPE_MVA             valgfri: ID-en til momssatsen (txr_…), 25 % som kommer i tillegg til prisen (eksklusiv)
 // Prisene finnes med oppslagsnøklene klover_maaned og klover_aar (lookup key i Stripe), så nye priser ikke krever ny kode.
 import { env } from 'cloudflare:workers';
 

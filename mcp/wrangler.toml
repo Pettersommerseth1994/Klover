@@ -23,8 +23,11 @@ INNLOGGING_GOOGLE = ""
 # Betalingen (Stripe, stripe.js og betaling.js). Hemmelighetene settes med wrangler secret put, aldri her:
 #   STRIPE_SECRET_KEY      den hemmelige (eller begrensede) nøkkelen
 #   STRIPE_WEBHOOK_SECRET  hemmeligheten for varslene til https://klover-mcp.klover.workers.dev/stripe/webhook
-# Prisene finnes med oppslagsnøklene klover_maaned og klover_aar. Momssatsen (25 %, inkludert i prisen):
+# Prisene finnes med oppslagsnøklene klover_maaned og klover_aar. Momssatsen (25 %, kommer i tillegg til prisen):
 STRIPE_MVA = "txr_1Uiscu9krynMY0yAbrB9mGPG"
+# Bekreftelseskoden fra Google Search Console (HTML-tag, bare verdien i content). Den er offentlig og står på forsiden,
+# så Google kan lese adressen og hente favikonet som Claude viser ved koblingen. Flere koder skilles med komma.
+GOOGLE_BEKREFTELSE = "h3Yev--rFJIX2hWHMyk6vp8bCX2QepXcjUyrd3QxrB4"
 # Den hemmelige nøkkelen for verv_id (scripts/personnokkel.py) er hemmeligheten ID_NOKKEL, satt med
 # «npx wrangler secret put ID_NOKKEL -c mcp/wrangler.toml», aldri her. Den må være lik nøkkelen i nøkkelringen og i GitHub.
 
