@@ -100,35 +100,49 @@ const pst = p => (p == null || p === '' ? '' : `${nf1.format(+p)} %`);
 // andre godkjente byråer (sammenligning). Gruppen (samme størrelse, fylke, alle) velges med knappene og tegnes på nytt
 // uten nytt kall. Høyder og posisjoner settes med CSSOM i sammStil, siden CSP-en ikke tillater style="…".
 const SAMM = new Map(); // byråets orgnr → { s: sammenligning, b: byraa }
-const SOYLE = 10000, SOYLER = 11; // som i MCP-en: antall byråer per 10 000 kr, den siste søylen er 100 000 kr og mer
-const sammX = v => (Math.min(v, SOYLE * SOYLER - 1) / (SOYLE * SOYLER)) * 100;
-const soyleNr = v => Math.min(SOYLER - 1, Math.floor(v / SOYLE));
+// Fordelingen kommer fra MCP-en: antall byråer per fordeling_steg kr (2 500 eller 5 000), og den siste søylen er 100 000 kr og mer
+const sammSkala = g => {
+  const steg = g.fordeling_steg || 10000, n = g.fordeling.length, bredde = steg * n;
+  return { steg, n, x: v => (Math.min(Math.max(v, 0), bredde - 1) / bredde) * 100, nr: v => Math.min(n - 1, Math.floor(v / steg)) };
+};
 const plassering = (lavere, antall) => {
   const p = (lavere / antall) * 100;
   return p < 25 ? 'Blant de laveste' : p < 45 ? 'Under medianen' : p <= 55 ? 'Rundt medianen' : p <= 75 ? 'Over medianen' : 'Blant de høyeste';
 };
 const kortNavn = n => String(n || '').replace(/\s+(AS|ASA|SA|ANS|DA)$/i, '');
+// Grafen er laget som SSBs lønnsfordeling: søylene under snittet er mørke og de over lyse, medianen er en stiplet strek og
+// snittet en hel, med tallet ved siden av. Søylen der byrået selv ligger er svart. Høyden følger den høyeste vanlige søylen,
+// så den siste (100 000 kr og mer) kan bli kuttet. Da er den litt lavere enn de høyeste og får tallet over seg.
 function sammenligning(orgnr, valgt) {
   const { s, b } = SAMM.get(orgnr) || {};
   if (!s?.grupper?.length || !b?.omsetning_per_kunde) return '';
   const g = s.grupper.find(x => x.gruppe === valgt) || s.grupper[0], pk = b.omsetning_per_kunde;
-  const maks = Math.max(1, ...g.fordeling), b25 = soyleNr(g.nedre_kvartil), b75 = soyleNr(g.ovre_kvartil);
-  const soyler = g.fordeling.map((n, i) => `<i class="${i >= b25 && i <= b75 ? 'midt' : ''}" data-hp="${(n / maks) * 100}" title="${nf.format(i * SOYLE)}${i === SOYLER - 1 ? ' kr og mer' : `–${nf.format((i + 1) * SOYLE)} kr`}: ${nf.format(n)} ${n === 1 ? 'byrå' : 'byråer'}"></i>`).join('');
-  const x = sammX(pk), kant = x < 15 ? ' venstre' : x > 85 ? ' hoyre' : '';
+  const { steg, n, x: sx, nr } = sammSkala(g), snitt = g.gjennomsnitt, harSnitt = snitt != null;
+  const maks = Math.max(1, ...g.fordeling.slice(0, -1)), her = nr(pk);
+  const soyler = g.fordeling.map((ant, i) => {
+    const fra = i * steg, siste = i === n - 1, side = i === her ? 'her' : harSnitt && fra + steg / 2 >= snitt ? 'over' : 'under';
+    const kuttet = siste && ant > maks;
+    return `<i class="${side}${siste ? ' siste' : ''}" data-hp="${kuttet ? 88 : (ant / maks) * 100}" title="${nf.format(fra)}${siste ? ' kr og mer' : `–${nf.format(fra + steg)} kr`}: ${nf.format(ant)} ${ant === 1 ? 'byrå' : 'byråer'}">${kuttet ? `<b>${nf.format(ant)}</b>` : ''}</i>`;
+  }).join('');
+  const xm = sx(g.median), xs = harSnitt ? sx(snitt) : 0, xb = sx(pk), kant = xb < 12 ? ' venstre' : xb > 88 ? ' hoyre' : '';
+  const andel = harSnitt && g.antall_byraaer ? Math.round((g.under_gjennomsnittet / g.antall_byraaer) * 100) : null;
   const naboer = s.naermest_i_storrelse || [], nmaks = Math.max(1, ...naboer.map(y => y.omsetning_per_kunde));
   const hvem = g.gruppe === 'storrelse' ? `byråer med ${nf.format(g.fra_kunder)}–${nf.format(g.til_kunder)} kunder` : g.beskrivelse;
   return `<div class="samm" data-samm="${esc(orgnr)}">
     <div class="samm-h"><b>${plassering(g.lavere, g.antall_byraaer)} blant ${esc(hvem)}</b>
-      <span>${nf.format(g.lavere)} av ${nf.format(g.antall_byraaer)} har lavere omsetning per kunde. Medianen er ${kr(g.median)}: halvparten av byråene har mer, og halvparten har mindre.</span></div>
+      <span>${nf.format(g.lavere)} av ${nf.format(g.antall_byraaer)} har lavere omsetning per kunde enn ${esc(kortNavn(b.navn))}, som har ${kr(pk)}.</span></div>
     <div class="grupper" role="group" aria-label="Sammenlign med">${s.grupper.map(y => `<button type="button" data-g="${esc(y.gruppe)}" aria-pressed="${y.gruppe === g.gruppe}">${esc(y.navn)} · ${nf.format(y.antall_byraaer)}</button>`).join('')}</div>
-    <div class="hist" role="img" aria-label="Fordelingen av omsetning per kunde. ${esc(b.navn)} har ${kr(pk)}, og medianen er ${kr(g.median)}.">
-      <span class="merke-v${kant}" data-x="${x}">${esc(kortNavn(b.navn))} ${kr(pk)}</span>
+    <div class="hist" role="img" aria-label="Fordelingen av omsetning per kunde blant ${esc(hvem)}. Medianen er ${kr(g.median)}${harSnitt ? `, gjennomsnittet er ${kr(snitt)}, og ${andel} % ligger under gjennomsnittet` : ''}. ${esc(b.navn)} har ${kr(pk)}.">
+      <span class="medianlinje" data-x="${xm}"></span>${harSnitt ? `<span class="snittlinje" data-x="${xs}"></span>` : ''}
+      <span class="hl hl-median${xm < 16 ? ' snu' : ''}" data-x="${xm}"><small>Median</small>${kr(g.median)}</span>
+      ${harSnitt ? `<span class="hl hl-snitt${xs > 84 ? ' snu' : ''}" data-x="${xs}"><small>Gjennomsnitt</small>${kr(snitt)}${andel != null ? `<em><b>${andel} %</b> ligger under</em>` : ''}</span>` : ''}
       <div class="soyler">${soyler}</div>
-      <span class="medianlinje" data-x="${sammX(g.median)}"></span><span class="byraalinje" data-x="${x}"></span>
-      <div class="hist-akse">${[0, 25000, 50000, 75000, 100000].map(v => `<span data-x="${sammX(v)}">${v ? `${nf.format(v)}${v === 100000 ? '+' : ''}` : '0 kr'}</span>`).join('')}</div>
+      <div class="hist-akse">${[0, 25000, 50000, 75000, 100000].map(v => `<span data-x="${sx(v)}">${v ? `${nf.format(v)}${v === 100000 ? '+' : ''}` : '0 kr'}</span>`).join('')}</div>
+      <span class="hl-byraa${kant}" data-x="${xb}">${esc(kortNavn(b.navn))} · ${kr(pk)}</span>
     </div>
-    <div class="forklaring"><span><i class="strek"></i>${esc(b.navn)}</span><span><i class="strek stiplet"></i>Medianen, ${kr(g.median)}</span>
-      <span><i class="midt"></i>Den midterste halvdelen, ${kr(g.nedre_kvartil)}–${kr(g.ovre_kvartil)}</span><span><i></i>Antall byråer</span></div>
+    <div class="forklaring"><span><i class="under"></i>Under snittet</span><span><i class="over"></i>Over snittet</span><span><i class="her"></i>${esc(kortNavn(b.navn))}</span>
+      <span><i class="strek stiplet"></i>Median</span>${harSnitt ? '<span><i class="strek"></i>Gjennomsnitt</span>' : ''}</div>
+    ${harSnitt ? '<p class="mut liten">Noen få byråer har svært høy omsetning per kunde, for eksempel fordi de har andre inntekter enn regnskap. De trekker snittet opp, så de fleste ligger under det. Medianen er byrået i midten: halvparten har mer og halvparten mindre.</p>' : ''}
     ${naboer.length > 1 ? `<h3>Nærmest i størrelse</h3>
     <div class="naboer">${naboer.map(y => `<div class="nabo${y.dette_byraaet ? ' her' : ''}"><span>${y.dette_byraaet ? esc(y.navn) : `<a href="#/selskap/${esc(y.orgnr)}/kunder">${esc(y.navn)}</a>`}<span class="s">${nf.format(y.kunder)} kunder</span></span>
       <span class="bar"><i data-w="${(y.omsetning_per_kunde / nmaks) * 100}"></i></span><b>${kr(y.omsetning_per_kunde)}</b></div>`).join('')}</div>` : ''}

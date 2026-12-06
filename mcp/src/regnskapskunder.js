@@ -56,11 +56,14 @@ async function perKunde(env, d, orgnr) {
 // Sammenligning av omsetning per kunde med andre byråer. Grunnlaget er byråene som er godkjent av Finanstilsynet, har
 // minst 20 kunder og et tall for omsetning per kunde (samme regel som over). Listen er lik for alle byråer, så den
 // mellomlagres i et døgn per bygging av kundetabellene. Tre grupper: de 50 nærmeste i antall kunder, samme fylke og alle.
-// Medianen brukes i stedet for gjennomsnittet, siden noen få byråer med svært få registrerte kunder trekker snittet langt opp.
+// Gjennomsnittet er med, men noen få byråer med svært høy omsetning per kunde trekker det langt opp, så de fleste byråene
+// ligger under det. Medianen sier derfor mer om et vanlig byrå.
 const FYLKE = { '03': 'Oslo', 11: 'Rogaland', 15: 'Møre og Romsdal', 18: 'Nordland', 31: 'Østfold', 32: 'Akershus', 33: 'Buskerud', 34: 'Innlandet',
   39: 'Vestfold', 40: 'Telemark', 42: 'Agder', 46: 'Vestland', 50: 'Trøndelag', 55: 'Troms', 56: 'Finnmark' };
-const STEG = 10000, SOYLER = 11; // fordelingen: antall byråer per 10 000 kr, den siste er 100 000 kr og mer
-const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde. median er byrået i midten når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. nedre_kvartil og ovre_kvartil rammer inn den midterste halvdelen. fordeling er antall byråer per 10 000 kr i omsetning per kunde, fra 0 til 100 000 kr og mer.';
+// Fordelingen: antall byråer per 2 500 kr (per 5 000 kr i grupper under 400 byråer, så søylene ikke blir for tynne),
+// fra 0 til 100 000 kr. Den siste søylen er 100 000 kr og mer.
+const FORDELING_TIL = 100000, FIN_FRA = 400;
+const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde. median er byrået i midten når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. gjennomsnitt er summen av omsetning per kunde delt på antall byråer; noen få byråer med svært høy omsetning per kunde trekker det opp, og under_gjennomsnittet er hvor mange som ligger under det. nedre_kvartil og ovre_kvartil rammer inn den midterste halvdelen. fordeling er antall byråer per fordeling_steg kr i omsetning per kunde, fra 0 til 100 000 kr, og den siste søylen er 100 000 kr og mer.';
 
 async function grunnlag(env, d, hentet) {
   const key = new Request(new URL(`/_mellomlager/byraa-per-kunde/${encodeURIComponent(hentet || 'ukjent')}`, env.MCP_RESOURCE || 'http://localhost/').href);
@@ -78,9 +81,12 @@ async function grunnlag(env, d, hentet) {
 
 const kvantil = (v, p) => { const i = p * (v.length - 1), l = Math.floor(i); return Math.round(v[l] + (v[Math.ceil(i)] - v[l]) * (i - l)); };
 function gruppe(liste, pk) {
-  const v = liste.map(x => x.pk).sort((a, b) => a - b), fordeling = Array(SOYLER).fill(0);
-  for (const x of v) fordeling[Math.min(SOYLER - 1, Math.floor(x / STEG))]++;
-  return { antall_byraaer: v.length, lavere: v.filter(x => x < pk).length, median: kvantil(v, 0.5), nedre_kvartil: kvantil(v, 0.25), ovre_kvartil: kvantil(v, 0.75), fordeling };
+  const v = liste.map(x => x.pk).sort((a, b) => a - b);
+  const steg = v.length >= FIN_FRA ? 2500 : 5000, soyler = FORDELING_TIL / steg + 1, fordeling = Array(soyler).fill(0);
+  for (const x of v) fordeling[Math.min(soyler - 1, Math.floor(x / steg))]++;
+  const snitt = Math.round(v.reduce((s, x) => s + x, 0) / v.length);
+  return { antall_byraaer: v.length, lavere: v.filter(x => x < pk).length, median: kvantil(v, 0.5), gjennomsnitt: snitt,
+    under_gjennomsnittet: v.filter(x => x < snitt).length, nedre_kvartil: kvantil(v, 0.25), ovre_kvartil: kvantil(v, 0.75), fordeling_steg: steg, fordeling };
 }
 
 async function sammenlign(env, d, b, n, pk, hentet) {
