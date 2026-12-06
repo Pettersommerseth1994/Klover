@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { getMcpAuthContext } from 'agents/mcp/server';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
-import { Kildefeil, BRANSJER, kommunenummer, kommunenavn, nice, rensk } from './felles.js';
+import { Kildefeil, BRANSJER, FRA_DASHBOARD, kommunenummer, kommunenavn, nice, rensk } from './felles.js';
 import { orgnr, sokSelskap, selskap, regnskap, roller, konsern, nyeOgAvviklinger, aarsregnskapPdf, revisjonsberetning } from './brreg.js';
 import { aksjonaerer, eierskap, eierkart, registerMeta, kildeTekst } from './eierskap.js';
 import { personsok, sted } from '../../proxy/eierdata.js';
@@ -137,7 +137,7 @@ export async function dashboardFunksjon(navn, args, kunde) {
   if (!f) return { feil: `Fant ingen funksjon som heter «${navn}».`, status: 404 };
   const p = z.object(f.input).safeParse(args ?? {});
   if (!p.success) return { feil: `Feil i argumentene til ${navn}: ${z.prettifyError(p.error)}`, status: 400 };
-  return utfor(navn, f.fn, p.data, kunde);
+  return utfor(navn, f.fn, { ...p.data, [FRA_DASHBOARD]: true }, kunde);
 }
 
 function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES) {

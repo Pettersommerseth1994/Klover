@@ -613,21 +613,35 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 .samm-h{display:flex;flex-direction:column;gap:2px}
 .samm-h b{font-size:17px;font-weight:600;letter-spacing:-.015em}
 .samm-h span{font-size:13.5px;color:var(--mut)}
+.samm-valg{display:flex;flex-direction:column;gap:10px}
 .samm .grupper{display:flex;flex-wrap:wrap;gap:6px}
 .samm .grupper button{font:inherit;font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--ln);background:#fff;color:var(--ink);cursor:pointer}
 .samm .grupper button:hover{border-color:#cfcfc8}
 .samm .grupper button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+/* Kundene (alle eller uten holdingselskaper) og bryteren for de midterste 80 % */
+.samm .valg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.samm .segment{display:inline-flex;padding:2px;border-radius:999px;background:#f1f1ec}
+.samm .segment button{font:inherit;font-size:12.5px;padding:5px 11px;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}
+.samm .segment button:hover{color:var(--ink)}
+.samm .segment button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 3px rgba(17,17,17,.12)}
+.samm .bryter{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:12.5px;padding:4px 0;border:0;background:none;color:var(--ink);cursor:pointer}
+.samm .bryter i{position:relative;flex:none;width:28px;height:16px;border-radius:999px;background:#d3d3cc;transition:background .2s}
+.samm .bryter i:after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .2s}
+.samm .bryter[aria-checked=true] i{background:var(--ink)}
+.samm .bryter[aria-checked=true] i:after{transform:translateX(12px)}
 .samm .hist{position:relative;padding-top:64px;margin-top:4px}
-.samm .soyler{display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid var(--ln)}
+.samm .soyler{position:relative;z-index:1;display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid var(--ln)}
 .samm .soyler i{position:relative;flex:1;min-width:0;min-height:2px;border-radius:3px 3px 0 0;background:#B4B53F}
 .samm .soyler i.under{background:#727318}
 .samm .soyler i.her{background:var(--ink)}
 .samm .soyler i.siste{margin-left:3px}
 .samm .soyler i.siste b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font-size:11px;font-weight:500;font-style:normal;color:var(--mut)}
-.samm .medianlinje,.samm .snittlinje{position:absolute;top:2px;height:202px;z-index:1;pointer-events:none}
+/* Strekene går fra tallene øverst ned til grunnlinjen (aksen under er 22px). Byråets strek ligger bak søylene. */
+.samm .medianlinje,.samm .snittlinje,.samm .byraalinje{position:absolute;top:2px;bottom:22px;z-index:2;pointer-events:none}
+.samm .byraalinje{z-index:0;width:0;border-left:1px solid var(--ink)}
 .samm .medianlinje{width:0;border-left:1.5px dashed var(--ink)}
 .samm .snittlinje{width:2px;margin-left:-1px;background:var(--ink)}
-.samm .hl{position:absolute;top:0;display:flex;flex-direction:column;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.15;white-space:nowrap}
+.samm .hl{position:absolute;top:0;z-index:1;background:#fff;display:flex;flex-direction:column;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.15;white-space:nowrap}
 .samm .hl small{font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--mut)}
 .samm .hl-median{transform:translateX(-100%);padding-right:8px;text-align:right}
 .samm .hl-snitt{padding-left:8px}
@@ -639,10 +653,11 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 .samm .hist-akse span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .samm .hist-akse span:first-child{transform:none}
 .samm .hist-akse span:last-child{transform:translateX(-100%)}
-.samm .hl-byraa{position:relative;display:inline-block;margin-top:10px;transform:translateX(-50%);padding:4px 9px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
-.samm .hl-byraa:before{content:'';position:absolute;left:50%;top:-4px;margin-left:-4px;border:4px solid transparent;border-top:0;border-bottom-color:var(--ink)}
-.samm .hl-byraa.venstre{transform:translateX(-10px)}.samm .hl-byraa.venstre:before{left:10px}
-.samm .hl-byraa.hoyre{transform:translateX(calc(-100% + 10px))}.samm .hl-byraa.hoyre:before{left:auto;right:6px}
+/* Byrånavnet på samme høyde som median og gjennomsnitt (plassert i byraaMerke i app.js), eller i en egen rad over dem */
+.samm .hl-byraa{position:absolute;top:0;left:0;z-index:3;padding:3px 9px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap}
+.samm .hist.egen-rad{padding-top:92px}
+.samm .egen-rad .hl{top:28px}
+.samm .egen-rad .medianlinje,.samm .egen-rad .snittlinje{top:30px}
 .samm .forklaring{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}
 .samm .forklaring span{display:inline-flex;align-items:center;gap:6px}
 .samm .forklaring i{width:10px;height:10px;border-radius:2px;display:inline-block;background:#B4B53F}

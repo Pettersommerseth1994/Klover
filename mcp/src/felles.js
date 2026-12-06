@@ -24,6 +24,11 @@ export const lenke = org => `https://kloverdata.no/#/selskap/${org}`;
 // En feil i en kilde (registeret svarer ikke). Meldingen vises til brukeren.
 export class Kildefeil extends Error {}
 
+// Merket dashboardet setter på argumentene (dashboardFunksjon i verktoy.js), for svar som er større i dashboardet enn i
+// Claude. Et symbol kommer ikke med i Object.entries, URLSearchParams eller JSON: det kan ikke sendes fra Claude og
+// havner ikke i nøklene til mellomlageret.
+export const FRA_DASHBOARD = Symbol('dashboard');
+
 // Henter JSON fra et åpent API og cacher svaret i ttl sekunder. Gir null når registeret ikke har enheten (404),
 // og { slettet: true, ... } når enheten er slettet (410).
 export async function hentJson(url, ttl = 86400, kilde = 'Registeret') {

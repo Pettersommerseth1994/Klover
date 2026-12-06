@@ -1,6 +1,6 @@
 // Kundene til regnskapsførere og revisorer. Bygges hver natt med scripts/bygg_regnskapskunder.py fra rollene i
 // Enhetsregisteret, og ligger i D1 (binding MCP_DB). Omsetningen hentes fra regnskapsdatabasen (binding DB).
-import { Kildefeil, rensk, nice, runde, kommunenummer, kommunenavn } from './felles.js';
+import { Kildefeil, FRA_DASHBOARD, rensk, nice, runde, kommunenummer, kommunenavn } from './felles.js';
 
 const KILDE = 'Enhetsregisteret (roller), Brønnøysundregistrene';
 const ROLLE = { regnskapsforer: 'R', revisor: 'V' };
@@ -55,55 +55,84 @@ async function perKunde(env, d, orgnr) {
 
 // Sammenligning av omsetning per kunde med andre byråer. Grunnlaget er byråene som er godkjent av Finanstilsynet, har
 // minst 20 kunder og et tall for omsetning per kunde (samme regel som over). Listen er lik for alle byråer, så den
-// mellomlagres i et døgn per bygging av kundetabellene. Tre grupper: de 50 nærmeste i antall kunder, samme fylke og alle.
+// mellomlagres i et døgn per bygging av kundetabellene. Tre grupper: alle, de 50 nærmeste i antall kunder og samme fylke.
 // Gjennomsnittet er med, men noen få byråer med svært høy omsetning per kunde trekker det langt opp, så de fleste byråene
-// ligger under det. Medianen sier derfor mer om et vanlig byrå.
+// ligger under det. Medianen sier derfor mer om et vanlig byrå, og hver gruppe har også tallene for de midterste 80 %.
 const FYLKE = { '03': 'Oslo', 11: 'Rogaland', 15: 'Møre og Romsdal', 18: 'Nordland', 31: 'Østfold', 32: 'Akershus', 33: 'Buskerud', 34: 'Innlandet',
   39: 'Vestfold', 40: 'Telemark', 42: 'Agder', 46: 'Vestland', 50: 'Trøndelag', 55: 'Troms', 56: 'Finnmark' };
 // Fordelingen: antall byråer per 2 500 kr (per 5 000 kr i grupper under 400 byråer, så søylene ikke blir for tynne),
 // fra 0 til 100 000 kr. Den siste søylen er 100 000 kr og mer.
 const FORDELING_TIL = 100000, FIN_FRA = 400;
-const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde. median er byrået i midten når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. gjennomsnitt er summen av omsetning per kunde delt på antall byråer; noen få byråer med svært høy omsetning per kunde trekker det opp, og under_gjennomsnittet er hvor mange som ligger under det. nedre_kvartil og ovre_kvartil rammer inn den midterste halvdelen. fordeling er antall byråer per fordeling_steg kr i omsetning per kunde, fra 0 til 100 000 kr, og den siste søylen er 100 000 kr og mer.';
+// Holdingselskaper blant kundene: samme regel som topplisten over holdingselskaper (scripts/bygg_holding.py), uten kravet
+// om en personlig eier. Holdingselskaper har som regel enkle regnskap, så byråer med mange av dem får lav omsetning per kunde.
+const HOLDING = "(nace IN ('64.210', '64.220', '64.323') OR (form = 'AS' AND (navn LIKE '%HOLDING%' OR navn LIKE '%INVEST%')))";
+const MIN_UTEN = 20; // omsetning per kunde uten holdingselskaper bare for byråer med minst så mange andre kunder
+const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde. median er byrået i midten når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. gjennomsnitt er summen av omsetning per kunde delt på antall byråer; noen få byråer med svært høy omsetning per kunde trekker det opp, og under_gjennomsnittet er hvor mange som ligger under det. nedre_kvartil og ovre_kvartil rammer inn den midterste halvdelen. fordeling er antall byråer per fordeling_steg kr i omsetning per kunde, fra 0 til 100 000 kr, og den siste søylen er 100 000 kr og mer. midterste_80_prosent er de samme tallene uten de 10 % laveste og de 10 % høyeste i gruppen (byråene fra fra_kr til til_kr), så noen få byråer med svært høy eller lav omsetning per kunde ikke trekker gjennomsnittet. uten_holding er omsetning per kunde når holdingselskapene ikke regnes med blant kundene (næringskode for holding eller egeninvestering, eller aksjeselskaper med «Holding» eller «Invest» i navnet), for byråer med minst 20 andre kunder. Omsetningen er den samme, så tallet blir høyere, mest for byråer med mange holdingselskaper. uten_holding i naermest_i_storrelse er det samme tallet for hvert byrå. uten_naeringskode er aksjeselskapene blant kundene som står uten næringskode (00.000) i Enhetsregisteret. Mange av dem ser ut som holdingselskaper, men de regnes ikke med, så holdingandelen er heller for lav enn for høy.';
 
 async function grunnlag(env, d, hentet) {
-  const key = new Request(new URL(`/_mellomlager/byraa-per-kunde/${encodeURIComponent(hentet || 'ukjent')}`, env.MCP_RESOURCE || 'http://localhost/').href);
+  const key = new Request(new URL(`/_mellomlager/byraa-per-kunde-2/${encodeURIComponent(hentet || 'ukjent')}`, env.MCP_RESOURCE || 'http://localhost/').href);
   const hit = await caches.default.match(key).catch(() => null);
   if (hit) return hit.json();
   const b = (await d.prepare(`SELECT orgnr, max(navn) AS navn, max(knr) AS knr, sum(kunder) AS n FROM regnbyraa GROUP BY orgnr
     HAVING n >= 20 AND max(godkjenning LIKE 'Godkjent%') = 1`).all()).results;
-  const oms = (await env.DB.prepare(`SELECT a.org, a.rev FROM aar a JOIN json_each(?) k ON k.value = a.org WHERE a.ar = (SELECT max(ar) FROM aar b WHERE b.org = a.org)`)
-    .bind(JSON.stringify(b.map(x => x.orgnr))).all()).results;
-  const rev = new Map(oms.map(x => [x.org, x.rev]));
-  const liste = b.map(x => ({ o: x.orgnr, navn: x.navn, knr: x.knr, n: x.n, pk: rev.get(x.orgnr) != null ? Math.round(rev.get(x.orgnr) / x.n) : 0 })).filter(x => x.pk >= 500);
+  const ids = JSON.stringify(b.map(x => x.orgnr));
+  const [oms, hold] = await Promise.all([
+    env.DB.prepare(`SELECT a.org, a.rev FROM aar a JOIN json_each(?) k ON k.value = a.org WHERE a.ar = (SELECT max(ar) FROM aar b WHERE b.org = a.org)`).bind(ids).all(),
+    d.prepare(`SELECT byraa, count(*) AS h FROM regnkunde WHERE byraa IN (SELECT value FROM json_each(?)) AND ${HOLDING} GROUP BY byraa`).bind(ids).all(),
+  ]);
+  const rev = new Map(oms.results.map(x => [x.org, x.rev])), hk = new Map(hold.results.map(x => [x.byraa, x.h]));
+  // pk: omsetning per kunde. pu: omsetning per kunde uten holdingselskaper (0 når byrået har for få andre kunder).
+  const liste = b.map(x => {
+    const r = rev.get(x.orgnr), h = hk.get(x.orgnr) || 0;
+    return { o: x.orgnr, navn: x.navn, knr: x.knr, n: x.n, pk: r != null ? Math.round(r / x.n) : 0, pu: r != null && x.n - h >= MIN_UTEN ? Math.round(r / (x.n - h)) : 0 };
+  }).filter(x => x.pk >= 500);
   await caches.default.put(key, new Response(JSON.stringify(liste), { headers: { 'Cache-Control': 'max-age=86400' } })).catch(() => {});
   return liste;
 }
 
 const kvantil = (v, p) => { const i = p * (v.length - 1), l = Math.floor(i); return Math.round(v[l] + (v[Math.ceil(i)] - v[l]) * (i - l)); };
-function gruppe(liste, pk) {
-  const v = liste.map(x => x.pk).sort((a, b) => a - b);
-  const steg = v.length >= FIN_FRA ? 2500 : 5000, soyler = FORDELING_TIL / steg + 1, fordeling = Array(soyler).fill(0);
+// Tallene for én gruppe. v er omsetning per kunde sortert stigende, pk byråets eget tall.
+function gruppe(v, pk, steg = v.length >= FIN_FRA ? 2500 : 5000) {
+  const soyler = FORDELING_TIL / steg + 1, fordeling = Array(soyler).fill(0);
   for (const x of v) fordeling[Math.min(soyler - 1, Math.floor(x / steg))]++;
   const snitt = Math.round(v.reduce((s, x) => s + x, 0) / v.length);
   return { antall_byraaer: v.length, lavere: v.filter(x => x < pk).length, median: kvantil(v, 0.5), gjennomsnitt: snitt,
     under_gjennomsnittet: v.filter(x => x < snitt).length, nedre_kvartil: kvantil(v, 0.25), ovre_kvartil: kvantil(v, 0.75), fordeling_steg: steg, fordeling };
 }
+const kort = g => ({ antall_byraaer: g.antall_byraaer, lavere: g.lavere, median: g.median, gjennomsnitt: g.gjennomsnitt, under_gjennomsnittet: g.under_gjennomsnittet });
+// Gruppen med og uten de 10 % laveste og høyeste. Dashboardet tegner alt (full). Claude får fordelingen bare for hele
+// gruppen med alle kundene, som før, og de andre tallene uten fordelingen.
+function variant(tall, pk, full, medFordeling = full) {
+  const v = [...tall].sort((a, b) => a - b), g = gruppe(v, pk), fra = kvantil(v, 0.1), til = kvantil(v, 0.9);
+  const m = gruppe(v.filter(x => x >= fra && x <= til), pk, g.fordeling_steg);
+  return { ...(medFordeling ? g : kort(g)), midterste_80_prosent: { fra_kr: fra, til_kr: til, ...(full ? m : kort(m)) } };
+}
 
-async function sammenlign(env, d, b, n, pk, hentet) {
+async function sammenlign(env, d, b, n, per, hentet, full) {
+  const pk = per?.omsetning_per_kunde;
   if (!env.DB || !pk) return null;
-  const alle = (await grunnlag(env, d, hentet)).filter(x => x.o !== b.orgnr);
+  const [liste, hr] = await Promise.all([grunnlag(env, d, hentet), d.prepare(`SELECT sum(${HOLDING}) AS h, sum(nace = '00.000' AND form = 'AS') AS u FROM regnkunde WHERE byraa = ?`).bind(b.orgnr).first()]);
+  const alle = liste.filter(x => x.o !== b.orgnr);
   if (alle.length < 50) return null;
+  const h = hr?.h || 0, uten = n - h, pu = uten >= MIN_UTEN ? Math.round(per.omsetning / uten) : null;
   const naer = [...alle].sort((x, y) => Math.abs(x.n - n) - Math.abs(y.n - n) || y.n - x.n);
   const str = naer.slice(0, 50), fra = Math.min(...str.map(x => x.n)), til = Math.max(...str.map(x => x.n));
   const fnr = String(b.knr || '').slice(0, 2), fylke = FYLKE[fnr], iFylke = fylke ? alle.filter(x => String(x.knr || '').startsWith(fnr)) : [];
+  // Hver gruppe med alle kundene (fordelingen er med i Claude, som før) og uten holdingselskapene blant kundene
+  const tall = (l, navn, beskrivelse, ekstra) => {
+    const u = l.filter(x => x.pu >= 500);
+    return { ...navn, beskrivelse, ...ekstra, ...variant(l.map(x => x.pk), pk, full, true),
+      uten_holding: pu && u.length >= 10 ? variant(u.map(x => x.pu), pu, full) : null };
+  };
   return {
     grupper: [
-      { gruppe: 'storrelse', navn: 'Samme størrelse', beskrivelse: `de 50 byråene som ligner mest i antall kunder (${fra}–${til} kunder)`, fra_kunder: fra, til_kunder: til, ...gruppe(str, pk) },
-      ...(iFylke.length >= 10 ? [{ gruppe: 'fylke', navn: fylke, beskrivelse: `byråene i ${fylke}`, ...gruppe(iFylke, pk) }] : []),
-      { gruppe: 'alle', navn: 'Alle byråer', beskrivelse: 'alle godkjente byråer i Norge', ...gruppe(alle, pk) },
+      tall(alle, { gruppe: 'alle', navn: 'Alle byråer' }, 'alle godkjente byråer i Norge'),
+      tall(str, { gruppe: 'storrelse', navn: 'Samme størrelse' }, `de 50 byråene som ligner mest i antall kunder (${fra}–${til} kunder)`, { fra_kunder: fra, til_kunder: til }),
+      ...(iFylke.length >= 10 ? [tall(iFylke, { gruppe: 'fylke', navn: fylke }, `byråene i ${fylke}`)] : []),
     ],
-    naermest_i_storrelse: [...naer.slice(0, 6).map(x => ({ orgnr: x.o, navn: nice(x.navn), kunder: x.n, omsetning_per_kunde: x.pk })),
-      { orgnr: b.orgnr, navn: nice(b.navn), kunder: n, omsetning_per_kunde: pk, dette_byraaet: true }].sort((x, y) => y.omsetning_per_kunde - x.omsetning_per_kunde),
+    uten_holding: { holdingkunder: h, andel_holding_prosent: n ? runde((h / n) * 100, 1) : null, kunder: uten, omsetning_per_kunde: pu, uten_naeringskode: hr?.u || 0 },
+    naermest_i_storrelse: [...naer.slice(0, 6).map(x => ({ orgnr: x.o, navn: nice(x.navn), kunder: x.n, omsetning_per_kunde: x.pk, uten_holding: x.pu || null })),
+      { orgnr: b.orgnr, navn: nice(b.navn), kunder: n, omsetning_per_kunde: pk, uten_holding: pu, dette_byraaet: true }].sort((x, y) => y.omsetning_per_kunde - x.omsetning_per_kunde),
     merknad: SAMMENLIGNING,
   };
 }
@@ -160,7 +189,7 @@ export async function kunder(env, o, a = {}) {
   const bransje = k => (k ? `${k} ${nnavn.get(k) || ''}`.trim() : null);
   // Sammenligningen med andre byråer bare på første side uten filtre (den gjelder byrået, ikke kundeutvalget)
   const sam = !f.where.length && !side && pk.get(o)?.omsetning_per_kunde
-    ? await sammenlign(env, d, b, byr.reduce((s, x) => s + x.kunder, 0), pk.get(o).omsetning_per_kunde, m.hentet).catch(e => { console.error('sammenligning', e?.message || e); return null; })
+    ? await sammenlign(env, d, b, byr.reduce((s, x) => s + x.kunder, 0), pk.get(o), m.hentet, !!a[FRA_DASHBOARD]).catch(e => { console.error('sammenligning', e?.message || e); return null; })
     : null;
   return rensk({
     byraa: { orgnr: o, navn: nice(b.navn), form: b.form, godkjenning: b.godkjenning, kommune: knavn.get(b.knr), rolle: NAVN[r], ...pk.get(o) },
