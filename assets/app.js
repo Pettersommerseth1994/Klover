@@ -797,7 +797,7 @@ const sel = (name, opts, cur, label) => `<span class="sel"><select data-f="${nam
 // Radene vises bare hvis svaret tar mer enn litt tid, så hurtige svar ikke blinker
 const skelW = i => [62, 48, 71, 55, 66, 44, 58, 69, 51, 63][i % 10];
 const skelRows = n => `<ol class="irows" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<li><div class="irow sk"><span class="skel" style="width:14px;height:12px"></span><span class="ir-t"><span class="skel" style="width:${skelW(i)}%;height:13px"></span><span class="skel" style="width:${skelW(i + 3) - 18}%;height:10px;margin-top:6px"></span></span><span class="skel" style="width:64px;height:13px"></span></div></li>`).join('')}</ol>`;
-const skelRrows = n => Array.from({ length: n }, (_, i) => `<div class="rrow sk" aria-hidden="true"><span class="skel" style="width:22px;height:16px"></span><div><span class="skel" style="width:${skelW(i)}%;height:14px;display:block"></span><span class="skel" style="width:${skelW(i + 4) - 20}%;height:10px;display:block;margin-top:7px"></span></div><div class="val"><span class="skel" style="width:70%;height:2px"></span><span class="skel" style="width:70px;height:14px;justify-self:end"></span></div></div>`).join('');
+const skelRrows = n => Array.from({ length: n }, (_, i) => `<div class="rrow sk" aria-hidden="true"><span class="skel" style="width:22px;height:16px"></span><div><span class="skel" style="width:${skelW(i)}%;height:14px;display:block"></span><span class="skel" style="width:${skelW(i + 4) - 20}%;height:10px;display:block;margin-top:7px"></span></div><div class="val"><span class="skel" style="width:70px;height:14px;justify-self:end;grid-column:2"></span></div></div>`).join('');
 const skelCard = n => `<article class="card glass" aria-hidden="true"><span class="skel" style="width:40%;height:11px;display:block"></span><span class="skel" style="width:62%;height:20px;display:block;margin:10px 0 14px"></span>${skelRows(n)}</article>`;
 // Kjører fn etter ms millisekunder hvis løftet ikke er ferdig ennå
 const slow = (promise, ms, fn) => { const t = setTimeout(fn, ms); return promise.finally(() => clearTimeout(t)); };
@@ -1138,12 +1138,12 @@ async function segmentering(q) {
     : st.sort === 'ans' ? [r.ans != null ? nf.format(r.ans) + ' ansatte' : '–', r.rev != null ? 'Omsetning ' + kr(r.rev) : '', r.ans]
     : st.sort === 'nyeste' ? [r.stiftet ? fmtDate(r.stiftet) : '–', 'Stiftet', null]
     : [r.rev != null ? kr(r.rev) : '–', r.op != null ? 'Driftsresultat ' + kr(r.op) : st.sort === 'navn' ? 'Omsetning' : '', st.sort === 'navn' ? null : r.rev]);
-  const radHtml = (r, i, max) => {
-    const [v, sub, tall] = verdi(r);
+  const radHtml = (r, i) => {
+    const [v, sub] = verdi(r);
     const kt = [r.tlf && 'Tlf', r.epost && 'E-post', r.web && 'Web'].filter(Boolean);
     return `<a class="rrow" href="#/selskap/${r.orgnr}"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
       <div style="min-width:0"><b>${esc(nice(r.navn))}</b><span class="s">${esc([r.knr ? kommuneNavn(r.knr) : '', SECTIONS.find(s => s[0] === r.seksjon)?.[3], r.form].filter(Boolean).join(' · '))}</span>${kt.length ? `<span class="sg-kt">${kt.map(t => `<i>${t}</i>`).join('')}</span>` : ''}</div>
-      <div class="val"><strong class="num">${esc(v)}</strong><span class="s">${esc(sub)}</span>${tall != null && max ? `<div class="bar"><i style="width:${Math.max(2, Math.abs(tall) / max * 100)}%"></i></div>` : ''}</div></a>`;
+      <div class="val"><strong class="num">${esc(v)}</strong><span class="s">${esc(sub)}</span></div></a>`;
   };
 
   const nkBoks = document.createElement('div');
@@ -1253,8 +1253,7 @@ async function segmentering(q) {
     total = d.total; over = !!d.over; rader = mer ? [...rader, ...d.rader] : d.rader;
     $('#sg-tot').textContent = antallTekst();
     $('#sg-cnt').textContent = `${antallTekst()} passer filtrene`;
-    const max = Math.max(...rader.map(r => Math.abs(verdi(r)[2] || 0)), 1);
-    $('#sg-rows').innerHTML = rader.length ? rader.map((r, i) => radHtml(r, i, max)).join('')
+    $('#sg-rows').innerHTML = rader.length ? rader.map((r, i) => radHtml(r, i)).join('')
       : '<div class="empty">Ingen virksomheter passer filtrene. <button class="lnk" data-sg="reset">Nullstill filtrene</button></div>';
     const igjen = total - rader.length, kan = side + 1 < (d.maks_sider || 40);
     $('#sg-more').innerHTML = igjen > 0 && kan ? `<button class="btn" data-sg="more">Vis flere (${nf.format(Math.min(25, igjen))} til)</button>`
@@ -1405,12 +1404,12 @@ const hspBoks = () => `<section class="hsp" aria-labelledby="hsp-h">
 </section>`;
 // Eieren og eierandelen er fra aksjonærregisteret, tallet er holdingselskapets eget fra regnskapet
 function hspRader(d, k) {
-  const L = HOLD_LISTER.find(l => l.k === k), maks = Math.max(...d.rader.map(x => Math.abs(x[L.i])), 1);
+  const L = HOLD_LISTER.find(l => l.k === k);
   return d.rader.map((x, i) => {
     const [pid, pnavn, fodt, andel] = x[9];
     return `<li class="hsp-rad"><span class="hsp-n num">${i + 1}</span>
       <div class="hsp-m"><a href="#/selskap/${x[0]}"><b>${esc(nice(x[1]))}</b></a><span>Eies av <a href="#/person/${esc(pid)}">${esc(nice(pnavn))}</a>${fodt ? `, f. ${esc(fodt)}` : ''} · ${pc(andel)}</span></div>
-      <div class="hsp-v"><strong class="num">${kr(x[L.i])}</strong><span class="hsp-bar"><i style="width:${Math.max(3, Math.abs(x[L.i]) / maks * 100)}%"></i></span></div></li>`;
+      <div class="hsp-v"><strong class="num">${kr(x[L.i])}</strong></div></li>`;
   }).join('');
 }
 // «Øverst på listene»: nummer én i hele landet på seks av listene, med nummer to og tre under
@@ -1469,12 +1468,11 @@ async function holdingListe(q) {
       $('#more').innerHTML = '';
       return;
     }
-    const maks = Math.max(...d.rader.map(r => Math.abs(r[L.i])), 1);
     rows.innerHTML = d.rader.length ? d.rader.map((r, i) => {
       const [pid, pnavn, fodt, andel] = r[9];
       return `<div class="rrow hl-rad"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
       <div style="min-width:0"><a href="#/selskap/${r[0]}"><b>${esc(nice(r[1]))}</b></a><span class="s">Eies av <a href="#/person/${esc(pid)}">${esc(nice(pnavn))}</a>${fodt ? ` (f. ${esc(fodt)})` : ''} · ${pc(andel)}${r[2] ? ` · ${esc(r[2])}` : ''}</span></div>
-      <div class="val"><strong class="num">${kr(r[L.i])}</strong><span class="s">${esc(L.under(r))}</span><div class="bar"><i style="width:${Math.max(2, Math.abs(r[L.i]) / maks * 100)}%"></i></div></div></div>`;
+      <div class="val"><strong class="num">${kr(r[L.i])}</strong><span class="s">${esc(L.under(r))}</span></div></div>`;
     }).join('') : '<div class="empty">Ingen holdingselskaper passer filtrene.</div>';
     $('#cnt').textContent = `Viser ${d.rader.length} holdingselskaper.`;
     $('#more').innerHTML = d.rader.length >= st.n && st.n < 100 ? '<button class="btn" data-hl-mer>Vis flere</button>' : '';
@@ -1591,12 +1589,11 @@ async function toplists(q) {
     // Kontrollene tegnes med en gang, radene når databasen har svart
     const { rows, total, over, feil } = await slow(rankRows(st), 120, () => { if (my === tok && $('#rows')) { $('#rows').innerHTML = skelRrows(10); $('#more').innerHTML = ''; } });
     if (my !== tok || !$('#rows')) return;
-    const max = Math.max(...rows.map(r => Math.abs(r.v)), 1);
     $('#tot').textContent = feil ? '' : `${over ? 'Over ' : ''}${nf.format(total)} selskaper`;
     $('#cnt').textContent = feil ? 'Klarte ikke å hente topplisten' : `${over ? 'Over ' : ''}${nf.format(total)} selskaper passer filtrene`;
     $('#rows').innerHTML = rows.length ? rows.map((r, i) => `<a class="rrow" href="#/selskap/${r.c.org}"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
       <div style="min-width:0"><b>${esc(nice(r.c.navn))}</b><span class="s">${esc(r.c.kommune)} · ${esc(r.c.bransje)}</span></div>
-      <div class="val"><strong class="num">${p.f(r.v)}</strong><span class="s">${esc(p.sub(r.y) || '')}</span><div class="bar"><i style="width:${Math.max(2, Math.abs(r.v) / max * 100)}%"></i></div></div></a>`).join('')
+      <div class="val"><strong class="num">${p.f(r.v)}</strong><span class="s">${esc(p.sub(r.y) || '')}</span></div></a>`).join('')
       : feil ? '<div class="empty">Klarte ikke å hente topplisten akkurat nå. <button class="lnk" data-a="retry">Prøv igjen</button></div>'
       : '<div class="empty">Ingen selskaper passer filtrene. <button class="lnk" data-a="reset">Nullstill filtrene</button></div>';
     $('#more').innerHTML = total > rows.length && st.n < 500 ? `<button class="btn" data-a="more">Vis flere (${nf.format(Math.min(25, total - rows.length))} til)</button>` : '';
@@ -2088,7 +2085,7 @@ async function segDemo() {
   if (!boks) return;
   const D = SEG_DEMO();
   let valgt = 0, tok = 0, auto = null, vist = 0;
-  boks.innerHTML = `<div class="sgd-hd"><span class="sgd-ikon">${ic('filter')}</span><b>Segmenter</b><span class="sgd-live"><i></i>Ekte treff</span></div>
+  boks.innerHTML = `<div class="sgd-hd"><span class="sgd-ikon">${ic('filter')}</span><b>Segmenter</b></div>
     <div class="seg sgd-tabs" role="tablist" aria-label="Eksempler">${D.map((d, i) => `<button type="button" role="tab" data-sgd="${i}" class="${i ? '' : 'on'}" aria-selected="${!i}" aria-label="${esc(d.t)}"><span class="sgd-l">${esc(d.t)}</span><span class="sgd-k">${esc(d.k)}</span></button>`).join('')}</div>
     <div class="sgd-filtre" aria-label="Filtre"></div>
     <div class="sgd-tall"><b class="num" id="sgd-n">0</b><span>virksomheter passer</span></div>
@@ -3356,16 +3353,17 @@ function oppsettNedtrekk(dd) {
 // Produkter i headeren: Claude Kløver Connector, Kløver Dashboard og abonnementet som gir begge
 const DASHBOARD = 'https://dashboard.kloverdata.no';
 const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
-// Mobilmenyen: lenkene, Produkter som trekkspill (de to produktene og abonnementet) og «Logg inn» nederst.
+// Mobilmenyen: lenkene, Produkter som trekkspill (de to produktene) og «Logg inn» nederst.
 // Returnerer en funksjon som lukker Produkter igjen.
 function mobilMeny(nav) {
   const lenke = (t, h) => `<a class="mv-l" href="${h}">${t}</a>`;
+  // Produktene står i ett samlet kort: ikon, navn og en setning om hva man får
+  const kort = (h, ikon, mork, t, tekst) => `<a class="mv-rad" href="${h}"><span class="pm-ikon${mork ? ' mork' : ''}">${ikon}</span><span class="mv-tk"><b>${t}</b><small>${tekst}</small></span>${ic('right')}</a>`;
   nav.innerHTML = `${[['Forside', '#/'], ['Topplister', '#/topplister'], ['Segmenter', '#/segmenter'], ['Eiersøk', '#/?til=eiersok']].map(([t, h]) => lenke(t, h)).join('')}
     <button type="button" class="mv-l mv-pr" aria-expanded="false" aria-controls="mv-pr">Produkter${ic('down')}</button>
     <div class="mv-fold" id="mv-pr" inert><div><div class="mv-fold-inn">
-      <a class="mv-rad" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span><b>Claude Kløver Connector</b><small>En MCP for Claude</small></span>${ic('right')}</a>
-      <a class="mv-rad" href="#/dashboard"><span class="pm-ikon mork">${KD_IKON}</span><span><b>Kløver Dashboard</b><small>Fungerer i nettleser</small></span>${ic('right')}</a>
-      <div class="mv-abo"><span><b>${ABO.maaned.kr} ${ABO.maaned.per}</b><small>Begge produktene i ett abonnement</small></span><a class="mv-kjop" href="#/claude?til=pris">Kjøp${ic('arrow')}</a></div>
+      ${kort('#/claude', CLAUDE_LOGO, false, 'Claude Kløver Connector', 'Spør Claude om alle norske selskaper og få kilde på hvert tall.')}
+      ${kort('#/dashboard', KD_IKON, true, 'Kløver Dashboard', 'Regnskap, roller, eiere og kunder, samlet i nettleseren.')}
     </div></div></div>
     ${lenke('Om dataene', '#/om')}
     <div class="mv-fot"><span>Har du abonnement?</span><a class="mv-inn" href="${DASHBOARD}/">Logg inn</a></div>`;
@@ -3469,7 +3467,7 @@ function kjopKlikk(e) {
 const KS_FASER = [['Kjøp', 'kort'], ['Legg til i Claude', 'plugg'], ['Logg inn', 'las'], ['Spør', 'prat']];
 const KS_LOGO = '<svg class="ks-kl" viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 const ksSteg = team => [
-  { fase: 0, t: 'Kjøp Kløver', p: 'Velg månedlig eller årlig. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.', v: 'kjop', x: 'kjop' },
+  { fase: 0, t: 'Kjøp Kløver', p: 'Velg månedlig eller årlig. Bruk e-posten du vil logge inn med, for den kobler abonnementet til Claude.', v: 'kjop' },
   ...(team ? [
     { fase: 1, t: 'Åpne Tilkoblinger', p: 'En eier i organisasjonen (Owner eller Primary Owner) går til «Organisasjonsinnstillinger / Organization settings» og velger «Tilkoblinger / Connectors».', v: 'org', x: 'claude' },
     { fase: 1, t: 'Velg egendefinert', p: 'Eieren trykker «Legg til / Add», velger «Egendefinert / Custom» og deretter «Web» hvis Claude spør.', v: 'orgleggtil' },
@@ -3482,11 +3480,10 @@ const ksSteg = team => [
     { fase: 1, t: 'Gi den navnet Kløver', p: 'Skriv Kløver som navn. La innloggingsmetoden stå på «OAuth» og OAuth-klienten på «Claudes OAuth-klient (CIMD)», slik Claude foreslår. Trykk så «Legg til / Add».', v: 'navn' },
   ]),
   { fase: 2, t: 'Koble til og logg inn', p: `${team ? 'Hver bruker går til «Programtillegg / Customize», finner Kløver under «Tilkoblinger / Connectors» og trykker «Koble til / Connect».' : 'Trykk «Koble til / Connect» på Kløver.'} Logg inn med e-posten fra kjøpet og koden du får på e-post.`, v: 'koble' },
-  { fase: 2, t: 'Tillat alltid', p: 'Åpne «Tillatelser / Permissions» for Kløver og velg «Tillat alltid / Always allow». Da slipper du å godkjenne hvert oppslag. Det gjør du bare én gang.', v: 'tillat' },
+  { fase: 2, t: 'Tillat alltid', p: 'Åpne «Tillatelser / Permissions» for Kløver og velg «Tillat alltid / Always allow» på alle verktøyene, både de skrivebeskyttede og de som lagrer noe. Da slipper du å godkjenne hvert oppslag. Det gjør du bare én gang.', v: 'tillat' },
   { fase: 3, t: 'Spør Claude', p: 'Spør om et selskap, en person eller en bransje. Claude henter svaret fra Kløver og oppgir kilden.', v: 'chat', x: 'sporsmal' },
 ];
 function ksEkstra(x) {
-  if (x === 'kjop') return `<div class="ks-x"><button type="button" class="btn solid sm" data-til="pris">Se prisene${ic('arrow')}</button></div>`;
   if (x === 'claude') return `<div class="ks-x"><a class="btn ghost sm" href="https://claude.ai/" target="_blank" rel="noopener">Åpne claude.ai${ic('ext')}</a></div>`;
   if (x === 'url') return `<div class="ks-x cl-url"><code>${CLAUDE_MCP}</code><button class="btn sm" type="button" data-kopier="${CLAUDE_MCP}" aria-label="Kopier adressen">${ic('copy')}<span data-t="Kopier">Kopier</span></button></div>`;
   if (x === 'sporsmal') return `<div class="ks-x ks-chips">${['Hvem sitter i styret i Kiwi Norge?', 'Hva eier Petter Stordalen?', 'Hvilke regnskapsførere i Tromsø har flest kunder?'].map(q => `<span class="chip">${q}</span>`).join('')}</div>`;
@@ -3515,8 +3512,9 @@ function ksVis(v) {
         <div class="ks-felt"><span>E-post</span><b>deg@firma.no</b></div>
         <div class="ks-kode"><i>4</i><i>8</i><i>1</i><i>9</i><i></i><i></i></div></div></div>`);
     case 'tillat': return ksRamme('claude.ai', `<div class="ks-m"><div class="ks-rad"><h4>Kløver</h4><small>Tillatelser</small></div>
-      <div class="ks-perm ks-hl"><span>Skrivebeskyttede verktøy</span><span class="ks-velg ks-trykk">Tillat alltid${ic('down')}</span></div>
-      <ul class="ks-verk">${['Selskap', 'Regnskap', 'Roller', 'Eiere', 'Segmentering', 'og flere'].map(n => `<li>${ksOk}${n}</li>`).join('')}</ul></div>`);
+      <div class="ks-perm ks-hl"><span>Skrivebeskyttede verktøy</span><span class="ks-velg">Tillat alltid${ic('down')}</span></div>
+      <div class="ks-perm ks-hl"><span>Andre verktøy</span><span class="ks-velg ks-trykk">Tillat alltid${ic('down')}</span></div>
+      <ul class="ks-verk">${['Selskap', 'Regnskap', 'Roller', 'Eiere', 'Overvåking', 'og flere'].map(n => `<li>${ksOk}${n}</li>`).join('')}</ul></div>`);
     case 'chat': return ksRamme('claude.ai', `<div class="ks-m">
       <div class="ks-meg">Hvem eier NorgesGruppen, og hvordan gikk konsernet i fjor?</div>
       <span class="ks-brukte">${CLAUDE_LOGO}Brukte Kløver: eiere, konsern</span>
@@ -3642,7 +3640,7 @@ function claudePage(q) {
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
       <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
-      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang.</p>
     </div>
   </div></section>
 
@@ -3797,7 +3795,7 @@ function dashboardPage(q) {
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
       <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
-      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Angrer du innen 14 dager, betaler du bare for dagene du har hatt tilgang. Har du en rabattkode? Skriv den i kassen. Du sier opp når du vil, på kontoen din. Se <a class="lnk" href="#/vilkar">vilkår for bruk</a> og <a class="lnk" href="#/angrerett">angrerett</a>.</p>
+      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang.</p>
     </div>
   </div></section>
 
