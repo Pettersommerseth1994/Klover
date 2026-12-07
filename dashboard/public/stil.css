@@ -613,22 +613,12 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 .samm-h{display:flex;flex-direction:column;gap:2px}
 .samm-h b{font-size:17px;font-weight:600;letter-spacing:-.015em}
 .samm-h span{font-size:13.5px;color:var(--mut)}
-.samm-valg{display:flex;flex-direction:column;gap:10px}
-.samm .grupper{display:flex;flex-wrap:wrap;gap:6px}
-.samm .grupper button{font:inherit;font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--ln);background:#fff;color:var(--ink);cursor:pointer}
-.samm .grupper button:hover{border-color:#cfcfc8}
-.samm .grupper button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
-/* Kundene (alle eller uten holdingselskaper) og bryteren for de midterste 80 % */
-.samm .valg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
-.samm .segment{display:inline-flex;padding:2px;border-radius:999px;background:#f1f1ec}
-.samm .segment button{font:inherit;font-size:12.5px;padding:5px 11px;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}
-.samm .segment button:hover{color:var(--ink)}
-.samm .segment button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 3px rgba(17,17,17,.12)}
-.samm .bryter{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:12.5px;padding:4px 0;border:0;background:none;color:var(--ink);cursor:pointer}
-.samm .bryter i{position:relative;flex:none;width:28px;height:16px;border-radius:999px;background:#d3d3cc;transition:background .2s}
-.samm .bryter i:after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .2s}
-.samm .bryter[aria-checked=true] i{background:var(--ink)}
-.samm .bryter[aria-checked=true] i:after{transform:translateX(12px)}
+/* Valgene over grafen: tre like nedtrekkslister på én rad (gruppe, kunder, utvalg), som skjemaene i segmenteringen.
+   På mobil står navnet til venstre og listen til høyre. */
+.samm-valg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.samm-valg .sfelt{font-size:12.5px}
+.samm-valg select{width:100%;height:36px;font-size:13.5px}
+@media (max-width:560px){.samm-valg{grid-auto-flow:row;gap:8px}.samm-valg .sfelt{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:8px}}
 .samm .hist{position:relative;padding-top:64px;margin-top:4px}
 .samm .soyler{position:relative;z-index:1;display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid var(--ln)}
 .samm .soyler i{position:relative;flex:1;min-width:0;min-height:2px;border-radius:3px 3px 0 0;background:#B4B53F}

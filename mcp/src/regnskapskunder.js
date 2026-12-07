@@ -57,7 +57,7 @@ async function perKunde(env, d, orgnr) {
 // minst 20 kunder og et tall for omsetning per kunde (samme regel som over). Listen er lik for alle byråer, så den
 // mellomlagres i et døgn per bygging av kundetabellene. Tre grupper: alle, de 50 nærmeste i antall kunder og samme fylke.
 // Gjennomsnittet er med, men noen få byråer med svært høy omsetning per kunde trekker det langt opp, så de fleste byråene
-// ligger under det. Medianen sier derfor mer om et vanlig byrå, og hver gruppe har også tallene for de midterste 80 %.
+// ligger under det. Medianen sier derfor mer om et vanlig byrå, og hver gruppe har også tallene for 10.–90. persentil.
 const FYLKE = { '03': 'Oslo', 11: 'Rogaland', 15: 'Møre og Romsdal', 18: 'Nordland', 31: 'Østfold', 32: 'Akershus', 33: 'Buskerud', 34: 'Innlandet',
   39: 'Vestfold', 40: 'Telemark', 42: 'Agder', 46: 'Vestland', 50: 'Trøndelag', 55: 'Troms', 56: 'Finnmark' };
 // Fordelingen: antall byråer per 2 500 kr (per 5 000 kr i grupper under 400 byråer, så søylene ikke blir for tynne),
@@ -67,7 +67,7 @@ const FORDELING_TIL = 100000, FIN_FRA = 400;
 // om en personlig eier. Holdingselskaper har som regel enkle regnskap, så byråer med mange av dem får lav omsetning per kunde.
 const HOLDING = "(nace IN ('64.210', '64.220', '64.323') OR (form = 'AS' AND (navn LIKE '%HOLDING%' OR navn LIKE '%INVEST%')))";
 const MIN_UTEN = 20; // omsetning per kunde uten holdingselskaper bare for byråer med minst så mange andre kunder
-const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde. median er byrået i midten når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. gjennomsnitt er summen av omsetning per kunde delt på antall byråer; noen få byråer med svært høy omsetning per kunde trekker det opp, og under_gjennomsnittet er hvor mange som ligger under det. nedre_kvartil og ovre_kvartil rammer inn den midterste halvdelen. fordeling er antall byråer per fordeling_steg kr i omsetning per kunde, fra 0 til 100 000 kr, og den siste søylen er 100 000 kr og mer. midterste_80_prosent er de samme tallene uten de 10 % laveste og de 10 % høyeste i gruppen (byråene fra fra_kr til til_kr), så noen få byråer med svært høy eller lav omsetning per kunde ikke trekker gjennomsnittet. uten_holding er omsetning per kunde når holdingselskapene ikke regnes med blant kundene (næringskode for holding eller egeninvestering, eller aksjeselskaper med «Holding» eller «Invest» i navnet), for byråer med minst 20 andre kunder. Omsetningen er den samme, så tallet blir høyere, mest for byråer med mange holdingselskaper. uten_holding i naermest_i_storrelse er det samme tallet for hvert byrå. uten_naeringskode er aksjeselskapene blant kundene som står uten næringskode (00.000) i Enhetsregisteret. Mange av dem ser ut som holdingselskaper, men de regnes ikke med, så holdingandelen er heller for lav enn for høy.';
+const SAMMENLIGNING = 'Sammenligningen gjelder byråer som er godkjent av Finanstilsynet, har minst 20 kunder og omsetning i Regnskapsregisteret, og tar ikke med byrået selv. lavere er hvor mange byråer i gruppen som har lavere omsetning per kunde, og persentil er det samme i prosent av gruppen (fra 1 til 99; 91 betyr at 91 % har lavere). Bruk gjerne persentiler når du forklarer: regnskapsførere er vant til dem. median er byrået i midten (50. persentil) når gruppen sorteres etter omsetning per kunde: halvparten har mer og halvparten mindre. gjennomsnitt er summen av omsetning per kunde delt på antall byråer; noen få byråer med svært høy omsetning per kunde trekker det opp, og under_gjennomsnittet er hvor mange som ligger under det. nedre_kvartil og ovre_kvartil er 25. og 75. persentil. fordeling er antall byråer per fordeling_steg kr i omsetning per kunde, fra 0 til 100 000 kr, og den siste søylen er 100 000 kr og mer. persentil_10_til_90 er de samme tallene bare for byråene fra 10. til 90. persentil i gruppen (fra fra_kr til til_kr), så noen få byråer med svært høy eller lav omsetning per kunde ikke trekker gjennomsnittet. uten_holding er omsetning per kunde når holdingselskapene ikke regnes med blant kundene (næringskode for holding eller egeninvestering, eller aksjeselskaper med «Holding» eller «Invest» i navnet), for byråer med minst 20 andre kunder. Omsetningen er den samme, så tallet blir høyere, mest for byråer med mange holdingselskaper. uten_holding i naermest_i_storrelse er det samme tallet for hvert byrå. uten_naeringskode er aksjeselskapene blant kundene som står uten næringskode (00.000) i Enhetsregisteret. Mange av dem ser ut som holdingselskaper, men de regnes ikke med, så holdingandelen er heller for lav enn for høy.';
 
 async function grunnlag(env, d, hentet) {
   const key = new Request(new URL(`/_mellomlager/byraa-per-kunde-2/${encodeURIComponent(hentet || 'ukjent')}`, env.MCP_RESOURCE || 'http://localhost/').href);
@@ -100,12 +100,13 @@ function gruppe(v, pk, steg = v.length >= FIN_FRA ? 2500 : 5000) {
     under_gjennomsnittet: v.filter(x => x < snitt).length, nedre_kvartil: kvantil(v, 0.25), ovre_kvartil: kvantil(v, 0.75), fordeling_steg: steg, fordeling };
 }
 const kort = g => ({ antall_byraaer: g.antall_byraaer, lavere: g.lavere, median: g.median, gjennomsnitt: g.gjennomsnitt, under_gjennomsnittet: g.under_gjennomsnittet });
-// Gruppen med og uten de 10 % laveste og høyeste. Dashboardet tegner alt (full). Claude får fordelingen bare for hele
+// Gruppen, byråets persentil i den, og de samme tallene for byråene fra 10. til 90. persentil. Dashboardet tegner alt (full). Claude får fordelingen bare for hele
 // gruppen med alle kundene, som før, og de andre tallene uten fordelingen.
 function variant(tall, pk, full, medFordeling = full) {
   const v = [...tall].sort((a, b) => a - b), g = gruppe(v, pk), fra = kvantil(v, 0.1), til = kvantil(v, 0.9);
   const m = gruppe(v.filter(x => x >= fra && x <= til), pk, g.fordeling_steg);
-  return { ...(medFordeling ? g : kort(g)), midterste_80_prosent: { fra_kr: fra, til_kr: til, ...(full ? m : kort(m)) } };
+  const persentil = Math.min(99, Math.max(1, Math.round((g.lavere / g.antall_byraaer) * 100)));
+  return { ...(medFordeling ? g : kort(g)), persentil, persentil_10_til_90: { fra_kr: fra, til_kr: til, ...(full ? m : kort(m)) } };
 }
 
 async function sammenlign(env, d, b, n, per, hentet, full) {
