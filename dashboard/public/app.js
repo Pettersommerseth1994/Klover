@@ -412,6 +412,9 @@ let kontoLast = null;
 let velkommen = false;
 const kontoData = () => (kontoLast ??= fetch('/api/konto').then(r => (r.ok ? r.json() : Promise.reject(new Error('Klarte ikke å hente kontoen akkurat nå.')))).catch(e => { kontoLast = null; throw e; }));
 const PLAN = { maaned: 'Månedlig', aar: 'Årlig', annet: 'Abonnement' };
+// Pakken på abonnementet (basis eller pro). Abonnementer fra før pakkene kom, er Basis.
+const PAKKE = { basis: 'Basis', pro: 'Pro' };
+const aboNavn = a => `${PAKKE[a.pakke] || 'Basis'} · ${(PLAN[a.plan] || 'Abonnement').toLowerCase()}`;
 const STATUS = { trialing: 'Prøveperiode', active: 'Aktivt', past_due: 'Betalingen feilet', canceled: 'Avsluttet', unpaid: 'Ubetalt', incomplete: 'Ikke fullført', incomplete_expired: 'Utløpt', paused: 'Satt på pause' };
 const statusAv = a => (a.avsluttes && a.tilgang ? 'Sagt opp' : STATUS[a.status] || a.status);
 const hovedAbo = d => (d?.abonnementer || []).find(a => a.tilgang) || (d?.abonnementer || [])[0] || null;
@@ -501,7 +504,7 @@ function visPlan(d) {
   const a = hovedAbo(d);
   const nar = !a ? '' : a.avsluttes && a.tilgang ? ` · tilgang til ${dato(a.slutter)}` : a.status === 'trialing' ? ` · gratis til ${dato(a.proeve_til)}`
     : a.status === 'active' ? ` · fornyes ${dato(a.periode_slutt)}` : '';
-  $('#pm-plan').textContent = a ? `${PLAN[a.plan] || 'Abonnement'} · ${statusAv(a)}${nar}` : d.abonnementer ? 'Ingen abonnement funnet' : 'Se kontoen for abonnementet';
+  $('#pm-plan').textContent = a ? `${aboNavn(a)} · ${statusAv(a)}${nar}` : d.abonnementer ? 'Ingen abonnement funnet' : 'Se kontoen for abonnementet';
 }
 // Endringer i abonnementet (/api/konto/si-opp og /api/konto/fortsett). Gir den nye kontoen, eller kaster med feilmeldingen.
 async function endreAbo(sti, id) {
@@ -1809,12 +1812,13 @@ function tegnKonto(d, mitt) {
       a.status === 'active' && !a.avsluttes ? ['Neste trekk', datoLang(a.periode_slutt)] : null,
       a.avsluttes ? ['Tilgang til', datoLang(a.slutter)] : null,
       ['Gir tilgang til', 'Kløver Dashboard og Kløver MCP for Claude'],
+      ['Følg opptil', a.pakke === 'pro' ? '2 000 selskaper' : '200 selskaper'],
     ].filter(Boolean);
     const knapper = a.avsluttes
       ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
       : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}<button type="button" class="knapp liten fare" data-si-opp="${esc(a.id)}">Si opp</button>`;
     return `<div class="abo">
-      <div class="abo-topp"><b>${PLAN[a.plan] || 'Abonnement'} abonnement</b><span class="merke ${merke}">${esc(statusAv(a))}</span></div>
+      <div class="abo-topp"><b>${esc(aboNavn(a))}</b><span class="merke ${merke}">${esc(statusAv(a))}</span></div>
       ${pris ? `<p class="abo-pris">${pris} <span>${per}</span></p>` : ''}
       ${feilet ? '<p class="varsel">Siste betaling gikk ikke gjennom. Oppdater kortet for å beholde tilgangen.</p>' : ''}
       <dl class="felt">${felt.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>

@@ -22,7 +22,8 @@ import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
 import { verv, rolleendringer } from './verv.js';
-import { overvaking, endringer } from './overvaking.js';
+import { overvaking, endringer, MAKS_LISTE } from './overvaking.js';
+import { pakkeFor } from './betaling.js';
 
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
@@ -544,13 +545,15 @@ export function lagServer() {
     a => rolleendringer(env, { ...a, orgnr: a.orgnr ? orgnr(a.orgnr) : undefined }));
 
   const ORGNR_LISTE = z.array(z.string()).max(200).optional().describe('Organisasjonsnumre (ni siffer)');
+  // Plassen i listen følger pakken: 200 selskaper i Basis og 2 000 i Pro (MAKS_LISTE i overvaking.js)
+  const maksListe = async kunde => MAKS_LISTE[await pakkeFor(kunde).catch(() => null)] || MAKS_LISTE.basis;
   verktoy(server, 'overvaking', 'Overvåkingsliste',
-    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (høyst 200 selskaper). Vis listen, legg til eller fjern selskaper, eller tøm listen. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
+    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
     {
       handling: z.enum(['vis', 'legg_til', 'fjern', 'tom']).optional().describe('Standard: vis'),
       orgnr: ORGNR_LISTE,
     },
-    (a, kunde) => overvaking(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }),
+    async (a, kunde) => overvaking(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }, await maksListe(kunde)),
     SKRIV);
 
   verktoy(server, 'endringer', 'Endringer i selskaper',
@@ -560,7 +563,7 @@ export function lagServer() {
       fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: sju dager før i dag. Høyst ett år tilbake'),
       til_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: i dag'),
     },
-    (a, kunde) => endringer(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }));
+    async (a, kunde) => endringer(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }, await maksListe(kunde)));
 
   server.registerTool('flere_funksjoner', {
     title: 'Flere funksjoner',

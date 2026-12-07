@@ -3,7 +3,7 @@
 // Når Clerk har logget kunden inn, sendes innloggingsbeviset til /api/inn (mcp/src/dashboard.js), som lager økten i
 // dashboardet eller sender kunden tilbake til Claude.
 //   ?mcp=<state>   fra Claude-koblingen (mcp/src/innlogging.js)
-//   ?kjop=maaned|aar  fra en kjøpsknapp: videre til kassen etterpå
+//   ?kjop=maaned|aar  fra en kjøpsknapp: videre til kassen etterpå (med ?pakke=pro for Pro)
 //   ?til=#/…       siden i dashboardet kunden ville til
 //   ?ut=1          logget ut i dashboardet: logg ut hos Clerk også
 //   ?feil=…        en feil fra dashboardet
@@ -16,6 +16,7 @@ const app = $('#app'), boks = $('#boks');
 const q = new URLSearchParams(location.search);
 const mcp = /^[A-Za-z0-9_-]{16,200}$/.test(q.get('mcp') || '') ? q.get('mcp') : null;
 const kjop = ['maaned', 'aar'].includes(q.get('kjop')) ? q.get('kjop') : null;
+const pakke = kjop && q.get('pakke') === 'pro' ? 'pro' : null;
 const til = /^#\/[\w/-]{0,120}$/.test(q.get('til') || '') ? q.get('til') : null;
 const FEIL = {
   utlopt: 'Innloggingen tok for lang tid. Prøv igjen.',
@@ -27,6 +28,7 @@ const videreParam = () => {
   const p = new URLSearchParams();
   if (mcp) p.set('mcp', mcp);
   if (kjop) p.set('kjop', kjop);
+  if (pakke) p.set('pakke', pakke);
   if (til) p.set('til', til);
   return p;
 };
@@ -218,7 +220,7 @@ async function fullfor(knapp, ekstra = {}) {
   try {
     const bevis = ekstra.test ? null : await C.session?.getToken();
     if (!ekstra.test && !bevis) throw { melding: 'Innloggingen er utløpt. Prøv igjen.' };
-    const r = await fetch('/api/inn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bevis, mcp, kjop, til, ...ekstra }) });
+    const r = await fetch('/api/inn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bevis, mcp, kjop, pakke, til, ...ekstra }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || typeof d.videre !== 'string') throw { melding: d.feil || 'Innloggingen gikk ikke gjennom. Prøv igjen.' };
     location.href = d.videre;

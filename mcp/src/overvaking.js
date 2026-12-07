@@ -7,7 +7,8 @@ import { selskaper } from './verv.js';
 import { ROLLENAVN, skjultNokkel, skjulteNavn } from '../../proxy/vervdata.js';
 
 const ER = 'https://data.brreg.no/enhetsregisteret/api';
-const MAKS_LISTE = 200;
+// Hvor mange selskaper listen har plass til, etter pakken (betaling.js, pakkeFor). Verktøyene sender inn tallet.
+export const MAKS_LISTE = { basis: 200, pro: 2000 };
 const SLETT_ETTER = 90 * 864e5;
 const NOYTRUM = new Set(['Styremedlem', 'Varamedlem']);
 const kr = v => `${Math.round(Number(v)).toLocaleString('nb-NO')} kr`;
@@ -42,7 +43,7 @@ async function liste(d, kunde) {
   return (await d.prepare('SELECT orgnr, lagt_til FROM overvaking WHERE kunde = ? ORDER BY lagt_til').bind(kunde).all()).results;
 }
 
-export async function overvaking(env, kunde, a) {
+export async function overvaking(env, kunde, a, maks = MAKS_LISTE.basis) {
   if (!kunde || kunde === 'ukjent') throw new Kildefeil('Overvåkingslisten krever innlogging.');
   const d = db(env);
   await sikreTabeller(d);
@@ -52,11 +53,11 @@ export async function overvaking(env, kunde, a) {
   if (a.handling === 'legg_til') {
     if (!orgnr.length) throw new Kildefeil('Oppgi organisasjonsnumrene som skal legges til.');
     const har = (await liste(d, kunde)).length;
-    const plass = MAKS_LISTE - har;
-    if (plass <= 0) throw new Kildefeil(`Listen er full (${MAKS_LISTE} selskaper). Fjern noen før du legger til flere.`);
+    const plass = maks - har;
+    if (plass <= 0) throw new Kildefeil(`Listen er full (${maks.toLocaleString('nb-NO')} selskaper). Fjern noen før du legger til flere.`);
     const nye = orgnr.slice(0, plass), idag = new Date().toISOString().slice(0, 10);
     await d.batch(nye.map(o => d.prepare('INSERT OR IGNORE INTO overvaking VALUES (?, ?, ?)').bind(kunde, o, idag)));
-    melding = orgnr.length > plass ? `La til ${plass}. Listen har plass til ${MAKS_LISTE} selskaper.` : `La til ${nye.length}.`;
+    melding = orgnr.length > plass ? `La til ${plass}. Listen har plass til ${maks.toLocaleString('nb-NO')} selskaper.` : `La til ${nye.length}.`;
   } else if (a.handling === 'fjern') {
     if (!orgnr.length) throw new Kildefeil('Oppgi organisasjonsnumrene som skal fjernes.');
     await d.batch(orgnr.map(o => d.prepare('DELETE FROM overvaking WHERE kunde = ? AND orgnr = ?').bind(kunde, o)));
@@ -69,7 +70,7 @@ export async function overvaking(env, kunde, a) {
   const sel = await selskaper(rader.map(r => r.orgnr));
   return rensk({
     handling: a.handling || 'vis', resultat: melding,
-    antall: rader.length, plass_til: MAKS_LISTE,
+    antall: rader.length, plass_til: maks,
     selskaper: rader.map(r => ({ orgnr: r.orgnr, navn: sel.get(r.orgnr)?.navn, kommune: sel.get(r.orgnr)?.kommune, status: sel.get(r.orgnr)?.status, lagt_til: r.lagt_til })),
     merknad: 'Listen er lagret på kontoen din i Kløver, er den samme i Kløver Dashboard, og slettes hvis du ikke bruker den på 90 dager. Bruk verktøyet endringer for å se hva som har skjedd med selskapene.',
   });
@@ -162,7 +163,7 @@ const endringstekst = (r, navn) => {
   return r.pid.startsWith('o') ? `Ikke lenger ${rolle.toLowerCase()}: ${navn}` : `Gikk ut som ${rolle.toLowerCase()}: ${navn}`;
 };
 
-export async function endringer(env, kunde, a) {
+export async function endringer(env, kunde, a, maks = MAKS_LISTE.basis) {
   const d = db(env);
   const idag = new Date().toISOString().slice(0, 10);
   const fra = a.fra_dato || new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
@@ -178,7 +179,7 @@ export async function endringer(env, kunde, a) {
     fraListe = true;
     if (!orgnr.length) return { fra_dato: fra, til_dato: til, antall_selskaper: 0, merknad: 'Overvåkingslisten er tom. Legg til selskaper med verktøyet overvaking, eller oppgi organisasjonsnumre.' };
   }
-  if (orgnr.length > MAKS_LISTE) throw new Kildefeil(`Høyst ${MAKS_LISTE} selskaper om gangen.`);
+  if (orgnr.length > maks) throw new Kildefeil(`Høyst ${maks.toLocaleString('nb-NO')} selskaper om gangen.`);
 
   const [brreg, logg, start, stotte, hid] = await Promise.all([
     brregEndringer(orgnr, fra, til),

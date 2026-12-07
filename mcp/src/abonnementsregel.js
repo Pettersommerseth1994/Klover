@@ -14,13 +14,16 @@ export const PURRING_DAGER = 14;
 
 const iso = s => (s ? new Date(s * 1000).toISOString() : null);
 
-// Planen ut fra prisen: oppslagsnøkkelen (klover_maaned, klover_aar), ellers hvor ofte den fornyes
+// Planen ut fra prisen: oppslagsnøkkelen (klover_maaned, klover_aar, klover_pro_maaned, klover_pro_aar), ellers hvor ofte den fornyes
 export function planAv(pris) {
-  const r = pris?.recurring;
-  if (pris?.lookup_key === 'klover_aar' || (r?.interval === 'year' && r.interval_count === 1) || (r?.interval === 'month' && r.interval_count === 12)) return 'aar';
-  if (pris?.lookup_key === 'klover_maaned' || (r?.interval === 'month' && r.interval_count === 1)) return 'maaned';
+  const r = pris?.recurring, nokkel = pris?.lookup_key || '';
+  if (/^klover_(pro_)?aar$/.test(nokkel) || (r?.interval === 'year' && r.interval_count === 1) || (r?.interval === 'month' && r.interval_count === 12)) return 'aar';
+  if (/^klover_(pro_)?maaned$/.test(nokkel) || (r?.interval === 'month' && r.interval_count === 1)) return 'maaned';
   return 'annet';
 }
+
+// Pakken ut fra prisen: Pro-prisene har oppslagsnøkler som begynner med klover_pro_ og pakke=pro i metadata. Alt annet er Basis.
+export const pakkeAv = pris => (pris?.metadata?.pakke === 'pro' || /^klover_pro_/.test(pris?.lookup_key || '') ? 'pro' : 'basis');
 
 // Abonnementet fra Stripe slik det lagres i Kløver (tabellen abonnementer, betaling.js). Periodens start og slutt
 // ligger på abonnementet i eldre API-versjoner og på abonnementslinjen i nyere, så begge leses.
@@ -40,6 +43,7 @@ export function fraStripe(sub) {
     stripe_kunde: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id || null,
     status: sub.status,
     plan: planAv(pris),
+    pakke: pakkeAv(pris),
     pris: pris.unit_amount != null ? pris.unit_amount / 100 : null,
     valuta: String(pris.currency || 'nok').toUpperCase(),
     periode_slutt: iso(slutt),
@@ -54,6 +58,14 @@ export function fraStripe(sub) {
 
 // Gir minst ett av abonnementene tilgang nå?
 export const harTilgang = (abonnementer, naa = Date.now()) => (abonnementer || []).some(a => a.tilgang_til && Date.parse(a.tilgang_til) > naa);
+
+// Den beste pakken blant abonnementene som gir tilgang nå: 'pro', 'basis', eller null uten tilgang.
+// Rader lagret før pakkene kom, har ingen pakke og er Basis.
+export function pakkeNaa(abonnementer, naa = Date.now()) {
+  const med = (abonnementer || []).filter(a => harTilgang([a], naa));
+  if (!med.length) return null;
+  return med.some(a => a.pakke === 'pro') ? 'pro' : 'basis';
+}
 
 // Et abonnement som løper videre (ikke sagt opp, ikke avsluttet). Da skal kunden ikke kunne kjøpe et til.
 export const loper = (abonnementer, naa = Date.now()) => (abonnementer || []).some(a => !a.avsluttes && ['active', 'trialing', 'past_due'].includes(a.status) && harTilgang([a], naa));

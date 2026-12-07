@@ -20,6 +20,12 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
    Koden finner prisene etter oppslagsnøkkelen. Prisene er uten mva. (tax behavior «exclusive»), og det står
    «eks. mva.» på nettsiden og i dashboardet. De første prisene (med mva. inkludert) ble arkivert 2026-12-04,
    fordi de ikke passet med momssatsen. Nye priser lages med samme oppslagsnøkkel og «transfer lookup key».
+   **Pro.** ✅ Gjort 2026-12-07 (live): produktet «Kløver Pro» (`prod_VlX4x3A8bkmcIx`, `pakke=pro` i metadata) med
+   - 349 kr per måned eks. mva., oppslagsnøkkel `klover_pro_maaned` (`price_1Uk00H9krynMY0yA1bEryUI1`)
+   - 3 290 kr per år eks. mva., oppslagsnøkkel `klover_pro_aar` (`price_1Uk00H9krynMY0yA7RfIKTiy`)
+   Prisene har også `pakke=pro` i metadata. Kassen bruker Pro-prisene når kjøpslenken har `pakke=pro`
+   (`/api/kjop?valg=maaned&pakke=pro`), og abonnementet lagres med pakken (kolonnen `pakke` i `abonnementer`).
+   Pro gir plass til 2 000 selskaper i overvåkingslisten (200 i Basis).
 3. **MVA.** ✅ Gjort 2026-12-04: «MVA» 25 %, lagt på toppen (exclusive), `txr_1Uiscu9krynMY0yAbrB9mGPG`, lagt i
    `STRIPE_MVA` i `wrangler.toml`. Prisene og momssatsen må ha samme type (begge exclusive), ellers avviser
    Stripe kassen.
@@ -55,6 +61,8 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
      codes»: på. «End trials on subscription updates»: **av**, ellers trekkes kunden med en gang hvis
      de bytter plan i prøveperioden. «When changes take effect»: endringen skjer **straks**, ikke ved
      slutten av perioden (da lager Stripe en tidsplan som hindrer «Si opp» i dashboardet).
+     **Når Pro selges** (`PRO_KLAR = true` på nettsiden): legg også til «Kløver Pro» med begge prisene her, så
+     kundene kan bytte mellom Basis og Pro. Ikke før, ellers kan Basis-kunder bytte til Pro før Pro er klar.
    - «Cancel subscriptions»: av (oppsigelsen skjer i dashboardet).
    - «Customer information»: ikke la kunden endre e-posten (den må være lik innloggingen).
    - «Business information»: personvern `https://kloverdata.no/#/personvern`, vilkår

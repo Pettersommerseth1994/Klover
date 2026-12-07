@@ -1,12 +1,13 @@
 // Kundene og abonnementene i Kløver (D1-databasen klover-mcp, binding MCP_DB, i EU), og varslene fra Stripe.
 //
 //   kunder        én rad per kunde: kunde-ID fra innloggingen (Clerk), e-post, kunden hos Stripe og om prøveperioden er brukt
-//   abonnementer  én rad per abonnement hos Stripe, oppdatert av varslene (webhook) og av kall fra dashboardet
+//   abonnementer  én rad per abonnement hos Stripe, oppdatert av varslene (webhook) og av kall fra dashboardet.
+//                 pakke er basis eller pro (abonnementsregel.js, pakkeAv).
 //
 // Tilgangen til Kløver MCP for Claude og dashboardet avgjøres av abonnementene her (abonnementsregel.js), så
 // innloggingen trenger ikke spørre Stripe. Varslene kommer til POST /stripe/webhook på klover-mcp (index.js).
 import { env } from 'cloudflare:workers';
-import { fraStripe, harTilgang, loper } from './abonnementsregel.js';
+import { fraStripe, harTilgang, loper, pakkeNaa } from './abonnementsregel.js';
 import { sjekkStripeSignatur } from './signatur.js';
 
 let tabeller = null;
@@ -14,9 +15,12 @@ const sikre = () => (tabeller ??= env.MCP_DB.batch([
   env.MCP_DB.prepare('CREATE TABLE IF NOT EXISTS kunder (id TEXT PRIMARY KEY, epost TEXT NOT NULL, stripe TEXT, proeve_brukt TEXT, opprettet TEXT NOT NULL, sist_inne TEXT NOT NULL) WITHOUT ROWID'),
   env.MCP_DB.prepare('CREATE INDEX IF NOT EXISTS kunder_epost ON kunder (epost)'),
   env.MCP_DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS kunder_stripe ON kunder (stripe)'),
-  env.MCP_DB.prepare('CREATE TABLE IF NOT EXISTS abonnementer (id TEXT PRIMARY KEY, kunde TEXT NOT NULL, status TEXT NOT NULL, plan TEXT NOT NULL, pris REAL, valuta TEXT, periode_slutt TEXT, avsluttes INTEGER NOT NULL DEFAULT 0, slutter TEXT, proeve_til TEXT, tilgang_til TEXT, endret INTEGER NOT NULL) WITHOUT ROWID'),
+  env.MCP_DB.prepare("CREATE TABLE IF NOT EXISTS abonnementer (id TEXT PRIMARY KEY, kunde TEXT NOT NULL, status TEXT NOT NULL, plan TEXT NOT NULL, pris REAL, valuta TEXT, periode_slutt TEXT, avsluttes INTEGER NOT NULL DEFAULT 0, slutter TEXT, proeve_til TEXT, tilgang_til TEXT, endret INTEGER NOT NULL, pakke TEXT NOT NULL DEFAULT 'basis') WITHOUT ROWID"),
   env.MCP_DB.prepare('CREATE INDEX IF NOT EXISTS abonnementer_kunde ON abonnementer (kunde)'),
-]).catch(e => { tabeller = null; throw e; }));
+])
+  // Tabeller laget før pakkene kom, får kolonnen pakke her (feilen når den finnes, ignoreres)
+  .then(() => env.MCP_DB.prepare("ALTER TABLE abonnementer ADD COLUMN pakke TEXT NOT NULL DEFAULT 'basis'").run().catch(() => {}))
+  .catch(e => { tabeller = null; throw e; }));
 
 // ---------- Kundene ----------
 // Ved hver innlogging: kunden lagres, eller e-posten oppdateres hvis den er endret i innloggingen
@@ -57,18 +61,20 @@ export async function abonnementer(kunde) {
 }
 export const tilgang = async kunde => harTilgang(await abonnementer(kunde));
 export const harLopende = async kunde => loper(await abonnementer(kunde));
+// Pakken kunden har tilgang til nå: 'pro', 'basis' eller null
+export const pakkeFor = async kunde => pakkeNaa(await abonnementer(kunde));
 
 // Lagrer et abonnement (fra fraStripe). endret er tiden hos Stripe (sekunder): et eldre varsel overskriver aldri et nyere,
 // siden Stripe ikke lover at varslene kommer i rekkefølge.
 export async function lagreAbonnement(a, kunde, endret = Math.floor(Date.now() / 1000)) {
   await sikre();
-  await env.MCP_DB.prepare(`INSERT INTO abonnementer (id, kunde, status, plan, pris, valuta, periode_slutt, avsluttes, slutter, proeve_til, tilgang_til, endret)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (id) DO UPDATE SET status = excluded.status, plan = excluded.plan, pris = excluded.pris, valuta = excluded.valuta,
+  await env.MCP_DB.prepare(`INSERT INTO abonnementer (id, kunde, status, plan, pakke, pris, valuta, periode_slutt, avsluttes, slutter, proeve_til, tilgang_til, endret)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET status = excluded.status, plan = excluded.plan, pakke = excluded.pakke, pris = excluded.pris, valuta = excluded.valuta,
       periode_slutt = excluded.periode_slutt, avsluttes = excluded.avsluttes, slutter = excluded.slutter, proeve_til = excluded.proeve_til,
       tilgang_til = excluded.tilgang_til, endret = excluded.endret
     WHERE excluded.endret >= abonnementer.endret`)
-    .bind(a.id, String(kunde), a.status, a.plan, a.pris, a.valuta, a.periode_slutt, a.avsluttes, a.slutter, a.proeve_til, a.tilgang_til, endret).run();
+    .bind(a.id, String(kunde), a.status, a.plan, a.pakke || 'basis', a.pris, a.valuta, a.periode_slutt, a.avsluttes, a.slutter, a.proeve_til, a.tilgang_til, endret).run();
   if (a.hadde_proeve) await merkProeve(kunde);
 }
 

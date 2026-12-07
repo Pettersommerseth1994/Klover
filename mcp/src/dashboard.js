@@ -9,7 +9,7 @@
 //   GET  /api/inn           gamle lenker: videre til /logg-inn
 //   GET  /api/meg           hvem som er logget inn, og om abonnementet gir tilgang, eller 401
 //   POST /api/ut            logger ut. Siden logger ut hos Clerk også (/logg-inn?ut=1).
-//   GET  /api/kjop?valg=…   kassen hos Stripe (maaned eller aar). Uten innlogging går det via innloggingssiden.
+//   GET  /api/kjop?valg=…   kassen hos Stripe (maaned eller aar, og pakke=pro for Pro). Uten innlogging går det via innloggingssiden.
 //   GET  /api/kjop/ferdig   Stripe sender kunden hit etter kjøpet
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON. Krever abonnement.
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen). Krever abonnement.
@@ -32,7 +32,7 @@ import { MAKS_ENHETER, enhetAv, nyOkt, merkBrukt, listOkter, slettOkt as slettEn
 import { clerkKlar, innloggingFra, brukerGyldig } from './clerk.js';
 import { stripeKlar, lagKunde, lagKasse, hentKasse, endreOppsigelse, kvitteringer, portal, PROEVE_DAGER } from './stripe.js';
 import { lagreInnlogging, hentKunde, settStripeKunde, proeveLov, abonnementer, harLopende, lagreAbonnement, lagreFraStripe } from './betaling.js';
-import { fraStripe, harTilgang } from './abonnementsregel.js';
+import { fraStripe, harTilgang, pakkeNaa } from './abonnementsregel.js';
 import { KODE_SEKUNDER } from './innlogging.js';
 import { loggInnSide } from './innloggingsside.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
@@ -186,30 +186,34 @@ async function inn(req, url) {
   await lagreOkt(id, { kunde: person.kunde, epost: person.epost, sjekket: Date.now() });
   await registrer(req, person.kunde, id);
   const kjop = b.kjop === 'aar' || b.kjop === 'maaned' ? b.kjop : null;
+  const pro = b.pakke === 'pro' ? '&pakke=pro' : '';
   const til = typeof b.til === 'string' && /^#\/[\w/-]{0,120}$/.test(b.til) ? b.til : '';
-  return json({ videre: kjop ? `/api/kjop?valg=${kjop}` : `/${til}` }, 200, { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
+  return json({ videre: kjop ? `/api/kjop?valg=${kjop}${pro}` : `/${til}` }, 200, { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
 }
 
 // ---------- Kjøpet ----------
 // Lokalt uten Stripe (TESTINNLOGGING=1): et eksempelabonnement med prøveperiode, så kontosiden og oppsigelsen kan prøves
-const testAbo = (plan, avsluttes, slutt = Date.now() / 1000 + PROEVE_DAGER * 86400) => fraStripe({
+const TEST_PRIS = { basis: { maaned: 15900, aar: 149900 }, pro: { maaned: 34900, aar: 329000 } };
+const testAbo = (plan, avsluttes, slutt = Date.now() / 1000 + PROEVE_DAGER * 86400, pakke = 'basis') => fraStripe({
   id: `sub_test${plan}`, customer: 'cus_test', metadata: { kunde: 'test' }, status: 'trialing', trial_end: Math.floor(slutt),
   current_period_start: Math.floor(Date.now() / 1000), current_period_end: Math.floor(slutt), cancel_at_period_end: avsluttes,
-  items: { data: [{ price: { lookup_key: plan === 'aar' ? 'klover_aar' : 'klover_maaned', unit_amount: plan === 'aar' ? 149900 : 15900, currency: 'nok' } }] },
+  items: { data: [{ price: { lookup_key: `klover_${pakke === 'pro' ? 'pro_' : ''}${plan === 'aar' ? 'aar' : 'maaned'}`, unit_amount: TEST_PRIS[pakke === 'pro' ? 'pro' : 'basis'][plan === 'aar' ? 'aar' : 'maaned'], currency: 'nok' } }] },
 });
 const TEST_KVITTERINGER = [{ id: 'in_test2', nummer: 'TEST-0002', dato: '2026-11-04T10:00:00.000Z', belop: 159, valuta: 'NOK', betalt: true, url: null, pdf: null },
   { id: 'in_test1', nummer: 'TEST-0001', dato: '2026-10-04T10:00:00.000Z', belop: 159, valuta: 'NOK', betalt: true, url: null, pdf: null }];
 
-// Kjøpsknappen: innlogging først, så kassen hos Stripe. Har kunden et abonnement som løper, går det til kontosiden.
+// Kjøpsknappen: innlogging først, så kassen hos Stripe. Har kunden et abonnement som løper, går det til kontosiden
+// (der kan kunden bytte pakke i kundeportalen).
 async function kjop(req, url) {
   const valg = url.searchParams.get('valg') === 'aar' ? 'aar' : 'maaned';
+  const pakke = url.searchParams.get('pakke') === 'pro' ? 'pro' : 'basis';
   if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-kjop'))) return videre(url, '/?feil=grense');
   const okt = await lesOkt(lesKake(req, url, 'kd'));
-  if (!okt || okt.shopify) return videre(url, `/logg-inn?kjop=${valg}`);
+  if (!okt || okt.shopify) return videre(url, `/logg-inn?kjop=${valg}${pakke === 'pro' ? '&pakke=pro' : ''}`);
   if (await harLopende(okt.kunde)) return videre(url, '/#/konto');
   if (!stripeKlar()) {
     if (!TEST()) return videre(url, '/?feil=ikke-klar');
-    await lagreAbonnement(testAbo(valg, false), 'test');
+    await lagreAbonnement(testAbo(valg, false, undefined, pakke), 'test');
     return videre(url, '/?kjopt=1#/konto');
   }
   try {
@@ -220,7 +224,7 @@ async function kjop(req, url) {
       stripeKunde = (await lagKunde(okt.kunde, k.epost)).id;
       await settStripeKunde(okt.kunde, stripeKunde);
     }
-    const til = await lagKasse({ kunde: okt.kunde, stripeKunde, valg, proeve: await proeveLov(okt.kunde), origin: url.origin });
+    const til = await lagKasse({ kunde: okt.kunde, stripeKunde, valg, pakke, proeve: await proeveLov(okt.kunde), origin: url.origin });
     return new Response(null, { status: 303, headers: { Location: til, 'Cache-Control': 'no-store' } });
   } catch (e) {
     console.error('kassen', e?.message || e);
@@ -245,7 +249,7 @@ async function kjopFerdig(req, url) {
 
 // ---------- Kontoen ----------
 // Abonnementet slik kontosiden viser det
-const visAbo = a => ({ id: a.id, status: a.status, plan: a.plan, pris: a.pris, valuta: a.valuta || 'NOK', avsluttes: !!a.avsluttes,
+const visAbo = a => ({ id: a.id, status: a.status, plan: a.plan, pakke: a.pakke || 'basis', pris: a.pris, valuta: a.valuta || 'NOK', avsluttes: !!a.avsluttes,
   periode_slutt: a.periode_slutt, slutter: a.slutter, proeve_til: a.proeve_til, tilgang: harTilgang([a]) });
 
 async function konto(req, okt) {
@@ -262,7 +266,7 @@ async function konto(req, okt) {
     listOkter(okt.kunde).catch(e => { console.error('enheter', e?.message || e); return []; }),
     listKoblinger(okt.kunde).catch(e => { console.error('koblinger', e?.message || e); return []; }),
   ]);
-  return json({ epost: okt.epost || null, abonnementer: abo && abo.map(visAbo), kvitteringer: kvitt, proeve, proeve_dager: PROEVE_DAGER,
+  return json({ epost: okt.epost || null, abonnementer: abo && abo.map(visAbo), pakke: abo && pakkeNaa(abo), kvitteringer: kvitt, proeve, proeve_dager: PROEVE_DAGER,
     portal: !!(k?.stripe && stripeKlar()), bruk, claude: env.MCP_RESOURCE || null, maks_enheter: MAKS_ENHETER,
     enheter: enheter.map(r => ({ id: r.id, enhet: r.enhet, brukt: r.brukt, opprettet: r.opprettet, denne: r.id === denne })),
     koblinger: koblinger.map(g => ({ id: g.id, navn: g.metadata?.klient || 'Claude', opprettet: new Date(g.createdAt * 1000).toISOString() })) });
@@ -302,7 +306,7 @@ async function kontoOppsigelse(req, okt, avslutt) {
   const a = await eget(okt, await lesId(req));
   if (!a) return json({ feil: 'Fant ikke abonnementet.' }, 400);
   if (okt.kunde === 'test' && !stripeKlar() && TEST()) {
-    await lagreAbonnement(testAbo(a.plan, avslutt, Date.parse(a.periode_slutt) / 1000), 'test');
+    await lagreAbonnement(testAbo(a.plan, avslutt, Date.parse(a.periode_slutt) / 1000, a.pakke), 'test');
     return konto(req, okt);
   }
   try {
@@ -340,7 +344,7 @@ const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'bransjetall_ssb
 async function innlogget(req, sti, okt) {
   if (sti === '/api/meg' && req.method === 'GET') {
     const [abo, proeve] = await Promise.all([abonnementer(okt.kunde), proeveLov(okt.kunde).catch(() => false)]);
-    return json({ innlogget: true, epost: okt.epost || null, aktiv: harTilgang(abo), proeve, proeve_dager: PROEVE_DAGER, har_hatt: abo.length > 0 });
+    return json({ innlogget: true, epost: okt.epost || null, aktiv: harTilgang(abo), pakke: pakkeNaa(abo), proeve, proeve_dager: PROEVE_DAGER, har_hatt: abo.length > 0 });
   }
   // Segmentene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
   if ((sti === '/api/segmenter' || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();

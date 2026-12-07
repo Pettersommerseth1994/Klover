@@ -5,12 +5,18 @@
 //   STRIPE_SECRET_KEY      den hemmelige nøkkelen (wrangler secret put, aldri i filer). En begrenset nøkkel (rk_…) holder.
 //   STRIPE_WEBHOOK_SECRET  hemmeligheten for varslene (whsec_…), wrangler secret put
 //   STRIPE_MVA             valgfri: ID-en til momssatsen (txr_…), 25 % som kommer i tillegg til prisen (eksklusiv)
-// Prisene finnes med oppslagsnøklene klover_maaned og klover_aar (lookup key i Stripe), så nye priser ikke krever ny kode.
+// Prisene finnes med oppslagsnøklene (lookup key i Stripe), så nye priser ikke krever ny kode:
+//   Basis  klover_maaned og klover_aar (produktet «Kløver»)
+//   Pro    klover_pro_maaned og klover_pro_aar (produktet «Kløver Pro», pakke=pro i metadata)
 import { env } from 'cloudflare:workers';
 
 export const stripeKlar = () => !!env.STRIPE_SECRET_KEY;
 export const PROEVE_DAGER = 7;
-export const OPPSLAG = { maaned: 'klover_maaned', aar: 'klover_aar' };
+export const OPPSLAG = {
+  basis: { maaned: 'klover_maaned', aar: 'klover_aar' },
+  pro: { maaned: 'klover_pro_maaned', aar: 'klover_pro_aar' },
+};
+const ALLE_OPPSLAG = Object.values(OPPSLAG).flatMap(Object.values);
 
 // Stripe tar skjemaformat med klammer for nøstede felt: line_items[0][price]=…
 function skjema(o, forstavelse = '', ut = new URLSearchParams()) {
@@ -47,7 +53,7 @@ export async function stripe(metode, sti, data, { idempotens } = {}) {
 let prisMinne = null;
 export async function priser() {
   if (prisMinne && prisMinne.til > Date.now()) return prisMinne.p;
-  const d = await stripe('GET', '/prices', { lookup_keys: Object.values(OPPSLAG), active: 'true', limit: 10 });
+  const d = await stripe('GET', '/prices', { lookup_keys: ALLE_OPPSLAG, active: 'true', limit: 10 });
   const p = Object.fromEntries(d.data.map(x => [x.lookup_key, x]));
   prisMinne = { p, til: Date.now() + 600_000 };
   return p;
@@ -57,17 +63,18 @@ export async function priser() {
 export const lagKunde = (kunde, epost) =>
   stripe('POST', '/customers', { email: epost, metadata: { kunde }, preferred_locales: ['nb'] }, { idempotens: `kunde-${kunde}` });
 
-// Kassen (Stripe Checkout) for abonnementet. Med prøveperiode trekkes ingenting før den er over.
-export async function lagKasse({ kunde, stripeKunde, valg, proeve, origin }) {
-  const pris = (await priser())[OPPSLAG[valg]];
-  if (!pris) throw new Error(`Stripe: fant ingen aktiv pris med oppslagsnøkkelen ${OPPSLAG[valg]}`);
+// Kassen (Stripe Checkout) for abonnementet, i pakken basis eller pro. Med prøveperiode trekkes ingenting før den er over.
+export async function lagKasse({ kunde, stripeKunde, valg, pakke = 'basis', proeve, origin }) {
+  const nokkel = (OPPSLAG[pakke] || OPPSLAG.basis)[valg === 'aar' ? 'aar' : 'maaned'];
+  const pris = (await priser())[nokkel];
+  if (!pris) throw new Error(`Stripe: fant ingen aktiv pris med oppslagsnøkkelen ${nokkel}`);
   const s = await stripe('POST', '/checkout/sessions', {
     mode: 'subscription',
     customer: stripeKunde,
     client_reference_id: kunde,
     line_items: [{ price: pris.id, quantity: 1, tax_rates: env.STRIPE_MVA ? [env.STRIPE_MVA] : undefined }],
-    subscription_data: { metadata: { kunde }, trial_period_days: proeve ? PROEVE_DAGER : undefined },
-    metadata: { kunde },
+    subscription_data: { metadata: { kunde, pakke }, trial_period_days: proeve ? PROEVE_DAGER : undefined },
+    metadata: { kunde, pakke },
     locale: 'nb',
     // Bedrifter kan legge inn organisasjonsnummer, som da står på kvitteringene
     tax_id_collection: { enabled: 'true' },

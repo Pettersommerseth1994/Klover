@@ -1,7 +1,7 @@
 // Tester regelen for om et abonnement gir tilgang, og hvordan abonnementet fra Stripe lagres. Kjør: node --test mcp/test/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fraStripe, harTilgang, loper, planAv, FORNYING_DAGER } from '../src/abonnementsregel.js';
+import { fraStripe, harTilgang, loper, planAv, pakkeAv, pakkeNaa, FORNYING_DAGER } from '../src/abonnementsregel.js';
 
 const DAG = 864e5;
 const s = iso => Date.parse(iso) / 1000;
@@ -94,4 +94,40 @@ test('kunde-ID og Stripe-kunden følger med', () => {
   const a = fraStripe(sub('active', { customer: { id: 'cus_9' } }));
   assert.equal(a.kunde, 'user_1');
   assert.equal(a.stripe_kunde, 'cus_9');
+});
+
+// ---------- Pakkene: Basis og Pro ----------
+const PRO_MND = { id: 'price_pm', lookup_key: 'klover_pro_maaned', unit_amount: 34900, currency: 'nok', metadata: { pakke: 'pro' }, recurring: { interval: 'month', interval_count: 1 } };
+const PRO_AAR = { id: 'price_pa', lookup_key: 'klover_pro_aar', unit_amount: 329000, currency: 'nok', metadata: { pakke: 'pro' }, recurring: { interval: 'year', interval_count: 1 } };
+
+test('pakken leses fra oppslagsnøkkelen eller metadata, og alt annet er Basis', () => {
+  assert.equal(pakkeAv(MND), 'basis');
+  assert.equal(pakkeAv(AAR), 'basis');
+  assert.equal(pakkeAv(PRO_MND), 'pro');
+  assert.equal(pakkeAv({ lookup_key: 'klover_pro_aar' }), 'pro');
+  assert.equal(pakkeAv({ metadata: { pakke: 'pro' } }), 'pro');
+  assert.equal(pakkeAv(undefined), 'basis');
+});
+
+test('Pro-prisene gir riktig plan og pakke på abonnementet', () => {
+  assert.equal(planAv(PRO_MND), 'maaned');
+  assert.equal(planAv(PRO_AAR), 'aar');
+  const a = fraStripe(sub('active', { pris: PRO_AAR, slutt: '2027-12-01T10:00:00Z' }));
+  assert.equal(a.plan, 'aar');
+  assert.equal(a.pakke, 'pro');
+  assert.equal(a.pris, 3290);
+  assert.equal(fraStripe(sub('active')).pakke, 'basis');
+});
+
+test('pakken nå er den beste blant abonnementene som gir tilgang', () => {
+  const basis = fraStripe(sub('active'));
+  const pro = { ...fraStripe(sub('active', { pris: PRO_MND })), id: 'sub_2' };
+  const proUte = { ...fraStripe(sub('canceled', { pris: PRO_MND, ended_at: s('2026-12-10T10:00:00Z') })), id: 'sub_3' };
+  assert.equal(pakkeNaa([basis], naa), 'basis');
+  assert.equal(pakkeNaa([basis, pro], naa), 'pro');
+  assert.equal(pakkeNaa([basis, proUte], naa), 'basis');
+  assert.equal(pakkeNaa([proUte], naa), null);
+  assert.equal(pakkeNaa([], naa), null);
+  // Rader lagret før pakkene kom, har ingen pakke og er Basis
+  assert.equal(pakkeNaa([{ ...basis, pakke: undefined }], naa), 'basis');
 });
