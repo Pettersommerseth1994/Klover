@@ -3,7 +3,7 @@
 //   kunder        én rad per kunde: kunde-ID fra innloggingen (Clerk), e-post, kunden hos Stripe og om prøveperioden er brukt
 //   abonnementer  én rad per abonnement hos Stripe, oppdatert av varslene (webhook) og av kall fra dashboardet
 //
-// Tilgangen til Claude Kløver Connector og dashboardet avgjøres av abonnementene her (abonnementsregel.js), så
+// Tilgangen til Kløver MCP for Claude og dashboardet avgjøres av abonnementene her (abonnementsregel.js), så
 // innloggingen trenger ikke spørre Stripe. Varslene kommer til POST /stripe/webhook på klover-mcp (index.js).
 import { env } from 'cloudflare:workers';
 import { fraStripe, harTilgang, loper } from './abonnementsregel.js';

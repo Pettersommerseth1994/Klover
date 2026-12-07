@@ -1,4 +1,4 @@
-// Kløver Dashboard. Henter alt fra /api/ (mcp/src/dashboard.js), de samme funksjonene som i Claude Kløver Connector.
+// Kløver Dashboard. Henter alt fra /api/ (mcp/src/dashboard.js), de samme funksjonene som i Kløver MCP for Claude.
 // Adresser: #/ oversikt, #/overvaking, #/selskap/<orgnr>/<fane>, #/person/<id>.
 // Sikkerhetsreglene (_headers) tillater ingen innebygde stiler, så stolper tegnes med SVG og <progress>, ikke style="…".
 'use strict';
@@ -335,7 +335,7 @@ function visKjop(meg = {}, melding) {
     <aside class="inn-side">
       <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver</a>
       <h1>Alt om norske selskaper.<br><span>Enkelt forklart.</span></h1>
-      <p>Ett abonnement gir deg både Kløver Dashboard i nettleseren og Claude Kløver Connector i Claude.</p>
+      <p>Ett abonnement gir deg både Kløver Dashboard i nettleseren og Kløver MCP for Claude.</p>
       <ul>
         <li>${HAKE}Regnskap, roller, eiere og konsern for alle selskaper</li>
         <li>${HAKE}Kundekontroll og sanksjonssjekk</li>
@@ -347,7 +347,7 @@ function visKjop(meg = {}, melding) {
         <a class="logo inn-logo" href="${NETTSIDE}/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
         <div><h2>${meg.har_hatt ? 'Abonnementet er ikke aktivt' : 'Velg abonnement'}</h2><p class="mut ingress">${proeve
           ? `Prøv gratis i ${dager} dager. Du legger inn kort nå, men ingenting trekkes før prøveperioden er over. Sier du opp før det, betaler du ingenting.`
-          : meg.har_hatt ? 'Velg abonnement for å få tilgang til dashboardet og Claude igjen.' : 'Ett abonnement gir deg både dashboardet og Claude Kløver Connector.'}</p></div>
+          : meg.har_hatt ? 'Velg abonnement for å få tilgang til dashboardet og Claude igjen.' : 'Ett abonnement gir deg både dashboardet og Kløver MCP for Claude.'}</p></div>
         ${melding ? `<p class="varsel" role="alert">${esc(melding)}</p>` : ''}
         <div class="kjop">
           <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
@@ -355,7 +355,7 @@ function visKjop(meg = {}, melding) {
           <ul>
             ${proeve ? `<li>${HAKE}<span>Prøv gratis i ${dager} dager</span></li>` : ''}
             <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
-            <li>${HAKE}Dashboardet og Claude Kløver Connector</li>
+            <li>${HAKE}Dashboardet og Kløver MCP for Claude</li>
           </ul>
           <a class="knapp svart stor" id="kjop" href="${ABO.maaned.url}">${knappTekst}</a>
           <p class="mut liten">Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
@@ -668,7 +668,7 @@ function nyligKort() {
 const tipsKort = () => kort('Kom i gang', `<ul class="tips">
   <li><span class="nr">1</span><span><b>Søk etter et selskap eller en person</b>Trykk ${SOKTAST} hvor som helst, eller bruk feltet over.</span></li>
   <li><span class="nr">2</span><span><b>Følg selskapene du jobber med</b>Du får endringene samlet her og under Overvåking.</span></li>
-  <li><span class="nr">3</span><span><b>Bruk de samme tallene i Claude</b>Abonnementet gir også Claude Kløver Connector. <a href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Slik kobler du til</a></span></li>
+  <li><span class="nr">3</span><span><b>Bruk de samme tallene i Claude</b>Abonnementet gir også Kløver MCP for Claude. <a href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Slik kobler du til</a></span></li>
 </ul>`);
 function endringKort(tittel, e) {
   if (e.feil) return feilKort(e.feil);
@@ -683,7 +683,7 @@ function endringKort(tittel, e) {
 async function visOvervaking(mitt) {
   document.title = 'Overvåking – Kløver Dashboard';
   const vis = $('#vis');
-  vis.innerHTML = `<div class="stabel">${sidehode('Overvåking', 'Selskapene du følger, og hva som har skjedd med dem. Listen er den samme som i Claude Kløver Connector.')}
+  vis.innerHTML = `<div class="stabel">${sidehode('Overvåking', 'Selskapene du følger, og hva som har skjedd med dem. Listen er den samme som i Kløver MCP for Claude.')}
     <div class="rutenett to"><div id="ovv-liste">${laster()}</div><div id="ovv-endr">${laster()}</div></div></div>`;
   const ov = await api('overvaking', {}).catch(e => ({ feil: e.message }));
   if (!gjeldende(mitt)) return;
@@ -1134,7 +1134,7 @@ const FANE = {
 
 // Fanene som kan endres etter at de er vist (bytte regnskapstype, sortere og bla i kundelisten)
 // «Bemerkninger fra revisor» i Årsregnskap og noter. Dashboardet leser ikke revisjonsberetningen selv: sidene er skannede
-// bilder og krever mye regnetid (se DASHBOARD_VERKTOY i mcp/src/dashboard.js). Modalen forklarer at Claude Kløver Connector
+// bilder og krever mye regnetid (se DASHBOARD_VERKTOY i mcp/src/dashboard.js). Modalen forklarer at Kløver MCP for Claude
 // henter den automatisk, og hvordan man finner den i PDF-en.
 function revisorModal(navn, aar) {
   const d = document.createElement('dialog');
@@ -1145,7 +1145,7 @@ function revisorModal(navn, aar) {
     <h2 id="modal-tittel">Bemerkninger fra revisor</h2>
     <p>Revisor skriver bemerkningene sine i revisjonsberetningen, som følger med årsregnskapet. Der står konklusjonen, og eventuelle forbehold, usikkerhet om fortsatt drift og brudd på andre lovkrav.</p>
     <div class="modal-del"><h3>${IKON.claude}Automatisk med Claude</h3>
-      <p>Vil du ha bemerkningene hentet ut automatisk, bruker du Claude Kløver Connector, som er med i abonnementet ditt. Claude finner revisjonsberetningen og forklarer hva revisor skriver. Spør for eksempel:</p>
+      <p>Vil du ha bemerkningene hentet ut automatisk, bruker du Kløver MCP for Claude, som er med i abonnementet ditt. Claude finner revisjonsberetningen og forklarer hva revisor skriver. Spør for eksempel:</p>
       <p class="modal-sp">Har revisor tatt forbehold i årsregnskapet til ${esc(navn)} for ${esc(aar)}?</p></div>
     <div class="modal-del"><h3>${IKON.dok}Selv i PDF-en</h3>
       <p>Åpne årsregnskapet for året du vil se, og bla til revisjonsberetningen. Den står som regel bakerst, etter noter og årsberetning. Sidene er skannede bilder, så søk i PDF-en finner den ofte ikke.</p></div>
@@ -1808,7 +1808,7 @@ function tegnKonto(d, mitt) {
       proeve && !a.avsluttes ? ['Første trekk', `${datoLang(a.proeve_til)}, når prøveperioden er over`] : null,
       a.status === 'active' && !a.avsluttes ? ['Neste trekk', datoLang(a.periode_slutt)] : null,
       a.avsluttes ? ['Tilgang til', datoLang(a.slutter)] : null,
-      ['Gir tilgang til', 'Kløver Dashboard og Claude Kløver Connector'],
+      ['Gir tilgang til', 'Kløver Dashboard og Kløver MCP for Claude'],
     ].filter(Boolean);
     const knapper = a.avsluttes
       ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
@@ -1827,7 +1827,7 @@ function tegnKonto(d, mitt) {
     </div>`;
   };
   const kAbo = $('#k-abo');
-  kAbo.innerHTML = `${velkommen ? `<section class="kort ok"><h2>Takk! Abonnementet er i gang.</h2><p>Du har nå tilgang til dashboardet og Claude Kløver Connector. Koble Kløver til Claude med adressen på denne siden.</p></section>` : ''}${kort('Abonnement', d.abonnementer === null
+  kAbo.innerHTML = `${velkommen ? `<section class="kort ok"><h2>Takk! Abonnementet er i gang.</h2><p>Du har nå tilgang til dashboardet og Kløver MCP for Claude. Koble Kløver til Claude med adressen på denne siden.</p></section>` : ''}${kort('Abonnement', d.abonnementer === null
     ? '<p class="varsel">Klarte ikke å hente abonnementet akkurat nå. Prøv igjen om litt.</p>'
     : abo.length ? `<div class="stabel liten-gap">${abo.map(aboHtml).join('')}</div>`
     : `<p class="tom">Du har ikke et aktivt abonnement.</p><a class="knapp gul" href="${ABO.maaned.url}">Velg abonnement</a>`)}`;
@@ -1886,7 +1886,7 @@ function tegnKonto(d, mitt) {
     ${stolpe('Oppslag på personer', `${nf.format(b.personer || 0)} av ${nf.format(b.maks_personer || 300)}`, pst_(b.personer, b.maks_personer))}
     <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt. Søk i hele registre er segmentering, topplister og kundelister. Oppslag på personer er søk etter personer, eierskap og verv.</p>`);
   // Claude-koblingen
-  $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Claude Kløver Connector. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post (${esc(d.epost || '')}).</p>
+  $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Kløver MCP for Claude. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post (${esc(d.epost || '')}).</p>
     <div class="kode"><code id="mcp-url">${esc(d.claude)}</code><button type="button" class="knapp liten" id="kopier">Kopier</button></div>
     <a class="mer" href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Se hvordan du gjør det →</a>`) : '';
   $('#kopier')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText(d.claude); e.target.textContent = 'Kopiert'; } catch { /* ingen tilgang til utklippstavlen */ } });

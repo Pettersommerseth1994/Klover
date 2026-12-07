@@ -164,7 +164,7 @@ export async function innlogging(req, env) {
   }
   if (url.pathname === '/') {
     const mcp = esc(env.MCP_RESOURCE);
-    return side('Claude Kløver Connector', `<h1>Claude Kløver Connector</h1><p>Spør Claude om norske selskaper, regnskap, roller og eierskap.</p>
+    return side('Kløver MCP for Claude', `<h1>Kløver MCP for Claude</h1><p>Spør Claude om norske selskaper, regnskap, roller og eierskap.</p>
 <p class="merk">Legg til <b>${mcp}</b> som egen kobling i Claude.</p>`, 200, undefined, googleBekreftelse(env));
   }
   return new Response('Ikke funnet', { status: 404 });

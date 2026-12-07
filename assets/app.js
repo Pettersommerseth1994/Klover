@@ -583,6 +583,7 @@ async function route() {
   else if (seg[0] === 'personvern') privacy();
   else if (seg[0] === 'claude') claudePage(q);
   else if (seg[0] === 'dashboard') dashboardPage(q);
+  else if (seg[0] === 'priser') priserPage(q);
   else if (seg[0] === 'vilkar') vilkar();
   else if (seg[0] === 'angrerett') angrerett();
   else await home();
@@ -1014,7 +1015,7 @@ async function home(q) {
     <div class="fs">
       <h2 class="h2 rv">Spørsmål eller innspill?<br><span style="color:var(--mut)">Skriv til oss.</span></h2>
       <div class="fs-t rv">
-        <p>Om abonnementet, Claude Kløver Connector, Kløver Dashboard eller noe du savner. Ser du et tall som ikke stemmer, si fra, så sjekker vi det.</p>
+        <p>Om abonnementet, Kløver MCP for Claude, Kløver Dashboard eller noe du savner. Ser du et tall som ikke stemmer, si fra, så sjekker vi det.</p>
         <div class="fk-epost"><span class="fk-adr">${ic('mail')}<span>kontakt@kloverdata.no</span></span><button class="fk-kopi" type="button" data-kopier="kontakt@kloverdata.no" aria-label="Kopier e-postadressen">${ic('copy')}<span data-t="Kopier">Kopier</span></button></div>
       </div>
     </div>
@@ -1984,7 +1985,7 @@ function skeleton() {
   <div class="wrap" style="padding-bottom:110px"><div class="skel" style="height:50px;border-radius:999px;margin:30px 0 40px"></div><div class="kgrid">${'<div class="skel" style="height:150px"></div>'.repeat(6)}</div></div>`;
 }
 
-// «Utfyllende informasjon» nederst på selskapssiden: det samme som i Claude Kløver Connector, i Kløver Dashboard.
+// «Utfyllende informasjon» nederst på selskapssiden: det samme som i Kløver MCP for Claude, i Kløver Dashboard.
 // Knappen går rett til selskapet i dashboardet (innloggingen husker hvor man skulle).
 const LAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 // Overskriften står alltid på to linjer: blir første linje for bred, gjøres skriften mindre i stedet for å bryte
@@ -2013,7 +2014,7 @@ function kdKunder(id, name) {
       <p>Kundelisten viser alle selskapene som har ${esc(name)} som regnskapsfører eller revisor, hentet fra rollene i Enhetsregisteret.</p>
       <ul>${KD_PUNKTER.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Kløver MCP for Claude.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -2035,10 +2036,10 @@ function utfyllendeKD(id, name, ys, ent) {
     <div class="ukd-v">
       <div class="ukd-lab"><i></i>Utfyllende informasjon</div>
       <h2 class="h2 ukd-tittel" id="ukd-h"><span class="l1">Alt om ${esc(name)},</span><span class="l2">på én side.</span></h2>
-      <p>I Kløver Dashboard får du det samme som i Claude Kløver Connector: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
+      <p>I Kløver Dashboard får du det samme som i Kløver MCP for Claude: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
       <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
-      <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Claude Kløver Connector.</p>
+      <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Kløver MCP for Claude.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
       <div class="ukd-t"><b>${esc(name)}</b><span>Kløver Dashboard</span></div>
@@ -2742,7 +2743,7 @@ async function vervSeksjon(id, p) {
       <div class="glass card"><table class="mini"><tbody>${d.nettverk.map(nettRad).join('')}</tbody></table></div>
     </div>` : ''}
   </div>
-  <p class="pv-cl">${CLAUDE_LOGO}<span>Hele nettverket, endringer i verv over tid og kundene til regnskapsførere finner du i <a class="pv-lenke" href="#/claude">Claude Kløver Connector</a>.</span></p>`;
+  <p class="pv-cl">${CLAUDE_LOGO}<span>Hele nettverket, endringer i verv over tid og kundene til regnskapsførere finner du i <a class="pv-lenke" href="#/claude">Kløver MCP for Claude</a>.</span></p>`;
   el.addEventListener('click', e => {
     if (e.target.closest('.pv-flere')) {
       $('tbody', el).innerHTML = sel.map(vervRad).join('');
@@ -3200,10 +3201,11 @@ async function endringerSeksjon(org) {
   el.addEventListener('click', e => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; });
 }
 
-// ---------- Claude Kløver Connector ----------
+// ---------- Kløver MCP for Claude ----------
 // Salgssiden for MCP-en (mcp/). Kjøpsknappene går til kassen gjennom Kløver Dashboard (/api/kjop, mcp/src/dashboard.js):
 // først innlogging med e-post, så betalingen. Første gang er de første PROEVE_DAGER dagene gratis.
-const kjopUrl = (valg = aboValg) => `https://dashboard.kloverdata.no/api/kjop?valg=${valg === 'aar' ? 'aar' : 'maaned'}`;
+// pakke: tom for Basis, ellers 'pro'. Kassen (/api/kjop) må kjenne pakken før Pro-knappen går live.
+const kjopUrl = (valg = aboValg, pakke = '') => `https://dashboard.kloverdata.no/api/kjop?valg=${valg === 'aar' ? 'aar' : 'maaned'}${pakke ? `&pakke=${pakke}` : ''}`;
 const PROEVE_DAGER = 7;
 // Abonnementet: månedlig eller årlig. Prisene må stemme med prisene i betalingsløsningen (oppslagsnøklene klover_maaned
 // og klover_aar). Prisene er uten mva., og 25 % mva. legges på i kassen (medMva). AAR_KLAR: årsvalget vises bare når årsprisen finnes.
@@ -3215,6 +3217,23 @@ const ABO = {
 // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %, som kunden i alle fall sparer.
 const ABO_SPAR = 20;
 let aboValg = 'maaned';
+// Pakkene Basis, Pro og Max (se priserPage). Basis er abonnementet over. Pro og Max finnes ikke i betalingsløsningen ennå.
+// PRO_KLAR: Pro har «Prøv gratis» (true) eller «Kommer snart» med e-post til ventelisten (false).
+// NB: Sett den til true først når kassen i Kløver Dashboard kjenner pakke=pro, ellers starter kunden Basis.
+const PRO_KLAR = false;
+// Årsprisene er rundt 21 % lavere enn 12 måneder, så «Spar 20 %» stemmer for alle pakkene
+const PAKKE_PRIS = { maaned: { pro: '349', max: '790' }, aar: { pro: '3 290', max: '7 490' } };
+const pkTekst = felt => `<span data-pk-t="${felt}">${PAKKE_PRIS[aboValg][felt]}</span>`;
+// Det som er lovet i en pakke, men ikke er klart (PEP-sjekk, Doffin og flere brukere i Pro), merkes «Kommer».
+// Et punkt er enten en tekst (med i dag) eller KOMMER(tekst). pkPunkt tegner punktet i listene, pkCelle i sammenligningen.
+const KOMMER = t => ({ t, kommer: true });
+const KOMMER_MERKE = '<span class="pk-kommer">Kommer</span>';
+const pkPunkt = x => (typeof x === 'string'
+  ? `<li>${ic('check')}<span>${x}</span></li>`
+  : `<li class="pk-snart">${ic('clock')}<span>${x.t} ${KOMMER_MERKE}</span></li>`);
+const PK_IK_PRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
+// Max: tre lag, alt i Pro og mer til
+const PK_IK_MAX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>';
 // Bryteren «Månedlig / Årlig». Alle brytere og priser på siden følger samme valg.
 const aboBryter = () => (!AAR_KLAR ? '' : `<div class="seg abo-seg" data-thumb role="group" aria-label="Betaling">${[['maaned', 'Månedlig'], ['aar', `Årlig <span class="abo-spar">Spar ${ABO_SPAR} %</span>`]].map(([k, t]) => `<button type="button" data-abo="${k}" class="${aboValg === k ? 'on' : ''}" aria-pressed="${aboValg === k}">${t}</button>`).join('')}</div>`);
 const aboTekst = felt => `<span data-abo-t="${felt}">${ABO[aboValg][felt]}</span>`;
@@ -3222,8 +3241,9 @@ function settAbo(valg) {
   aboValg = valg;
   $$('[data-abo]').forEach(b => { b.classList.toggle('on', b.dataset.abo === valg); b.setAttribute('aria-pressed', b.dataset.abo === valg); });
   $$('[data-abo-t]').forEach(el => { el.textContent = ABO[valg][el.dataset.aboT]; });
+  $$('[data-pk-t]').forEach(el => { el.textContent = PAKKE_PRIS[valg][el.dataset.pkT]; });
   $$('.abo-seg[data-thumb]').forEach(thumb);
-  $$('a[data-kjop]').forEach(a => { a.href = kjopUrl(valg); });
+  $$('a[data-kjop]').forEach(a => { a.href = kjopUrl(valg, a.dataset.pakke); });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-abo]'); if (b) { e.preventDefault(); settAbo(b.dataset.abo); } });
 const CLAUDE_MCP = 'https://klover-mcp.klover.workers.dev/mcp';
@@ -3350,7 +3370,7 @@ function oppsettNedtrekk(dd) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && dd.classList.contains('open')) { sett(false); knapp.focus(); } });
   dd.addEventListener('focusout', e => { if (e.relatedTarget && !dd.contains(e.relatedTarget)) sett(false); });
 }
-// Produkter i headeren: Claude Kløver Connector, Kløver Dashboard og abonnementet som gir begge
+// Produkter i headeren: Kløver MCP for Claude, Kløver Dashboard og abonnementet som gir begge
 const DASHBOARD = 'https://dashboard.kloverdata.no';
 const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
 // Mobilmenyen: lenkene, Produkter som trekkspill (de to produktene) og «Logg inn» nederst.
@@ -3362,9 +3382,10 @@ function mobilMeny(nav) {
   nav.innerHTML = `${[['Forside', '#/'], ['Topplister', '#/topplister'], ['Segmenter', '#/segmenter'], ['Eiersøk', '#/?til=eiersok']].map(([t, h]) => lenke(t, h)).join('')}
     <button type="button" class="mv-l mv-pr" aria-expanded="false" aria-controls="mv-pr">Produkter${ic('down')}</button>
     <div class="mv-fold" id="mv-pr" inert><div><div class="mv-fold-inn">
-      ${kort('#/claude', CLAUDE_LOGO, false, 'Claude Kløver Connector', 'Spør Claude om alle norske selskaper og få kilde på hvert tall.')}
+      ${kort('#/claude', CLAUDE_LOGO, false, 'Kløver MCP for Claude', 'Spør Claude om alle norske selskaper og få kilde på hvert tall.')}
       ${kort('#/dashboard', KD_IKON, true, 'Kløver Dashboard', 'Regnskap, roller, eiere og kunder, samlet i nettleseren.')}
     </div></div></div>
+    ${lenke('Priser', '#/priser')}
     ${lenke('Om dataene', '#/om')}
     <div class="mv-fot"><span>Har du abonnement?</span><a class="mv-inn" href="${DASHBOARD}/">Logg inn</a></div>`;
   // Radene glir inn etter hverandre når menyen åpnes (forsinkelsen regnes ut fra --i i CSS)
@@ -3375,37 +3396,7 @@ function mobilMeny(nav) {
   return () => brett(false);
 }
 
-(function produktMeny() {
-  const panel = $('#dd-produkter');
-  if (!panel) return;
-  // Megamenyen på desktop. Mobilmenyen har en kortere utgave (mobilMeny).
-  const innhold = `
-    <a class="pm-kort" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><span class="pm-n"><b>Claude Kløver Connector</b><span>En MCP for Claude</span></span>
-      <span class="pm-t">Spør Claude om alle norske selskaper, og få svar fra registrene med kilde på hvert tall.</span>
-      <span class="pm-l">${ic('check')}Alle verktøyene rett i samtalen</span><span class="pm-l">${ic('check')}Virker på alle Claude-planer</span>
-      <span class="pm-mer">Med i abonnementet <i>Les mer ${ic('arrow')}</i></span></a>
-    <a class="pm-kort" href="#/dashboard"><span class="pm-ikon mork">${KD_IKON}</span><span class="pm-n"><b>Kløver Dashboard</b><span>Fungerer i nettleser</span></span>
-      <span class="pm-t">De samme tallene i nettleseren: regnskap, roller, eiere, kunder og kundekontroll.</span>
-      <span class="pm-l">${ic('check')}Utfyllende informasjon om hvert selskap</span><span class="pm-l">${ic('check')}Følg selskaper og se hva som endrer seg</span>
-      <span class="pm-mer">Med i abonnementet <i>Les mer ${ic('arrow')}</i></span></a>
-    <div class="pm-abo"><span class="pm-lab">Ett abonnement, begge produktene</span>
-      ${aboBryter()}
-      <span class="pm-pris"><b data-abo-t="kr">${ABO[aboValg].kr}</b> ${aboTekst('per')}</span>
-      <span class="pm-t">Du får både Claude Kløver Connector og Kløver Dashboard. Bruk samme e-post begge steder.</span>
-      <span class="pm-l">${ic('check')}Prøv gratis i ${PROEVE_DAGER} dager</span><span class="pm-l">${ic('check')}${aboTekst('binding')}</span>
-      <a class="btn solid pm-kjop" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
-      <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a></div>`;
-  panel.innerHTML = innhold;
-  thumb($('.abo-seg', panel));
-  panel.addEventListener('click', e => { kjopKlikk(e); });
-  const mob = $('#mnav');
-  if (mob) lukkProdukter = mobilMeny(mob);
-  panel.addEventListener('keydown', e => {
-    const l = $$('a', panel), i = l.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
-    if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
-  });
-})();
+// Produkter i headeren: se produktMeny nederst i filen.
 $$('[data-dd]').forEach(oppsettNedtrekk);
 
 // Alt som er med, gruppert som hos Proff Premium, men bare det MCP-en faktisk kan i dag
@@ -3439,11 +3430,11 @@ function clTopp(side) {
   const H = side ? 'h1' : 'h2';
   return `<div class="cl-hg">
     <div class="cl-hl">
-      <div class="lab nl cl-lab">${CLAUDE_LOGO}Claude Kløver Connector</div>
+      <div class="lab nl cl-lab">${CLAUDE_LOGO}Kløver MCP for Claude</div>
       <${H} class="h1 cl-h"><span>Spør Claude om alle</span><br><span>norske selskaper.</span></${H}>
       <p class="lead" style="margin:22px 0 0">Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.</p>
       <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>Ingen binding</li><li>Alle Claude-planer</li></ul>
-      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>${side
+      <div class="cl-cta">${proevKnapp()}${side
         ? '<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>'
         : `<a class="btn ghost lg" href="#/claude">Les mer ${ic('arrow')}</a>`}</div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
@@ -3455,9 +3446,57 @@ function clTopp(side) {
 function kjopKlikk(e) {
   const k = e.target.closest('a[data-kjop]');
   if (!k) return false;
-  k.href = kjopUrl();
+  k.href = kjopUrl(aboValg, k.dataset.pakke);
   return true;
 }
+// Pakkevalget: «Prøv gratis» på forsiden og produktsidene (knapper med data-velg-pakke) åpner et vindu der man velger
+// Basis eller Pro før kassen. Prissiden har egne knapper per pakke og trenger det ikke. Vinduet ligger i body, utenfor V,
+// så det lages én gang og lukkes når man bytter side. Punktene er de samme som i sammenligningen på prissiden (PK_SAML).
+const proevKnapp = () => `<button class="btn solid lg" type="button" data-velg-pakke>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</button>`;
+const vpKort = ({ k, ramme, navn, ik, merke, tekst, pris, liste }) => `<div class="pk vp-k${k ? ` pk-${k}` : ''} ${ramme}"><div class="pk-in">
+  <div class="pk-h"><span class="pk-ik">${ik}</span><h3>${navn}</h3>${merke ? `<span class="pk-merke">${merke}</span>` : ''}</div>
+  <p class="vp-t">${tekst}</p>
+  <div class="vp-pris"><span class="num">${pris}</span>${aboTekst('enhet')}</div>
+  <ul>${liste.map(pkPunkt).join('')}</ul>
+  ${k === 'pro' && !PRO_KLAR
+    ? `<a class="btn lg" href="${vlMailto('pro')}">Få beskjed når Pro er klar</a>`
+    : `<a class="btn solid lg" href="${kjopUrl(aboValg, k)}" data-kjop data-pakke="${k}">Prøv ${navn} gratis ${ic('arrow')}</a>`}
+</div></div>`;
+function velgPakke() {
+  let dlg = $('#vp');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.className = 'vl vp'; dlg.id = 'vp'; dlg.setAttribute('aria-labelledby', 'vp-t');
+    document.body.append(dlg);
+    dlg.addEventListener('click', e => {
+      if (kjopKlikk(e)) return;
+      // Lukk med krysset, en lenke videre eller et trykk utenfor vinduet (selve dialog-elementet er bare kanten rundt innholdet)
+      if (e.target.closest('[data-vp-lukk]') || e.target === dlg) dlg.close();
+    });
+    addEventListener('hashchange', () => { if (dlg.open) dlg.close(); });
+  }
+  dlg.innerHTML = `<div class="vp-f">
+    <button class="vl-x" type="button" data-vp-lukk aria-label="Lukk">${ic('x')}</button>
+    <div class="vp-top">
+      <h2 id="vp-t" tabindex="-1">Velg pakke</h2>
+      <p>Begge pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. ${PRO_KLAR
+        ? `Prøv gratis i ${PROEVE_DAGER} dager, og bytt pakke når du vil.`
+        : `Basis kan du prøve gratis i ${PROEVE_DAGER} dager nå. Pro kommer snart.`}</p>
+      ${aboBryter()}
+    </div>
+    <div class="vp-g">
+      ${vpKort({ k: '', ramme: 'pn-lys', navn: 'Basis', ik: KD_IKON, tekst: 'Slå opp, følg med og finn nye kunder.', pris: aboTekst('tall'),
+        liste: ['Regnskap, roller, eiere og konsern', 'Sanksjonssjekk', 'Følg opptil 200 selskaper', '1 bruker'] })}
+      ${vpKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'Kundekontroll etter hvitvaskingsloven.', pris: pkTekst('pro'),
+        liste: ['Alt i Basis', 'Kundekontrollrapport som lagres i 5 år', 'Følg opptil 2 000 selskaper', KOMMER('PEP-sjekk og 3 brukere')] })}
+    </div>
+    <p class="vp-fot">Prisene er uten mva. Max, med kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a></p>
+  </div>`;
+  dlg.showModal();
+  thumb($('.abo-seg', dlg));
+  $('#vp-t', dlg).focus();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-velg-pakke]')) { e.preventDefault(); velgPakke(); } });
 
 // ---------- Kom i gang: oppsettet som lysbildeserie ----------
 // Åtte steg i fire faser, ett steg om gangen med et bilde ved siden av. Bildene er fire skjermbilder fra Claude og enkle
@@ -3591,7 +3630,7 @@ function ksSerie(rot, start = 0) {
 }
 
 function claudePage(q) {
-  document.title = 'Claude Kløver Connector';
+  document.title = 'Kløver MCP for Claude';
   // Etter kjøpet (?steg=oppsett): takk og rett til stegene
   const etterKjop = q?.get('steg') === 'oppsett';
   V.innerHTML = `
@@ -3639,7 +3678,7 @@ function claudePage(q) {
         <li>${ic('check')}Kløver Dashboard i nettleseren er med i prisen</li>
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
-      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
+      ${proevKnapp()}
       <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang.</p>
     </div>
   </div></section>
@@ -3741,8 +3780,8 @@ function dashboardPage(q) {
       <div class="lab nl cl-lab"><span class="kdp-merke">${KD_IKON}</span>Kløver Dashboard</div>
       <h1 class="h1 cl-h"><span>Hele næringslivet,</span><br><span>i ett dashboard.</span></h1>
       <p class="lead" style="margin:22px 0 0">Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.</p>
-      <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>PC og mobil</li><li>Kløver MCP med i prisen</li></ul>
-      <div class="cl-cta"><a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a><a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
+      <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>PC og mobil</li><li>Kløver MCP for Claude med i prisen</li></ul>
+      <div class="cl-cta">${proevKnapp()}<a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
     </div>
     ${kdpBilde()}
@@ -3768,11 +3807,11 @@ function dashboardPage(q) {
     <div>
       <div class="lab">Med i abonnementet</div>
       <h2 class="h2 rv">Dashboardet og Claude.<br><span style="color:var(--mut)">Samme tall, to måter.</span></h2>
-      <p class="lead rv" style="margin-top:20px">Abonnementet gir deg både Kløver Dashboard og Claude Kløver Connector. Selskapene du følger, er de samme begge steder.</p>
+      <p class="lead rv" style="margin-top:20px">Abonnementet gir deg både Kløver Dashboard og Kløver MCP for Claude. Selskapene du følger, er de samme begge steder.</p>
     </div>
     <div class="kdp-to rv">
       <div class="kdp-to-k"><span class="pm-ikon mork">${KD_IKON}</span><b>Kløver Dashboard</b><p>Når du vil se, bla og følge med. Alt er klikkbart, og du trenger ikke vite hva du skal spørre om.</p></div>
-      <a class="kdp-to-k" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><b>Claude Kløver Connector</b><p>Når du vil spørre med vanlige ord, sammenligne selskaper og lage rapporter med tallene.</p><span class="lnk">Les mer ${ic('arrow')}</span></a>
+      <a class="kdp-to-k" href="#/claude"><span class="pm-ikon">${CLAUDE_LOGO}</span><b>Kløver MCP for Claude</b><p>Når du vil spørre med vanlige ord, sammenligne selskaper og lage rapporter med tallene.</p><span class="lnk">Les mer ${ic('arrow')}</span></a>
     </div>
   </div></section>
 
@@ -3780,7 +3819,7 @@ function dashboardPage(q) {
     <div>
       <div class="lab">Pris</div>
       <h2 class="h2 rv">Én pris.<br><span style="color:var(--mut)">Begge produktene.</span></h2>
-      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg Kløver Dashboard og Claude Kløver Connector. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
+      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg Kløver Dashboard og Kløver MCP for Claude. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
     </div>
     <div class="cl-pk glass rv">
       <div class="cl-pk-h"><span class="pm-ikon mork kdp-pk">${KD_IKON}</span><b>Kløver</b></div>
@@ -3789,12 +3828,12 @@ function dashboardPage(q) {
       <p class="cl-pris-sub">${aboTekst('sub')}</p>
       <ul>
         <li>${ic('check')}Kløver Dashboard med alle verktøyene</li>
-        <li>${ic('check')}Claude Kløver Connector er med i prisen</li>
+        <li>${ic('check')}Kløver MCP for Claude er med i prisen</li>
         <li>${ic('check')}Følg opptil 200 selskaper og se hva som endrer seg</li>
         <li>${ic('check')}Sanksjonslistene, Støtteregisteret og roller oppdatert hver natt</li>
         <li>${ic('check')}${aboTekst('binding')}</li>
       </ul>
-      <a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>
+      ${proevKnapp()}
       <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang.</p>
     </div>
   </div></section>
@@ -3807,6 +3846,176 @@ function dashboardPage(q) {
   requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
   if (q?.get('til')) rullTil(q.get('til'), false);
   onV('click', kjopKlikk);
+}
+
+// ---------- Priser: tre pakker ----------
+// Basis er det Kløver har i dag, til dagens pris. Pro er det vi bygger nå (PEP, kundekontrollrapport, alle kundene til
+// byrået, eksport). Max er kreditt, pant og Norden, som krever avtaler, og har venteliste til avtalene er på plass.
+// Pakkekonstantene (PRO_KLAR, PAKKE_PRIS, pkTekst, KOMMER, ikonene) står ved abonnementet lenger opp, fordi pakkevalget (velgPakke) bruker dem.
+// VENTELISTE_API: adressen ventelisten sender { epost, pakke, behov, annet } til. Tom: knappene åpner en e-post til oss i stedet (vlEpost).
+const VENTELISTE_API = '';
+const PK_IK_BASIS = KD_IKON;
+const PK_BASIS = ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle norske selskaper', 'Segmentering og topplister', 'Sanksjonssjekk og grunnlag for kundekontroll', 'Kundelistene til alle regnskapsførere', 'Følg opptil 200 selskaper', '1 bruker'];
+const PK_PRO = ['Kundekontrollrapport som lagres i 5 år', 'Alle kundene til byrået ditt følges automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', KOMMER('Sjekk av politisk eksponerte personer (PEP)'), KOMMER('Anbud fra Doffin'), KOMMER('3 brukere')];
+const PK_MAX = ['Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
+// Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
+const PK_SAML = [
+  ['Oppslag og data', [['Regnskap, roller, eiere og konsern', 1, 1, 1], ['Segmentering og topplister', 1, 1, 1], ['Kundelistene til alle regnskapsførere', 1, 1, 1], ['Kløver MCP for Claude', 1, 1, 1]]],
+  ['Kundekontroll', [['Sanksjonssjekk (EU, FN, Storbritannia, USA)', 1, 1, 1], ['Sjekk av politisk eksponerte personer (PEP)', 0, KOMMER(''), 1], ['Kundekontrollrapport som lagres i 5 år', 0, 1, 1]]],
+  ['Følge med', [['Selskaper du kan følge', '200', '2 000', '10 000'], ['Alle kundene til byrået følges automatisk', 0, 1, 1], ['E-post med endringer', 0, 'Hver uke', 'Hver dag']]],
+  ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Anbud fra Doffin', 0, KOMMER(''), 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
+  ['Kreditt', [['Kredittvurdering og anbefalt kredittramme', 0, 0, 1], ['Betalingsanmerkninger', 0, 0, 1], ['Pant og heftelser fra Løsøreregisteret', 0, 0, 1]]],
+  ['Norden', [['Selskaper i Sverige, Danmark og Finland', 0, 0, 1]]],
+  ['Konto', [['Brukere', '1', KOMMER('3'), '10'], ['Fast kontaktperson', 0, 0, 1]]],
+];
+const PK_FAQ = [
+  ['Kan jeg bytte pakke senere?', 'Ja. Du kan bytte pakke når du vil på kontosiden i Kløver Dashboard.'],
+  ['Hva skjer når prøveperioden er over?', `Da starter abonnementet, og du betaler for pakken du valgte. Sier du opp før de ${PROEVE_DAGER} dagene er over, trekkes ingenting.`],
+  ['Hvorfor er ikke Max klar?', 'Kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
+  ['Hva koster det med mva.?', 'Prisene er uten mva. Mva. på 25 % kommer i tillegg, og du ser hele beløpet før du betaler.'],
+  ['Skal flere i byrået bruke Kløver?', 'Pro får tre brukere, og det kommer snart. Til da har hvert abonnement én bruker. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
+];
+// Ventelisten: samme vindu for Max og (til den er klar) Pro
+const VL = {
+  max: { navn: 'Max', ik: PK_IK_MAX, t: 'Max kommer i 2027', p: 'Vi jobber med avtalene om kredittdata og pant. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.', behov: ['Kredittvurdering', 'Betalingsanmerkninger', 'Pant og heftelser', 'Selskaper i Norden'] },
+  pro: { navn: 'Pro', ik: PK_IK_PRO, t: 'Pro kommer snart', p: 'Vi bygger PEP-sjekk, kundekontrollrapport og overvåking av alle kundene til byrået. Står du på ventelisten, sier vi fra når Pro er klar, og du får 30 dager gratis.', behov: ['PEP-sjekk', 'Kundekontrollrapport', 'Overvåking av alle kundene', 'Eksport'] },
+};
+// Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
+const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
+  <div class="pk-h"><span class="pk-ik">${ik}</span><h2>${navn}</h2>${merke ? `<span class="pk-merke">${merke}</span>` : ''}</div>
+  <p class="pk-t">${tekst}</p>
+  <div class="pk-pris"><span class="pk-over">${over}</span><div><span class="num">${pris}</span>${aboTekst('enhet')}</div><span class="pk-mva">Eks. mva.</span></div>
+  ${knapp}
+  <div class="pk-lab">${lab}</div>
+  <ul>${liste.map(pkPunkt).join('')}</ul>
+  <p class="pk-fot">${fot}</p>
+</div></article>`;
+const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
+  : v?.kommer ? `${v.t ? `${v.t} ` : ''}${KOMMER_MERKE}` : v);
+function vlSkjema(pk) {
+  const v = VL[pk];
+  return `<form class="vl-f" novalidate data-pakke="${pk}">
+    <button class="vl-x" type="button" data-vl-lukk aria-label="Lukk">${ic('x')}</button>
+    <span class="pk-ik">${v.ik}</span>
+    <div><h2 id="vl-t">${v.t}</h2><p>${v.p}</p></div>
+    <div class="vl-felt"><label for="vl-epost">E-post</label><input id="vl-epost" name="epost" type="email" autocomplete="email" placeholder="navn@firma.no" aria-describedby="vl-feil"><p class="vl-feil" id="vl-feil" role="alert"></p></div>
+    <fieldset><legend>Hva trenger du mest? <span>Valgfritt</span></legend><div class="vl-chips">${[...v.behov, 'Annet'].map(b => `<label class="vl-chip"><input type="checkbox" name="behov" value="${b}"${b === 'Annet' ? ' data-annet aria-controls="vl-annet-f" aria-expanded="false"' : ''}><span>${b}</span></label>`).join('')}</div>
+      <div class="vl-felt vl-annet" id="vl-annet-f" hidden><label for="vl-annet">Hva annet trenger du?</label><textarea id="vl-annet" name="annet" rows="3" maxlength="500" placeholder="Skriv kort hva du ønsker deg"></textarea></div></fieldset>
+    <button class="btn solid lg" type="submit">Sett meg på listen</button>
+    <p class="vl-fine">Vi bruker e-posten bare til å si fra om ${v.navn}, og du kan melde deg av når du vil. <a class="pv-lenke" href="#/personvern">Les om personvern</a></p>
+  </form>`;
+}
+// Uten VENTELISTE_API sender kunden en e-post til oss i stedet. Emnet sier hvilken pakke det gjelder.
+const vlMailto = pk => `${PERSONVERN_MAILTO}?subject=${encodeURIComponent(`Venteliste for ${VL[pk].navn}`)}&body=${encodeURIComponent(`Hei!\n\nJeg vil gjerne få beskjed når ${VL[pk].navn} er klar.\n\nDette trenger jeg mest:\n`)}`;
+function vlEpost(pk) {
+  const v = VL[pk];
+  return `<div class="vl-f">
+    <button class="vl-x" type="button" data-vl-lukk aria-label="Lukk">${ic('x')}</button>
+    <span class="pk-ik">${v.ik}</span>
+    <div><h2 id="vl-t" tabindex="-1">${v.t}</h2><p>${v.p}</p></div>
+    <p>Send oss en e-post, så setter vi deg på listen. Skriv gjerne hva du trenger mest.</p>
+    <div class="vl-knapper"><a class="btn solid lg" href="${vlMailto(pk)}">Send e-post ${ic('arrow')}</a><button class="btn lg" type="button" data-vl-lukk>Lukk</button></div>
+    <p class="vl-fine">Adressen er ${epost()}. Vi bruker e-posten din bare til å si fra om ${v.navn}. <a class="pv-lenke" href="#/personvern">Les om personvern</a></p>
+  </div>`;
+}
+function vlTakk(pk, adr) {
+  const mellom = PRO_KLAR && pk === 'max' ? 'Pro' : 'Basis';
+  const pakke = mellom === 'Pro' ? 'pro' : '';
+  return `<div class="vl-f">
+    <button class="vl-x" type="button" data-vl-lukk aria-label="Lukk">${ic('x')}</button>
+    <span class="vl-ok">${ic('check')}</span>
+    <div><h2 id="vl-t" tabindex="-1">Du står på listen</h2><p>Vi sender en e-post til <b>${esc(adr)}</b> når ${VL[pk].navn} er klar.</p></div>
+    <p>I mellomtiden kan du prøve ${mellom} gratis i ${PROEVE_DAGER} dager.</p>
+    <div class="vl-knapper"><a class="btn solid lg" href="${kjopUrl(aboValg, pakke)}" data-kjop data-pakke="${pakke}">Prøv ${mellom} gratis</a><button class="btn lg" type="button" data-vl-lukk>Lukk</button></div>
+  </div>`;
+}
+function priserPage(q) {
+  document.title = 'Priser – Kløver';
+  const kort = [
+    pkKort({ k: 'basis', ramme: 'pn-lys', navn: 'Basis', ik: PK_IK_BASIS, tekst: 'For deg som vil slå opp selskaper, følge med og finne nye kunder.', over: '', pris: aboTekst('tall'),
+      knapp: `<a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>`, lab: 'Dette får du:', liste: PK_BASIS, fot: `${aboTekst('binding')}.` }),
+    pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
+      knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
+      lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
+    pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For deg som gir kreditt og vil se hele bildet før du sier ja.', over: 'Planlagt pris', pris: pkTekst('max'),
+      knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
+  ];
+  V.innerHTML = `
+  <section class="ph pk-hero" id="start"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
+    <div class="lab nl">Priser</div>
+    <h1 class="h1 pk-h1">Velg pakken<br><span style="color:var(--mut)">som passer deg.</span></h1>
+    <p class="lead" style="margin-top:22px">Alle pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. Prøv gratis i ${PROEVE_DAGER} dager. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
+  </div></section>
+
+  <section class="sec pk-sec"><div class="wrap">
+    <div class="pk-bryter">${aboBryter()}</div>
+    <div class="pk-g">${kort.join('')}</div>
+    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i byrået bruke Kløver? Skriv til ${epost()}.</p>
+  </div></section>
+
+  <section class="sec alt" id="sammenlign"><div class="wrap">
+    <div class="lab">Sammenlign pakkene</div>
+    <h2 class="h2 rv">Hva som er med<br><span style="color:var(--mut)">i hver pakke.</span></h2>
+    <div class="pk-tab-w rv"><table class="pk-tab">
+      <thead><tr><th scope="col"><span class="sr">Funksjon</span></th>
+        <th scope="col">Basis<small>${aboTekst('tall')} ${aboTekst('enhet')}</small></th>
+        <th scope="col">Pro<small>${pkTekst('pro')} ${aboTekst('enhet')}</small></th>
+        <th scope="col">Max<small>Kommer i 2027</small></th></tr></thead>
+      ${PK_SAML.map(([g, rader]) => `<tbody><tr class="pk-gr"><th scope="colgroup" colspan="4">${g}</th></tr>${rader.map(([t, ...c]) => `<tr><th scope="row">${t}</th>${c.map(v => `<td>${pkCelle(v)}</td>`).join('')}</tr>`).join('')}</tbody>`).join('')}
+    </table></div>
+  </div></section>
+
+  <section class="sec" id="faq"><div class="wrap cl-fg">
+    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
+    <div class="cl-faq">${PK_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
+  </div></section>
+  <dialog class="vl" id="vl" aria-labelledby="vl-t"></dialog>`;
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
+  if (q?.get('til')) rullTil(q.get('til'), false);
+  const dlg = $('#vl', V);
+  onV('click', e => {
+    if (kjopKlikk(e)) return;
+    const b = e.target.closest('[data-vl]');
+    if (b) {
+      dlg.innerHTML = VENTELISTE_API ? vlSkjema(b.dataset.vl) : vlEpost(b.dataset.vl);
+      dlg.showModal();
+      if (!VENTELISTE_API) $('#vl-t', dlg).focus();
+      else if (matchMedia('(pointer: fine)').matches) $('#vl-epost', dlg).focus();
+      return;
+    }
+    // Lukk med krysset, «Lukk» eller et trykk utenfor vinduet (selve dialog-elementet er bare kanten rundt innholdet)
+    if (e.target.closest('[data-vl-lukk]') || e.target === dlg) dlg.close();
+  });
+  // «Annet» viser fritekstfeltet
+  onV('change', e => {
+    const a = e.target.closest('[data-annet]');
+    if (!a) return;
+    const felt = $('#vl-annet-f', dlg);
+    felt.hidden = !a.checked;
+    a.setAttribute('aria-expanded', a.checked);
+    if (a.checked) $('#vl-annet', dlg).focus();
+  });
+  // Feilmeldingen forsvinner så snart man retter adressen
+  onV('input', e => { if (e.target.id !== 'vl-epost') return; e.target.removeAttribute('aria-invalid'); $('#vl-feil', dlg).textContent = ''; });
+  onV('submit', async e => {
+    const f = e.target.closest('.vl-f');
+    if (!f) return;
+    e.preventDefault();
+    const inn = f.elements.epost, feil = $('#vl-feil', f), adr = inn.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adr)) { feil.textContent = 'Skriv inn en gyldig e-postadresse.'; inn.setAttribute('aria-invalid', 'true'); inn.focus(); return; }
+    inn.removeAttribute('aria-invalid'); feil.textContent = '';
+    const behov = [...f.querySelectorAll('[name=behov]:checked')].map(x => x.value);
+    const annet = behov.includes('Annet') ? f.elements.annet.value.trim().slice(0, 500) : '';
+    if (VENTELISTE_API) {
+      try {
+        const r = await fetch(VENTELISTE_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ epost: adr, pakke: f.dataset.pakke, behov, annet }) });
+        if (!r.ok) throw new Error(r.status);
+      } catch { feil.textContent = 'Noe gikk galt. Prøv igjen om litt.'; return; }
+    }
+    dlg.innerHTML = vlTakk(f.dataset.pakke, adr);
+    $('#vl-t', dlg).focus();
+  });
 }
 
 // ---------- Juridiske sider: personvern, vilkår for bruk og angrerett ----------
@@ -3839,13 +4048,13 @@ function privacy() {
       jSec('Opplysninger om personer i registrene', `<p>For personer som eier aksjer i norske aksjeselskaper viser vi navn, fødselsår, poststed, antall aksjer, eierandel og endringen fra året før. Eierandeler gjennom holdingselskaper regnes ut fra de samme opplysningene.</p>
         <p>Topplisten over personlige holdingselskaper viser holdingselskaper der én person eier minst halvparten, med eierens navn, fødselsår og eierandel og holdingselskapets egne tall fra regnskapet. Den viser ikke hva personen eier til sammen.</p>
         <p>For personer med roller i selskaper, som styremedlem eller daglig leder, viser vi navn, fødselsår og rolle.</p>
-        <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Claude Kløver Connector og Kløver Dashboard.</p>`),
+        <p>Vi viser ikke adresse, postnummer, fødselsdato eller fødselsnummer. Det samme gjelder i Kløver MCP for Claude og Kløver Dashboard.</p>`),
       jSec('Hvor opplysningene kommer fra', `<p>Eieropplysningene kommer fra aksjonærregisteret hos Skatteetaten, og gjelder eierskap per 31. desember hvert år. Aksjeeierboken er offentlig, og Skatteetaten gjør opplysningene tilgjengelige for alle.</p>
-        <p>Roller, selskapsopplysninger, kontaktinformasjon og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Selskapssiden viser e-post og telefon slik virksomheten har registrert dem i Enhetsregisteret, også for enkeltpersonforetak. Segmenteringen viser bare om en virksomhet har registrert telefon eller e-post, ikke selve opplysningene. Claude Kløver Connector og Kløver Dashboard bruker i tillegg sanksjonslistene til EU, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der. EU-listen har også personene på FNs sanksjonsliste.</p>
-        <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Claude Kløver Connector og Kløver Dashboard kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
+        <p>Roller, selskapsopplysninger, kontaktinformasjon og regnskap kommer fra Brønnøysundregistrene (åpne data, NLOD). Selskapssiden viser e-post og telefon slik virksomheten har registrert dem i Enhetsregisteret, også for enkeltpersonforetak. Segmenteringen viser bare om en virksomhet har registrert telefon eller e-post, ikke selve opplysningene. Kløver MCP for Claude og Kløver Dashboard bruker i tillegg sanksjonslistene til EU, Storbritannia og USA, som kan inneholde navn og fødselsår på personer som er oppført der. EU-listen har også personene på FNs sanksjonsliste.</p>
+        <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver MCP for Claude og Kløver Dashboard kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Abonnementet Kløver gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
-      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Topplisten over personlige holdingselskaper viser høyst 100 om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Claude Kløver Connector og i Kløver Dashboard.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
+      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Topplisten over personlige holdingselskaper viser høyst 100 om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Kløver MCP for Claude og i Kløver Dashboard.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
       jSec('Når du kjøper abonnementet Kløver', `<p><b>Kjøp og betaling.</b> Abonnementet betales med kort gjennom Stripe. Stripe behandler navn, e-post, faktureringsadresse, eventuelt organisasjonsnummer og betalingsopplysninger. Kortnummeret lagres hos Stripe, ikke hos Kløver. Vi bruker opplysningene til å levere abonnementet, vise kvitteringene dine og oppfylle regnskapsplikten.</p>
         <p><b>Innlogging.</b> Du logger inn i Kløver Dashboard og kobler Claude til Kløver med e-posten din og en engangskode vi sender på e-post. Innloggingen leveres av Clerk, som lagrer e-posten din og opplysninger om innloggingene, som tidspunkt, nettleser og IP-adresse, for å sikre kontoen. I Kløver lagrer vi kundenummeret ditt, e-posten din, kundenummeret hos Stripe og status for abonnementet, slik at vi kan gi deg tilgang og vise kvitteringene.</p>
         <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>
@@ -3858,10 +4067,10 @@ function privacy() {
         <p><b>Clerk</b> leverer innloggingen og lagrer e-posten din og opplysninger om innloggingene i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>GitHub</b> driver selve nettsiden, men har ikke eieropplysningene eller kundeopplysningene. Vi selger ikke opplysninger.</p>`),
       jSec('Hvor lenge', `<p>Vi viser de tre siste årene fra aksjonærregisteret. Når et nytt år blir tilgjengelig, i mai, erstatter det det eldste, og opplysninger som ikke lenger er med, slettes.</p>
-        <p>Innloggingen til Claude Kløver Connector og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
+        <p>Innloggingen til Kløver MCP for Claude og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
       jSec('Dine rettigheter', `<p>Du kan be om innsyn i hva vi har registrert om deg, og om retting hvis noe er feil. Du kan be om sletting, og du kan protestere mot behandling som bygger på berettiget interesse. Har du særlige grunner, for eksempel beskyttet adresse eller trusler, fjerner vi deg fra eieropplysningene. Vi svarer innen 30 dager. Send henvendelsen til ${epost()}.</p>
         <p>Du kan klage til <a class="lnk" href="https://www.datatilsynet.no/" target="_blank" rel="noopener">Datatilsynet</a> hvis du mener vi behandler opplysningene dine i strid med reglene.</p>`),
-      jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Claude Kløver Connector og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen, også fra Clerk, som leverer innloggingen. Kassen hos Stripe bruker Stripes egne informasjonskapsler, blant annet for å hindre svindel.</p>`),
+      jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Kløver MCP for Claude og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen, også fra Clerk, som leverer innloggingen. Kassen hos Stripe bruker Stripes egne informasjonskapsler, blant annet for å hindre svindel.</p>`),
     ],
   });
 }
@@ -3869,11 +4078,11 @@ function privacy() {
 function vilkar() {
   juridiskSide({
     tittel: 'Vilkår for bruk', lab: 'Vilkår', h1: 'Vilkår for bruk',
-    lead: 'Vilkårene gjelder for bruk av kloverdata.no og abonnementet Kløver, som gir tilgang til Claude Kløver Connector og Kløver Dashboard.',
+    lead: 'Vilkårene gjelder for bruk av kloverdata.no og abonnementet Kløver, som gir tilgang til Kløver MCP for Claude og Kløver Dashboard.',
     deler: [
       jSec('1. Om vilkårene', `<p>Vilkårene er en avtale mellom deg og ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE} («Kløver», «vi»). Når du kjøper eller bruker abonnementet, godtar du vilkårene. Er du forbruker, har du i tillegg rettighetene i forbrukerlovgivningen, og de går foran vilkårene.</p>`),
       jSec('2. Tjenestene', `<p><b>Nettsiden kloverdata.no</b> er gratis og viser opplysninger fra offentlige registre om norske selskaper.</p>
-        <p><b>Abonnementet Kløver</b> gir tilgang til to tjenester med samme e-post: <b>Claude Kløver Connector</b>, som er Kløvers verktøy i Claude gjennom en kobling (MCP), og <b>Kløver Dashboard</b>, som gir de samme opplysningene i nettleseren. For Claude Kløver Connector trenger du en egen konto hos Claude. Claude leveres av Anthropic etter Anthropics vilkår, og Kløver er ikke ansvarlig for Claude, for hvordan Claude tolker opplysningene, eller for svarene Claude skriver.</p>`),
+        <p><b>Abonnementet Kløver</b> gir tilgang til to tjenester med samme e-post: <b>Kløver MCP for Claude</b>, som er Kløvers verktøy i Claude gjennom en kobling (MCP), og <b>Kløver Dashboard</b>, som gir de samme opplysningene i nettleseren. For Kløver MCP for Claude trenger du en egen konto hos Claude. Claude leveres av Anthropic etter Anthropics vilkår, og Kløver er ikke ansvarlig for Claude, for hvordan Claude tolker opplysningene, eller for svarene Claude skriver.</p>`),
       jSec('3. Kjøp, pris og betaling', `<p>Abonnementet kjøpes på kloverdata.no og betales med kort gjennom betalingsløsningen vår. Du velger månedlig eller årlig betaling:</p>
         <ul><li><b>Månedlig:</b> ${ABO.maaned.kr} i måneden uten mva., ${ABO.maaned.medMva} med mva.</li><li><b>Årlig:</b> ${ABO.aar.kr} i året uten mva., ${ABO.aar.medMva} med mva. Det er lavere enn tolv måneder med månedlig betaling.</li></ul>
         <p>Prisene er i norske kroner og oppgis uten merverdiavgift (mva.). Mva. på 25 % kommer i tillegg, og i kassen ser du hele beløpet med mva. før du betaler. Betalingen skjer forskuddsvis for en måned eller et år om gangen, og fornyes automatisk med samme intervall og samme betalingsmiddel. Rabattkoder gjelder slik det står i koden.</p>
@@ -3907,7 +4116,7 @@ function angrerett() {
       jSec('Hvem som har angrerett', `<p>Angreretten gjelder når du kjøper som privatperson (forbruker). Kjøper du på vegne av en virksomhet, gjelder ikke angrerettloven, men du kan fortsatt si opp abonnementet når du vil, se <a class="lnk" href="#/vilkar">vilkår for bruk</a>.</p>`),
       jSec('Angrefristen', `<p>Angrefristen er 14 dager fra dagen avtalen ble inngått, altså dagen du kjøpte abonnementet, også når abonnementet startet med en gratis prøveperiode. Det er nok at du sender meldingen før fristen går ut.</p>`),
       jSec('Slik bruker du angreretten', `<p>Gi oss beskjed innen fristen, med e-post til ${epost()}, i brev til ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, eller med skjemaet under. Skriv at du vil gå fra avtalen, og ta med e-posten du kjøpte med, og kvitteringsnummeret hvis du har det. Vi bekrefter at vi har fått meldingen.</p>`),
-      jSec('Tilbakebetaling', `<p>Vi betaler tilbake det du har betalt senest 14 dager etter at vi fikk beskjeden, med samme betalingsmiddel som du brukte da du kjøpte. Tilgangen til Claude Kløver Connector og Kløver Dashboard stopper når avtalen er avsluttet.</p>`),
+      jSec('Tilbakebetaling', `<p>Vi betaler tilbake det du har betalt senest 14 dager etter at vi fikk beskjeden, med samme betalingsmiddel som du brukte da du kjøpte. Tilgangen til Kløver MCP for Claude og Kløver Dashboard stopper når avtalen er avsluttet.</p>`),
       jSec('Hvis du har begynt å bruke tjenesten', `<p>Abonnementet er en tjeneste som starter med en gang du har kjøpt, og som du tar i bruk når du logger inn i Kløver Dashboard eller kobler Kløver til Claude. Når du kjøper, ber du om at tjenesten starter i angrefristen. Ber du om at tjenesten starter i angrefristen, og deretter angrer, må du betale for den delen av tjenesten som er levert fram til du ga beskjed. Beløpet regnes forholdsmessig av prisen for perioden du har betalt for (måned eller år), etter angrerettloven § 25. Resten betaler vi tilbake.</p>`),
       jSec('Etter angrefristen', `<p>Etter 14 dager kan du si opp abonnementet når du vil under <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">«Konto og abonnement» i Kløver Dashboard</a>, og du har tilgang ut perioden du har betalt for.</p>`),
       jSec('Angreskjema', `<p>Fyll ut og send skjemaet bare hvis du vil gå fra avtalen. Du kan kopiere teksten inn i en e-post.</p>
@@ -3940,5 +4149,28 @@ async function about() {
   </div></div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
 }
+
+// ---------- Produkter i headeren (nedtrekket på desktop) ----------
+// De to produktene med ikon, navn, én setning og tre punkter, og «Logg inn» under. Pakker og priser står bare på prissiden.
+// Mobilmenyen har en egen utgave (mobilMeny). Kjøres sist i filen, som før.
+function produktMeny() {
+  const panel = $('#dd-produkter');
+  if (!panel) return;
+  const prod = (h, ikon, mork, t, tekst, punkter) => `<a class="pm-rad" href="${h}"><span class="pm-ikon${mork ? ' mork' : ''}">${ikon}</span><span class="pm-n"><b>${t}</b><span>${tekst}</span>
+      <span class="pm-l">${punkter.map(x => `<span>${ic('check')}${x}</span>`).join('')}</span><span class="pm-mer">Les mer ${ic('arrow')}</span></span></a>`;
+  panel.innerHTML = `${prod('#/claude', CLAUDE_LOGO, false, 'Kløver MCP for Claude', 'Spør Claude om alle norske selskaper, og få svar med kilde på hvert tall.',
+      ['Regnskap, roller og eiere', 'Kundekontroll og sanksjoner', 'Virker på alle Claude-planer'])}
+    ${prod('#/dashboard', KD_IKON, true, 'Kløver Dashboard', 'Slå opp, følg med og finn nye kunder, rett i nettleseren.',
+      ['Alt om hvert selskap', 'Følg med på endringer', 'Segmentering og kundelister'])}
+    <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a>`;
+  const mob = $('#mnav');
+  if (mob) lukkProdukter = mobilMeny(mob);
+  panel.addEventListener('keydown', e => {
+    const l = $$('a', panel), i = l.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
+  });
+}
+produktMeny();
 
 route();

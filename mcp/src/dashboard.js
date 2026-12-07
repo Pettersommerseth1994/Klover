@@ -1,6 +1,6 @@
 // Kløver Dashboard (dashboard.kloverdata.no): innloggingen, øktene, kjøpet og API-et.
 // Pages-prosjektet i dashboard/ sender alt under /api/ og /logg-inn hit gjennom en service-binding til klassen Dashboard
-// i index.js. Den kan ikke nås direkte fra nettet. Ett abonnement gir både Claude Kløver Connector og dashboardet, med
+// i index.js. Den kan ikke nås direkte fra nettet. Ett abonnement gir både Kløver MCP for Claude og dashboardet, med
 // samme kunde, samme overvåkingsliste og de samme grensene (verktoy.js).
 //
 //   GET  /logg-inn          innloggingssiden (innloggingsside.js og dashboard/public/logg-inn.js, med Clerk bak)

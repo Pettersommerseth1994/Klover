@@ -47,7 +47,7 @@ export function loggInnSide(url, { test = false } = {}) {
   <aside class="inn-side">
     <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver</a>
     <h1>Alt om norske selskaper.<br><span>Enkelt forklart.</span></h1>
-    <p>Ett abonnement gir deg både Kløver Dashboard i nettleseren og Claude Kløver Connector i Claude.</p>
+    <p>Ett abonnement gir deg både Kløver Dashboard i nettleseren og Kløver MCP for Claude.</p>
     <ul>
       <li>${HAKE}Regnskap, roller, eiere og konsern for alle selskaper</li>
       <li>${HAKE}Kundekontroll og sanksjonssjekk</li>
