@@ -23,7 +23,8 @@ import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
 import { verv, rolleendringer } from './verv.js';
 import { overvaking, endringer, MAKS_LISTE } from './overvaking.js';
-import { pakkeFor } from './betaling.js';
+import { pakkeFor, hentKunde } from './betaling.js';
+import { listeRapporter, antallRapporter, hentRapport, lagreRapport, LAGRES_AAR, MAKS_VURDERING, FRA } from './rapporter.js';
 
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
@@ -37,7 +38,7 @@ Verktøyene:
 - segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
 - anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått. forskningsmidler (gjennom flere_funksjoner): prosjekter fra Forskningsrådet og EUs forskningsprogrammer. smilefjes (gjennom flere_funksjoner): Mattilsynets smilefjestilsyn med spisestedene til et selskap
-- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML). godkjenninger (gjennom flere_funksjoner): tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak, bilpleie) og sentral godkjenning fra DiBK
+- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML). lagre_kundekontroll (Pro): lagrer kundekontrollen som rapport i fem år, med brukerens risikonivå og vurdering. kundekontrollrapporter (gjennom flere_funksjoner): rapportene som er lagret. godkjenninger (gjennom flere_funksjoner): tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak, bilpleie) og sentral godkjenning fra DiBK
 - flere_funksjoner: funksjoner som er lagt til etter at koblingen ble satt opp. Sjekk den når ingen av de andre verktøyene passer
 Regler:
 - Bruk bare tallene verktøyene gir. Ikke anslå, regn ut på egen hånd eller fyll inn tall som mangler. Si fra når noe ikke finnes.
@@ -47,11 +48,14 @@ Regler:
 - «Endelige eiere» er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere.
 - Treff i sanksjonssjekken er navnetreff, ikke bekreftet identitet. Si alltid det, og ta med forbeholdet.
 - Kundekontroll er et datagrunnlag, ikke en vurdering. Den rapporteringspliktige har selv ansvaret etter hvitvaskingsloven.
+- Lagre en kundekontrollrapport bare når brukeren ber om det. Risikonivået og vurderingen er brukerens: bruk brukerens egne ord, eller et utkast brukeren har lest og godkjent. Velg aldri risikonivå på egen hånd.
 - Svarene kan inneholde personopplysninger (navn, fødselsår og bosted). Bruk dem bare til det brukeren spør om.`;
 
 const LES = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-// Overvåkingslisten er det eneste verktøyet som lagrer noe (kundens egen liste)
+// Verktøyene som lagrer noe: overvåkingslisten (kundens egen liste) og kundekontrollrapportene. En ny rapport lagres
+// hver gang, så lagre_kundekontroll er ikke idempotent.
 const SKRIV = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const LAGRE = { ...SKRIV, idempotentHint: false };
 // Et svar med _bilder får bildene lagt ved (sidene i et årsregnskap), så Claude kan lese dem
 const svar = o => {
   if (!o?._bilder) return { content: [{ type: 'text', text: JSON.stringify(o) }] };
@@ -148,6 +152,48 @@ function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES
   server.registerTool(navn, { title: tittel, description: beskrivelse, inputSchema: z.object(input), annotations }, args => kjor(navn, fn, args));
 }
 
+// Kundekontrollrapportene (rapporter.js) i Claude: lagre_kundekontroll lagrer, kundekontrollrapporter leser. Lenkene går
+// til rapporten i Kløver Dashboard, der den kan skrives ut og slettes.
+const rapportLenke = id => `${env.DASHBOARD_URL || 'https://dashboard.kloverdata.no'}/#/rapporter/${id}`;
+const RISIKO_TEKST = { lav: 'lav', middels: 'middels', hoy: 'høy' };
+const rapportRad = r => ({ id: r.id, orgnr: r.orgnr, navn: r.navn, lagret: r.lagret, lagret_av: r.lagret_av, risiko: RISIKO_TEKST[r.risiko] || 'ikke vurdert', slettes: r.slettes.slice(0, 10), lenke: rapportLenke(r.id) });
+
+async function lagreKundekontroll(kunde, a) {
+  if (!kunde || kunde === 'ukjent') throw new Kildefeil('Fant ikke kontoen. Koble til Kløver på nytt.');
+  if ((await pakkeFor(kunde).catch(() => null)) !== 'pro') throw new Kildefeil('Å lagre kundekontrollen som rapport krever Pro.');
+  const epost = (await hentKunde(kunde).catch(() => null))?.epost || null;
+  const r = await lagreRapport(kunde, epost, { ...a, orgnr: orgnr(a.orgnr) }, 'claude');
+  if (r.feil) throw new Kildefeil(r.feil);
+  return rensk({
+    lagret: true,
+    rapport: rapportRad(r.rapport),
+    merknad: `Rapporten er lagret og slettes automatisk ${r.rapport.slettes.slice(0, 10)}, ${LAGRES_AAR} år etter. Kundekontrollen i rapporten er hentet på nytt fra registrene nå, med risikonivået og vurderingen over. Den kan ikke endres, men brukeren kan lese den, skrive den ut som PDF og slette den i Kløver Dashboard (lenke).`,
+  });
+}
+
+async function kundekontrollrapporter(kunde, a) {
+  if (a.id) {
+    const r = await hentRapport(kunde, a.id);
+    if (!r) throw new Kildefeil('Fant ikke rapporten. Den kan være slettet, eller id-en er feil.');
+    return rensk({
+      ...rapportRad(r), lagret_fra: FRA[r.lagret_fra] || null, vurdering: r.vurdering || 'Ingen vurdering skrevet.',
+      kontrollsum_sha256: r.sjekksum,
+      kontrollsum_stemmer: r.sjekksum_stemmer ? 'Ja, innholdet er det samme som da rapporten ble lagret.' : 'Nei, kontrollsummen stemmer ikke med innholdet. Si fra til brukeren.',
+      kundekontroll: r.kundekontroll,
+      merknad: 'Kundekontrollen er slik registrene viste den da rapporten ble lagret, ikke slik den er nå. Bruk kundekontroll for dagens opplysninger.',
+    });
+  }
+  const o = a.orgnr ? orgnr(a.orgnr) : null;
+  const [l, n] = await Promise.all([listeRapporter(kunde, o, 50), o ? null : antallRapporter(kunde)]);
+  const antall = o ? l.length : n;
+  return rensk({
+    antall,
+    rapporter: l.map(rapportRad),
+    merknad: !l.length ? `Ingen lagrede kundekontrollrapporter${o ? ' om selskapet' : ''}. Med Pro kan brukeren lagre en med lagre_kundekontroll.`
+      : antall > l.length ? `Viser de ${l.length} nyeste. Bruk orgnr for å se rapportene om ett selskap.` : null,
+  });
+}
+
 // Nye funksjoner etter lanseringen. Claude lagrer verktøylisten når koblingen legges til, og nye verktøy, nye
 // argumenter og nye beskrivelser når ikke kundene før de oppdaterer listen. Nye funksjoner legges derfor inn her og
 // kalles gjennom flere_funksjoner, som alltid finnes. Nye argumenter i et vanlig verktøy virker også der, siden
@@ -161,6 +207,16 @@ const BARE_DASHBOARD = {
   eierkart: { input: { orgnr: ORGNR }, fn: a => eierkart(env, orgnr(a.orgnr)) },
 };
 const NYE = {
+  kundekontrollrapporter: {
+    tittel: 'Lagrede kundekontrollrapporter',
+    // Teksten bruker ikke LAGRES_AAR: rapporter.js og denne filen importerer hverandre, og NYE lages når filen lastes
+    beskrivelse: 'Kundekontrollrapportene brukeren har lagret, med lagre_kundekontroll eller i Kløver Dashboard. Uten argumenter: de nyeste rapportene. Med orgnr: rapportene om ett selskap, for eksempel for å se om og når selskapet er kontrollert før, og hva vurderingen var. Med id: én rapport med risikonivået, vurderingen, når og av hvem den ble lagret, kontrollsummen og kundekontrollen slik registrene viste den da. Rapportene lagres i fem år og kan ikke endres. Å slette en rapport går bare i Kløver Dashboard.',
+    input: {
+      orgnr: ORGNR.optional(),
+      id: z.string().regex(/^[a-f0-9]{16}$/).optional().describe('Rapportens id fra listen'),
+    },
+    fn: (a, kunde) => kundekontrollrapporter(kunde, a),
+  },
   forskningsmidler: {
     tittel: 'Forskningsmidler fra Forskningsrådet og EU',
     beskrivelse: 'Forskningsprosjektene et selskap har fått penger til: fra Forskningsrådet (prosjekter der selskapet eller en underenhet er prosjektansvarlig, med tittel, program, år, status og tildelt beløp i kroner for hele perioden) og fra EUs forskningsprogrammer Horisont 2020 og Horisont Europa (rolle som koordinator eller deltaker, ordning, datoer, status og selskapets andel av EU-bidraget i euro). Med summer og lenker til Prosjektbanken og CORDIS. SkatteFUNN er ikke med, og samarbeidspartnere i Forskningsrådets prosjekter er ikke offentlige.',
@@ -223,7 +279,8 @@ const NYE = {
   },
 };
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = ['2. desember 2026: forskningsmidler gir prosjektene et selskap har fått penger til fra Forskningsrådet og fra EUs forskningsprogrammer Horisont 2020 og Horisont Europa.',
+const NYHETER = ['8. desember 2026: lagre_kundekontroll (Pro) lagrer kundekontrollen av et selskap som rapport i fem år, med brukerens risikonivå og vurdering. Det er et eget verktøy, siden det lagrer noe. kundekontrollrapporter gir rapportene som er lagret.',
+  '2. desember 2026: forskningsmidler gir prosjektene et selskap har fått penger til fra Forskningsrådet og fra EUs forskningsprogrammer Horisont 2020 og Horisont Europa.',
   '2. desember 2026: smilefjes gir Mattilsynets smilefjestilsyn for alle spisestedene til et selskap.',
   '2. desember 2026: lei gir LEI-koden, morselskap og datterselskaper i utlandet og ISIN-koder fra GLEIF. Kundekontrollen har LEI-koden og sier fra når det øverste morselskapet er i utlandet.',
   '2. desember 2026: godkjenninger viser tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak og bilpleie) og sentral godkjenning fra DiBK. Kundekontrollen har dem også, og sjekker om revisoren og regnskapsføreren står hos Finanstilsynet.',
@@ -234,7 +291,7 @@ const oversikt = () => rensk({
   nye_funksjoner: Object.entries(NYE).map(([navn, f]) => ({ navn, tittel: f.tittel, beskrivelse: f.beskrivelse, argumenter: z.toJSONSchema(z.object(f.input)) })),
   nyheter: NYHETER.length ? NYHETER : null,
   merknad: Object.keys(NYE).length ? null : 'Ingen nye funksjoner ennå. Alt Kløver kan, finnes som egne verktøy.',
-  andre_verktoy: 'Alle de andre verktøyene unntatt overvaking kan også kalles her, med verktøynavnet som funksjon og de samme argumentene.',
+  andre_verktoy: 'Alle de andre verktøyene unntatt overvaking og lagre_kundekontroll kan også kalles her, med verktøynavnet som funksjon og de samme argumentene. De to lagrer noe og må kalles direkte.',
 });
 
 export function lagServer() {
@@ -432,6 +489,16 @@ export function lagServer() {
     { orgnr: ORGNR },
     a => kundekontroll(env, orgnr(a.orgnr)));
 
+  verktoy(server, 'lagre_kundekontroll', 'Lagre kundekontrollen som rapport (Pro)',
+    `Lagrer kundekontrollen av et selskap som en kundekontrollrapport på brukerens konto i Kløver, med risikonivået og vurderingen brukeren har valgt. Kløver henter kundekontrollen på nytt fra registrene når rapporten lagres. Rapporten kan ikke endres, får en kontrollsum, lagres i ${LAGRES_AAR} år og slettes automatisk etterpå. Brukeren finner den i Kløver Dashboard under Rapporter, der den kan skrives ut som PDF og slettes. Bare med Pro. Lagre bare når brukeren ber om det. Risikonivået og vurderingen er brukerens: bruk brukerens egne ord, eller et utkast brukeren har lest og godkjent, og velg aldri risikonivå på egen hånd. Kundekontrollen er et datagrunnlag; ansvaret etter hvitvaskingsloven ligger hos brukeren.`,
+    {
+      orgnr: ORGNR,
+      risiko: z.enum(['lav', 'middels', 'hoy']).optional().describe('Risikonivået brukeren har valgt: lav, middels eller hoy (høy). Utelat når brukeren ikke har valgt'),
+      vurdering: z.string().max(MAKS_VURDERING).optional().describe(`Brukerens vurdering med brukerens ord: hva som er sjekket, hvorfor risikonivået ble valgt og hva som må følges opp. Høyst ${MAKS_VURDERING} tegn`),
+    },
+    (a, kunde) => lagreKundekontroll(kunde, a),
+    LAGRE);
+
   verktoy(server, 'bransjetall_ssb', 'Bransjetall fra SSB',
     'Offisiell statistikk for en hel bransje fra SSB: antall foretak, sysselsatte og omsetning for siste år (foreløpig), og de tre siste årene med fulle hovedtall (omsetning, produksjonsverdi, brutto driftsresultat, lønnskostnader og investeringer). Kan også gi tall for ett fylke. Bruk næringskoden fra selskap eller sok_selskap for å sammenligne et selskap med bransjen.',
     {
@@ -572,7 +639,7 @@ export function lagServer() {
 
   server.registerTool('flere_funksjoner', {
     title: 'Flere funksjoner',
-    description: 'Funksjoner i Kløver som er lagt til etter at koblingen ble satt opp, og de nyeste argumentene i de andre verktøyene. Kall uten funksjon for å se hva som finnes, med beskrivelse og argumenter. Kall med funksjon og argumenter for å bruke en av dem. Alle de andre verktøyene unntatt overvaking kan også kalles her, med verktøynavnet som funksjon. Sjekk her når ingen av de andre verktøyene passer, eller når et verktøy mangler et argument du trenger.',
+    description: 'Funksjoner i Kløver som er lagt til etter at koblingen ble satt opp, og de nyeste argumentene i de andre verktøyene. Kall uten funksjon for å se hva som finnes, med beskrivelse og argumenter. Kall med funksjon og argumenter for å bruke en av dem. Alle de andre verktøyene unntatt overvaking og lagre_kundekontroll, som lagrer noe, kan også kalles her, med verktøynavnet som funksjon. Sjekk her når ingen av de andre verktøyene passer, eller når et verktøy mangler et argument du trenger.',
     inputSchema: z.object({
       funksjon: z.string().optional().describe('Navnet på funksjonen eller verktøyet. Uten: oversikten over funksjonene'),
       argumenter: z.record(z.string(), z.unknown()).optional().describe('Argumentene, som et objekt, for eksempel {"orgnr": "923609016"}'),
@@ -581,7 +648,15 @@ export function lagServer() {
   }, async ({ funksjon, argumenter }) => {
     if (!funksjon) return svar(oversikt());
     const f = NYE[funksjon] || KATALOG.get(funksjon);
-    if (SKRIVENDE.has(funksjon)) return feil(`${funksjon} lagrer noe og kan ikke kalles her. Bruk verktøyet ${funksjon} direkte.`);
+    // Verktøy som lagrer noe, skal Claude kunne be brukeren om lov til (annotations), så de kalles ikke herfra.
+    // lagre_kundekontroll er nyere enn koblingen til mange kunder, så de får vite hvordan de lagrer rapporten likevel.
+    if (SKRIVENDE.has(funksjon)) {
+      const o = /^\d{9}$/.test(String(argumenter?.orgnr || '').replace(/\s/g, '')) ? String(argumenter.orgnr).replace(/\s/g, '') : '';
+      const ny = funksjon === 'lagre_kundekontroll'
+        ? ` Finnes ikke verktøyet i listen din, er koblingen satt opp før det kom. Da kan brukeren koble Kløver til på nytt i Claude, eller lagre rapporten i Kløver Dashboard: ${env.DASHBOARD_URL || 'https://dashboard.kloverdata.no'}/#/kundekontroll${o ? `/${o}` : ''}`
+        : '';
+      return feil(`${funksjon} lagrer noe og kan ikke kalles her. Bruk verktøyet ${funksjon} direkte.${ny}`);
+    }
     if (!f) return feil(`Fant ingen funksjon som heter «${funksjon}». Kall flere_funksjoner uten funksjon for å se hva som finnes.`);
     const p = z.object(f.input).safeParse(argumenter ?? {});
     if (!p.success) return feil(`Feil i argumentene til ${funksjon}:\n${z.prettifyError(p.error)}`);

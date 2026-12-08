@@ -304,7 +304,7 @@ const harPro = () => minPakke === 'pro';
 const PRO_FUNKSJON = {
   eksport: { t: 'Last ned lister med Pro', p: 'Med Pro laster du ned listene som Excel eller CSV, med opptil 2 000 selskaper i hver fil. Rett inn i regnearket eller kundesystemet ditt.' },
   overvaking: { t: 'Følg flere selskaper med Pro', p: 'Basis har plass til 200 selskaper i overvåkingslisten. Med Pro kan du følge opptil 2 000.' },
-  kundekontroll: { t: 'Lagre kundekontrollen med Pro', p: 'Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt. Rapporten tas vare på i 5 år, og kan skrives ut eller lagres som PDF når noen spør etter dokumentasjonen.' },
+  kundekontroll: { t: 'Lagre kundekontrollen med Pro', p: 'Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt, her eller fra Claude. Rapporten tas vare på i 5 år, og kan skrives ut eller lagres som PDF når noen spør etter dokumentasjonen.' },
   byraa: { t: 'Følg alle kundene til byrået med Pro', p: 'Med Pro velger du byrået ditt, og Kløver følger alle kundene automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
   firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
@@ -1959,7 +1959,9 @@ document.addEventListener('click', async e => {
   lagreRapport(orgnr, (await api('selskap', { orgnr }).catch(() => null))?.navn || orgnrTekst(orgnr));
 });
 
-// Én lagret rapport: vurderingen, når og av hvem den ble lagret, kontrollsummen og kundekontrollen slik den var da
+// Én lagret rapport: vurderingen, når, av hvem og hvorfra den ble lagret, kontrollsummen og kundekontrollen slik den var da.
+// Rapporter lagret før 8. desember 2026 har ikke lagret_fra (alle de ble lagret i dashboardet).
+const LAGRET_FRA = { dashboard: 'Kløver Dashboard', claude: 'Claude (Kløver MCP for Claude)' };
 async function visRapport(mitt, id) {
   document.title = 'Kundekontrollrapport – Kløver Dashboard';
   const vis = $('#vis');
@@ -1978,6 +1980,7 @@ async function visRapport(mitt, id) {
     ${kort('Vurdering', `${risikoMerke(r.risiko)}${r.vurdering ? `<p class="rapport-vurdering">${esc(r.vurdering)}</p>` : '<p class="mut">Ingen vurdering skrevet.</p>'}`)}
     ${kort('Om rapporten', `<dl class="felt">
       <div><dt>Lagret</dt><dd>${esc(tidLang(r.lagret))}</dd></div><div><dt>Lagret av</dt><dd>${esc(r.lagret_av || 'Ukjent')}</dd></div>
+      ${LAGRET_FRA[r.lagret_fra] ? `<div><dt>Lagret fra</dt><dd>${LAGRET_FRA[r.lagret_fra]}</dd></div>` : ''}
       <div><dt>Slettes automatisk</dt><dd>${esc(datoLang(r.slettes))}</dd></div>
       <div class="hel"><dt>Kontrollsum (SHA-256)</dt><dd><code class="rapport-sum">${esc(r.sjekksum)}</code>
         ${r.sjekksum_stemmer ? 'Innholdet er det samme som da rapporten ble lagret.' : '<b>Kontrollsummen stemmer ikke med innholdet.</b>'}</dd></div></dl>`)}
@@ -2135,7 +2138,7 @@ const VERKTOY = {
   async rapporter(mitt, id) {
     if (id) return visRapport(mitt, id);
     document.title = 'Rapporter – Kløver Dashboard';
-    $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontrollrapporter', `Kundekontrollene du har lagret, med vurderingen og risikonivået ditt. Hver rapport tas vare på i ${RAPPORT_AAR} år fra den ble lagret, og slettes automatisk etterpå.`)}
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontrollrapporter', `Kundekontrollene du har lagret her eller fra Claude, med vurderingen og risikonivået ditt. Hver rapport tas vare på i ${RAPPORT_AAR} år fra den ble lagret, og slettes automatisk etterpå.`)}
       <div id="rap-res">${laster()}</div></div>`;
     let l;
     try { l = (await rapApi()).rapporter || []; } catch (x) { if (gjeldende(mitt)) $('#rap-res').innerHTML = feilKort(x); return; }
@@ -2143,7 +2146,7 @@ const VERKTOY = {
     const res = $('#rap-res');
     if (!l.length) {
       res.innerHTML = !minPakke ? kort('Ingen rapporter', '<p>Du har ingen lagrede kundekontrollrapporter.</p>') : kort('Ingen rapporter ennå', harPro()
-        ? '<p>Gjør en kundekontroll, velg risikonivå, skriv vurderingen din og trykk «Lagre som rapport». Da havner den her.</p><div class="knapper"><a class="knapp liten svart" href="#/kundekontroll">Gå til kundekontroll</a></div>'
+        ? '<p>Gjør en kundekontroll, velg risikonivå, skriv vurderingen din og trykk «Lagre som rapport». Da havner den her. Du kan også be Claude lagre kundekontrollen som rapport, med vurderingen din.</p><div class="knapper"><a class="knapp liten svart" href="#/kundekontroll">Gå til kundekontroll</a></div>'
         : `<p>Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt. Rapportene tas vare på i ${RAPPORT_AAR} år, og kan skrives ut eller lagres som PDF.</p><div class="knapper"><button type="button" class="knapp liten gul" data-pro="kundekontroll">Lagre rapporter med Pro</button></div>`);
       return;
     }
