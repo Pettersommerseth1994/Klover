@@ -3193,10 +3193,11 @@ const ABO = {
 // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %, som kunden i alle fall sparer.
 const ABO_SPAR = 20;
 let aboValg = 'maaned';
-// Pakkene Basis, Pro og Max (se priserPage). Basis er abonnementet over. Pro og Max finnes ikke i betalingsløsningen ennå.
+// Pakkene Basis, Pro og Max (se priserPage). Basis er abonnementet over. Pro selges fra 2026-12-08; Max finnes ikke i
+// betalingsløsningen ennå.
 // PRO_KLAR: Pro har «Prøv gratis» (true) eller «Kommer snart» med e-post til ventelisten (false).
 // NB: Sett den til true først når kassen i Kløver Dashboard kjenner pakke=pro, ellers starter kunden Basis.
-const PRO_KLAR = false;
+const PRO_KLAR = true;
 // Årsprisene er rundt 21 % lavere enn 12 måneder, så «Spar 20 %» stemmer for alle pakkene
 const PAKKE_PRIS = { maaned: { pro: '349', max: '790' }, aar: { pro: '3 290', max: '7 490' } };
 const pkTekst = felt => `<span data-pk-t="${felt}">${PAKKE_PRIS[aboValg][felt]}</span>`;

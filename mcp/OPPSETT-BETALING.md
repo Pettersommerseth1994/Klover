@@ -61,8 +61,8 @@ Rekkefølge: 1 Stripe → 2 Clerk → 4 nøkler → 5 sette i drift → 3 test i
      codes»: på. «End trials on subscription updates»: **av**, ellers trekkes kunden med en gang hvis
      de bytter plan i prøveperioden. «When changes take effect»: endringen skjer **straks**, ikke ved
      slutten av perioden (da lager Stripe en tidsplan som hindrer «Si opp» i dashboardet).
-     **Når Pro selges** (`PRO_KLAR = true` på nettsiden): legg også til «Kløver Pro» med begge prisene her, så
-     kundene kan bytte mellom Basis og Pro. Ikke før, ellers kan Basis-kunder bytte til Pro før Pro er klar.
+     **Pro** ✅ Gjort 2026-12-08: «Kløver Pro» med begge prisene er lagt til her, så kundene kan bytte mellom
+     Basis og Pro (`PRO_KLAR = true` på nettsiden og i dashboardet fra samme dag).
    - «Cancel subscriptions»: av (oppsigelsen skjer i dashboardet).
    - «Customer information»: ikke la kunden endre e-posten (den må være lik innloggingen).
    - «Business information»: personvern `https://kloverdata.no/#/personvern`, vilkår

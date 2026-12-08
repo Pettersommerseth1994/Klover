@@ -298,7 +298,7 @@ const stolpe = (tekst, verdiTekst, p) => `<div class="stolpe"><div><span>${tekst
 // PRO_KLAR: Pro kan kjøpes. Samme bryter som PRO_KLAR i assets/app.js på kloverdata.no, og de to settes til true samtidig.
 // Før det viser vinduet «Pro kommer snart» og en e-post til ventelisten. Etterpå går «Oppgrader til Pro» til kundeportalen,
 // der Pro må være lagt inn som valg (se mcp/OPPSETT-BETALING.md, punktet om kundeportalen).
-const PRO_KLAR = false;
+const PRO_KLAR = true;
 let minPakke = null;
 const harPro = () => minPakke === 'pro';
 // Alt som er med i Pro: knapper og lenker med data-pro="<nøkkel>" åpner vinduet for Basis-kunder i stedet for å gjøre noe.
@@ -2538,6 +2538,9 @@ async function visPerson(id, mitt) {
 (async function start() {
   const q = new URLSearchParams(location.search);
   const feil = q.get('feil'), avbrutt = q.get('kjop') === 'avbrutt';
+  // ?oppgrader=1: Basis-kunden trykket på Pro på kloverdata.no (/api/kjop). Oversikten med Pro-vinduet, der
+  // «Oppgrader til Pro» går til kundeportalen.
+  const oppgrader = q.get('oppgrader') === '1';
   velkommen = q.get('kjopt') === '1';
   if (q.toString()) history.replaceState(null, '', '/' + location.hash);
   const r = await fetch('/api/meg').catch(() => null);
@@ -2555,4 +2558,5 @@ async function visPerson(id, mitt) {
   } catch { /* privat modus */ }
   window.addEventListener('hashchange', rute);
   rute();
+  if (oppgrader && PRO_KLAR && !harPro()) proModal('konto');
 })();
