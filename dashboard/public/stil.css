@@ -211,7 +211,7 @@ kbd{font:inherit;font-size:11px;font-weight:500;line-height:1;padding:3px 6px;bo
 .kopier-nr svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
 .kopier-nr.ok{color:var(--up)}
 @media (max-width:900px){.selskap-topp{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.st-hoved .knapper{width:100%}.st-hoved .knapper .knapp{flex:1 1 0;padding-inline:12px}}
+@media (max-width:560px){.st-hoved .knapper{width:100%}.st-hoved .knapper .knapp{flex:1 1 auto;padding-inline:12px;white-space:nowrap}}
 .selskap-topp h1{font-size:clamp(26px,3.2vw,36px);letter-spacing:-.035em;line-height:1.05}
 .knapper{display:flex;gap:8px;flex-wrap:wrap}
 .knapp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}

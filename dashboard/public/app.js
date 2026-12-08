@@ -305,6 +305,7 @@ const PRO_FUNKSJON = {
   overvaking: { t: 'Følg flere selskaper med Pro', p: 'Basis har plass til 200 selskaper i overvåkingslisten. Med Pro kan du følge opptil 2 000.' },
   byraa: { t: 'Følg alle kundene til byrået med Pro', p: 'Med Pro velger du byrået ditt, og Kløver følger alle kundene automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
+  firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
 };
 // Det samme som står om Pro på prissiden (PK_PRO i assets/app.js), uten det som er merket «Kommer»
 const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Alle kundene til byrået ditt følges automatisk', 'E-post hver uke med det som har endret seg', 'Firmarapport som PDF'];
@@ -476,6 +477,34 @@ document.addEventListener('click', async e => {
   } finally {
     knapper.forEach(k => (k.disabled = false));
     delete boks.dataset.henter;
+  }
+});
+
+// ---------- Firmarapport som PDF (Pro) ----------
+// Knappen på selskapssiden. Basis får Pro-vinduet (data-pro over). Koden som lager PDF-en ligger i firmarapport.js og
+// hentes første gang noen trykker, så resten av dashboardet slipper å laste den.
+let rapportLast = null;
+const lastFirmarapport = () => (rapportLast ??= new Promise((ok, feil) => {
+  const sk = document.createElement('script');
+  sk.src = '/firmarapport.js';
+  sk.onload = ok;
+  sk.onerror = () => { rapportLast = null; sk.remove(); feil(new Error('Fikk ikke lastet firmarapporten. Prøv igjen.')); };
+  document.head.append(sk);
+}));
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-firmarapport]');
+  if (!b || b.disabled) return;
+  const orgnr = b.dataset.firmarapport, tekst = $('span', b), for_ = tekst.textContent;
+  b.disabled = true; tekst.textContent = 'Lager rapporten …';
+  try {
+    await lastFirmarapport();
+    await window.firmarapport(orgnr, await api('selskap', { orgnr }));
+    tekst.textContent = 'Lastet ned';
+  } catch (err) {
+    tekst.textContent = 'Prøv igjen';
+    b.title = err.message || 'Rapporten ble ikke laget.';
+  } finally {
+    setTimeout(() => { b.disabled = false; tekst.textContent = for_; b.removeAttribute('title'); }, 2500);
   }
 });
 
@@ -1026,6 +1055,7 @@ async function visSelskap(orgnr, fane, mitt) {
           ${tidligere.length ? `<p class="st-tidl">Tidligere navn: ${tidligere.map(esc).join(', ')}</p>` : ''}
           ${n ? `<p class="st-naering">${esc(n)}</p>` : ''}
           <div class="knapper"><button type="button" class="knapp gul" id="folg" disabled>${PLUSS}Følg selskapet</button>
+            <button type="button" class="knapp" data-firmarapport="${esc(orgnr)}" data-pro="firmarapport">${IKON.dok}<span>Firmarapport</span>${harPro() ? '' : '<span class="merke">Pro</span>'}</button>
             <a class="knapp" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">Åpne på kloverdata.no${IKON.nettside}</a></div>
         </div>
         <dl class="kort st-fakta">${fakta.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
