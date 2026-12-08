@@ -1213,7 +1213,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-ok{list-style:none;display:flex;flex-wrap:nowrap;white-space:nowrap;margin:20px 0 28px;font-size:min(14px,3vw);color:#444}
 .cl-ok li{display:inline-flex;align-items:center}
 .cl-ok li+li:before{content:'|';margin:0 .75em;color:#c4c4bc}
-.cl-ok svg.i,.cl-pk li svg.i{width:16px;height:16px;color:var(--up);flex:none}
+.cl-ok svg.i{width:16px;height:16px;color:var(--up);flex:none}
 /* Eksempelsamtalen */
 .cl-ramme{align-self:center}
 .cl-ramme:hover{transform:none}
@@ -1267,16 +1267,6 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .cl-ar-r .v{font-weight:500;min-width:52px;text-align:right}
 .cl-ar-f{font-size:12px;color:var(--mut)}
 @media(max-width:900px){.cl-ar-l{grid-template-columns:1fr}.cl-ar-k{grid-template-columns:repeat(2,minmax(0,1fr))}.cl-ar-k div:last-child{display:none}}
-.cl-pk{padding:32px;border-radius:14px;background:#fff;display:flex;flex-direction:column;gap:18px}
-.cl-pk-h{display:flex;align-items:center;gap:10px;font-size:16px}
-.cl-pris{display:flex;align-items:baseline;gap:10px}
-.cl-pris .num{font-size:64px;font-weight:500;letter-spacing:-.05em;line-height:1}
-.cl-pris>span:last-child{color:var(--mut)}
-.cl-pris-sub{margin-top:-10px;font-size:14px;color:var(--mut)}
-.cl-pk ul{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:15px}
-.cl-pk li{display:flex;gap:10px;align-items:flex-start}
-.cl-pk li svg.i{margin-top:3px}
-.cl-pk .btn{justify-content:center}
 .cl-fine{font-size:13px;color:var(--mut)}
 /* Adressen som skal limes inn i Claude */
 .cl-url{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 8px 8px 14px;border:1px solid var(--ln);border-radius:8px;background:#fff;max-width:560px}
@@ -1301,8 +1291,6 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 @media(max-width:560px){
   .cl-ev{grid-template-columns:1fr}
   .cl-cta .btn{flex:1;justify-content:center}
-  .cl-pris .num{font-size:52px}
-  .cl-pk{padding:24px}
   .hero .fm{margin-top:18px}
   .cl-url{flex-direction:column;align-items:stretch;padding:12px}
   .cl-url code{font-size:12px;overflow-wrap:normal;white-space:nowrap;overflow-x:auto}
@@ -1956,8 +1944,6 @@ a.mp.kons-mp:hover span:first-child{text-decoration:underline;text-underline-off
 .kdp-to-k p{font-size:14.5px;color:#555}
 .kdp-to-k .lnk{justify-self:start;font-size:14px;margin-top:6px}
 a.kdp-to-k:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(10,20,30,.08)}
-.kdp-pk{width:30px;height:30px;border-radius:8px}
-.kdp-pk svg{width:16px;height:16px}
 @media(max-width:1100px){.kdp-vg,.kdp-fg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.kdp-sel{grid-template-columns:minmax(0,1fr);gap:20px}}
 @media(max-width:620px){
@@ -2057,7 +2043,8 @@ html:has(.vl[open]){overflow:hidden}
 .vl-ok svg.i{width:20px;height:20px;stroke-width:2.2}
 .vl-knapper{display:flex;gap:10px;flex-wrap:wrap}
 .vl-knapper .btn{flex:1}
-/* Pakkevalget før «Prøv gratis» (velgPakke i app.js): Basis og Pro side om side, med samme rammer som på prissiden */
+/* Pakkene i kortform (vpKort i app.js): i pakkevalget før «Prøv gratis» (velgPakke, Basis og Pro side om side) og i
+   prisdelen på produktsidene (pkOversikt, alle tre). Samme rammer som på prissiden. */
 .vp{width:min(760px,calc(100% - 32px))}
 .vp-f{position:relative;display:flex;flex-direction:column;gap:22px;padding:32px}
 .vp-top{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
@@ -2065,20 +2052,36 @@ html:has(.vl[open]){overflow:hidden}
 .vp-top p{max-width:52ch;font-size:15px;line-height:1.5;color:#444}
 .vp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .vp-k{--f:10px}
-.vp .pk-in{gap:14px;padding:22px 20px 20px}
-.vp .pk-h h3{font-size:17px;font-weight:600}
-.vp .pk-ik{width:30px;height:30px;border-radius:8px}
-.vp .pk-ik svg{width:16px;height:16px}
+.vp-k .pk-in{gap:14px;padding:22px 20px 20px}
+.vp-k .pk-h h3{font-size:17px;font-weight:600}
+.vp-k .pk-ik{width:30px;height:30px;border-radius:8px}
+.vp-k .pk-ik svg{width:16px;height:16px}
 .vp-t{font-size:14px;line-height:1.45;color:#444}
 .vp-pris{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--mut)}
 .vp-pris .num{font-size:40px;font-weight:500;letter-spacing:-.04em;line-height:1;color:var(--ink)}
-.vp .pk ul{gap:8px;padding-top:14px;border-top:1px solid var(--ln);font-size:14px}
-.vp .pk .btn{margin-top:auto}
+.vp-plan{margin-left:auto;font-size:12.5px}
+.pk.vp-k ul{gap:8px;padding-top:14px;border-top:1px solid var(--ln);font-size:14px}
+.pk.vp-k .btn{margin-top:auto}
+/* Prisdelen på produktsidene: overskriften og Månedlig / Årlig over de tre kortene, sammenligningen under */
+.po-top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px 40px;margin-bottom:32px}
+.po-txt{flex:1;max-width:640px}
+.po-top .abo-seg{flex:none;align-self:flex-end}
+.po-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.po-g .pk-in{padding:26px 24px 22px}
+.po-fot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 24px;margin-top:22px;font-size:14px;color:var(--mut)}
+/* p a.lnk gjør lenker i avsnitt til inline, så pilen ville havnet på en egen linje */
+.po-fot a.lnk{display:inline-flex;flex:none;white-space:nowrap;color:var(--ink);font-size:15px}
+@media(max-width:960px){
+  .po-top{flex-direction:column;align-items:flex-start}
+  .po-top .abo-seg{align-self:flex-start}
+  .po-g{grid-template-columns:minmax(0,1fr);max-width:560px}
+  .po-fot{max-width:560px}
+}
 .vp-fot{font-size:13px;line-height:1.5;color:var(--mut)}
 @media(max-width:640px){
   .vp-g{grid-template-columns:minmax(0,1fr)}
   .vp-f{gap:18px;padding:28px 16px 20px}
-  .vp .pk-in{gap:12px;padding:18px 16px 16px}
+  .vp-k .pk-in,.po-g .pk-in{gap:12px;padding:18px 16px 16px}
   .vp-pris .num{font-size:32px}
   .vp-top{padding:0 6px}
   .vp-fot{padding:0 6px}

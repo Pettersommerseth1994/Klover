@@ -3426,17 +3426,42 @@ function kjopKlikk(e) {
 }
 // Pakkevalget: «Prøv gratis» på forsiden og produktsidene (knapper med data-velg-pakke) åpner et vindu der man velger
 // Basis eller Pro før kassen. Prissiden har egne knapper per pakke og trenger det ikke. Vinduet ligger i body, utenfor V,
-// så det lages én gang og lukkes når man bytter side. Punktene er de samme som i sammenligningen på prissiden (PK_SAML).
+// så det lages én gang og lukkes når man bytter side.
 const proevKnapp = () => `<button class="btn solid lg" type="button" data-velg-pakke>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</button>`;
-const vpKort = ({ k, ramme, navn, ik, merke, tekst, pris, liste }) => `<div class="pk vp-k${k ? ` pk-${k}` : ''} ${ramme}"><div class="pk-in">
-  <div class="pk-h"><span class="pk-ik">${ik}</span><h3>${navn}</h3>${merke ? `<span class="pk-merke">${merke}</span>` : ''}</div>
-  <p class="vp-t">${tekst}</p>
-  <div class="vp-pris"><span class="num">${pris}</span>${aboTekst('enhet')}</div>
-  <ul>${liste.map(pkPunkt).join('')}</ul>
-  ${k === 'pro' && !PRO_KLAR
-    ? `<a class="btn lg" href="${vlMailto('pro')}">Få beskjed når Pro er klar</a>`
-    : `<a class="btn solid lg" href="${kjopUrl(aboValg, k)}" data-kjop data-pakke="${k}">Prøv ${navn} gratis ${ic('arrow')}</a>`}
+// Pakkene i kortform, i pakkevalget (Basis og Pro) og i prisdelen på produktsidene (alle tre, pkOversikt). Punktene er de
+// samme som i sammenligningen på prissiden (PK_SAML). pris er en funksjon, fordi beløpet følger Månedlig / Årlig når kortet tegnes.
+// Max og (til den er klar) Pro har en e-post til ventelisten i stedet for kassen.
+const VP_PAKKER = {
+  basis: { k: '', ramme: 'pn-lys', navn: 'Basis', ik: KD_IKON, tekst: 'Slå opp, følg med og finn nye kunder.', pris: () => aboTekst('tall'),
+    liste: ['Regnskap, roller, eiere og konsern', 'Sanksjonssjekk', 'Følg opptil 200 selskaper', '1 bruker'] },
+  pro: { k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'Kundekontroll etter hvitvaskingsloven.', pris: () => pkTekst('pro'),
+    liste: ['Alt i Basis', 'Kundekontrollrapport som lagres i 5 år', 'Følg opptil 2 000 selskaper', KOMMER('PEP-sjekk og 3 brukere')] },
+  max: { k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', plan: true, tekst: 'Kreditt, pant og selskaper i Norden.', pris: () => pkTekst('max'),
+    liste: ['Alt i Pro', 'Kredittvurdering og betalingsanmerkninger', 'Pant og heftelser fra Løsøreregisteret', 'Selskaper i Sverige, Danmark og Finland'] },
+};
+const vpKnapp = ({ k, navn }) => (k === 'max' || (k === 'pro' && !PRO_KLAR)
+  ? `<a class="btn lg" href="${vlMailto(k)}">${k === 'max' ? 'Sett meg på ventelisten' : 'Få beskjed når Pro er klar'}</a>`
+  : `<a class="btn solid lg" href="${kjopUrl(aboValg, k)}" data-kjop data-pakke="${k}">Prøv ${navn} gratis ${ic('arrow')}</a>`);
+const vpKort = x => `<div class="pk vp-k${x.k ? ` pk-${x.k}` : ''} ${x.ramme}"><div class="pk-in">
+  <div class="pk-h"><span class="pk-ik">${x.ik}</span><h3>${x.navn}</h3>${x.merke ? `<span class="pk-merke">${x.merke}</span>` : ''}</div>
+  <p class="vp-t">${x.tekst}</p>
+  <div class="vp-pris"><span class="num">${x.pris()}</span>${aboTekst('enhet')}${x.plan ? '<span class="vp-plan">Planlagt pris</span>' : ''}</div>
+  <ul>${x.liste.map(pkPunkt).join('')}</ul>
+  ${vpKnapp(x)}
 </div></div>`;
+// Prisdelen på produktsidene: de tre pakkene i kortform, og en lenke til sammenligningen på prissiden
+const pkOversikt = ({ alt, under, lead }) => `
+  <section class="sec${alt ? ' alt' : ''}" id="pris"><div class="wrap">
+    <div class="po-top">
+      <div class="po-txt"><div class="lab">Pris</div>
+        <h2 class="h2 rv">Tre pakker.<br><span style="color:var(--mut)">${under}</span></h2>
+        <p class="lead rv" style="margin-top:20px">${lead}</p></div>
+      ${aboBryter()}
+    </div>
+    <div class="po-g">${Object.values(VP_PAKKER).map(vpKort).join('')}</div>
+    <p class="po-fot"><span>Prisene er uten mva. Prøv gratis i ${PROEVE_DAGER} dager, og ingenting trekkes før prøveperioden er over.</span>
+      <a class="lnk" href="#/priser?til=sammenlign">Sammenlign pakkene ${ic('arrow')}</a></p>
+  </div></section>`;
 function velgPakke() {
   let dlg = $('#vp');
   if (!dlg) {
@@ -3460,10 +3485,8 @@ function velgPakke() {
       ${aboBryter()}
     </div>
     <div class="vp-g">
-      ${vpKort({ k: '', ramme: 'pn-lys', navn: 'Basis', ik: KD_IKON, tekst: 'Slå opp, følg med og finn nye kunder.', pris: aboTekst('tall'),
-        liste: ['Regnskap, roller, eiere og konsern', 'Sanksjonssjekk', 'Følg opptil 200 selskaper', '1 bruker'] })}
-      ${vpKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'Kundekontroll etter hvitvaskingsloven.', pris: pkTekst('pro'),
-        liste: ['Alt i Basis', 'Kundekontrollrapport som lagres i 5 år', 'Følg opptil 2 000 selskaper', KOMMER('PEP-sjekk og 3 brukere')] })}
+      ${vpKort(VP_PAKKER.basis)}
+      ${vpKort(VP_PAKKER.pro)}
     </div>
     <p class="vp-fot">Prisene er uten mva. Max, med kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a></p>
   </div>`;
@@ -3635,28 +3658,7 @@ function claudePage(q) {
     ${clArtefakt()}
   </div></section>
 
-  <section class="sec" id="pris"><div class="wrap cl-pg">
-    <div>
-      <div class="lab">Pris</div>
-      <h2 class="h2 rv">Én pris.<br><span style="color:var(--mut)">Alt inkludert.</span></h2>
-      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg alle verktøyene. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
-    </div>
-    <div class="cl-pk glass rv">
-      <div class="cl-pk-h">${CLAUDE_LOGO}<b>Kløver</b></div>
-      ${aboBryter()}
-      <div class="cl-pris"><span class="num">${aboTekst('tall')}</span>${aboTekst('enhet')}</div>
-      <p class="cl-pris-sub">${aboTekst('sub')}</p>
-      <ul>
-        <li>${ic('check')}Alle verktøyene: selskap, regnskap, eiere, kundekontroll, sanksjoner, bransjetall, anbud og støtte</li>
-        <li>${ic('check')}Kilde og år på hvert svar</li>
-        <li>${ic('check')}Sanksjonslister, Støtteregisteret og roller oppdatert hver natt</li>
-        <li>${ic('check')}Kløver Dashboard i nettleseren er med i prisen</li>
-        <li>${ic('check')}${aboTekst('binding')}</li>
-      </ul>
-      ${proevKnapp()}
-      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang.</p>
-    </div>
-  </div></section>
+  ${pkOversikt({ under: 'Claude er med i alle.', lead: 'Alle pakkene gir deg Kløver MCP for Claude og Kløver Dashboard. Nettsiden kloverdata.no er fortsatt gratis for alle.' })}
 
   <section class="sec alt" id="oppsett"><div class="wrap">
     ${etterKjop ? `<div class="cl-takk">${ic('check')}<div><b>Takk for kjøpet!</b> Nå kobler du Kløver til Claude. Abonnementet er klart, så vi starter på steg 2.</div></div>` : ''}
@@ -3790,28 +3792,7 @@ function dashboardPage(q) {
     </div>
   </div></section>
 
-  <section class="sec alt" id="pris"><div class="wrap cl-pg">
-    <div>
-      <div class="lab">Pris</div>
-      <h2 class="h2 rv">Én pris.<br><span style="color:var(--mut)">Begge produktene.</span></h2>
-      <p class="lead rv" style="margin-top:20px">Ett abonnement gir deg Kløver Dashboard og Kløver MCP for Claude. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
-    </div>
-    <div class="cl-pk glass rv">
-      <div class="cl-pk-h"><span class="pm-ikon mork kdp-pk">${KD_IKON}</span><b>Kløver</b></div>
-      ${aboBryter()}
-      <div class="cl-pris"><span class="num">${aboTekst('tall')}</span>${aboTekst('enhet')}</div>
-      <p class="cl-pris-sub">${aboTekst('sub')}</p>
-      <ul>
-        <li>${ic('check')}Kløver Dashboard med alle verktøyene</li>
-        <li>${ic('check')}Kløver MCP for Claude er med i prisen</li>
-        <li>${ic('check')}Følg opptil 200 selskaper og se hva som endrer seg</li>
-        <li>${ic('check')}Sanksjonslistene, Støtteregisteret og roller oppdatert hver natt</li>
-        <li>${ic('check')}${aboTekst('binding')}</li>
-      </ul>
-      ${proevKnapp()}
-      <p class="cl-fine">Prøv gratis i ${PROEVE_DAGER} dager. Ingenting trekkes før prøveperioden er over. Tilgangen starter med en gang.</p>
-    </div>
-  </div></section>
+  ${pkOversikt({ alt: true, under: 'Begge produktene i alle.', lead: 'Alle pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. Nettsiden kloverdata.no er fortsatt gratis for alle.' })}
 
   <section class="sec" id="faq"><div class="wrap cl-fg">
     <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
