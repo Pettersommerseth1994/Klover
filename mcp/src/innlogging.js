@@ -36,6 +36,7 @@ main{width:100%;max-width:460px;background:#fff;border:1px solid var(--ln);borde
 h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin-bottom:12px}
 p{color:var(--mut);margin-bottom:12px}
 p b{color:var(--ink);font-weight:600}
+p a{color:var(--ink);text-underline-offset:3px}
 .merk{background:var(--bg2);border-radius:10px;padding:12px 14px;font-size:14px}
 .varsel{background:#fff6e0;color:var(--warn);border-radius:10px;padding:12px 14px;font-size:14px}
 form{display:flex;gap:10px;margin-top:20px}
@@ -162,10 +163,22 @@ export async function innlogging(req, env) {
       throw e;
     }
   }
+  // Nettkart og robots.txt med bare forsiden, så Google finner den og henter favikonet (se googleBekreftelse)
+  const forside = new URL('/', env.MCP_RESOURCE).href;
+  if (url.pathname === '/sitemap.xml') {
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(forside)}</loc></url></urlset>\n`,
+      { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+  }
+  if (url.pathname === '/robots.txt') {
+    return new Response(`User-agent: *\nAllow: /\n\nSitemap: ${new URL('/sitemap.xml', forside).href}\n`,
+      { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' } });
+  }
   if (url.pathname === '/') {
     const mcp = esc(env.MCP_RESOURCE);
     return side('Kløver MCP for Claude', `<h1>Kløver MCP for Claude</h1><p>Spør Claude om norske selskaper, regnskap, roller og eierskap.</p>
-<p class="merk">Legg til <b>${mcp}</b> som egen kobling i Claude.</p>`, 200, undefined, googleBekreftelse(env));
+<p class="merk">Legg til <b>${mcp}</b> som egen kobling i Claude.</p>
+<p><a href="https://kloverdata.no/#/claude">Les mer om Kløver MCP for Claude på kloverdata.no</a></p>`, 200, undefined,
+      `<meta name="description" content="Kløver MCP for Claude: spør Claude om norske selskaper, regnskap, roller og eierskap.">${googleBekreftelse(env)}`);
   }
   return new Response('Ikke funnet', { status: 404 });
 }
