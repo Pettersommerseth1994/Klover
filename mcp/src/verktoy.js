@@ -30,7 +30,7 @@ Verktøyene:
 - sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur. lei (gjennom flere_funksjoner): LEI-koden, morselskap og datterselskaper også i utlandet, og ISIN-koder, fra GLEIF
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
 - verv: alle verv en person har og nettverket rundt hen. rolleendringer: hvem som har kommet inn i og gått ut av roller
-- overvaking og endringer: en liste over selskaper brukeren følger, og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
+- overvaking og endringer: en liste over selskaper brukeren følger (med Pro også alle kundene til et byrå, automatisk), og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år). revisjonsberetning (gjennom flere_funksjoner): revisors konklusjon, forbehold og merknader
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
 - topplister: rangere aksjeselskaper etter regnskapstall. holdingselskaper (gjennom flere_funksjoner): personlige holdingselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
@@ -546,14 +546,19 @@ export function lagServer() {
 
   const ORGNR_LISTE = z.array(z.string()).max(200).optional().describe('Organisasjonsnumre (ni siffer)');
   // Plassen i listen følger pakken: 200 selskaper i Basis og 2 000 i Pro (MAKS_LISTE i overvaking.js)
-  const maksListe = async kunde => MAKS_LISTE[await pakkeFor(kunde).catch(() => null)] || MAKS_LISTE.basis;
+  // Med Pro følges også alle kundene til byrået brukeren har valgt (overvaking.js, «Byrået»)
+  const plan = async kunde => {
+    const pakke = await pakkeFor(kunde).catch(() => null);
+    return [MAKS_LISTE[pakke] || MAKS_LISTE.basis, pakke === 'pro'];
+  };
   verktoy(server, 'overvaking', 'Overvåkingsliste',
-    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
+    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Med Pro kan brukeren også følge alle kundene til et regnskapsbyrå eller revisjonsselskap automatisk (folg_byraa med byraa, og slutt_byraa): kundene hentes hver natt fra Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper og byråer brukeren ber om.',
     {
-      handling: z.enum(['vis', 'legg_til', 'fjern', 'tom']).optional().describe('Standard: vis'),
+      handling: z.enum(['vis', 'legg_til', 'fjern', 'tom', 'folg_byraa', 'slutt_byraa']).optional().describe('Standard: vis. folg_byraa krever byraa og Pro'),
       orgnr: ORGNR_LISTE,
+      byraa: z.string().optional().describe('Organisasjonsnummeret til byrået (regnskapsfører eller revisor) når handling er folg_byraa'),
     },
-    async (a, kunde) => overvaking(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }, await maksListe(kunde)),
+    async (a, kunde) => overvaking(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr), byraa: a.byraa ? orgnr(a.byraa) : undefined }, ...(await plan(kunde))),
     SKRIV);
 
   verktoy(server, 'endringer', 'Endringer i selskaper',
@@ -563,7 +568,7 @@ export function lagServer() {
       fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: sju dager før i dag. Høyst ett år tilbake'),
       til_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('ÅÅÅÅ-MM-DD. Standard: i dag'),
     },
-    async (a, kunde) => endringer(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }, await maksListe(kunde)));
+    async (a, kunde) => endringer(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr) }, ...(await plan(kunde))));
 
   server.registerTool('flere_funksjoner', {
     title: 'Flere funksjoner',
