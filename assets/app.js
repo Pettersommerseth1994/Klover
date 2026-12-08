@@ -162,31 +162,6 @@ function starField(cv, { mode = 'follow', sp = 12, mouse = true } = {}) {
   f.size(); if (RM) f.draw(2);
   return f;
 }
-// Konstellasjon – brukt som illustrasjon for eiernettverk
-function constellation(cv) {
-  // Ikke på mobil: flaten endrer høyde når adresselinjen skjules ved scrolling, og da hoppet stjernene rundt
-  if (!cv || matchMedia('(max-width: 760px)').matches) { cv?.remove(); return; }
-  let nodes = [], pulses = [], last = 0;
-  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(42);
-  const f = mountCanvas(cv, t => {
-    const { cx, W, H } = f; cx.clearRect(0, 0, W, H);
-    const Pp = nodes.map(n => [n.x + Math.sin(t * .18 + n.ph) * n.ax, n.y + Math.cos(t * .15 + n.ph * 1.3) * n.ay]), D = f.W < 600 ? 110 : 150;
-    cx.lineWidth = .7;
-    for (let i = 0; i < Pp.length; i++) for (let j = i + 1; j < Pp.length; j++) {
-      const d = Math.hypot(Pp[i][0] - Pp[j][0], Pp[i][1] - Pp[j][1]);
-      if (d < D) { cx.strokeStyle = `rgba(130,135,145,${(1 - d / D) * .5})`; cx.beginPath(); cx.moveTo(...Pp[i]); cx.lineTo(...Pp[j]); cx.stroke(); }
-    }
-    if (f.mx != null) Pp.forEach(p => { const d = Math.hypot(p[0] - f.mx, p[1] - f.my); if (d < 180) { cx.strokeStyle = `rgba(235,236,160,${(1 - d / 180) * .85})`; cx.beginPath(); cx.moveTo(...p); cx.lineTo(f.mx, f.my); cx.stroke(); } });
-    if (!RM && t - last > 2.4) { last = t; const i = Math.floor(rnd() * Pp.length); let b = -1, bd = D; Pp.forEach((p, j) => { const d = Math.hypot(p[0] - Pp[i][0], p[1] - Pp[i][1]); if (j !== i && d < bd) { bd = d; b = j; } }); if (b >= 0) pulses.push({ a: i, b, t0: t }); }
-    pulses = pulses.filter(p => t - p.t0 < 1.7);
-    pulses.forEach(p => { const k = (t - p.t0) / 1.7, a = Pp[p.a], b = Pp[p.b]; star(cx, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 1.4, O); });
-    nodes.forEach((n, i) => { const p = Pp[i], m = f.mx != null ? Math.exp(-((p[0] - f.mx) ** 2 + (p[1] - f.my) ** 2) / (2 * 90 * 90)) : 0; star(cx, p[0], p[1], n.s * (1 + .25 * Math.sin(t * 1.6 + n.ph)) + m * 3.2, m > .3 || n.or ? O : '#8a8f98'); });
-  });
-  // Nye stjerner når flaten endrer størrelse; pulsene peker på de gamle, så de nullstilles
-  f.init = () => { const n = f.W < 600 ? Math.max(8, Math.round(f.W * f.H / 16000)) : Math.max(16, Math.round(f.W / 40)); pulses = []; nodes =Array.from({ length: n }, () => ({ x: rnd() * f.W, y: f.H * .1 + rnd() * f.H * .8, s: 1.6 + rnd() * 3.2, ph: rnd() * 6.28, or: rnd() < .2, ax: 6 + rnd() * 16, ay: 6 + rnd() * 16 })); };
-  f.size(); if (RM) f.draw(2);
-  return f;
-}
 addEventListener('resize', () => FIELDS.forEach(f => f.size()));
 if (!RM) (function loop(ms) { const t = ms / 1000; FIELDS = FIELDS.filter(f => f.cv.isConnected); FIELDS.forEach(f => f.vis && f.draw(t)); requestAnimationFrame(loop); })(0);
 
@@ -2592,7 +2567,7 @@ async function person(id) {
     <div id="tv"></div>
     <div id="pverv"></div>
   </div>`;
-  constellation($('.ph .field'));
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   const nodeHtml = (n, parent) => {
     const e = { navn: n.name }, k = keyOf(n), has = n.kids.length, isOpen = open.has(k), tot = agg.get(n.id).total;
     return `<div class="node"><div class="nrow glass ${selected === k ? 'picked' : ''}" data-key="${k}" role="treeitem" tabindex="0" aria-expanded="${has ? isOpen : ''}" aria-selected="${selected === k}">
