@@ -1,0 +1,111 @@
+// Lagrede kundekontrollrapporter (Pro). En rapport er et fast øyeblikksbilde av kundekontrollen (kontroll.js) med kundens
+// egen vurdering og risikonivå, lagret per kunde i D1-databasen klover-mcp (binding MCP_DB, i EU). Hver rapport slettes
+// automatisk 5 år etter at den ble lagret. Kunden kan slette den før.
+//
+//   GET  /api/rapporter                                 listen uten innholdet, nyeste først (?orgnr=… for ett selskap)
+//   GET  /api/rapporter/<id>                            én rapport med innholdet
+//   POST /api/rapporter {orgnr, risiko?, vurdering?}    henter kundekontrollen på nytt og lagrer den. Bare Pro.
+//   POST /api/rapporter {slett: id}                     sletter en
+//
+// Alle med abonnement kan lese og slette rapportene sine, også etter å ha gått fra Pro til Basis. Bare Pro kan lagre nye.
+// Innholdet lagres pakket (gzip). Kontrollsummen er SHA-256 av rapporten (JSON) slik den ble lagret, og sjekkes hver
+// gang den leses, så det går an å vise at innholdet ikke er endret.
+import { env } from 'cloudflare:workers';
+import { dashboardFunksjon } from './verktoy.js';
+
+export const LAGRES_AAR = 5;
+const MAKS_RAPPORTER = 10_000, MAKS_VURDERING = 4000;
+export const RISIKO = ['lav', 'middels', 'hoy'];
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const nyId = () => hex(crypto.getRandomValues(new Uint8Array(8)));
+const pakk = async s => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+// D1 gir BLOB-kolonner som en liste med tall (eller ArrayBuffer), så det pakkes inn i Uint8Array først
+const pakkUt = async b => new Response(new Blob([new Uint8Array(b)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+// Samme dag og måned 5 år senere (29. februar blir 1. mars)
+export function slettesAv(lagret) {
+  const d = new Date(lagret);
+  d.setUTCFullYear(d.getUTCFullYear() + LAGRES_AAR);
+  return d.toISOString();
+}
+
+let tabell = null;
+const sikre = () => (tabell ??= env.MCP_DB.batch([
+  env.MCP_DB.prepare('CREATE TABLE IF NOT EXISTS kk_rapporter (kunde TEXT NOT NULL, id TEXT NOT NULL, orgnr TEXT NOT NULL, navn TEXT NOT NULL, lagret TEXT NOT NULL, slettes TEXT NOT NULL, lagret_av TEXT, risiko TEXT, sjekksum TEXT NOT NULL, innhold BLOB NOT NULL, PRIMARY KEY (kunde, id)) WITHOUT ROWID'),
+  env.MCP_DB.prepare('CREATE INDEX IF NOT EXISTS kk_rapporter_kunde ON kk_rapporter (kunde, lagret)'),
+  env.MCP_DB.prepare('CREATE INDEX IF NOT EXISTS kk_rapporter_slettes ON kk_rapporter (slettes)'),
+]).catch(e => { tabell = null; throw e; }));
+
+// Rapporter som har vært lagret i 5 år, slettes. Kjøres når rapportene brukes, høyst én gang i timen per instans.
+let ryddet = 0;
+async function rydd() {
+  if (Date.now() - ryddet < 3600_000) return;
+  ryddet = Date.now();
+  await env.MCP_DB.prepare('DELETE FROM kk_rapporter WHERE slettes <= ?').bind(new Date().toISOString()).run();
+}
+
+const META = 'id, orgnr, navn, lagret, slettes, lagret_av, risiko, sjekksum';
+const visMeta = r => ({ id: r.id, orgnr: r.orgnr, navn: r.navn, lagret: r.lagret, slettes: r.slettes, lagret_av: r.lagret_av, risiko: r.risiko, sjekksum: r.sjekksum });
+
+async function liste(kunde, orgnr) {
+  const q = orgnr
+    ? env.MCP_DB.prepare(`SELECT ${META} FROM kk_rapporter WHERE kunde = ? AND orgnr = ? ORDER BY lagret DESC LIMIT 500`).bind(kunde, orgnr)
+    : env.MCP_DB.prepare(`SELECT ${META} FROM kk_rapporter WHERE kunde = ? ORDER BY lagret DESC LIMIT 2000`).bind(kunde);
+  return (await q.all()).results.map(visMeta);
+}
+
+async function hent(kunde, id) {
+  const r = await env.MCP_DB.prepare('SELECT * FROM kk_rapporter WHERE kunde = ? AND id = ?').bind(kunde, id).first();
+  if (!r) return json({ feil: 'Fant ikke rapporten. Den kan være slettet.' }, 404);
+  const tekst = await pakkUt(r.innhold);
+  return json({ ...visMeta(r), ...JSON.parse(tekst), sjekksum_stemmer: (await sha256(tekst)) === r.sjekksum });
+}
+
+async function lagre(kunde, epost, b) {
+  const orgnr = String(b.orgnr || '').replace(/\s/g, '');
+  if (!/^\d{9}$/.test(orgnr)) return json({ feil: 'Ugyldig organisasjonsnummer.' }, 400);
+  const risiko = b.risiko == null || b.risiko === '' ? null : String(b.risiko);
+  if (risiko && !RISIKO.includes(risiko)) return json({ feil: 'Ugyldig risikonivå.' }, 400);
+  const vurdering = String(b.vurdering ?? '').replace(/\r\n?/g, '\n').trim();
+  if (vurdering.length > MAKS_VURDERING) return json({ feil: `Vurderingen kan være høyst ${MAKS_VURDERING} tegn.` }, 400);
+  const antall = (await env.MCP_DB.prepare('SELECT count(*) AS n FROM kk_rapporter WHERE kunde = ?').bind(kunde).first())?.n || 0;
+  if (antall >= MAKS_RAPPORTER) return json({ feil: `Du har ${MAKS_RAPPORTER} lagrede rapporter, som er det meste. Slett noen gamle først.` }, 400);
+
+  // Kundekontrollen hentes på nytt her, så rapporten er det registrene viste da den ble lagret (ikke noe nettleseren sender)
+  const r = await dashboardFunksjon('kundekontroll', { orgnr }, kunde);
+  if (r.feil) return json({ feil: r.feil }, r.status || 400);
+  if (r.data?.funnet === false) return json({ feil: 'Fant ikke selskapet i Enhetsregisteret.' }, 404);
+
+  const lagret = new Date().toISOString();
+  const rapport = { versjon: 1, orgnr, navn: r.data?.selskap?.navn || orgnr, lagret, lagret_av: epost || null, risiko, vurdering: vurdering || null, kundekontroll: r.data };
+  const tekst = JSON.stringify(rapport);
+  const meta = { id: nyId(), orgnr, navn: rapport.navn, lagret, slettes: slettesAv(lagret), lagret_av: rapport.lagret_av, risiko, sjekksum: await sha256(tekst) };
+  await env.MCP_DB.prepare('INSERT INTO kk_rapporter (kunde, id, orgnr, navn, lagret, slettes, lagret_av, risiko, sjekksum, innhold) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(kunde, meta.id, orgnr, meta.navn, lagret, meta.slettes, meta.lagret_av, risiko, meta.sjekksum, await pakk(tekst)).run();
+  return json({ rapport: meta });
+}
+
+// Rutene under /api/rapporter for en innlogget kunde med abonnement (dashboard.js). pro: kunden har Pro nå.
+export async function rapporter(req, sti, okt, pro) {
+  await sikre();
+  await rydd().catch(e => console.error('rapporter rydd', e?.message || e));
+  const kunde = String(okt.kunde);
+  const id = sti.match(/^\/api\/rapporter\/([a-f0-9]{16})$/)?.[1];
+  if (req.method === 'GET' && id) return hent(kunde, id);
+  if (req.method === 'GET' && sti === '/api/rapporter') {
+    const orgnr = new URL(req.url).searchParams.get('orgnr');
+    return json({ rapporter: await liste(kunde, /^\d{9}$/.test(orgnr || '') ? orgnr : null), lagres_aar: LAGRES_AAR });
+  }
+  if (req.method !== 'POST' || sti !== '/api/rapporter') return json({ feil: 'Ikke funnet' }, 404);
+  if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ feil: 'Ugyldig forespørsel' }, 400);
+  if (b.slett) {
+    await env.MCP_DB.prepare('DELETE FROM kk_rapporter WHERE kunde = ? AND id = ?').bind(kunde, String(b.slett)).run();
+    return json({ slettet: true });
+  }
+  if (!pro) return json({ feil: 'Å lagre kundekontrollen som rapport er med i Pro.', pro: true }, 403);
+  return lagre(kunde, okt.epost, b);
+}

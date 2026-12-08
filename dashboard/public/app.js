@@ -67,6 +67,7 @@ const IKON = {
   overvaking: ikon('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   kundekontroll: ikon('<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>'),
   sanksjonssjekk: ikon('<path d="M5.5 21V4"/><path d="M5.5 4.5h12l-2.2 4 2.2 4h-12"/>'),
+  rapporter: ikon('<rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/>'),
   segmentering: ikon('<path d="M3.5 5h17l-6.5 7.8V19l-4 1.5v-7.7z"/>'),
   regnskapsforere: ikon('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>'),
   nyetableringer: ikon('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
@@ -303,6 +304,7 @@ const harPro = () => minPakke === 'pro';
 const PRO_FUNKSJON = {
   eksport: { t: 'Last ned lister med Pro', p: 'Med Pro laster du ned listene som Excel eller CSV, med opptil 2 000 selskaper i hver fil. Rett inn i regnearket eller kundesystemet ditt.' },
   overvaking: { t: 'Følg flere selskaper med Pro', p: 'Basis har plass til 200 selskaper i overvåkingslisten. Med Pro kan du følge opptil 2 000.' },
+  kundekontroll: { t: 'Lagre kundekontrollen med Pro', p: 'Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt. Rapporten tas vare på i 5 år, og kan skrives ut eller lagres som PDF når noen spør etter dokumentasjonen.' },
   byraa: { t: 'Følg alle kundene til byrået med Pro', p: 'Med Pro velger du byrået ditt, og Kløver følger alle kundene automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
   firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
@@ -655,6 +657,7 @@ function visRamme(meg) {
           <p class="meny-h">Kontroll</p>
           ${menyPunkt('kundekontroll', 'kundekontroll', 'Kundekontroll')}
           ${menyPunkt('sanksjonssjekk', 'sanksjonssjekk', 'Sanksjonssjekk')}
+          ${menyPunkt('rapporter', 'rapporter', 'Rapporter')}
           <p class="meny-h">Analyse</p>
           ${menyPunkt('segmentering', 'segmentering', 'Segmentering')}
           ${menyPunkt('regnskapsforere', 'regnskapsforere', 'Regnskapsførere')}
@@ -663,7 +666,7 @@ function visRamme(meg) {
           ${menyPunkt('bransjetall', 'bransjetall', 'Bransjetall')}
         </nav>
         <div class="meny-bunn">
-          <a class="meny-lenke" href="${NETTSIDE}/">${IKON.nettside}<span>Til kloverdata.no</span></a>
+          <a class="meny-lenke" href="${NETTSIDE}/" target="_blank" rel="noopener">${IKON.nettside}<span>Til kloverdata.no</span></a>
           <div class="profilmeny" id="profilmeny" role="menu" aria-label="Profil" hidden>
             <div class="pm-topp"><b>${esc(meg.epost || 'Innlogget')}</b><span id="pm-plan">Henter abonnementet …</span></div>
             <a role="menuitem" href="#/konto">${IKON.kort}<span>Konto og abonnement</span></a>
@@ -1391,19 +1394,8 @@ const FANE = {
   },
 
   async kundekontroll(orgnr) {
-    const d = await api('kundekontroll', { orgnr });
-    const { forbehold, orgnr: _, kilde: k, lenke, ...resten } = d;
-    // Smilefjes fra Mattilsynet: oppsummering og spisestedene med brudd ved siste tilsyn, med temaene som hadde brudd
-    const mattilsynet = t => {
-      const f = t.siste_tilsyn || {}, b = t.spisesteder_med_brudd || [], n = t.antall_spisesteder, brudd = (f.strekmunn || 0) + (f.sur_munn || 0);
-      return kort('Tilsyn fra Mattilsynet', `<p class="mut liten">${nf.format(n)} ${n === 1 ? 'spisested' : 'spisesteder'} med tilsyn. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
-        ${b.length ? `<div class="rader">${b.map(x => smilRad(x, true)).join('')}</div>${brudd > b.length ? `<p class="mut liten">Viser ${nf.format(b.length)} av ${nf.format(brudd)} spisesteder med brudd.</p>` : ''}`
-          : `<p>${n === 1 ? 'Spisestedet' : `Alle ${nf.format(n)} spisestedene`} fikk smil ved siste tilsyn.</p>`}
-        <a class="mer" href="#/selskap/${esc(orgnr)}">Se alle spisestedene på oversikten →</a>`,
-      { merknad: 'Smilefjeset gjelder det siste tilsynet ved hvert spisested. Strekmunn betyr brudd på regelverket og sur munn alvorlige brudd.' });
-    };
-    const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
-    return `<div class="stabel">${forbehold ? `<p class="varsel">${esc(forbehold)}</p>` : ''}${deler}${kilde(k)}</div>`;
+    const [d, r] = await Promise.all([api('kundekontroll', { orgnr }), rapApi(`?orgnr=${orgnr}`).catch(() => null)]);
+    return `<div class="stabel">${rapportBoks(orgnr, r?.rapporter || [])}${kkVisning(d, orgnr)}</div>`;
   },
 
   async sanksjoner(orgnr) {
@@ -1870,6 +1862,129 @@ const listeAv = v => String(v || '').split(',').map(x => x.trim()).filter(Boolea
 // Knapper for å bla mellom sidene i et resultat
 const blaKnapper = (side, sider) => (sider > 1 ? `<div class="bla">${side > 0 ? '<button type="button" class="knapp liten" data-bla="-1">← Forrige</button>' : ''}<span class="mut liten">Side ${side + 1} av ${nf.format(sider)}</span>${side + 1 < sider ? '<button type="button" class="knapp liten" data-bla="1">Neste →</button>' : ''}</div>` : '');
 
+// ---------- Kundekontrollen og kundekontrollrapportene (Pro) ----------
+// Kundekontrollen vises likt i fanen på selskapet, på siden Kundekontroll og i en lagret rapport
+function kkVisning(d, orgnr) {
+  const { forbehold, orgnr: _, kilde: k, lenke, ...resten } = d;
+  // Smilefjes fra Mattilsynet: oppsummering og spisestedene med brudd ved siste tilsyn, med temaene som hadde brudd
+  const mattilsynet = t => {
+    const f = t.siste_tilsyn || {}, b = t.spisesteder_med_brudd || [], n = t.antall_spisesteder, brudd = (f.strekmunn || 0) + (f.sur_munn || 0);
+    return kort('Tilsyn fra Mattilsynet', `<p class="mut liten">${nf.format(n)} ${n === 1 ? 'spisested' : 'spisesteder'} med tilsyn. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
+      ${b.length ? `<div class="rader">${b.map(x => smilRad(x, true)).join('')}</div>${brudd > b.length ? `<p class="mut liten">Viser ${nf.format(b.length)} av ${nf.format(brudd)} spisesteder med brudd.</p>` : ''}`
+        : `<p>${n === 1 ? 'Spisestedet' : `Alle ${nf.format(n)} spisestedene`} fikk smil ved siste tilsyn.</p>`}
+      <a class="mer" href="#/selskap/${esc(orgnr)}">Se alle spisestedene på oversikten →</a>`,
+    { merknad: 'Smilefjeset gjelder det siste tilsynet ved hvert spisested. Strekmunn betyr brudd på regelverket og sur munn alvorlige brudd.' });
+  };
+  const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
+  return `<div class="stabel">${forbehold ? `<p class="varsel">${esc(forbehold)}</p>` : ''}${deler}${kilde(k)}</div>`;
+}
+
+// Lagrede kundekontrollrapporter (/api/rapporter, mcp/src/rapporter.js). En rapport er kundekontrollen slik den var da den ble
+// lagret, med vurderingen og risikonivået kunden valgte, og slettes automatisk 5 år etter. Serveren henter kundekontrollen
+// selv når rapporten lagres. Alle kan se og slette sine egne rapporter, men bare Pro kan lagre nye (knappen har data-pro).
+const RAPPORT_AAR = 5;
+const RISIKO = { lav: ['Lav risiko', 'aktiv'], middels: ['Middels risiko', 'middels'], hoy: ['Høy risiko', 'stopp'] };
+const risikoMerke = r => `<span class="chips"><span${RISIKO[r] ? ` class="${RISIKO[r][1]}"` : ''}>${esc(RISIKO[r]?.[0] || 'Ikke vurdert')}</span></span>`;
+const tidLang = v => (v ? new Date(v).toLocaleString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+async function rapApi(sti = '', body) {
+  const r = await fetch(`/api/rapporter${sti}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (r.status === 401) { visInnlogging(); throw new Error('Du er logget ut.'); }
+  if (r.status === 402) { visKjop(await hentMeg()); throw new Error('Abonnementet er ikke aktivt.'); }
+  const d = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok) throw Object.assign(new Error(d.feil || 'Noe gikk galt.'), { pro: !!d.pro });
+  return d;
+}
+const rapRad = x => `<a class="rad" href="#/rapporter/${esc(x.id)}"><span class="av">${esc(initialer(x.navn))}</span>
+  <span class="t"><b>${esc(x.navn)}</b><span class="s">${[orgnrTekst(x.orgnr), `Lagret ${tidLang(x.lagret)}`, x.lagret_av].filter(Boolean).map(esc).join(' · ')}</span></span>${risikoMerke(x.risiko)}</a>`;
+// Øverst i kundekontrollen: knappen som lagrer den som rapport, og rapportene som er lagret om selskapet
+const rapportBoks = (orgnr, l) => `<section class="kort"><div class="kort-topp"><div class="stabel liten-gap"><h2>${l.length ? 'Lagrede rapporter' : 'Lagre som rapport'}</h2>
+    <p class="mut liten">Lagre kundekontrollen med vurderingen og risikonivået ditt. Rapporten tas vare på i ${RAPPORT_AAR} år.</p></div>
+    <div class="knapper rapport-knapp">${harPro() ? '' : '<span class="merke">Pro</span>'}<button type="button" class="knapp liten svart" data-lagre-rapport="${esc(orgnr)}" data-pro="kundekontroll">Lagre som rapport</button></div></div>
+  ${l.length ? `<div class="rader">${l.map(rapRad).join('')}</div>` : ''}</section>`;
+
+// Vinduet der kunden velger risikonivå og skriver vurderingen før rapporten lagres. Etterpå vises rapporten.
+function lagreRapport(orgnr, navn) {
+  const til = new Date();
+  til.setFullYear(til.getFullYear() + RAPPORT_AAR);
+  const d = document.createElement('dialog');
+  d.className = 'modal';
+  d.setAttribute('aria-labelledby', 'modal-tittel');
+  d.innerHTML = `<form class="modal-inn">
+    <button type="button" class="ikonknapp modal-x" data-lukk aria-label="Lukk">${IKON.lukk}</button>
+    <h2 id="modal-tittel">Lagre kundekontrollen</h2>
+    <p class="mut">Rapporten tar vare på kundekontrollen av ${esc(navn)} slik den er nå, med vurderingen din. Den lagres til ${esc(datoLang(til))}, og slettes automatisk etterpå.</p>
+    <div class="sfelt"><span id="risiko-t">Risikonivå</span><div class="bryter" role="group" aria-labelledby="risiko-t">
+      <button type="button" data-risiko="" aria-pressed="true">Ikke vurdert</button>${Object.entries(RISIKO).map(([k, [t]]) => `<button type="button" data-risiko="${k}" aria-pressed="false">${esc(t.replace(' risiko', ''))}</button>`).join('')}</div></div>
+    <label class="sfelt"><span>Vurderingen din</span><textarea name="vurdering" rows="6" maxlength="4000" placeholder="Hva du har sjekket, hvorfor du valgte risikonivået, og hva som må følges opp"></textarea></label>
+    <p class="pro-feil" role="alert"></p>
+    <div class="modal-knapper"><button type="button" class="knapp" data-lukk>Avbryt</button><button type="submit" class="knapp svart">Lagre rapporten</button></div>
+  </form>`;
+  document.body.append(d);
+  const f = $('form', d);
+  let risiko = '';
+  d.addEventListener('click', e => {
+    // Et trykk utenfor vinduet lukker det bare når ingenting er skrevet
+    if (e.target.closest('[data-lukk]') || (e.target === d && !f.elements.vurdering.value.trim())) { d.close(); return; }
+    const r = e.target.closest('[data-risiko]');
+    if (r) { risiko = r.dataset.risiko; $$('[data-risiko]', d).forEach(x => x.setAttribute('aria-pressed', String(x === r))); }
+  });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const knapp = $('[type=submit]', f), feil = $('.pro-feil', d);
+    knapp.disabled = true; knapp.textContent = 'Lagrer …'; feil.textContent = '';
+    try {
+      const svar = await rapApi('', { orgnr, risiko: risiko || null, vurdering: f.elements.vurdering.value });
+      d.close();
+      location.hash = `#/rapporter/${svar.rapport.id}`;
+    } catch (x) {
+      knapp.disabled = false; knapp.textContent = 'Lagre rapporten'; feil.textContent = x.message;
+      if (x.pro) { minPakke = 'basis'; d.close(); proModal('kundekontroll'); }
+    }
+  };
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+}
+// Basis-kunder får Pro-vinduet i stedet (data-pro fanges før dette)
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-lagre-rapport]');
+  if (!b) return;
+  const orgnr = b.dataset.lagreRapport;
+  lagreRapport(orgnr, (await api('selskap', { orgnr }).catch(() => null))?.navn || orgnrTekst(orgnr));
+});
+
+// Én lagret rapport: vurderingen, når og av hvem den ble lagret, kontrollsummen og kundekontrollen slik den var da
+async function visRapport(mitt, id) {
+  document.title = 'Kundekontrollrapport – Kløver Dashboard';
+  const vis = $('#vis');
+  vis.innerHTML = laster('Henter rapporten …');
+  let r;
+  try { r = await rapApi(`/${encodeURIComponent(id)}`); } catch (x) {
+    if (gjeldende(mitt)) vis.innerHTML = `<div class="stabel">${feilKort(x)}<a class="mer" href="#/rapporter">← Alle rapportene</a></div>`;
+    return;
+  }
+  if (!gjeldende(mitt)) return;
+  document.title = `Kundekontroll av ${r.navn} – Kløver Dashboard`;
+  vis.innerHTML = `<div class="stabel rapport">
+    <div class="kort-topp ikke-utskrift"><a class="mer" href="#/rapporter">← Alle rapportene</a>
+      <div class="knapper"><button type="button" class="knapp liten" data-skriv-ut>Skriv ut eller lagre som PDF</button><button type="button" class="knapp liten" data-slett-rapport>Slett</button></div></div>
+    <div class="stabel liten-gap"><p class="mut liten">Kundekontrollrapport fra Kløver</p><h1>${esc(r.navn)} <span class="mut">${esc(orgnrTekst(r.orgnr))}</span></h1></div>
+    ${kort('Vurdering', `${risikoMerke(r.risiko)}${r.vurdering ? `<p class="rapport-vurdering">${esc(r.vurdering)}</p>` : '<p class="mut">Ingen vurdering skrevet.</p>'}`)}
+    ${kort('Om rapporten', `<dl class="felt">
+      <div><dt>Lagret</dt><dd>${esc(tidLang(r.lagret))}</dd></div><div><dt>Lagret av</dt><dd>${esc(r.lagret_av || 'Ukjent')}</dd></div>
+      <div><dt>Slettes automatisk</dt><dd>${esc(datoLang(r.slettes))}</dd></div>
+      <div class="hel"><dt>Kontrollsum (SHA-256)</dt><dd><code class="rapport-sum">${esc(r.sjekksum)}</code>
+        ${r.sjekksum_stemmer ? 'Innholdet er det samme som da rapporten ble lagret.' : '<b>Kontrollsummen stemmer ikke med innholdet.</b>'}</dd></div></dl>`)}
+    <p class="mut">Opplysningene fra registrene under er slik de var da rapporten ble lagret. <a class="ikke-utskrift" href="#/kundekontroll/${esc(r.orgnr)}">Gjør en ny kundekontroll</a></p>
+    ${kkVisning(r.kundekontroll || {}, r.orgnr)}
+  </div>`;
+  $('[data-skriv-ut]', vis).onclick = () => print();
+  $('[data-slett-rapport]', vis).onclick = async e => {
+    if (!confirm(`Slette rapporten om ${r.navn} fra ${tidLang(r.lagret)}? Den kan ikke hentes tilbake.`)) return;
+    e.target.disabled = true;
+    try { await rapApi('', { slett: r.id }); location.hash = '#/rapporter'; } catch (x) { e.target.disabled = false; alert(x.message); }
+  };
+}
+
 // Lagrede segmenter (/api/segmenter i mcp/src/dashboard.js)
 async function segApi(body) {
   const r = await fetch('/api/segmenter', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -1987,6 +2102,32 @@ const VERKTOY = {
         if (gjeldende(mitt)) res.innerHTML = `<div class="stabel"><div class="kort-topp"><h2>${esc(s.navn)} <span class="mut">${esc(orgnrTekst(orgnr))}</span></h2><a class="knapp liten" href="#/selskap/${esc(orgnr)}">Åpne selskapet</a></div>${html}</div>`;
       } catch (x) { if (gjeldende(mitt)) res.innerHTML = feilKort(x); }
     }
+  },
+
+  // Kundekontrollrapportene: alle som er lagret (#/rapporter), eller én (#/rapporter/<id>)
+  async rapporter(mitt, id) {
+    if (id) return visRapport(mitt, id);
+    document.title = 'Rapporter – Kløver Dashboard';
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontrollrapporter', `Kundekontrollene du har lagret, med vurderingen og risikonivået ditt. Hver rapport tas vare på i ${RAPPORT_AAR} år fra den ble lagret, og slettes automatisk etterpå.`)}
+      <div id="rap-res">${laster()}</div></div>`;
+    let l;
+    try { l = (await rapApi()).rapporter || []; } catch (x) { if (gjeldende(mitt)) $('#rap-res').innerHTML = feilKort(x); return; }
+    if (!gjeldende(mitt)) return;
+    const res = $('#rap-res');
+    if (!l.length) {
+      res.innerHTML = kort('Ingen rapporter ennå', harPro()
+        ? '<p>Gjør en kundekontroll, velg risikonivå, skriv vurderingen din og trykk «Lagre som rapport». Da havner den her.</p><div class="knapper"><a class="knapp liten svart" href="#/kundekontroll">Gå til kundekontroll</a></div>'
+        : `<p>Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt. Rapportene tas vare på i ${RAPPORT_AAR} år, og kan skrives ut eller lagres som PDF.</p><div class="knapper"><button type="button" class="knapp liten gul" data-pro="kundekontroll">Lagre rapporter med Pro</button></div>`);
+      return;
+    }
+    const tegn = (q = '') => {
+      const ord = q.toLowerCase().replace(/\s/g, '');
+      const v = ord ? l.filter(x => `${x.navn}${x.orgnr}`.toLowerCase().replace(/\s/g, '').includes(ord)) : l;
+      $('#rap-liste').innerHTML = v.length ? `<div class="rader">${v.map(rapRad).join('')}</div>` : `<p class="tom">Ingen rapporter om «${esc(q)}».</p>`;
+    };
+    res.innerHTML = kort(`${nf.format(l.length)} ${l.length === 1 ? 'rapport' : 'rapporter'}`, `${l.length > 5 ? `<label class="sok rapport-sok">${SOK}<span class="sr">Søk i rapportene</span><input id="rap-sok" type="search" autocomplete="off" placeholder="Søk etter selskap eller organisasjonsnummer"></label>` : ''}<div id="rap-liste"></div>`);
+    tegn();
+    $('#rap-sok')?.addEventListener('input', e => tegn(e.target.value));
   },
 
   async sanksjonssjekk() {

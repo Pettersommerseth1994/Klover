@@ -692,3 +692,23 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 .samm .nabo b{font-weight:600;white-space:nowrap;text-align:right;min-width:72px}
 @media (max-width:700px){.to-tall b{font-size:24px}}
 @media (max-width:560px){.to-tall{grid-template-columns:minmax(0,1fr)}.samm{padding:12px}.samm .hist-akse span:nth-child(even){display:none}.samm .nabo{grid-template-columns:minmax(0,1fr) auto}.samm .nabo .bar{display:none}}
+
+/* Kundekontrollrapportene (Pro): lagre-vinduet, rapporten og utskriften av den */
+.rapport-knapp{align-items:center}
+.rapport-vurdering{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;line-height:1.55}
+.rapport-sum{display:block;margin-bottom:4px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:var(--ink)}
+.rapport-sok{margin-bottom:4px}
+.modal textarea{width:100%;min-width:0;min-height:120px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.5;color:var(--ink);border:1px solid var(--ln);border-radius:8px;background:#fff;resize:vertical;transition:border-color .2s}
+.modal textarea:hover{border-color:#bfbfbf}
+.modal textarea:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+.modal .bryter{align-self:flex-start;max-width:100%}
+@media print{
+  body{background:#fff}
+  .meny,.ikke-utskrift,.sokpanel,dialog{display:none!important}
+  .innhold{padding:0}
+  .kort{box-shadow:none}
+  .kort h2{break-after:avoid}
+  tr,.rad{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+  .chips span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

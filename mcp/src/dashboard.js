@@ -13,6 +13,7 @@
 //   GET  /api/kjop/ferdig   Stripe sender kunden hit etter kjøpet
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON. Krever abonnement.
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen). Krever abonnement.
+//   GET/POST /api/rapporter lagrede kundekontrollrapporter (rapporter.js). Krever abonnement, og Pro for å lagre nye.
 //   GET  /api/konto         abonnementene, kvitteringene, bruken i dag og adressen til Claude-koblingen
 //   POST /api/konto/si-opp  sier opp et abonnement ved periodens slutt {id}; /api/konto/fortsett angrer oppsigelsen {id}
 //   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}
@@ -35,6 +36,7 @@ import { lagreInnlogging, hentKunde, settStripeKunde, proeveLov, abonnementer, h
 import { fraStripe, harTilgang, pakkeNaa } from './abonnementsregel.js';
 import { KODE_SEKUNDER } from './innlogging.js';
 import { loggInnSide } from './innloggingsside.js';
+import { rapporter } from './rapporter.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 const OKT_DAGER = 30, SJEKK_MS = 3600_000;
@@ -346,8 +348,9 @@ async function innlogget(req, sti, okt) {
     const [abo, proeve] = await Promise.all([abonnementer(okt.kunde), proeveLov(okt.kunde).catch(() => false)]);
     return json({ innlogget: true, epost: okt.epost || null, aktiv: harTilgang(abo), pakke: pakkeNaa(abo), proeve, proeve_dager: PROEVE_DAGER, har_hatt: abo.length > 0 });
   }
-  // Segmentene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
-  if ((sti === '/api/segmenter' || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
+  // Segmentene, rapportene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
+  const rap = sti === '/api/rapporter' || sti.startsWith('/api/rapporter/');
+  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
   if (sti === '/api/konto' && req.method === 'GET') return await konto(req, okt);
   if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoOppsigelse(req, okt, true);
   if (sti === '/api/konto/fortsett' && req.method === 'POST') return await kontoOppsigelse(req, okt, false);
@@ -356,9 +359,11 @@ async function innlogget(req, sti, okt) {
   if (sti === '/api/konto/andre-ut' && req.method === 'POST') return await kontoAndreUt(req, okt);
   if (sti === '/api/konto/kobling' && req.method === 'POST') return await kontoKobling(req, okt);
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
-  if (sti !== '/api/segmenter' && !(m && req.method === 'POST')) return json({ feil: 'Ikke funnet' }, 404);
-  if (!harTilgang(await abonnementer(okt.kunde))) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
+  if (sti !== '/api/segmenter' && !rap && !(m && req.method === 'POST')) return json({ feil: 'Ikke funnet' }, 404);
+  const abo = await abonnementer(okt.kunde);
+  if (!harTilgang(abo)) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
   if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
+  if (rap) return await rapporter(req, sti, okt, pakkeNaa(abo) === 'pro');
   if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
   const args = await req.json().catch(() => null);
   if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
