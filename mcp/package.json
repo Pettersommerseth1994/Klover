@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev -c wrangler.dev.toml --port 8788 --persist-to ../proxy/.wrangler/state"
+    "dev": "wrangler dev -c wrangler.dev.toml --port 8788 --persist-to ../proxy/.wrangler/state --test-scheduled"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.0",

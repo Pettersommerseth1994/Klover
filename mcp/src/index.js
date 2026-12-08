@@ -4,6 +4,7 @@
 //   /klover/tilbake    Innloggingssiden sender kunden hit med en engangskode (innlogging.js).
 //   /stripe/webhook    Varsler fra betalingsløsningen om abonnementene (betaling.js).
 //   /oauth/*           Tokener og registrering av klienter, håndteres av OAuth-pakken.
+// Cron (scheduled): e-posten med endringer til Pro-kundene, hver dag eller hver uke (epostvarsel.js).
 // Klassen Dashboard er API-et til Kløver Dashboard (dashboard.js). Den nås bare gjennom service-bindingen fra
 // Pages-prosjektet klover-dashboard, ikke fra nettet.
 // Verktøyene ligger i verktoy.js. Lokalt: «npm run dev» i mcp/, se wrangler.dev.toml. Drift: wrangler.toml.
@@ -15,6 +16,7 @@ import { innlogging } from './innlogging.js';
 import { dashboard } from './dashboard.js';
 import { tilgang, stripeVarsel } from './betaling.js';
 import { brukerGyldig } from './clerk.js';
+import { sendEpostvarsel } from './epostvarsel.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 // Én ny MCP-server per forespørsel (ingen tilstand mellom kallene)
@@ -66,6 +68,12 @@ export default {
       return new Response(JSON.stringify({ error: 'rate_limited', error_description: 'For mange forsøk. Vent et minutt og prøv igjen.' }),
         { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60' } });
     return oauth.fetch(req, env, ctx);
+  },
+  // Cron i wrangler.toml: e-posten med endringene i selskapene Pro-kundene følger (epostvarsel.js)
+  // Dagen er tidspunktet kjøringen var planlagt til, i norsk tid. Lokalt kan en annen dag prøves med
+  // /cdn-cgi/handler/scheduled?cron=…&time=<millisekunder>.
+  async scheduled(controller) {
+    await sendEpostvarsel(new Date(controller.scheduledTime).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }));
   },
 };
 

@@ -304,13 +304,14 @@ const harPro = () => minPakke === 'pro';
 const PRO_FUNKSJON = {
   eksport: { t: 'Last ned lister med Pro', p: 'Med Pro laster du ned listene som Excel eller CSV, med opptil 2 000 selskaper i hver fil. Rett inn i regnearket eller kundesystemet ditt.' },
   overvaking: { t: 'Følg flere selskaper med Pro', p: 'Basis har plass til 200 selskaper i overvåkingslisten. Med Pro kan du følge opptil 2 000.' },
+  epostvarsel: { t: 'Endringer på e-post med Pro', p: 'Med Pro får du en e-post med det som har skjedd med selskapene du følger, hver dag eller hver uke på dagen du velger: konkurs og avvikling, nye i ledelsen og styret, nytt årsregnskap og mer.' },
   kundekontroll: { t: 'Lagre kundekontrollen med Pro', p: 'Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt, her eller fra Claude. Rapporten tas vare på i 5 år, og kan skrives ut eller lagres som PDF når noen spør etter dokumentasjonen.' },
   byraa: { t: 'Følg alle kundene til byrået med Pro', p: 'Med Pro velger du byrået ditt, og Kløver følger alle kundene automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
   firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
 };
 // Det samme som står om Pro på prissiden (PK_PRO i assets/app.js), uten det som er merket «Kommer»
-const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Alle kundene til byrået ditt følges automatisk', 'E-post hver uke med det som har endret seg', 'Firmarapport som PDF'];
+const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Alle kundene til byrået ditt følges automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF'];
 const PRO_MAILTO = `mailto:kontakt@kloverdata.no?subject=${encodeURIComponent('Venteliste for Pro')}&body=${encodeURIComponent('Hei!\n\nJeg vil gjerne få beskjed når Pro er klar.\n')}`;
 function proModal(nokkel) {
   const f = PRO_FUNKSJON[nokkel] || PRO_FUNKSJON.konto;
@@ -919,7 +920,8 @@ async function visOvervaking(mitt, melding) {
   document.title = 'Overvåking – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel">${sidehode('Overvåking', 'Selskapene du følger, og hva som har skjedd med dem. Listen er den samme som i Kløver MCP for Claude.')}
-    <div class="rutenett to"><div class="stabel"><div id="ovv-byraa"></div><div id="ovv-liste">${laster()}</div></div><div id="ovv-endr">${laster()}</div></div></div>`;
+    <div class="rutenett to"><div class="stabel"><div id="ovv-byraa"></div><div id="ovv-liste">${laster()}</div></div><div class="stabel"><div id="ovv-epost"></div><div id="ovv-endr">${laster()}</div></div></div></div>`;
+  visEpost(mitt);
   const ov = await api('overvaking', {}).catch(e => ({ feil: e.message }));
   if (!gjeldende(mitt)) return;
   if (ov.feil) { $('#ovv-liste').innerHTML = feilKort(ov.feil); return; }
@@ -948,6 +950,59 @@ async function visOvervaking(mitt, melding) {
     $('#periode').onchange = ev => visEndr(+ev.target.value);
   };
   visEndr(7);
+}
+
+// E-posten med endringene (Pro, /api/epost, mcp/src/epostvarsel.js), hver dag (mandag til fredag) eller hver uke på
+// en dag kunden velger. Pro-kunder får den hver mandag uten å slå den på, og kan endre det eller slå den av her eller med
+// lenken i e-posten. Navn på personer står ikke i e-posten, bare her i dashboardet.
+const EPOST_DAGER = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag'];
+async function epostApi(body) {
+  const r = await fetch('/api/epost', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (r.status === 401) { visInnlogging(); throw new Error('Du er logget ut.'); }
+  const d = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok) throw new Error(d.feil || 'Noe gikk galt.');
+  return d;
+}
+async function visEpost(mitt) {
+  const boks = $('#ovv-epost');
+  let d;
+  try { d = await epostApi(); } catch { if (gjeldende(mitt)) boks.innerHTML = ''; return; }
+  if (!gjeldende(mitt)) return;
+  const T = 'E-post med endringer';
+  if (!d.pro) {
+    boks.innerHTML = kort(T, `<p class="mut">Med Pro får du en e-post med det som har skjedd med selskapene du følger, hver dag eller hver uke på dagen du velger.</p>
+      <div class="knapper"><button type="button" class="knapp liten" data-pro="epostvarsel">Få e-posten <span class="merke">Pro</span></button></div>`);
+    return;
+  }
+  const tegn = (feil = '') => {
+    const bryter = `<div class="bryter" role="group" aria-label="${T}"><button type="button" data-epost="1" aria-pressed="${d.pa}">På</button><button type="button" data-epost="0" aria-pressed="${!d.pa}">Av</button></div>`;
+    const daglig = d.frekvens === 'dag', dag = EPOST_DAGER[(d.dag || 1) - 1] || 'mandag';
+    const til = d.epost ? ` til <b>${esc(d.epost)}</b>` : '';
+    const valg = `<div class="knapper">
+      <label class="velg">Hvor ofte <select data-epost-felt="frekvens"><option value="uke"${daglig ? '' : ' selected'}>Hver uke</option><option value="dag"${daglig ? ' selected' : ''}>Hver dag</option></select></label>
+      ${daglig ? '' : `<label class="velg">Dag <select data-epost-felt="dag">${EPOST_DAGER.map((n, i) => `<option value="${i + 1}"${i + 1 === (d.dag || 1) ? ' selected' : ''}>${n[0].toUpperCase()}${n.slice(1)}</option>`).join('')}</select></label>`}
+    </div>`;
+    boks.innerHTML = kort(T, (d.pa
+      ? `<p class="mut">${daglig
+        ? `Hver morgen fra mandag til fredag får du en e-post${til} med det som har skjedd med selskapene du følger siden forrige e-post.`
+        : `Hver ${dag} får du en e-post${til} med det som har skjedd med selskapene du følger ${d.dag === 1 ? 'uken før' : 'de sju dagene før'}.`} Den kommer bare når noe har endret seg, og navn på personer står bare her i dashboardet.</p>${valg}`
+      : '<p class="mut">E-posten er slått av. Slå den på for å få endringene i selskapene du følger på e-post, hver dag eller hver uke.</p>')
+      + (d.sist_sendt ? `<p class="mut liten">Sist sendt ${esc(datoLang(d.sist_sendt))}.</p>` : '')
+      + (feil ? `<p class="varsel" role="alert">${esc(feil)}</p>` : '')).replace(`<h2>${T}</h2>`, `<div class="kort-topp"><h2>${T}</h2>${bryter}</div>`);
+  };
+  const lagre = async endring => {
+    $$('[data-epost], [data-epost-felt]', boks).forEach(x => { x.disabled = true; });
+    try { d = { ...d, ...(await epostApi(endring)) }; tegn(); } catch (x) { tegn(x.message); }
+  };
+  tegn();
+  boks.onclick = e => {
+    const b = e.target.closest('[data-epost]');
+    if (b && b.getAttribute('aria-pressed') !== 'true') lagre({ pa: b.dataset.epost === '1' });
+  };
+  boks.onchange = e => {
+    const s = e.target.closest('[data-epost-felt]');
+    if (s) lagre(s.dataset.epostFelt === 'dag' ? { dag: +s.value } : { frekvens: s.value });
+  };
 }
 
 // Byrået ditt (Pro): alle kundene til et regnskapsbyrå eller revisjonsselskap følges automatisk. Kundene hentes hver natt

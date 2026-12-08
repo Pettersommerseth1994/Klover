@@ -28,8 +28,19 @@ STRIPE_MVA = "txr_1Uiscu9krynMY0yAbrB9mGPG"
 # Bekreftelseskoden fra Google Search Console (HTML-tag, bare verdien i content). Den er offentlig og står på forsiden,
 # så Google kan lese adressen og hente favikonet som Claude viser ved koblingen. Flere koder skilles med komma.
 GOOGLE_BEKREFTELSE = "h3Yev--rFJIX2hWHMyk6vp8bCX2QepXcjUyrd3QxrB4"
+# E-posten med endringer (epostvarsel.js) sendes gjennom Resend, fra domenet kloverdata.no satt opp i Resend
+# (region eu-west-1). Nøkkelen settes med «npx wrangler secret put RESEND_API_KEY -c mcp/wrangler.toml», aldri her.
+# Uten nøkkelen sendes ingenting. Svar på e-posten går til kontakt@kloverdata.no.
+EPOST_FRA = "Kløver <varsel@kloverdata.no>"
 # Den hemmelige nøkkelen for verv_id (scripts/personnokkel.py) er hemmeligheten ID_NOKKEL, satt med
 # «npx wrangler secret put ID_NOKKEL -c mcp/wrangler.toml», aldri her. Den må være lik nøkkelen i nøkkelringen og i GitHub.
+
+# E-posten med endringer (epostvarsel.js): hvert kvarter kl. 07–11 UTC (08–12 norsk vintertid) hver dag. Kundene
+# velger hver dag (mandag til fredag) eller hver uke på en dag de velger. Nattens data er oppdatert før kl. 07
+# (oppdater-data.yml). Hver kjøring tar høyst 40 kunder som skal ha e-post, så det som ikke rekkes, sendes senere.
+# Kjøres lokalt med «wrangler dev --test-scheduled» og /cdn-cgi/handler/scheduled (?time= i millisekunder for en annen dag).
+[triggers]
+crons = ["*/15 7-10 * * *"]
 
 # Innloggingene (klienter, koder og tokener). Tokener er lagret som hash, props kryptert.
 [[kv_namespaces]]

@@ -166,7 +166,7 @@ const JANEI = (sann, usann) => v => (v === true || v === 'true' ? sann : v === f
 const FELT = [
   [/^\/navn$/, v => `Nytt navn: ${nice(v)}`],
   [/^\/organisasjonsform/, v => (typeof v === 'object' ? `Ny organisasjonsform: ${v.beskrivelse || v.kode}` : null)],
-  [/^\/antallAnsatte$/, v => `Antall ansatte: ${v}`],
+  [/^\/antallAnsatte$/, v => `Antall ansatte: ${v !== '' && Number.isFinite(+v) ? (+v).toLocaleString('nb-NO') : v}`],
   [/^\/konkurs$/, JANEI('Konkurs', 'Ikke lenger konkurs')],
   [/^\/konkursdato$/, v => `Konkursdato: ${v}`],
   [/^\/underAvvikling$/, JANEI('Under avvikling', 'Ikke lenger under avvikling')],
@@ -243,10 +243,11 @@ async function brregEndringer(orgnr, fra, til) {
   return ut;
 }
 
+// Uten navn (null): bare rollen, som i e-posten med endringer (epostvarsel.js), som ikke har navn på personer
 const endringstekst = (r, navn) => {
-  const rolle = ROLLENAVN[r.rolle] || r.rolle;
-  if (r.endring === 'inn') return `${NOYTRUM.has(rolle) ? 'Nytt' : 'Ny'} ${rolle.toLowerCase()}: ${navn}`;
-  return r.pid.startsWith('o') ? `Ikke lenger ${rolle.toLowerCase()}: ${navn}` : `Gikk ut som ${rolle.toLowerCase()}: ${navn}`;
+  const rolle = ROLLENAVN[r.rolle] || r.rolle, hvem = navn ? `: ${navn}` : '';
+  if (r.endring === 'inn') return `${NOYTRUM.has(rolle) ? 'Nytt' : 'Ny'} ${rolle.toLowerCase()}${hvem}`;
+  return r.pid.startsWith('o') ? `Ikke lenger ${rolle.toLowerCase()}${hvem}` : `Gikk ut som ${rolle.toLowerCase()}${hvem}`;
 };
 
 export async function endringer(env, kunde, a, maks = MAKS_LISTE.basis, pro = false) {
@@ -285,11 +286,13 @@ export async function endringer(env, kunde, a, maks = MAKS_LISTE.basis, pro = fa
   ]);
 
   // Rolleendringer med navn fra Kløvers logg. Brregs «rollene ble endret» brukes bare før loggen startet.
+  // a.uten_personnavn (bare fra epostvarsel.js, ikke et argument i verktøyet): rollen uten navnet når det er en person.
   const alle = brreg.filter(x => !x._rolle || !start || x.dato < start);
   for (const r of logg) {
     const byraa = r.pid.startsWith('o');
     if (!byraa && hid.has(skjultNokkel(r.navn, r.aar))) continue;
-    alle.push({ orgnr: r.orgnr, dato: r.dato, kilde: 'Roller', hva: endringstekst(r, byraa ? nice(r.navn) : `${r.navn}${r.aar ? ` (f. ${r.aar})` : ''}`) });
+    const navn = byraa ? nice(r.navn) : a.uten_personnavn ? null : `${r.navn}${r.aar ? ` (f. ${r.aar})` : ''}`;
+    alle.push({ orgnr: r.orgnr, dato: r.dato, kilde: 'Roller', hva: endringstekst(r, navn) });
   }
   for (const s of stotte) {
     alle.push({ orgnr: s.orgnr, dato: s.dato, kilde: 'Støtteregisteret', hva: `Offentlig støtte${s.belop != null ? `: ${runde(s.belop, 0)} ${s.valuta || 'NOK'}` : ''}${s.giver ? ` fra ${s.giver}` : ''}${s.formaal ? ` (${s.formaal})` : ''}` });

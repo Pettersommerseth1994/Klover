@@ -18,6 +18,9 @@ MCP_RESOURCE = "http://localhost:8788/mcp"
 TESTINNLOGGING = "1"
 DASHBOARD_URL = "http://localhost:8790"
 CLERK_PUBLISHABLE_KEY = ""
+# E-posten med endringer (epostvarsel.js): uten RESEND_API_KEY i .dev.vars logges den bare. Se den på
+# http://localhost:8790/api/epost/forhandsvis når du er logget inn i dashboardet lokalt.
+EPOST_FRA = "Kløver <varsel@kloverdata.no>"
 
 # Innloggingene (klienter, koder og tokener), bare lokalt her
 [[kv_namespaces]]

@@ -15,6 +15,9 @@
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen). Krever abonnement.
 //   GET/POST /api/rapporter lagrede kundekontrollrapporter (rapporter.js). Å lese og slette krever bare innlogging,
 //                           også etter en oppsigelse. Å lagre nye krever Pro.
+//   GET/POST /api/epost     e-posten med endringer (epostvarsel.js): på eller av, hver dag eller hver uke og hvilken dag
+//                           {pa, frekvens, dag}. Pro-kunder får den hver mandag uten å slå den på.
+//                           GET/POST /api/epost/avmeld?t=… er avmeldingen fra e-posten, uten innlogging.
 //   GET  /api/konto         abonnementene, kvitteringene, bruken i dag og adressen til Claude-koblingen
 //   POST /api/konto/si-opp  sier opp et abonnement ved periodens slutt {id}; /api/konto/fortsett angrer oppsigelsen {id}
 //   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}
@@ -38,6 +41,7 @@ import { fraStripe, harTilgang, pakkeNaa } from './abonnementsregel.js';
 import { KODE_SEKUNDER } from './innlogging.js';
 import { loggInnSide } from './innloggingsside.js';
 import { rapporter } from './rapporter.js';
+import { epostInnstilling, forhandsvis, avmeld } from './epostvarsel.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 const OKT_DAGER = 30, SJEKK_MS = 3600_000;
@@ -351,7 +355,13 @@ async function innlogget(req, sti, okt) {
   }
   // Segmentene, rapportene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
   const rap = sti === '/api/rapporter' || sti.startsWith('/api/rapporter/');
-  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
+  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto') || sti.startsWith('/api/epost')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
+  // E-posten med endringer (epostvarsel.js): innstillingen kan endres uten abonnement (for å slå den av), og viser om kunden har Pro
+  if (sti === '/api/epost' && (req.method === 'GET' || req.method === 'POST')) {
+    if (req.method === 'POST' && !erJson(req)) return json({ feil: 'Bare JSON' }, 415);
+    return await epostInnstilling(req, okt, pakkeNaa(await abonnementer(okt.kunde)) === 'pro');
+  }
+  if (sti === '/api/epost/forhandsvis' && req.method === 'GET' && TEST()) return await forhandsvis(okt, new URL(req.url));
   if (sti === '/api/konto' && req.method === 'GET') return await konto(req, okt);
   if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoOppsigelse(req, okt, true);
   if (sti === '/api/konto/fortsett' && req.method === 'POST') return await kontoOppsigelse(req, okt, false);
@@ -387,6 +397,8 @@ export async function dashboard(req) {
     if ((sti === '/api/inn' || sti === '/api/tilbake') && req.method === 'GET') return videre(url, '/logg-inn');
     if (sti === '/api/kjop' && req.method === 'GET') return await kjop(req, url);
     if (sti === '/api/kjop/ferdig' && req.method === 'GET') return await kjopFerdig(req, url);
+    // Avmeldingen fra e-posten med endringer: nøkkelen i lenken er tilgangen, og e-postprogrammer sender POST uten Origin
+    if (sti === '/api/epost/avmeld' && (req.method === 'GET' || req.method === 'POST')) return await avmeld(req, url);
     // Alt annet er kall fra dashboardet selv. Kall som endrer noe, må ha dashboardet som avsender (Origin), så andre
     // sider ikke kan sende dem på vegne av en innlogget bruker. Nettlesere sender alltid Origin på slike kall.
     if (req.method !== 'GET' && req.headers.get('Origin') !== url.origin) return json({ feil: 'Ikke tillatt' }, 403);
