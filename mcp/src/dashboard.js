@@ -209,15 +209,15 @@ const testAbo = (plan, avsluttes, slutt = Date.now() / 1000 + PROEVE_DAGER * 864
 const TEST_KVITTERINGER = [{ id: 'in_test2', nummer: 'TEST-0002', dato: '2026-11-04T10:00:00.000Z', belop: 159, valuta: 'NOK', betalt: true, url: null, pdf: null },
   { id: 'in_test1', nummer: 'TEST-0001', dato: '2026-10-04T10:00:00.000Z', belop: 159, valuta: 'NOK', betalt: true, url: null, pdf: null }];
 
-// Kjøpsknappen: innlogging først, så kassen hos Stripe. Har kunden et abonnement som løper, går det til kontosiden
-// (der kan kunden bytte pakke i kundeportalen).
+// Kjøpsknappen: innlogging først, så kassen hos Stripe. Har kunden et abonnement som løper, går det til oversikten,
+// som etter all annen innlogging (pakken byttes under «Konto og abonnement»).
 async function kjop(req, url) {
   const valg = url.searchParams.get('valg') === 'aar' ? 'aar' : 'maaned';
   const pakke = url.searchParams.get('pakke') === 'pro' ? 'pro' : 'basis';
   if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-kjop'))) return videre(url, '/?feil=grense');
   const okt = await lesOkt(lesKake(req, url, 'kd'));
   if (!okt || okt.shopify) return videre(url, `/logg-inn?kjop=${valg}${pakke === 'pro' ? '&pakke=pro' : ''}`);
-  if (await harLopende(okt.kunde)) return videre(url, '/#/konto');
+  if (await harLopende(okt.kunde)) return videre(url, '/');
   if (!stripeKlar()) {
     if (!TEST()) return videre(url, '/?feil=ikke-klar');
     await lagreAbonnement(testAbo(valg, false, undefined, pakke), 'test');

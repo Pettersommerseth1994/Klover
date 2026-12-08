@@ -562,10 +562,10 @@ const glem = navn => { for (const k of minne.keys()) if (k.startsWith(navn + '{'
 
 // ---------- Innlogging og kjøp ----------
 // Innloggingen skjer på en egen side (/logg-inn, logg-inn.js). Siden man ville til (for eksempel et selskap fra
-// kloverdata.no) tas med dit og tilbake.
+// kloverdata.no) tas med dit og tilbake. Kontosiden tas ikke med: etter innloggingen lander kunden på oversikten.
 function visInnlogging(melding) {
   const p = new URLSearchParams();
-  if (/^#\/(selskap|person|overvaking|konto)/.test(location.hash)) p.set('til', location.hash);
+  if (/^#\/(selskap|person|overvaking)/.test(location.hash)) p.set('til', location.hash);
   if (melding) p.set('feil', 'igjen');
   location.replace(`/logg-inn${p.toString() ? `?${p}` : ''}`);
 }

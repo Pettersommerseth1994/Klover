@@ -330,8 +330,10 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   .meny-topp{padding:0}
   .ikonknapp{display:grid}
   .meny-innhold{display:none}
-  .meny.apen .meny-innhold{display:flex;position:fixed;left:0;right:0;top:59px;bottom:0;z-index:50;margin:0;padding:12px 14px 16px;overflow-y:auto;border-top:1px solid var(--ln);background:linear-gradient(180deg,#fdfcf7 0,#fff 100%)}
+  .meny.apen .meny-innhold{display:flex;position:fixed;left:0;right:0;top:59px;bottom:0;z-index:50;margin:0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--ln);background:linear-gradient(180deg,#fdfcf7 0,#fff 100%)}
   .meny-sok{display:none}
+  /* Menyen krymper ikke på lave skjermer: hele menyen ruller, i stedet for at punktene renner over bunnen */
+  .meny nav,.meny-bunn{flex:none}
   .meny nav{overflow:visible;font-size:15px}
   .meny nav a{padding:10px}
   .profilmeny{position:static;margin-bottom:6px;box-shadow:none}
