@@ -18,6 +18,8 @@
 //   GET/POST /api/epost     e-posten med endringer (epostvarsel.js): på eller av, hver dag eller hver uke og hvilken dag
 //                           {pa, frekvens, dag}. Pro-kunder får den hver mandag uten å slå den på.
 //                           GET/POST /api/epost/avmeld?t=… er avmeldingen fra e-posten, uten innlogging.
+//   GET  /api/kilde?…       sender videre til siden hos Brønnøysundregistrene som viser én endring (kildelenke.js).
+//                           Krever abonnement.
 //   GET  /api/konto         abonnementene, kvitteringene, bruken i dag og adressen til Claude-koblingen
 //   POST /api/konto/si-opp  sier opp et abonnement ved periodens slutt {id}; /api/konto/fortsett angrer oppsigelsen {id}
 //   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}
@@ -38,6 +40,7 @@ import { clerkKlar, innloggingFra, brukerGyldig } from './clerk.js';
 import { stripeKlar, lagKunde, lagKasse, hentKasse, endreOppsigelse, kvitteringer, portal, PROEVE_DAGER } from './stripe.js';
 import { lagreInnlogging, hentKunde, settStripeKunde, proeveLov, abonnementer, harLopende, lagreAbonnement, lagreFraStripe } from './betaling.js';
 import { fraStripe, harTilgang, pakkeNaa } from './abonnementsregel.js';
+import { kildeLenke } from './kildelenke.js';
 import { KODE_SEKUNDER } from './innlogging.js';
 import { loggInnSide } from './innloggingsside.js';
 import { rapporter } from './rapporter.js';
@@ -369,6 +372,13 @@ async function innlogget(req, sti, okt) {
   if (sti === '/api/konto/enhet' && req.method === 'POST') return await kontoEnhet(req, okt);
   if (sti === '/api/konto/andre-ut' && req.method === 'POST') return await kontoAndreUt(req, okt);
   if (sti === '/api/konto/kobling' && req.method === 'POST') return await kontoKobling(req, okt);
+  // «Åpne hos Brønnøysundregistrene» på en endring: videre til kunngjøringen, tildelingen eller selskapets side.
+  // Lenken åpnes i en ny fane, så svaret er en omdirigering (ikke Response.redirect, som ikke tåler en ny kake).
+  if (sti === '/api/kilde' && req.method === 'GET') {
+    if (!(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
+    if (!harTilgang(await abonnementer(okt.kunde))) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
+    return new Response(null, { status: 302, headers: { Location: await kildeLenke(new URL(req.url).searchParams), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  }
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
   if (sti !== '/api/segmenter' && !rap && !(m && req.method === 'POST')) return json({ feil: 'Ikke funnet' }, 404);
   const abo = await abonnementer(okt.kunde);

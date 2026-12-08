@@ -272,11 +272,12 @@ function liste(o) {
   const rader = Object.entries(o).filter(([k, v]) => !SKJUL.has(k) && v != null && v !== '' && !(Array.isArray(v) && !v.length));
   return `<dl class="felt">${rader.map(([k, v]) => `<div${typeof v === 'object' && !Array.isArray(v) ? ' class="hel"' : Array.isArray(v) && typeof v[0] === 'object' ? ' class="hel"' : ''}><dt>${esc(etikett(k))}</dt><dd>${verdi(k, v, o)}</dd></div>`).join('')}</dl>`;
 }
-function tabell(rader, kolonner) {
+// ekstra: en kolonne til slutt med HTML fra funksjonen (rad => HTML), for eksempel knappen «Åpne» (kildeKnapp)
+function tabell(rader, kolonner, ekstra) {
   if (!rader?.length) return '<p class="tom">Ingen.</p>';
   const k = kolonner || [...new Set(rader.flatMap(r => Object.keys(r)))].filter(x => !SKJUL.has(x)).slice(0, 7);
-  return `<div class="tabellboks"><table><thead><tr>${k.map(x => `<th scope="col">${esc(etikett(x))}</th>`).join('')}</tr></thead>
-    <tbody>${rader.map(r => `<tr>${k.map(x => `<td>${verdi(x, r[x], r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tabellboks"><table><thead><tr>${k.map(x => `<th scope="col">${esc(etikett(x))}</th>`).join('')}${ekstra ? '<th scope="col"><span class="sr">Kilde</span></th>' : ''}</tr></thead>
+    <tbody>${rader.map(r => `<tr>${k.map(x => `<td>${verdi(x, r[x], r)}</td>`).join('')}${ekstra ? `<td class="t-kilde">${ekstra(r)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 // Smilefjes fra Mattilsynet: smil, strekmunn eller sur munn, og fargen på merket
 const FJES_KLASSE = { Smil: 'aktiv', Strekmunn: 'middels', 'Sur munn': 'stopp' };
@@ -933,11 +934,28 @@ const tipsKort = () => kort('Kom i gang', `<ul class="tips">
 </ul>`);
 // Hvem et selskap er kunde av, når du følger kundene til et selskap (Overvåking)
 const kundeAv = av => (av || []).map(n => `<span class="kunde-av">Kunde av ${esc(n)}</span>`).join('');
+// Knappen «Åpne» på én endring: /api/kilde i MCP-en (kildelenke.js) sender videre til kunngjøringen, tildelingen i
+// Støtteregisteret eller selskapets side hos Brønnøysundregistrene. Bare teksten før kolon sendes med, så navn på
+// personer ikke havner i adressen.
+function kildeKnapp(orgnr, x) {
+  const q = new URLSearchParams({ orgnr, dato: String(x.dato || '').slice(0, 10), kilde: x.kilde || '', hva: String(x.hva || '').split(':')[0].replace(/\s*\(.*$/, '') });
+  const hvor = x.kilde === 'Støtteregisteret' ? 'Støtteregisteret' : 'Brønnøysundregistrene';
+  return `<a class="endr-kilde" href="/api/kilde?${esc(q.toString())}" target="_blank" rel="noopener" title="Åpne endringen hos ${hvor}">Åpne${IKON.nettside}<span class="sr"> hos ${hvor}</span></a>`;
+}
+// Rolleendringene på fanen Endringer: uten selskap og organisasjonsnummer (det er selskapet du står på), og med «Åpne».
+// «registrert» er når rollene ble endret i registeret, og treffer kunngjøringen bedre enn natten Kløver så endringen.
+// Byråer (revisor og regnskapsfører) står i samme kolonne som personene.
+function rolleTabell(orgnr, rader) {
+  const r2 = rader.map(r => ({ ...r, hvem: r.byraa || r.person }));
+  const kol = ['dato', 'endring', 'rolle', 'hvem', 'fodselsaar'].filter(k => r2.some(r => r[k] != null && r[k] !== ''));
+  return tabell(r2, kol, r => kildeKnapp(orgnr, { dato: r.registrert || r.dato, kilde: 'Roller', hva: r.rolle }));
+}
+const endringRad = (orgnr, x, merke = false) => `<li><span class="mut">${esc(dato(x.dato))}</span><span class="endr-t">${merke ? `<span class="merke">${esc(x.kilde)}</span> ` : ''}${esc(x.hva)}</span>${kildeKnapp(orgnr, x)}</li>`;
 function endringKort(tittel, e) {
   if (e.feil) return feilKort(e.feil);
   const sel = (e.selskaper || []).filter(s => s.endringer?.length);
   const innhold = sel.length ? sel.map(s => `<div class="endr"><div class="endr-topp"><b>${lenkeSelskap(s.orgnr, s.navn)}</b>${s.status ? `<span class="merke rod">${esc(s.status)}</span>` : ''}${kundeAv(s.kunde_av)}</div>
-      <ul>${s.endringer.slice(0, 8).map(x => `<li><span class="mut">${esc(dato(x.dato))}</span> ${esc(x.hva)}</li>`).join('')}</ul></div>`).join('')
+      <ul>${s.endringer.slice(0, 8).map(x => endringRad(s.orgnr, x)).join('')}</ul></div>`).join('')
     : '<p class="tom">Ingen endringer i perioden.</p>';
   return kort(tittel, innhold, { kilde: e.kilde });
 }
@@ -1530,8 +1548,8 @@ const FANE = {
     const fra = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
     const [e, re] = await Promise.all([api('endringer', { orgnr: [orgnr], fra_dato: fra }).catch(x => ({ feil: x.message })), api('rolleendringer', { orgnr }).catch(() => null)]);
     const sel = e.selskaper?.[0];
-    const endr = e.feil ? feilKort(e.feil) : kort('Endringer siste år', sel?.endringer?.length ? `<ul class="tidslinje">${sel.endringer.map(x => `<li><span class="mut">${esc(dato(x.dato))}</span> <span class="merke">${esc(x.kilde)}</span> ${esc(x.hva)}</li>`).join('')}</ul>` : '<p class="tom">Ingen endringer i perioden.</p>', { merknad: e.merknad, kilde: e.kilde });
-    const roll = re ? kort('Endringer i roller', re.antall ? tabell(Object.values(re).find(v => Array.isArray(v)) || []) : `<p class="tom">Ingen endringer i rollene siden ${esc(dato(re.historikk_fra))}.</p>`, { merknad: re.merknad, kilde: re.kilde }) : '';
+    const endr = e.feil ? feilKort(e.feil) : kort('Endringer siste år', sel?.endringer?.length ? `<ul class="tidslinje">${sel.endringer.map(x => endringRad(orgnr, x, true)).join('')}</ul>` : '<p class="tom">Ingen endringer i perioden.</p>', { merknad: e.merknad, kilde: e.kilde });
+    const roll = re ? kort('Endringer i roller', re.antall ? rolleTabell(orgnr, Object.values(re).find(v => Array.isArray(v)) || []) : `<p class="tom">Ingen endringer i rollene siden ${esc(dato(re.historikk_fra))}.</p>`, { merknad: re.merknad, kilde: re.kilde }) : '';
     return `<div class="stabel">${endr}${roll}</div>`;
   },
 };

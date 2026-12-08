@@ -286,6 +286,13 @@ table.tall tr.sum th,table.tall tr.sum td{font-weight:600}
 .endr:first-of-type{border-top:0;padding-top:0}
 .endr ul{list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px}
 .endr b a:hover{text-decoration:underline}
+/* «Åpne» på hver endring: siden hos Brønnøysundregistrene som viser endringen (kildeKnapp i app.js) */
+.endr li,.tidslinje li{display:flex;align-items:baseline;gap:8px}
+.endr-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.endr-kilde{flex:none;align-self:center;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--ln);border-radius:999px;background:#fff;font-size:12px;line-height:1.5;color:var(--mut);white-space:nowrap}
+.endr-kilde:hover{color:var(--ink);border-color:#bfbfbf}
+.endr-kilde .i{width:12px;height:12px}
+.tabellboks td.t-kilde{width:1%;white-space:nowrap;text-align:right}
 .merke.rod{background:#fbe3e0;color:#8a2a20}
 .aarliste{display:flex;gap:8px;flex-wrap:wrap}
 .bla{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
