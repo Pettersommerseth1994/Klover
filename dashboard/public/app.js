@@ -580,6 +580,7 @@ function visKjop(meg = {}, melding) {
           <a class="knapp svart stor" id="kjop" href="${ABO.maaned.url}">${knappTekst}</a>
           <p class="mut liten">Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
         </div>
+        <div id="kjop-rap"></div>
         <div id="kjop-kvitt"></div>
         <p class="mut liten">Innlogget som <b>${esc(meg.epost || '')}</b>. <button type="button" class="lenkeknapp" id="kjop-ut">Logg ut</button></p>
       </div>
@@ -598,6 +599,12 @@ function visKjop(meg = {}, melding) {
   if (meg.har_hatt) {
     kontoData().then(d => {
       if (d.kvitteringer?.length && $('#kjop-kvitt')) $('#kjop-kvitt').innerHTML = `<div class="stabel liten-gap"><h3>Kvitteringer</h3>${kvitteringerHtml(d.kvitteringer)}</div>`;
+    }).catch(() => {});
+    // Kundekontrollrapportene kan leses uten abonnement (utenAbonnement). Lenken laster siden på nytt, så den virker
+    // også når kjøpssiden kom opp midt i en økt (abonnementet utløp).
+    fetch('/api/rapporter').then(r => (r.ok ? r.json() : null)).then(d => {
+      const n = d?.rapporter?.length;
+      if (n && $('#kjop-rap')) $('#kjop-rap').innerHTML = `<p class="merk">Du har ${nf.format(n)} ${n === 1 ? 'lagret kundekontrollrapport' : 'lagrede kundekontrollrapporter'}. De tas vare på i ${RAPPORT_AAR} år fra de ble lagret, også uten abonnement. <a href="/?rapporter=1#/rapporter">Se rapportene</a></p>`;
     }).catch(() => {});
   }
 }
@@ -1974,7 +1981,7 @@ async function visRapport(mitt, id) {
       <div><dt>Slettes automatisk</dt><dd>${esc(datoLang(r.slettes))}</dd></div>
       <div class="hel"><dt>Kontrollsum (SHA-256)</dt><dd><code class="rapport-sum">${esc(r.sjekksum)}</code>
         ${r.sjekksum_stemmer ? 'Innholdet er det samme som da rapporten ble lagret.' : '<b>Kontrollsummen stemmer ikke med innholdet.</b>'}</dd></div></dl>`)}
-    <p class="mut">Opplysningene fra registrene under er slik de var da rapporten ble lagret. <a class="ikke-utskrift" href="#/kundekontroll/${esc(r.orgnr)}">Gjør en ny kundekontroll</a></p>
+    <p class="mut">Opplysningene fra registrene under er slik de var da rapporten ble lagret.${minPakke ? ` <a class="ikke-utskrift" href="#/kundekontroll/${esc(r.orgnr)}">Gjør en ny kundekontroll</a>` : ''}</p>
     ${kkVisning(r.kundekontroll || {}, r.orgnr)}
   </div>`;
   $('[data-skriv-ut]', vis).onclick = () => print();
@@ -1983,6 +1990,26 @@ async function visRapport(mitt, id) {
     e.target.disabled = true;
     try { await rapApi('', { slett: r.id }); location.hash = '#/rapporter'; } catch (x) { e.target.disabled = false; alert(x.message); }
   };
+}
+
+// Innlogget uten aktivt abonnement (sagt opp eller utløpt): kjøpssiden, men kundekontrollrapportene kan fortsatt leses,
+// skrives ut og slettes under #/rapporter, siden de lagres i 5 år. Da vises en enkel ramme uten menyen, og bare rapportsidene.
+function utenAbonnement(meg, melding) {
+  const vis = () => {
+    if (!/^#\/rapporter(\/|$)/.test(location.hash)) { visKjop(meg, melding); melding = null; return; }
+    if (!$('#vis')) {
+      app.innerHTML = `<div class="arkiv">
+        <header class="arkiv-topp ikke-utskrift"><a class="logo" href="#/rapporter">${LOGO}Kløver <span class="merke">Dashboard</span></a>
+          <div class="knapper"><a class="knapp liten svart" href="#/abonnement">Velg abonnement</a><button type="button" class="knapp liten" id="arkiv-ut">Logg ut</button></div></header>
+        <p class="varsel ikke-utskrift">Abonnementet ditt er ikke aktivt. Du kan fortsatt lese, skrive ut og slette kundekontrollrapportene dine. De tas vare på i ${RAPPORT_AAR} år fra de ble lagret.</p>
+        <main class="innhold"><div id="vis"></div></main></div>`;
+      $('#arkiv-ut').addEventListener('click', loggUt);
+    }
+    window.scrollTo(0, 0);
+    VERKTOY.rapporter(++ruteNr, location.hash.replace(/^#\/?/, '').split('/')[1]);
+  };
+  window.addEventListener('hashchange', vis);
+  vis();
 }
 
 // Lagrede segmenter (/api/segmenter i mcp/src/dashboard.js)
@@ -2115,7 +2142,7 @@ const VERKTOY = {
     if (!gjeldende(mitt)) return;
     const res = $('#rap-res');
     if (!l.length) {
-      res.innerHTML = kort('Ingen rapporter ennå', harPro()
+      res.innerHTML = !minPakke ? kort('Ingen rapporter', '<p>Du har ingen lagrede kundekontrollrapporter.</p>') : kort('Ingen rapporter ennå', harPro()
         ? '<p>Gjør en kundekontroll, velg risikonivå, skriv vurderingen din og trykk «Lagre som rapport». Da havner den her.</p><div class="knapper"><a class="knapp liten svart" href="#/kundekontroll">Gå til kundekontroll</a></div>'
         : `<p>Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt. Rapportene tas vare på i ${RAPPORT_AAR} år, og kan skrives ut eller lagres som PDF.</p><div class="knapper"><button type="button" class="knapp liten gul" data-pro="kundekontroll">Lagre rapporter med Pro</button></div>`);
       return;
@@ -2406,7 +2433,7 @@ async function visPerson(id, mitt) {
   if (r.status === 401) { const d = await r.json().catch(() => ({})); visInnlogging(d.feil); return; }
   const meg = await r.json();
   // Uten abonnement som gir tilgang: velg abonnement (også når kjøpet ble avbrutt)
-  if (!meg.aktiv) { visKjop(meg, avbrutt ? 'Kjøpet ble avbrutt. Ingenting er trukket.' : FEIL[feil]); return; }
+  if (!meg.aktiv) { utenAbonnement(meg, avbrutt ? 'Kjøpet ble avbrutt. Ingenting er trukket.' : FEIL[feil]); return; }
   minPakke = meg.pakke || 'basis';
   visRamme(meg);
   try {

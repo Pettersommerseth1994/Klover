@@ -7,7 +7,8 @@
 //   POST /api/rapporter {orgnr, risiko?, vurdering?}    henter kundekontrollen på nytt og lagrer den. Bare Pro.
 //   POST /api/rapporter {slett: id}                     sletter en
 //
-// Alle med abonnement kan lese og slette rapportene sine, også etter å ha gått fra Pro til Basis. Bare Pro kan lagre nye.
+// Alle innloggede kan lese og slette rapportene sine, også etter å ha gått til Basis eller sagt opp abonnementet, så
+// rapportene er tilgjengelige i alle de 5 årene de lagres. Bare Pro kan lagre nye.
 // Innholdet lagres pakket (gzip). Kontrollsummen er SHA-256 av rapporten (JSON) slik den ble lagret, og sjekkes hver
 // gang den leses, så det går an å vise at innholdet ikke er endret.
 import { env } from 'cloudflare:workers';
@@ -87,7 +88,7 @@ async function lagre(kunde, epost, b) {
   return json({ rapport: meta });
 }
 
-// Rutene under /api/rapporter for en innlogget kunde med abonnement (dashboard.js). pro: kunden har Pro nå.
+// Rutene under /api/rapporter for en innlogget kunde, med eller uten abonnement (dashboard.js). pro: kunden har Pro nå.
 export async function rapporter(req, sti, okt, pro) {
   await sikre();
   await rydd().catch(e => console.error('rapporter rydd', e?.message || e));

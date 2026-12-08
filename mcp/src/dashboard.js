@@ -13,7 +13,8 @@
 //   GET  /api/kjop/ferdig   Stripe sender kunden hit etter kjøpet
 //   POST /api/f/<funksjon>  kjører en funksjon (de samme som verktøyene i MCP-en), argumentene som JSON. Krever abonnement.
 //   GET/POST /api/segmenter lagrede segmenter (filtrene i segmenteringen). Krever abonnement.
-//   GET/POST /api/rapporter lagrede kundekontrollrapporter (rapporter.js). Krever abonnement, og Pro for å lagre nye.
+//   GET/POST /api/rapporter lagrede kundekontrollrapporter (rapporter.js). Å lese og slette krever bare innlogging,
+//                           også etter en oppsigelse. Å lagre nye krever Pro.
 //   GET  /api/konto         abonnementene, kvitteringene, bruken i dag og adressen til Claude-koblingen
 //   POST /api/konto/si-opp  sier opp et abonnement ved periodens slutt {id}; /api/konto/fortsett angrer oppsigelsen {id}
 //   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}
@@ -361,9 +362,11 @@ async function innlogget(req, sti, okt) {
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
   if (sti !== '/api/segmenter' && !rap && !(m && req.method === 'POST')) return json({ feil: 'Ikke funnet' }, 404);
   const abo = await abonnementer(okt.kunde);
+  // Kundekontrollrapportene kan leses og slettes uten abonnement, så de er tilgjengelige i alle de 5 årene de lagres,
+  // også etter en oppsigelse. Å lagre nye krever Pro (rapporter.js).
+  if (rap) return await rapporter(req, sti, okt, pakkeNaa(abo) === 'pro');
   if (!harTilgang(abo)) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
   if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
-  if (rap) return await rapporter(req, sti, okt, pakkeNaa(abo) === 'pro');
   if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
   const args = await req.json().catch(() => null);
   if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
