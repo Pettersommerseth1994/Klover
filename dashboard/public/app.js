@@ -85,6 +85,7 @@ const IKON = {
   revisor: ikon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="m9.8 14.2 2 2 3.6-4"/>'),
   pil: ikon('<path d="m9 6 6 6-6 6"/>'),
   opp: ikon('<path d="m7 14 5-5 5 5"/>'),
+  mer: ikon('<path d="M5 12h.01M12 12h.01M19 12h.01"/>'),
 };
 // ⌘K på Mac, Ctrl K ellers
 const SOKTAST = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
@@ -546,9 +547,13 @@ document.addEventListener('keydown', e => {
   if (!$('#sokpanel')) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#sokpanel').hidden ? apneSok() : lukkSok(); }
   else if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && $('#sokpanel').hidden) { e.preventDefault(); apneSok(); }
-  else if (e.key === 'Escape') { settProfil(false); settMeny(false); }
+  else if (e.key === 'Escape') { settProfil(false); settMeny(false); lukkAboMeny(true); }
 });
-document.addEventListener('click', e => { if ($('#profilmeny') && !e.target.closest('.meny-bunn')) settProfil(false); });
+document.addEventListener('click', e => { if ($('#profilmeny') && !e.target.closest('.meny-bunn')) settProfil(false); if (!e.target.closest('.abo-mer')) lukkAboMeny(); });
+// Menyen bak de tre prikkene på abonnementet. Med Esc går fokus tilbake til knappen.
+function lukkAboMeny(fokus) {
+  document.querySelectorAll('[data-abo-meny][aria-expanded=true]').forEach(k => { k.setAttribute('aria-expanded', 'false'); document.getElementById(k.getAttribute('aria-controls')).hidden = true; if (fokus) k.focus(); });
+}
 
 // Søket: brukes i søkepanelet og i søkefeltet på oversikten. Piltastene velger, Enter åpner.
 function koblSok(inp, boks, { panel = false, lukk = () => {} } = {}) {
@@ -1816,13 +1821,16 @@ function tegnKonto(d, mitt) {
     ].filter(Boolean);
     const knapper = a.avsluttes
       ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
-      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}<button type="button" class="knapp liten fare" data-si-opp="${esc(a.id)}">Si opp</button>`;
+      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}`;
+    // Oppsigelsen ligger i menyen bak de tre prikkene, ikke blant de vanlige knappene
+    const mer = a.avsluttes ? '' : `<div class="abo-mer"><button type="button" class="abo-mer-k" data-abo-meny aria-haspopup="menu" aria-expanded="false" aria-controls="abo-meny-${esc(a.id)}" aria-label="Flere valg for abonnementet">${IKON.mer}</button>
+        <div class="abo-meny" id="abo-meny-${esc(a.id)}" role="menu" aria-label="Flere valg" hidden><button type="button" role="menuitem" data-si-opp="${esc(a.id)}">Si opp abonnementet</button></div></div>`;
     return `<div class="abo">
-      <div class="abo-topp"><b>${esc(aboNavn(a))}</b><span class="merke ${merke}">${esc(statusAv(a))}</span></div>
+      <div class="abo-topp"><b>${esc(aboNavn(a))}</b><span class="abo-h"><span class="merke ${merke}">${esc(statusAv(a))}</span>${mer}</span></div>
       ${pris ? `<p class="abo-pris">${pris} <span>${per}</span></p>` : ''}
       ${feilet ? '<p class="varsel">Siste betaling gikk ikke gjennom. Oppdater kortet for å beholde tilgangen.</p>' : ''}
       <dl class="felt">${felt.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      <div class="knapper">${knapper}</div>
+      ${knapper ? `<div class="knapper">${knapper}</div>` : ''}
       ${a.avsluttes ? '<p class="mut liten">Angrer du oppsigelsen, fortsetter abonnementet som før.</p>' : ''}
       <div class="bekreft" data-bekreft="${esc(a.id)}" hidden><p><b>Vil du si opp abonnementet?</b> ${proeve
         ? `Du har tilgang ut prøveperioden, til ${esc(datoLang(a.proeve_til))}, og ingenting blir trukket.`
@@ -1838,9 +1846,10 @@ function tegnKonto(d, mitt) {
   velkommen = false;
   kAbo.onclick = async e => {
     const so = e.target.closest('[data-si-opp]'), ja = e.target.closest('[data-ja]'), nei = e.target.closest('[data-avbryt]');
-    const fo = e.target.closest('[data-fortsett]'), po = e.target.closest('[data-portal]');
-    if (so) { kAbo.querySelector(`[data-bekreft="${CSS.escape(so.dataset.siOpp)}"]`).hidden = false; so.disabled = true; }
-    if (nei) { const b = nei.closest('.bekreft'); b.hidden = true; kAbo.querySelector(`[data-si-opp="${CSS.escape(b.dataset.bekreft)}"]`).disabled = false; }
+    const fo = e.target.closest('[data-fortsett]'), po = e.target.closest('[data-portal]'), mk = e.target.closest('[data-abo-meny]');
+    if (mk) { const apen = mk.getAttribute('aria-expanded') !== 'true'; lukkAboMeny(); if (apen) { mk.setAttribute('aria-expanded', 'true'); const m = document.getElementById(mk.getAttribute('aria-controls')); m.hidden = false; m.querySelector('[role=menuitem]').focus(); } }
+    if (so) { lukkAboMeny(); const b = kAbo.querySelector(`[data-bekreft="${CSS.escape(so.dataset.siOpp)}"]`); b.hidden = false; b.querySelector('[data-avbryt]').focus(); }
+    if (nei) nei.closest('.bekreft').hidden = true;
     const prov = async (knapp, tekst, fn) => {
       const for_ = knapp.textContent;
       knapp.disabled = true; knapp.textContent = tekst;
