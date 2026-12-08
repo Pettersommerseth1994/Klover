@@ -717,3 +717,32 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 .arkiv-topp{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 28px 0}
 .arkiv>.varsel{margin:16px 28px 0}
 @media (max-width:700px){.arkiv-topp{padding:14px 14px 0}.arkiv>.varsel{margin:12px 14px 0}}
+
+/* Knapper med samme lyse gradient og strek som kortene: nedlasting, og Firmarapport og kloverdata.no på selskapssiden */
+.knapp.lys{background:linear-gradient(180deg,#fbfaf2 0,#fff 100%);border-color:var(--ln)}
+.knapp.lys:hover{background:#f6f5ea;border-color:#cfcfc6}
+.knapp.lys svg{width:14px;height:14px}
+.st-hoved .knapper .knapp.lys{padding:6px 12px;font-size:12.5px;gap:6px}
+.knapp.rod{background:#8a2a20;border-color:#8a2a20;color:#fff;font-weight:600}
+.knapp.rod:hover{background:#74231b}
+/* Følg-lenken ved siden av statusen på selskapssiden */
+.st-linje{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.folg-lenke{display:inline-flex;align-items:center;gap:5px;padding:2px 0;border:0;background:none;font:inherit;font-size:13px;font-weight:500;color:var(--ink);cursor:pointer}
+.folg-lenke span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.folg-lenke:hover span{text-decoration-thickness:2px}
+.folg-lenke svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+.folg-lenke.folger svg{color:var(--up)}
+.folg-lenke:disabled{color:var(--mut);cursor:default}
+/* Fjern i listen over selskaper du følger: en stille tekstknapp, rød når du holder over. Skiller seg fra nedlastingen. */
+.fjern-knapp{display:inline-flex;align-items:center;gap:5px;flex:none;padding:6px 9px;border:0;border-radius:8px;background:none;font:inherit;font-size:12.5px;color:var(--mut);cursor:pointer;transition:background .15s,color .15s}
+.fjern-knapp svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.fjern-knapp:hover{background:#fbe3e0;color:#8a2a20}
+.fjern-knapp:disabled{opacity:.5;cursor:default}
+/* Hvem selskapet er kunde av (listen og endringene i Overvåking) */
+.kunde-av{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;border:1px solid #e6e7b8;background:var(--peach);color:#4a4b3f;font-size:11.5px;font-weight:500;line-height:1.5;white-space:nowrap}
+.kunde-av-rad{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.endr-topp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.ant-kunder{color:var(--ink);font-weight:500}
+/* Skjema med felt og knapp på én rad. Når knappen havner på en ny linje, får den luft over seg. */
+form.rad-skjema:not(.kort){display:flex;gap:12px}
+.bekreft-modal{width:min(440px,calc(100% - 24px))}

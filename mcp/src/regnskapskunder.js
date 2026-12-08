@@ -5,7 +5,7 @@ import { Kildefeil, FRA_DASHBOARD, rensk, nice, runde, kommunenummer, kommunenav
 const KILDE = 'Enhetsregisteret (roller), Brønnøysundregistrene';
 const ROLLE = { regnskapsforer: 'R', revisor: 'V' };
 const NAVN = { R: 'regnskapsfører', V: 'revisor' };
-const MERKNAD = 'Bygget fra rollene i Enhetsregisteret: virksomhetene som har registrert selskapet som regnskapsfører eller revisor. Ikke alle virksomheter må registrere regnskapsfører, så et byrå kan ha flere kunder enn dette. «registrert» er datoen rollen sist ble endret, som regel da byrået ble registrert hos kunden.';
+const MERKNAD = 'Bygget fra rollene i Enhetsregisteret: virksomhetene som har registrert selskapet som regnskapsfører eller revisor. Ikke alle virksomheter må registrere regnskapsfører, så et selskap kan ha flere kunder enn dette. «registrert» er datoen rollen sist ble endret, som regel da selskapet ble registrert hos kunden.';
 const UTEN = 'Uten norsk adresse';
 const SORT = { flest_ansatte: 'coalesce(ans, -1) DESC, navn', navn: 'navn', nyeste: 'dato DESC, navn' };
 
@@ -37,7 +37,7 @@ async function omsetning(env, orgnr) {
 
 // Omsetning per kunde for byråer: byråets siste omsetning delt på alle kundene det har som regnskapsfører og revisor
 // (kundene i begge rollene, siden omsetningen gjelder hele byrået). Gir { omsetning, omsetning_aar, omsetning_per_kunde }.
-const PER_KUNDE = 'omsetning_per_kunde er byråets omsetning fra siste regnskap delt på alle kundene byrået har som regnskapsfører og revisor. Byrået kan også ha inntekter fra andre tjenester, så tallet er et snitt, ikke et honorar.';
+const PER_KUNDE = 'omsetning_per_kunde er selskapets omsetning fra siste regnskap delt på alle kundene selskapet har som regnskapsfører og revisor. Selskapet kan også ha inntekter fra andre tjenester, så tallet er et snitt, ikke et honorar.';
 async function perKunde(env, d, orgnr) {
   if (!orgnr.length) return new Map();
   const [oms, alle] = await Promise.all([
@@ -127,9 +127,9 @@ async function sammenlign(env, d, b, n, per, hentet, full) {
   };
   return {
     grupper: [
-      tall(alle, { gruppe: 'alle', navn: 'Alle byråer' }, 'alle godkjente byråer i Norge'),
-      tall(str, { gruppe: 'storrelse', navn: 'Samme størrelse' }, `de 50 byråene som ligner mest i antall kunder (${fra}–${til} kunder)`, { fra_kunder: fra, til_kunder: til }),
-      ...(iFylke.length >= 10 ? [tall(iFylke, { gruppe: 'fylke', navn: fylke }, `byråene i ${fylke}`)] : []),
+      tall(alle, { gruppe: 'alle', navn: 'Alle selskaper' }, 'alle godkjente regnskapsselskaper i Norge'),
+      tall(str, { gruppe: 'storrelse', navn: 'Samme størrelse' }, `de 50 selskapene som ligner mest i antall kunder (${fra}–${til} kunder)`, { fra_kunder: fra, til_kunder: til }),
+      ...(iFylke.length >= 10 ? [tall(iFylke, { gruppe: 'fylke', navn: fylke }, `selskapene i ${fylke}`)] : []),
     ],
     uten_holding: { holdingkunder: h, andel_holding_prosent: n ? runde((h / n) * 100, 1) : null, kunder: uten, omsetning_per_kunde: pu, uten_naeringskode: hr?.u || 0 },
     naermest_i_storrelse: [...naer.slice(0, 6).map(x => ({ orgnr: x.o, navn: nice(x.navn), kunder: x.n, omsetning_per_kunde: x.pk, uten_holding: x.pu || null })),
@@ -163,7 +163,7 @@ export async function kunder(env, o, a = {}) {
   if (!b) {
     return rensk({
       orgnr: o, rolle: NAVN[r], antall_kunder: 0,
-      merknad: `Ingen virksomheter har registrert ${o} som ${NAVN[r]}.${annen ? ` Selskapet er registrert som ${NAVN[annen.rolle]} for ${annen.kunder} virksomheter: spør med rolle «${annen.rolle === 'R' ? 'regnskapsforer' : 'revisor'}».` : ' Sjekk at det er organisasjonsnummeret til byrået, for eksempel med sok_selskap.'}`,
+      merknad: `Ingen virksomheter har registrert ${o} som ${NAVN[r]}.${annen ? ` Selskapet er registrert som ${NAVN[annen.rolle]} for ${annen.kunder} virksomheter: spør med rolle «${annen.rolle === 'R' ? 'regnskapsforer' : 'revisor'}».` : ' Sjekk at det er organisasjonsnummeret til regnskapsføreren eller revisoren, for eksempel med sok_selskap.'}`,
       kilde: KILDE,
     });
   }
@@ -253,7 +253,7 @@ export async function storsteByraa(env, a = {}) {
       andel: f.where.length && totalt?.n ? `${runde(x.n / totalt.n * 100, 1)} %` : null,
       ...pk.get(x.orgnr),
     })),
-    merknad: `${MERKNAD} Kjeder med flere selskaper (for eksempel ett selskap per kontor) står som hvert sitt byrå. ${PER_KUNDE}`,
+    merknad: `${MERKNAD} Kjeder med flere selskaper (for eksempel ett selskap per kontor) står som hvert sitt selskap. ${PER_KUNDE}`,
     oppdatert: m.hentet,
     kilde: KILDE,
   });

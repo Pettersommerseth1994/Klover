@@ -22,7 +22,7 @@ import { anbud } from './ted.js';
 import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
 import { verv, rolleendringer } from './verv.js';
-import { overvaking, endringer, MAKS_LISTE } from './overvaking.js';
+import { overvaking, endringer, antallKunder, MAKS_LISTE } from './overvaking.js';
 import { pakkeFor, hentKunde } from './betaling.js';
 import { listeRapporter, antallRapporter, hentRapport, lagreRapport, LAGRES_AAR, MAKS_VURDERING, FRA } from './rapporter.js';
 
@@ -205,6 +205,8 @@ const HOLDING_LISTE = { egenkapital: 'eq', bankinnskudd_og_kontanter: 'bank', fi
 // Funksjoner bare for dashboardet, ikke verktøy i Claude: eierkartet er det samme som eierskap, som et tre for kartet
 const BARE_DASHBOARD = {
   eierkart: { input: { orgnr: ORGNR }, fn: a => eierkart(env, orgnr(a.orgnr)) },
+  // Antall kunder per selskap i søket etter selskaper å følge kundene til (Overvåking i dashboardet)
+  antall_kunder: { input: { orgnr: z.array(ORGNR).min(1).max(50) }, fn: a => antallKunder(env, a.orgnr.map(orgnr)) },
 };
 const NYE = {
   kundekontrollrapporter: {
@@ -613,17 +615,17 @@ export function lagServer() {
 
   const ORGNR_LISTE = z.array(z.string()).max(200).optional().describe('Organisasjonsnumre (ni siffer)');
   // Plassen i listen følger pakken: 200 selskaper i Basis og 2 000 i Pro (MAKS_LISTE i overvaking.js)
-  // Med Pro følges også alle kundene til byrået brukeren har valgt (overvaking.js, «Byrået»)
+  // Med Pro følges også alle kundene til selskapene brukeren har valgt (overvaking.js, «Kundene til et selskap»)
   const plan = async kunde => {
     const pakke = await pakkeFor(kunde).catch(() => null);
     return [MAKS_LISTE[pakke] || MAKS_LISTE.basis, pakke === 'pro'];
   };
   verktoy(server, 'overvaking', 'Overvåkingsliste',
-    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Med Pro kan brukeren også følge alle kundene til et regnskapsbyrå eller revisjonsselskap automatisk (folg_byraa med byraa, og slutt_byraa): kundene hentes hver natt fra Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper og byråer brukeren ber om.',
+    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Med Pro kan brukeren også følge alle kundene til regnskapsbyråer og revisjonsselskaper automatisk, så mange brukeren vil (folg_byraa med byraa, og slutt_byraa med byraa): kundene hentes hver natt fra Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. Kunder kan fjernes én og én med fjern, og ta_med_igjen tar med alle som er fjernet. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
     {
-      handling: z.enum(['vis', 'legg_til', 'fjern', 'tom', 'folg_byraa', 'slutt_byraa']).optional().describe('Standard: vis. folg_byraa krever byraa og Pro'),
+      handling: z.enum(['vis', 'legg_til', 'fjern', 'tom', 'folg_byraa', 'slutt_byraa', 'ta_med_igjen']).optional().describe('Standard: vis. folg_byraa krever byraa og Pro. slutt_byraa trenger byraa når brukeren følger kundene til flere selskaper'),
       orgnr: ORGNR_LISTE,
-      byraa: z.string().optional().describe('Organisasjonsnummeret til byrået (regnskapsfører eller revisor) når handling er folg_byraa'),
+      byraa: z.string().optional().describe('Organisasjonsnummeret til selskapet (regnskapsfører eller revisor) når handling er folg_byraa eller slutt_byraa'),
     },
     async (a, kunde) => overvaking(env, kunde, { ...a, orgnr: (a.orgnr || []).map(orgnr), byraa: a.byraa ? orgnr(a.byraa) : undefined }, ...(await plan(kunde))),
     SKRIV);

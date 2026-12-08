@@ -343,7 +343,7 @@ async function kontoPortal(req, okt) {
 
 // Verktøyene dashboardet bruker. De andre (som topplister) er bare i Claude. Årsregnskapet slippes bare til uten år:
 // dashboardet viser listen over år og lenker til PDF-ene, mens sidene som bilder bruker mye regnetid i Workeren.
-const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'bransjetall_ssb', 'eiere', 'eierkart', 'eierskap', 'endringer', 'forskningsmidler', 'godkjenninger', 'holdingselskaper', 'konsern', 'kundekontroll', 'lei',
+const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'antall_kunder', 'bransjetall_ssb', 'eiere', 'eierkart', 'eierskap', 'endringer', 'forskningsmidler', 'godkjenninger', 'holdingselskaper', 'konsern', 'kundekontroll', 'lei',
   'nyetableringer_og_avviklinger', 'offentlig_eierskap', 'offentlig_stotte', 'overvaking', 'regnskap', 'regnskapsforer_kunder', 'rolleendringer',
   'roller', 'sanksjonssjekk', 'segmentering', 'selskap', 'smilefjes', 'sok_person', 'sok_selskap', 'storste_regnskapsforere', 'verv']);
 

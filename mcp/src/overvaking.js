@@ -25,8 +25,20 @@ async function sikreTabeller(d) {
     d.prepare('CREATE TABLE IF NOT EXISTS overvaking (kunde TEXT NOT NULL, orgnr TEXT NOT NULL, lagt_til TEXT NOT NULL, PRIMARY KEY (kunde, orgnr)) WITHOUT ROWID'),
     d.prepare('CREATE TABLE IF NOT EXISTS overvaking_kunde (kunde TEXT PRIMARY KEY, sist_brukt TEXT NOT NULL) WITHOUT ROWID'),
     d.prepare('CREATE INDEX IF NOT EXISTS overvaking_kunde_brukt ON overvaking_kunde (sist_brukt)'),
-    d.prepare('CREATE TABLE IF NOT EXISTS overvaking_byraa (kunde TEXT PRIMARY KEY, byraa TEXT NOT NULL, valgt TEXT NOT NULL) WITHOUT ROWID'),
+    d.prepare('CREATE TABLE IF NOT EXISTS overvaking_byraa (kunde TEXT NOT NULL, byraa TEXT NOT NULL, valgt TEXT NOT NULL, PRIMARY KEY (kunde, byraa)) WITHOUT ROWID'),
+    d.prepare('CREATE TABLE IF NOT EXISTS overvaking_unntak (kunde TEXT NOT NULL, orgnr TEXT NOT NULL, fjernet TEXT NOT NULL, PRIMARY KEY (kunde, orgnr)) WITHOUT ROWID'),
   ]);
+  // Til og med 2026-12-08 kunne hver kunde følge kundene til ett selskap (kunde var primærnøkkelen). Tabellen byttes ut
+  // én gang, med radene. epostvarsel.js leser den samme tabellen.
+  const t = await d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'overvaking_byraa'").first();
+  if (/kunde TEXT PRIMARY KEY/.test(t?.sql || '')) {
+    await d.batch([
+      d.prepare('CREATE TABLE IF NOT EXISTS overvaking_byraa_ny (kunde TEXT NOT NULL, byraa TEXT NOT NULL, valgt TEXT NOT NULL, PRIMARY KEY (kunde, byraa)) WITHOUT ROWID'),
+      d.prepare('INSERT OR IGNORE INTO overvaking_byraa_ny (kunde, byraa, valgt) SELECT kunde, byraa, valgt FROM overvaking_byraa'),
+      d.prepare('DROP TABLE overvaking_byraa'),
+      d.prepare('ALTER TABLE overvaking_byraa_ny RENAME TO overvaking_byraa'),
+    ]);
+  }
   TABELL = true;
 }
 
@@ -37,6 +49,7 @@ async function brukt(d, kunde) {
     d.prepare('INSERT INTO overvaking_kunde VALUES (?, ?) ON CONFLICT (kunde) DO UPDATE SET sist_brukt = excluded.sist_brukt').bind(kunde, naa),
     d.prepare('DELETE FROM overvaking WHERE kunde IN (SELECT kunde FROM overvaking_kunde WHERE sist_brukt < ?)').bind(grense),
     d.prepare('DELETE FROM overvaking_byraa WHERE kunde IN (SELECT kunde FROM overvaking_kunde WHERE sist_brukt < ?)').bind(grense),
+    d.prepare('DELETE FROM overvaking_unntak WHERE kunde IN (SELECT kunde FROM overvaking_kunde WHERE sist_brukt < ?)').bind(grense),
     d.prepare('DELETE FROM overvaking_kunde WHERE sist_brukt < ?').bind(grense),
   ]);
 }
@@ -45,11 +58,13 @@ async function liste(d, kunde) {
   return (await d.prepare('SELECT orgnr, lagt_til FROM overvaking WHERE kunde = ? ORDER BY lagt_til').bind(kunde).all()).results;
 }
 
-// ---------- Byrået (Pro) ----------
-// Med Pro kan kunden følge alle kundene til et regnskapsbyrå eller revisjonsselskap. Kundene hentes fra kundetabellen
-// (regnkunde, se regnskapskunder.js), som bygges hver natt fra rollene i Enhetsregisteret. Derfor følger listen med av
-// seg selv: nye kunder kommer med, og kunder som slutter, faller ut. Bare valget av byrå lagres (overvaking_byraa).
-// Byråets kunder teller med i plassen i listen. Uten Pro er valget lagret, men kundene er ikke med i listen.
+// ---------- Kundene til et selskap (Pro) ----------
+// Med Pro kan kunden følge alle kundene til regnskapsbyråer og revisjonsselskaper, så mange selskaper kunden vil. Kundene
+// hentes fra kundetabellen (regnkunde, se regnskapskunder.js), som bygges hver natt fra rollene i Enhetsregisteret.
+// Derfor følger listen med av seg selv: nye kunder kommer med, og kunder som slutter, faller ut. Bare valget av selskaper
+// lagres (overvaking_byraa), og kundene kunden har fjernet én og én (overvaking_unntak). De kommer ikke tilbake før kunden
+// legger dem til selv eller tar dem med igjen. Kundene teller med i plassen i listen. Uten Pro er valget lagret, men
+// kundene er ikke med i listen.
 const ORGNR = /^\d{9}$/;
 const tall = n => Number(n).toLocaleString('nb-NO');
 async function byraaNavn(d, byraa) {
@@ -62,19 +77,48 @@ async function byraaKunder(d, byraa) {
       .bind(byraa).all()).results;
   } catch (e) {
     console.error('byraaKunder', e?.message || e);
-    throw new Kildefeil('Kundelistene til byråene er ikke tilgjengelige akkurat nå. Prøv igjen om litt.');
+    throw new Kildefeil('Kundelistene er ikke tilgjengelige akkurat nå. Prøv igjen om litt.');
   }
 }
 
-// Hele listen: selskapene kunden har lagt til selv, og kundene til byrået når kunden har Pro
+// Antall kunder for opptil 50 selskaper, til søket etter selskaper i Kløver Dashboard (verktoy.js, BARE_DASHBOARD).
+// Telles som i listen: hver kunde én gang, som regnskapsfører eller revisor.
+export async function antallKunder(env, orgnr) {
+  const d = db(env);
+  try {
+    const r = (await d.prepare('SELECT byraa, count(DISTINCT klient) AS n FROM regnkunde WHERE byraa IN (SELECT value FROM json_each(?)) GROUP BY byraa')
+      .bind(JSON.stringify(orgnr)).all()).results;
+    const n = new Map(r.map(x => [x.byraa, x.n]));
+    return { kunder: Object.fromEntries(orgnr.map(o => [o, n.get(o) || 0])) };
+  } catch (e) {
+    console.error('antallKunder', e?.message || e);
+    throw new Kildefeil('Kundelistene er ikke tilgjengelige akkurat nå. Prøv igjen om litt.');
+  }
+}
+
+// Hele listen: selskapene kunden har lagt til selv, og kundene til selskapene kunden følger når kunden har Pro.
+// auto: orgnr → kunden, med av (navnene på selskapene den er kunde av). fjernet: kundene kunden har tatt ut av listen.
 async function samlet(d, kunde, pro) {
-  const [manuelle, valg] = await Promise.all([
+  const [manuelle, valg, unntak] = await Promise.all([
     liste(d, kunde),
-    d.prepare('SELECT byraa, valgt FROM overvaking_byraa WHERE kunde = ?').bind(kunde).first(),
+    d.prepare('SELECT byraa, valgt FROM overvaking_byraa WHERE kunde = ? ORDER BY valgt, byraa').bind(kunde).all().then(r => r.results),
+    d.prepare('SELECT orgnr FROM overvaking_unntak WHERE kunde = ?').bind(kunde).all().then(r => new Set(r.results.map(x => x.orgnr))),
   ]);
-  const [navn, auto] = valg ? await Promise.all([byraaNavn(d, valg.byraa), pro ? byraaKunder(d, valg.byraa) : []]) : [null, []];
-  const alle = [...new Set([...manuelle.map(r => r.orgnr), ...auto.map(r => r.orgnr)])];
-  return { manuelle, valg, navn, auto, alle };
+  const byraaer = await Promise.all(valg.map(async v => {
+    const [navn, kunder] = await Promise.all([byraaNavn(d, v.byraa), pro ? byraaKunder(d, v.byraa) : []]);
+    return { ...v, navn, kunder };
+  }));
+  const auto = new Map(), fjernet = new Set();
+  for (const b of byraaer) {
+    for (const k of b.kunder) {
+      if (unntak.has(k.orgnr)) { fjernet.add(k.orgnr); continue; }
+      const r = auto.get(k.orgnr), av = b.navn || b.byraa;
+      if (!r) auto.set(k.orgnr, { ...k, av: [av] });
+      else if (!r.av.includes(av)) r.av.push(av);
+    }
+  }
+  const alle = [...new Set([...manuelle.map(r => r.orgnr), ...auto.keys()])];
+  return { manuelle, byraaer, auto, fjernet, alle };
 }
 
 // Claude får høyst så mange selskaper i svaret. Dashboardet får hele listen.
@@ -87,73 +131,92 @@ export async function overvaking(env, kunde, a, maks = MAKS_LISTE.basis, pro = f
   await brukt(d, kunde);
   const orgnr = [...new Set(a.orgnr || [])], idag = new Date().toISOString().slice(0, 10);
   let melding = null, s = await samlet(d, kunde, pro);
+  const navnPa = b => s.byraaer.find(x => x.byraa === b)?.navn || b;
   if (a.handling === 'legg_til') {
     if (!orgnr.length) throw new Kildefeil('Oppgi organisasjonsnumrene som skal legges til.');
     const har = new Set(s.alle), mine = new Set(s.manuelle.map(r => r.orgnr));
     const nye = orgnr.filter(o => !har.has(o)), plass = Math.max(maks - s.alle.length, 0);
     if (nye.length && !plass) throw new Kildefeil(`Listen er full (${tall(maks)} selskaper). Fjern noen før du legger til flere.`);
-    // Kunder av byrået kan også legges til for seg. Da blir de i listen selv om kunden slutter å følge byrået.
+    // Kunder av selskapene kan også legges til for seg. Da blir de i listen selv om kunden slutter å følge selskapet.
+    // En kunde som er fjernet fra listen, kommer tilbake når den legges til.
     const legg = [...orgnr.filter(o => har.has(o) && !mine.has(o)), ...nye.slice(0, plass)];
-    if (legg.length) await d.batch(legg.map(o => d.prepare('INSERT OR IGNORE INTO overvaking VALUES (?, ?, ?)').bind(kunde, o, idag)));
+    if (legg.length) {
+      await d.batch(legg.flatMap(o => [
+        d.prepare('INSERT OR IGNORE INTO overvaking VALUES (?, ?, ?)').bind(kunde, o, idag),
+        d.prepare('DELETE FROM overvaking_unntak WHERE kunde = ? AND orgnr = ?').bind(kunde, o),
+      ]));
+    }
     melding = nye.length > plass ? `La til ${tall(plass)}. Listen har plass til ${tall(maks)} selskaper.` : `La til ${tall(orgnr.length)}.`;
   } else if (a.handling === 'fjern') {
     if (!orgnr.length) throw new Kildefeil('Oppgi organisasjonsnumrene som skal fjernes.');
-    await d.batch(orgnr.map(o => d.prepare('DELETE FROM overvaking WHERE kunde = ? AND orgnr = ?').bind(kunde, o)));
-    const viaByraa = new Set(s.auto.map(r => r.orgnr)), igjen = orgnr.filter(o => viaByraa.has(o)).length;
-    melding = [
-      orgnr.length > igjen ? `Fjernet ${tall(orgnr.length - igjen)}.` : null,
-      igjen ? `${igjen === 1 ? (orgnr.length === 1 ? 'Selskapet er kunde' : 'Ett av selskapene er kunde') : `${tall(igjen)} av selskapene er kunder`} av ${s.navn || 'byrået'} og følges så lenge du følger byrået.` : null,
-    ].filter(Boolean).join(' ');
+    // Kunder av selskapene som følges, huskes som fjernet, så de ikke kommer tilbake med kundelisten neste natt
+    const kunder = orgnr.filter(o => s.auto.has(o));
+    await d.batch([
+      ...orgnr.map(o => d.prepare('DELETE FROM overvaking WHERE kunde = ? AND orgnr = ?').bind(kunde, o)),
+      ...kunder.map(o => d.prepare('INSERT OR IGNORE INTO overvaking_unntak VALUES (?, ?, ?)').bind(kunde, o, idag)),
+    ]);
+    melding = `Fjernet ${tall(orgnr.length)}.${kunder.length ? ` ${kunder.length === 1 && orgnr.length === 1 ? 'Selskapet er kunde' : `${tall(kunder.length)} av dem er kunder`} av et selskap du følger kundene til, og kommer ikke tilbake i listen før du legger ${kunder.length === 1 ? 'det' : 'dem'} til igjen.` : ''}`;
+  } else if (a.handling === 'ta_med_igjen') {
+    await d.prepare('DELETE FROM overvaking_unntak WHERE kunde = ?').bind(kunde).run();
+    melding = s.fjernet.size ? `Tok med igjen ${tall(s.fjernet.size)} ${s.fjernet.size === 1 ? 'kunde' : 'kunder'}.` : 'Ingen kunder var fjernet fra listen.';
   } else if (a.handling === 'tom') {
     await d.batch([
       d.prepare('DELETE FROM overvaking WHERE kunde = ?').bind(kunde),
       d.prepare('DELETE FROM overvaking_byraa WHERE kunde = ?').bind(kunde),
+      d.prepare('DELETE FROM overvaking_unntak WHERE kunde = ?').bind(kunde),
     ]);
-    melding = s.valg ? 'Listen er tømt, og du følger ikke lenger kundene til byrået.' : 'Listen er tømt.';
+    melding = s.byraaer.length ? 'Listen er tømt, og du følger ikke lenger kundene til noe selskap.' : 'Listen er tømt.';
   } else if (a.handling === 'folg_byraa') {
-    if (!pro) throw new Kildefeil('Å følge alle kundene til et byrå automatisk krever Pro.');
+    if (!pro) throw new Kildefeil('Å følge alle kundene til et selskap automatisk krever Pro.');
     const byraa = String(a.byraa || '').replace(/\s/g, '');
-    if (!ORGNR.test(byraa)) throw new Kildefeil('Oppgi organisasjonsnummeret til byrået (ni siffer).');
-    const [navn, kunder] = await Promise.all([byraaNavn(d, byraa), byraaKunder(d, byraa)]);
-    if (!kunder.length) throw new Kildefeil(`Fant ingen kunder for ${byraa}. Byrået må være registrert som regnskapsfører eller revisor for selskapene i Enhetsregisteret.`);
-    const totalt = new Set([...s.manuelle.map(r => r.orgnr), ...kunder.map(r => r.orgnr)]).size;
-    if (totalt > maks) {
-      throw new Kildefeil(kunder.length > maks
-        ? `${navn || 'Byrået'} har ${tall(kunder.length)} kunder, og listen har plass til ${tall(maks)}. Skriv til kontakt@kloverdata.no, så finner vi en løsning.`
-        : `${navn || 'Byrået'} har ${tall(kunder.length)} kunder. Sammen med selskapene du følger fra før blir det ${tall(totalt)}, og listen har plass til ${tall(maks)}. Fjern noen av dem først.`);
-    }
-    await d.prepare('INSERT INTO overvaking_byraa VALUES (?, ?, ?) ON CONFLICT (kunde) DO UPDATE SET byraa = excluded.byraa, valgt = excluded.valgt').bind(kunde, byraa, idag).run();
-    melding = `Følger nå alle de ${tall(kunder.length)} kundene til ${navn || byraa} automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.`;
-  } else if (a.handling === 'slutt_byraa') {
-    if (!s.valg) melding = 'Du følger ikke kundene til noe byrå.';
+    if (!ORGNR.test(byraa)) throw new Kildefeil('Oppgi organisasjonsnummeret til selskapet (ni siffer).');
+    if (s.byraaer.some(b => b.byraa === byraa)) melding = `Du følger allerede kundene til ${navnPa(byraa)}.`;
     else {
-      await d.prepare('DELETE FROM overvaking_byraa WHERE kunde = ?').bind(kunde).run();
-      melding = `Følger ikke lenger kundene til ${s.navn || s.valg.byraa} automatisk. Selskapene du har lagt til selv, er fortsatt i listen.`;
+      const [navn, kunder] = await Promise.all([byraaNavn(d, byraa), byraaKunder(d, byraa)]);
+      if (!kunder.length) throw new Kildefeil(`Fant ingen kunder for ${navn || byraa}. Selskapet må være registrert som regnskapsfører eller revisor for kundene i Enhetsregisteret.`);
+      const med = kunder.filter(k => !s.fjernet.has(k.orgnr));
+      const totalt = new Set([...s.alle, ...med.map(r => r.orgnr)]).size;
+      if (totalt > maks) {
+        throw new Kildefeil(med.length > maks
+          ? `${navn || 'Selskapet'} har ${tall(med.length)} kunder, og listen har plass til ${tall(maks)}. Skriv til kontakt@kloverdata.no, så finner vi en løsning.`
+          : `${navn || 'Selskapet'} har ${tall(med.length)} kunder. Sammen med selskapene du følger fra før blir det ${tall(totalt)}, og listen har plass til ${tall(maks)}. Fjern noen først.`);
+      }
+      await d.prepare('INSERT OR IGNORE INTO overvaking_byraa VALUES (?, ?, ?)').bind(kunde, byraa, idag).run();
+      melding = `Følger nå alle de ${tall(med.length)} kundene til ${navn || byraa} automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.`;
+    }
+  } else if (a.handling === 'slutt_byraa') {
+    // Uten byraa: selskapet kunden følger, når det bare er ett
+    const byraa = a.byraa ? String(a.byraa).replace(/\s/g, '') : s.byraaer.length === 1 ? s.byraaer[0].byraa : null;
+    if (!s.byraaer.length) melding = 'Du følger ikke kundene til noe selskap.';
+    else if (!byraa) throw new Kildefeil(`Du følger kundene til ${tall(s.byraaer.length)} selskaper. Oppgi hvilket med byraa: ${s.byraaer.map(b => `${b.navn || b.byraa} (${b.byraa})`).join(', ')}.`);
+    else if (!s.byraaer.some(b => b.byraa === byraa)) melding = `Du følger ikke kundene til ${byraa}.`;
+    else {
+      await d.prepare('DELETE FROM overvaking_byraa WHERE kunde = ? AND byraa = ?').bind(kunde, byraa).run();
+      melding = `Følger ikke lenger kundene til ${navnPa(byraa)} automatisk. Selskapene du har lagt til selv, er fortsatt i listen.`;
     }
   }
   if (a.handling && a.handling !== 'vis') s = await samlet(d, kunde, pro);
 
-  // Navn, kommune og status: fra kundetabellen for byråets kunder, ellers fra Enhetsregisteret
-  const mine = new Map(s.manuelle.map(r => [r.orgnr, r.lagt_til])), viaByraa = new Map(s.auto.map(r => [r.orgnr, r]));
-  const [sel, knavn] = await Promise.all([selskaper([...mine.keys()].filter(o => !viaByraa.has(o))), viaByraa.size ? kommunenavn() : new Map()]);
-  const rader = [...mine.keys(), ...s.auto.map(r => r.orgnr).filter(o => !mine.has(o))].map(o => {
-    const b = viaByraa.get(o), e = sel.get(o);
+  // Navn, kommune og status: fra kundetabellen for kundene til selskapene, ellers fra Enhetsregisteret
+  const mine = new Map(s.manuelle.map(r => [r.orgnr, r.lagt_til]));
+  const [sel, knavn] = await Promise.all([selskaper([...mine.keys()].filter(o => !s.auto.has(o))), s.auto.size ? kommunenavn() : new Map()]);
+  const rader = [...mine.keys(), ...[...s.auto.keys()].filter(o => !mine.has(o))].map(o => {
+    const b = s.auto.get(o), e = sel.get(o);
     return {
       orgnr: o, navn: b ? nice(b.navn) : e?.navn, kommune: b ? knavn.get(b.knr) : e?.kommune, status: b ? b.status : e?.status,
-      lagt_til: mine.get(o), kunde_av_byraaet: b ? true : null,
+      lagt_til: mine.get(o), kunde_av: b?.av,
     };
   });
   const kort = !a[FRA_DASHBOARD] && rader.length > VIS_I_CLAUDE;
   return rensk({
     handling: a.handling || 'vis', resultat: melding,
     antall: rader.length, plass_til: maks,
-    lagt_til_selv: s.valg ? s.manuelle.length : null,
-    byraa: s.valg ? {
-      orgnr: s.valg.byraa, navn: s.navn, fulgt_fra: s.valg.valgt, aktiv: pro, kunder: pro ? s.auto.length : null,
-      merknad: pro
-        ? 'Alle kundene til byrået følges automatisk. Kundene hentes hver natt fra rollene i Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. Kundene til byrået kan ikke fjernes én og én, men du kan slutte å følge byrået.'
-        : 'Byrået er valgt, men kundene følges bare automatisk med Pro.',
-    } : null,
+    lagt_til_selv: s.byraaer.length ? s.manuelle.length : null,
+    kundene_til: s.byraaer.map(b => ({ orgnr: b.byraa, navn: b.navn, fulgt_fra: b.valgt, kunder: pro ? b.kunder.length : null })),
+    fjernet_fra_listen: pro && s.fjernet.size ? s.fjernet.size : null,
+    merknad_kundene: s.byraaer.length ? (pro
+      ? 'Alle kundene til disse selskapene følges automatisk. Kundene hentes hver natt fra rollene i Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. kunde_av sier hvem et selskap er kunde av. Kunder kan fjernes én og én (fjern). De kommer ikke tilbake før de legges til igjen, eller alle tas med igjen (ta_med_igjen).'
+      : 'Selskapene er valgt, men kundene deres følges bare automatisk med Pro.') : null,
     selskaper: kort ? rader.slice(0, VIS_I_CLAUDE) : rader,
     flere: kort ? `Viser ${VIS_I_CLAUDE} av ${tall(rader.length)} selskaper. Hele listen er i Kløver Dashboard. Bruk endringer for å se hva som har skjedd med alle.` : null,
     merknad: 'Listen er lagret på kontoen din i Kløver, er den samme i Kløver Dashboard, og slettes hvis du ikke bruker den på 90 dager. Bruk verktøyet endringer for å se hva som har skjedd med selskapene.',
@@ -264,12 +327,12 @@ export async function endringer(env, kunde, a, maks = MAKS_LISTE.basis, pro = fa
     await brukt(d, kunde);
     const s = await samlet(d, kunde, pro);
     orgnr = s.alle;
-    viaByraa = new Map(s.auto.map(r => [r.orgnr, r]));
+    viaByraa = s.auto;
     fraListe = true;
     if (!orgnr.length) return { fra_dato: fra, til_dato: til, antall_selskaper: 0, merknad: 'Overvåkingslisten er tom. Legg til selskaper med verktøyet overvaking, eller oppgi organisasjonsnumre.' };
-    // Byrået kan ha fått flere kunder etter at det ble valgt. Da tas de første med, og resten nevnes i svaret.
+    // Selskapene kan ha fått flere kunder etter at de ble valgt. Da tas de første med, og resten nevnes i svaret.
     if (orgnr.length > maks) {
-      avkortet = `Listen har ${tall(orgnr.length)} selskaper fordi byrået har fått flere kunder, men endringene hentes for høyst ${tall(maks)}. Fjern noen selskaper du har lagt til selv for å få med alle.`;
+      avkortet = `Listen har ${tall(orgnr.length)} selskaper fordi selskapene du følger kundene til, har fått flere kunder, men endringene hentes for høyst ${tall(maks)}. Fjern noen selskaper fra listen for å få med alle.`;
       orgnr = orgnr.slice(0, maks);
     }
   }
@@ -306,19 +369,19 @@ export async function endringer(env, kunde, a, maks = MAKS_LISTE.basis, pro = fa
     if (!per.has(x.orgnr)) per.set(x.orgnr, []);
     per.get(x.orgnr).push({ dato: x.dato, kilde: x.kilde, hva: x.hva });
   }
-  // Navn bare for selskapene med endringer: fra kundetabellen for byråets kunder, ellers fra Enhetsregisteret
+  // Navn bare for selskapene med endringer: fra kundetabellen for kundene til selskapene, ellers fra Enhetsregisteret
   const [sel, knavn] = await Promise.all([
     selskaper(orgnr.filter(o => per.has(o) && !viaByraa.has(o))),
     viaByraa.size ? kommunenavn() : new Map(),
   ]);
   const info = o => {
     const b = viaByraa.get(o);
-    return b ? { navn: nice(b.navn), kommune: knavn.get(b.knr), status: b.status, kunde_av_byraaet: true } : sel.get(o);
+    return b ? { navn: nice(b.navn), kommune: knavn.get(b.knr), status: b.status, kunde_av: b.av } : sel.get(o);
   };
   const med = orgnr.filter(o => per.has(o)).map(o => ({
     orgnr: o, navn: info(o)?.navn, kommune: info(o)?.kommune,
     status: per.get(o).some(e => e.hva === 'Slettet fra Enhetsregisteret') ? 'Slettet' : info(o)?.status,
-    kunde_av_byraaet: info(o)?.kunde_av_byraaet,
+    kunde_av: info(o)?.kunde_av,
     endringer: per.get(o).sort((x, y) => (x.dato < y.dato ? 1 : x.dato > y.dato ? -1 : 0)),
   })).sort((x, y) => (x.endringer[0].dato < y.endringer[0].dato ? 1 : -1));
   return rensk({
