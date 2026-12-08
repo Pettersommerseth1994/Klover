@@ -291,6 +291,193 @@ const kort = (tittel, innhold, d = {}) => `<section class="kort">${tittel ? `<h2
 // Stolper med <progress>, siden innebygde stiler ikke er tillatt
 const stolpe = (tekst, verdiTekst, p) => `<div class="stolpe"><div><span>${tekst}</span><b>${verdiTekst}</b></div><progress max="100" value="${Math.max(0, Math.min(100, +p || 0))}">${esc(verdiTekst)}</progress></div>`;
 
+// ---------- Pro ----------
+// PRO_KLAR: Pro kan kjøpes. Samme bryter som PRO_KLAR i assets/app.js på kloverdata.no, og de to settes til true samtidig.
+// Før det viser vinduet «Pro kommer snart» og en e-post til ventelisten. Etterpå går «Oppgrader til Pro» til kundeportalen,
+// der Pro må være lagt inn som valg (se mcp/OPPSETT-BETALING.md, punktet om kundeportalen).
+const PRO_KLAR = false;
+let minPakke = null;
+const harPro = () => minPakke === 'pro';
+// Alt som er med i Pro: knapper og lenker med data-pro="<nøkkel>" åpner vinduet for Basis-kunder i stedet for å gjøre noe.
+// Nøkkelen velger overskriften og teksten øverst. Nye Pro-funksjoner legges til her.
+const PRO_FUNKSJON = {
+  eksport: { t: 'Last ned lister med Pro', p: 'Med Pro laster du ned listene som Excel eller CSV, med opptil 2 000 selskaper i hver fil. Rett inn i regnearket eller kundesystemet ditt.' },
+  overvaking: { t: 'Følg flere selskaper med Pro', p: 'Basis har plass til 200 selskaper i overvåkingslisten. Med Pro kan du følge opptil 2 000.' },
+  konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
+};
+// Det samme som står om Pro på prissiden (PK_PRO i assets/app.js), uten det som er merket «Kommer»
+const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Alle kundene til byrået ditt følges automatisk', 'E-post hver uke med det som har endret seg', 'Firmarapport som PDF'];
+const PRO_MAILTO = `mailto:kontakt@kloverdata.no?subject=${encodeURIComponent('Venteliste for Pro')}&body=${encodeURIComponent('Hei!\n\nJeg vil gjerne få beskjed når Pro er klar.\n')}`;
+function proModal(nokkel) {
+  const f = PRO_FUNKSJON[nokkel] || PRO_FUNKSJON.konto;
+  const d = document.createElement('dialog');
+  d.className = 'modal pro-modal';
+  d.setAttribute('aria-labelledby', 'modal-tittel');
+  d.innerHTML = `<div class="modal-inn">
+    <button type="button" class="ikonknapp modal-x" data-lukk aria-label="Lukk">${IKON.lukk}</button>
+    <span class="merke pro-merke">${PRO_KLAR ? 'Pro' : 'Pro kommer snart'}</span>
+    <h2 id="modal-tittel">${esc(f.t)}</h2>
+    <p>${esc(f.p)}</p>
+    <div class="modal-del"><h3>Dette får du med Pro</h3><ul class="pro-liste">${PRO_PUNKTER.map(x => `<li>${HAKE}<span>${esc(x)}</span></li>`).join('')}</ul></div>
+    <p class="pro-pris"><b>349 kr</b> i måneden eller <b>3 290 kr</b> i året, eks. mva. ${PRO_KLAR ? 'Du kan bytte tilbake til Basis når du vil.' : 'Pro er ikke klar ennå. Send oss en e-post, så sier vi fra når den er det.'}</p>
+    <p class="pro-feil" role="alert"></p>
+    <div class="modal-knapper"><button type="button" class="knapp" data-lukk>Ikke nå</button>
+      ${PRO_KLAR ? `<button type="button" class="knapp gul" data-oppgrader>Oppgrader til Pro${IKON.pil}</button>` : `<a class="knapp gul" href="${PRO_MAILTO}">Få beskjed når Pro er klar${IKON.pil}</a>`}</div>
+    <p class="kilde"><a href="${NETTSIDE}/#/priser?til=sammenlign" target="_blank" rel="noopener">Se alt som er med i Pro</a></p>
+  </div>`;
+  document.body.append(d);
+  d.addEventListener('click', async e => {
+    if (e.target === d || e.target.closest('[data-lukk]')) { d.close(); return; }
+    const o = e.target.closest('[data-oppgrader]');
+    if (!o) return;
+    // Til kundeportalen, der kunden velger Pro (bytt plan i abonnementet som gir tilgang)
+    o.disabled = true;
+    try {
+      const a = hovedAbo(await kontoData());
+      if (!a) throw new Error('Fant ikke abonnementet ditt. Prøv igjen fra kontosiden.');
+      await tilPortal('plan', a.id);
+    } catch (x) { o.disabled = false; $('.pro-feil', d).textContent = x.message; }
+  });
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+}
+// Basis-kunder som trykker på noe som er med i Pro, får vinduet i stedet. Fanges før knappens egen handling.
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-pro]');
+  if (!p || harPro()) return;
+  e.preventDefault();
+  e.stopPropagation();
+  proModal(p.dataset.pro);
+}, true);
+
+// ---------- Nedlasting som Excel og CSV (Pro) ----------
+// Knappen «Last ned» over listene med selskaper. Alle ser den, men bare Pro kan bruke den (Basis får vinduet over). Filene lages i nettleseren:
+// Excel-filen (.xlsx) skrives her uten bibliotek, og CSV-filen har semikolon og UTF-8, slik norsk Excel leser den.
+// Lister med flere sider hentes side for side, høyst EKSPORT_MAKS rader (de tunge søkene teller mot døgngrensen).
+const EKSPORT_MAKS = 2000; // samme som plassen i overvåkingslisten i Pro, og de 40 sidene segmenteringen gir
+const EKSPORT = new Map();
+let eksportNr = 0;
+// navn: til filnavnet. kolonner: nøkler eller [nøkkel, overskrift]. hent: radene, eller en funksjon som henter dem.
+function lastNed(navn, kolonner, hent) {
+  for (const id of EKSPORT.keys()) if (!document.querySelector(`[data-eksport="${id}"]`)) EKSPORT.delete(id);
+  const id = `e${++eksportNr}`;
+  EKSPORT.set(id, { navn, kolonner: kolonner.map(k => (Array.isArray(k) ? k : [k, EKSPORT_ETIKETT[k] || etikett(k)])), hent });
+  return `<div class="last-ned" data-eksport="${id}"><span class="last-ned-s mut liten" role="status"></span><span class="mut liten">Last ned</span>${harPro() ? '' : '<span class="merke">Pro</span>'}
+    <button type="button" class="knapp liten" data-format="xlsx" data-pro="eksport">Excel</button><button type="button" class="knapp liten" data-format="csv" data-pro="eksport">CSV</button></div>`;
+}
+const EKSPORT_ETIKETT = { omsetning_per_kunde: 'Omsetning per kunde', kunder_totalt: 'Kunder totalt', omsetning_aar: 'Regnskapsår', regnskapsaar: 'Regnskapsår', lagt_til: 'Fulgt fra', naering: 'Næring', fylke: 'Fylke', har_registrert: 'Har registrert' };
+// Alle sidene i en liste. side(n) gir { rader, flere }. Gir { rader, kuttet } (kuttet: det finnes flere enn EKSPORT_MAKS).
+async function alleSider(side, vis) {
+  const rader = [];
+  for (let n = 0; ; n++) {
+    const d = await side(n);
+    rader.push(...d.rader);
+    vis(Math.min(rader.length, EKSPORT_MAKS));
+    if (rader.length >= EKSPORT_MAKS) return { rader: rader.slice(0, EKSPORT_MAKS), kuttet: rader.length > EKSPORT_MAKS || d.flere };
+    if (!d.flere || !d.rader.length) return { rader, kuttet: false };
+  }
+}
+// Verdien i en celle: tall som tall, ja/nei, lister med komma, og ingenting for objekter
+const celleVerdi = v => (v == null ? '' : typeof v === 'boolean' ? (v ? 'Ja' : 'Nei') : typeof v === 'number' ? (Number.isFinite(v) ? v : '')
+  : Array.isArray(v) ? v.filter(x => typeof x !== 'object').join(', ') : typeof v === 'object' ? '' : String(v));
+const TUSEN = k => BELOP.test(k) || /^(ansatte|kunder|kunder_totalt|omsetning_per_kunde)$/.test(k);
+
+function csv(kol, rader) {
+  const felt = v => {
+    let t = typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = `'${t}`; // ikke formler i Excel
+    return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const linjer = [kol.map(([, t]) => felt(t)).join(';'), ...rader.map(r => kol.map(([k]) => felt(celleVerdi(r[k]))).join(';'))];
+  return new Blob(['﻿' + linjer.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+}
+
+// Excel: én arbeidsbok med ett ark, fet og fast overskriftsrad, og tall med tusenskille. Pakket som zip uten komprimering.
+const xmlTekst = v => String(v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const kolBokstav = i => { let t = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) t = String.fromCharCode(65 + ((n - 1) % 26)) + t; return t; };
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const NS = 'http://schemas.openxmlformats.org';
+function xlsx(kol, rader) {
+  const celle = (v, ref, stil) => (v === '' ? '' : typeof v === 'number'
+    ? `<c r="${ref}"${stil}><v>${v}</v></c>`
+    : `<c r="${ref}" t="inlineStr"${stil}><is><t xml:space="preserve">${xmlTekst(v)}</t></is></c>`);
+  const bredde = kol.map(([k, t]) => Math.min(50, Math.max(10, t.length + 2, ...rader.slice(0, 200).map(r => String(celleVerdi(r[k])).length + 2))));
+  const hode = `<row r="1">${kol.map(([, t], c) => celle(t, `${kolBokstav(c)}1`, ' s="1"')).join('')}</row>`;
+  const kropp = rader.map((r, i) => `<row r="${i + 2}">${kol.map(([k], c) => {
+    const v = celleVerdi(r[k]);
+    return celle(v, `${kolBokstav(c)}${i + 2}`, typeof v === 'number' && TUSEN(k) ? ' s="2"' : '');
+  }).join('')}</row>`).join('');
+  const ark = `${XML}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+    + `<cols>${bredde.map((b, i) => `<col min="${i + 1}" max="${i + 1}" width="${b}" customWidth="1"/>`).join('')}</cols><sheetData>${hode}${kropp}</sheetData></worksheet>`;
+  return zip([
+    ['[Content_Types].xml', `${XML}<Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${XML}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="Kløver" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${XML}<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', `${XML}<styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`
+      + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+      + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ['xl/worksheets/sheet1.xml', ark],
+  ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+// Zip uten komprimering (lagret), med UTF-8 i filnavnene
+const CRC_TAB = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TAB[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(filer, type) {
+  const enc = new TextEncoder(), deler = [], sentral = [];
+  let pos = 0;
+  for (const [navn, tekst] of filer) {
+    const n = enc.encode(navn), d = enc.encode(tekst), crc = crc32(d);
+    const l = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20], [6, 0x0800], [8, 0], [10, 0], [12, 0x21], [14, crc, 4], [18, d.length, 4], [22, d.length, 4], [26, n.length], [28, 0]]
+      .forEach(([o, v, b]) => (b === 4 ? l.setUint32(o, v, true) : l.setUint16(o, v, true)));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20], [6, 20], [8, 0x0800], [10, 0], [12, 0], [14, 0x21], [16, crc, 4], [20, d.length, 4], [24, d.length, 4], [28, n.length], [30, 0], [32, 0], [34, 0], [36, 0], [38, 0, 4], [42, pos, 4]]
+      .forEach(([o, v, b]) => (b === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true)));
+    deler.push(new Uint8Array(l.buffer), n, d);
+    sentral.push(new Uint8Array(c.buffer), n);
+    pos += 30 + n.length + d.length;
+  }
+  const str = sentral.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [4, 0], [6, 0], [8, filer.length], [10, filer.length], [12, str, 4], [16, pos, 4], [20, 0]]
+    .forEach(([o, v, b]) => (b === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true)));
+  return new Blob([...deler, ...sentral, new Uint8Array(e.buffer)], { type });
+}
+const filnavn = navn => `klover-${navn.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${new Date().toLocaleDateString('sv-SE')}`;
+function lagreFil(blob, navn) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = navn;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-eksport] [data-format]');
+  if (!b) return;
+  const boks = b.closest('[data-eksport]'), x = EKSPORT.get(boks.dataset.eksport), status = $('.last-ned-s', boks);
+  if (!x || boks.dataset.henter) return;
+  boks.dataset.henter = '1';
+  const knapper = [...boks.querySelectorAll('button')];
+  knapper.forEach(k => (k.disabled = true));
+  try {
+    const { rader, kuttet } = typeof x.hent === 'function' ? await x.hent(n => { status.textContent = `Henter ${nf.format(n)} rader …`; }) : { rader: x.hent, kuttet: false };
+    if (!rader.length) throw new Error('Listen er tom.');
+    lagreFil(b.dataset.format === 'xlsx' ? xlsx(x.kolonner, rader) : csv(x.kolonner, rader), `${filnavn(x.navn)}.${b.dataset.format}`);
+    status.textContent = kuttet ? `Lastet ned de første ${nf.format(rader.length)} radene. Én fil har plass til ${nf.format(EKSPORT_MAKS)}.` : `Lastet ned ${nf.format(rader.length)} rader.`;
+  } catch (err) {
+    status.textContent = err.message || 'Nedlastingen gikk ikke. Prøv igjen.';
+  } finally {
+    knapper.forEach(k => (k.disabled = false));
+    delete boks.dataset.henter;
+  }
+});
+
 // ---------- API ----------
 const FEIL = {
   betaling: 'Vi fikk ikke åpnet betalingen. Prøv igjen om litt.',
@@ -697,7 +884,7 @@ async function visOvervaking(mitt) {
   if (!gjeldende(mitt)) return;
   if (ov.feil) { $('#ovv-liste').innerHTML = feilKort(ov.feil); return; }
   const rader = (ov.selskaper || []).map(s => `<div class="rad"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><a href="#/selskap/${esc(s.orgnr)}"><b>${esc(s.navn)}</b></a><span class="s">${[orgnrTekst(s.orgnr), s.kommune, s.lagt_til && `Fulgt fra ${dato(s.lagt_til)}`].filter(Boolean).map(esc).join(' · ')}</span></span><button type="button" class="knapp liten" data-fjern="${esc(s.orgnr)}">Fjern</button></div>`).join('');
-  $('#ovv-liste').innerHTML = kort(`Du følger ${nf.format(ov.antall || 0)} selskaper`, rader ? `<div class="rader">${rader}</div><p class="kilde">Plass til ${nf.format(ov.plass_til || 200)} selskaper.</p>`
+  $('#ovv-liste').innerHTML = kort(`Du følger ${nf.format(ov.antall || 0)} selskaper`, rader ? `${lastNed('overvaking', ['orgnr', 'navn', 'kommune', 'status', 'lagt_til'], ov.selskaper)}<div class="rader">${rader}</div><p class="kilde">Plass til ${nf.format(ov.plass_til || 200)} selskaper.${harPro() ? '' : ' <button type="button" class="lenkeknapp" data-pro="overvaking">Følg opptil 2 000 med Pro</button>'}</p>`
     : '<p class="tom">Du følger ingen selskaper ennå. Søk etter et selskap og trykk «Følg selskapet».</p>');
   $('#ovv-liste').onclick = async e => {
     const b = e.target.closest('[data-fjern]');
@@ -809,7 +996,10 @@ async function oppdaterFolg(orgnr) {
       glem('overvaking'); glem('endringer');
       oppdaterTeller();
       settKnapp(!folger);
-    } catch (e) { b.disabled = false; alert(e.message); }
+    } catch (e) {
+      b.disabled = false;
+      if (!harPro() && /Listen er full/.test(e.message)) proModal('overvaking'); else alert(e.message);
+    }
   };
 }
 
@@ -1508,6 +1698,9 @@ const FANE_ETTER = {
         <div class="rutenett tre">${fordeling('Selskapsform', d.fordeling?.organisasjonsform, 'form')}${fordeling('Bransje', d.fordeling?.bransje, 'bransje')}${fordeling('Kommune', d.fordeling?.kommune, 'kommune')}</div>`, { merknad: d.merknad, kilde: d.kilde })}
         <section class="kort"><div class="kort-topp"><h2>Kundelisten</h2><label class="velg">Sorter <select id="ku-sort">
           <option value="storst_omsetning">Størst omsetning</option><option value="flest_ansatte">Flest ansatte</option><option value="nyeste">Sist registrert</option><option value="navn">Navn</option></select></label></div>
+          ${lastNed(`kunder ${s?.navn || orgnr}`, ['orgnr', 'navn', 'form', 'kommune', 'bransje', 'ansatte', 'omsetning', 'omsetning_aar', 'status', 'registrert'],
+            // Sortert etter omsetning er bare kundene med regnskap med, så nedlastingen tar da alle etter antall ansatte
+            (sort => vis => alleSider(async n => { const x = await api('regnskapsforer_kunder', { orgnr, sortering: sort, antall: 50, side: n }); return { rader: x.kunder || [], flere: /Bruk side/.test(x.flere || '') }; }, vis))(sortering === 'storst_omsetning' ? 'flest_ansatte' : sortering))}
           ${tabell(d.kunder, ['navn', 'form', 'kommune', 'bransje', 'ansatte', 'omsetning', 'omsetning_aar'])}${sider}${d.sortering ? `<p class="kilde">${esc(d.sortering)}</p>` : ''}</section>`;
       sammStil(mal);
       $('#ku-sort').value = sortering;
@@ -1635,6 +1828,11 @@ const VERKTOY = {
       const antall = typeof d.treff_totalt === 'number' ? nf.format(d.treff_totalt) : String(d.treff_totalt || 0);
       res.innerHTML = `<section class="kort"><div class="kort-topp"><h2>${esc(antall)} treff</h2>
           <form class="lagre" id="seg-lagre"><label class="sr" for="seg-navn">Navn på segmentet</label><input id="seg-navn" type="text" maxlength="80" placeholder="Navn på segmentet" required><button type="submit" class="knapp liten">Lagre segmentet</button></form></div>
+        ${lastNed('segment', ['orgnr', 'navn', 'form', 'kommune', 'fylke', 'bransje', 'naeringskode', 'ansatte', 'stiftet', 'regnskapsaar', 'omsetning', 'driftsresultat', 'har_registrert', 'status'],
+          (args => vis => alleSider(async n => {
+            const x = await api('segmentering', { ...args, antall: 50, side: n });
+            return { rader: (x.virksomheter || []).map(v => ({ ...v, regnskapsaar: v.siste_regnskap?.aar, omsetning: v.siste_regnskap?.omsetning, driftsresultat: v.siste_regnskap?.driftsresultat })), flere: n + 1 < (x.sider || 0) };
+          }, vis))(segArgs(filter)))}
         ${tabell(rader, ['navn', 'form', 'kommune', 'naeringskode', 'ansatte', 'omsetning', 'driftsresultat', 'har_registrert', ...(filter.status ? ['status'] : [])])}
         ${blaKnapper(d.side || 0, d.sider || 0)}${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</section>`;
       res.querySelectorAll('[data-bla]').forEach(b => (b.onclick = () => { side += +b.dataset.bla; kjor(); window.scrollTo(0, res.offsetTop - 20); }));
@@ -1707,7 +1905,7 @@ const VERKTOY = {
       let d;
       try { d = await api('storste_regnskapsforere', { ...o, antall: +(o.antall || 20) }); } catch (x) { res.innerHTML = feilKort(x); return; }
       const rader = d.byraaer || [];
-      res.innerHTML = kort(`${nf.format(d.antall_byraaer || 0)} byråer, ${nf.format(d.kundeforhold_totalt || 0)} kundeforhold`, `<div class="tabellboks"><table><thead><tr><th scope="col">Plass</th><th scope="col">Byrå</th><th scope="col">Kommune</th><th scope="col">Godkjenning</th><th scope="col">Kunder</th><th scope="col">Omsetning per kunde</th></tr></thead>
+      res.innerHTML = kort(`${nf.format(d.antall_byraaer || 0)} byråer, ${nf.format(d.kundeforhold_totalt || 0)} kundeforhold`, `${lastNed(`regnskapsforere ${o.rolle || ''}`, ['plass', 'orgnr', 'navn', 'form', 'kommune', 'godkjenning', 'kunder', 'kunder_totalt', 'omsetning', 'omsetning_aar', 'omsetning_per_kunde'], rader)}<div class="tabellboks"><table><thead><tr><th scope="col">Plass</th><th scope="col">Byrå</th><th scope="col">Kommune</th><th scope="col">Godkjenning</th><th scope="col">Kunder</th><th scope="col">Omsetning per kunde</th></tr></thead>
         <tbody>${rader.map(b => `<tr><td>${nf.format(b.plass)}</td><td><a href="#/selskap/${esc(b.orgnr)}/kunder">${esc(b.navn)}</a></td><td>${esc(b.kommune || '')}</td><td>${esc(b.godkjenning || '')}</td><td>${nf.format(b.kunder || 0)}</td><td>${b.omsetning_per_kunde ? kr(b.omsetning_per_kunde) : ''}</td></tr>`).join('')}</tbody></table></div>`, { merknad: d.merknad, kilde: d.kilde });
     };
     $('#rf-f').onsubmit = e => { e.preventDefault(); kjor(lesSkjema(e.target)); };
@@ -1733,7 +1931,9 @@ const VERKTOY = {
       try { d = await api('nyetableringer_og_avviklinger', { ...o, antall: 50, side }); } catch (x) { res.innerHTML = feilKort(x); return; }
       const sider = Math.ceil((d.treff_totalt || 0) / 50);
       res.innerHTML = kort(`${nf.format(d.treff_totalt || 0)} treff${d.periode ? ` fra ${dato(d.periode.fra)} til ${dato(d.periode.til)}` : ''}`,
-        `${tabell(d.selskaper, ['dato', 'navn', 'form', 'kommune', 'naering', 'ansatte', 'stiftet'])}${blaKnapper(side, sider)}`, { merknad: d.merknad, kilde: d.kilde });
+        `${lastNed({ nye: 'nyetableringer', konkurser: 'konkurser', avvikling: 'avviklinger', tvangsavvikling: 'tvangsavviklinger', slettet: 'slettede' }[o.type] || 'nyetableringer', ['orgnr', 'navn', 'form', 'kommune', 'naering', 'ansatte', 'stiftet', 'status'],
+          (args => vis => alleSider(async n => { const x = await api('nyetableringer_og_avviklinger', { ...args, antall: 100, side: n }); return { rader: x.selskaper || [], flere: (n + 1) * 100 < (x.treff_totalt || 0) }; }, vis))({ ...o }))}
+        ${tabell(d.selskaper, ['dato', 'navn', 'form', 'kommune', 'naering', 'ansatte', 'stiftet'])}${blaKnapper(side, sider)}`, { merknad: d.merknad, kilde: d.kilde });
       res.querySelectorAll('[data-bla]').forEach(b => (b.onclick = () => { side += +b.dataset.bla; kjor(); }));
     };
     $('#ny-f').onsubmit = e => { e.preventDefault(); o = lesSkjema(e.target); side = 0; kjor(); };
@@ -1821,7 +2021,7 @@ function tegnKonto(d, mitt) {
     ].filter(Boolean);
     const knapper = a.avsluttes
       ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
-      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}`;
+      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}${a.pakke !== 'pro' && !harPro() && !feilet ? '<button type="button" class="knapp liten gul" data-pro="konto">Oppgrader til Pro</button>' : ''}`;
     // Oppsigelsen ligger i menyen bak de tre prikkene, ikke blant de vanlige knappene
     const mer = a.avsluttes ? '' : `<div class="abo-mer"><button type="button" class="abo-mer-k" data-abo-meny aria-haspopup="menu" aria-expanded="false" aria-controls="abo-meny-${esc(a.id)}" aria-label="Flere valg for abonnementet">${IKON.mer}</button>
         <div class="abo-meny" id="abo-meny-${esc(a.id)}" role="menu" aria-label="Flere valg" hidden><button type="button" role="menuitem" data-si-opp="${esc(a.id)}">Si opp abonnementet</button></div></div>`;
@@ -1948,6 +2148,7 @@ async function visPerson(id, mitt) {
   const meg = await r.json();
   // Uten abonnement som gir tilgang: velg abonnement (også når kjøpet ble avbrutt)
   if (!meg.aktiv) { visKjop(meg, avbrutt ? 'Kjøpet ble avbrutt. Ingenting er trukket.' : FEIL[feil]); return; }
+  minPakke = meg.pakke || 'basis';
   visRamme(meg);
   try {
     const til = sessionStorage.getItem('kd-til');

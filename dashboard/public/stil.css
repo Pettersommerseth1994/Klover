@@ -237,6 +237,10 @@ kbd{font:inherit;font-size:11px;font-weight:500;line-height:1;padding:3px 6px;bo
 .spenn2{grid-column:span 2}
 .kort h3{font-size:14px;font-weight:600;margin-top:6px}
 .kort-topp{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+/* Nedlasting som Excel og CSV (Pro), over listene */
+.last-ned{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.last-ned-s:empty{display:none}
+.last-ned-s{margin-right:auto}
 .kort.tall{gap:4px;padding:16px}
 .kort.tall b{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
 .kort.tall .mut{font-size:13px}
@@ -491,6 +495,15 @@ body.sok-apen{overflow:hidden}
 .modal .kilde{font-size:12.5px;color:var(--mut)}
 .modal-knapper{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .modal-knapper svg{width:15px;height:15px}
+/* Vinduet «Oppgrader til Pro» (proModal i app.js) */
+.pro-modal .pro-merke{align-self:flex-start}
+.pro-liste{display:flex;flex-direction:column;gap:7px;list-style:none;padding:0;margin:0}
+.pro-liste li{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.4}
+.pro-liste svg{width:16px;height:16px;flex:none;margin-top:2px;fill:none;stroke:var(--up);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pro-modal .pro-pris b{font-weight:600;color:var(--ink)}
+.pro-feil:empty{display:none}
+.pro-modal .pro-feil{color:#8a2a20}
+.last-ned .merke{margin-right:2px}
 @media(max-width:560px){.modal-inn{padding:20px 18px}.modal-knapper{flex-direction:column-reverse}.modal-knapper .knapp{width:100%}}
 @media(prefers-reduced-motion:reduce){.modal[open]{animation:none}}
 
