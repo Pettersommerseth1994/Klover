@@ -308,7 +308,7 @@ const PRO_FUNKSJON = {
   overvaking: { t: 'Følg flere selskaper med Pro', p: 'Basis har plass til 200 selskaper i overvåkingslisten. Med Pro kan du følge opptil 2 000.' },
   epostvarsel: { t: 'Endringer på e-post med Pro', p: 'Med Pro får du en e-post med det som har skjedd med selskapene du følger, hver dag eller hver uke på dagen du velger: konkurs og avvikling, nye i ledelsen og styret, nytt årsregnskap og mer.' },
   kundekontroll: { t: 'Lagre kundekontrollen med Pro', p: 'Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt, her eller fra Claude. Rapporten tas vare på i 5 år, og kan skrives ut eller lagres som PDF når noen spør etter dokumentasjonen.' },
-  byraa: { t: 'Følg alle kundene til et selskap med Pro', p: 'Med Pro velger du selskapet ditt, eller flere, og Kløver følger alle kundene automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
+  byraa: { t: 'Følg alle kundene til et regnskapsbyrå med Pro', p: 'Med Pro velger du regnskapsbyråer eller revisorer, ditt eget eller for eksempel en konkurrent, og Kløver følger alle kundene deres automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
   firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
 };
@@ -1059,8 +1059,8 @@ function visKundeneTil(ov, melding) {
   const boks = $('#ovv-byraa'), valgt = ov.kundene_til || [], pro = harPro();
   const ok = melding ? `<p class="ok-tekst" role="status">${esc(melding)}</p>` : '';
   const tekst = valgt.length
-    ? `<p class="mut">${pro ? 'Kløver følger alle kundene til disse selskapene automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' : 'Kundene til selskapene følges bare automatisk med Pro.'}</p>`
-    : '<p class="mut">Velg selskapet ditt, så følger Kløver alle kundene automatisk. Har dere flere selskaper, kan du velge alle. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.</p>';
+    ? `<p class="mut">${pro ? 'Kløver følger automatisk alle selskapene som har disse byråene som regnskapsfører eller revisor i Enhetsregisteret. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' : 'Kundene til byråene følges bare automatisk med Pro.'}</p>`
+    : '<p class="mut">Velg et regnskapsbyrå eller en revisor, ditt eget eller for eksempel en konkurrent, så følger Kløver alle selskapene som har byrået som regnskapsfører eller revisor i Enhetsregisteret. Du kan velge flere. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.</p>';
   const valgte = valgt.length ? `<div class="rader">${valgt.map(b => {
     const navn = b.navn || orgnrTekst(b.orgnr);
     return `<div class="rad"><span class="av">${esc(initialer(navn))}</span><span class="t"><a href="#/selskap/${esc(b.orgnr)}/kunder"><b>${esc(navn)}</b></a>
@@ -1070,9 +1070,9 @@ function visKundeneTil(ov, melding) {
   const n = pro ? ov.fjernet_fra_listen || 0 : 0;
   const fjernet = n ? `<p class="mut liten">Du har fjernet ${nf.format(n)} av kundene fra listen. <button type="button" class="lenkeknapp" data-ta-med>Ta ${n === 1 ? 'den' : 'dem'} med igjen</button></p>` : '';
   const sok = pro
-    ? `<form class="skjema rad-skjema" id="byraa-f">${felt(valgt.length ? 'Legg til et selskap' : 'Selskapet', tekstfelt('q', 'Navn eller organisasjonsnummer', true))}<button type="submit" class="knapp svart">Finn selskapet</button></form><div id="byraa-treff"></div>`
-    : `<div class="knapper"><button type="button" class="knapp liten${valgt.length ? ' gul' : ''}" data-pro="byraa">${valgt.length ? 'Om Pro' : 'Velg selskap <span class="merke">Pro</span>'}</button></div>`;
-  boks.innerHTML = kort(valgt.length ? 'Kundene til selskapene du følger' : 'Følg kundene til et selskap', `${ok}${tekst}${valgte}${fjernet}${sok}`);
+    ? `<form class="skjema rad-skjema" id="byraa-f">${felt(valgt.length ? 'Legg til et byrå' : 'Byrået', tekstfelt('q', 'Navn eller organisasjonsnummer', true))}<button type="submit" class="knapp svart">Finn byrået</button></form><div id="byraa-treff"></div>`
+    : `<div class="knapper"><button type="button" class="knapp liten${valgt.length ? ' gul' : ''}" data-pro="byraa">${valgt.length ? 'Om Pro' : 'Velg byrå <span class="merke">Pro</span>'}</button></div>`;
+  boks.innerHTML = kort(valgt.length ? 'Kundene til regnskapsbyråene du følger' : 'Følg kundene til et regnskapsbyrå', `${ok}${tekst}${valgte}${fjernet}${sok}`);
 
   boks.onsubmit = async e => {
     if (e.target.id !== 'byraa-f') return;
@@ -1105,7 +1105,7 @@ function visKundeneTil(ov, melding) {
     if (!knapp) return;
     if (s && !(await bekreft({
       tittel: `Slutte å følge kundene til ${s.dataset.navn}?`,
-      tekst: 'Kundene til selskapet fjernes fra listen. Selskapene du har lagt til selv, blir i listen.',
+      tekst: 'Kundene til byrået fjernes fra listen. Selskapene du har lagt til selv, blir i listen.',
       ja: 'Slutt å følge',
     }))) return;
     knapp.disabled = true;
