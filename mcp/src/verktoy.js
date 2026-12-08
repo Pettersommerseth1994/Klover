@@ -29,9 +29,9 @@ import { listeRapporter, antallRapporter, hentRapport, lagreRapport, LAGRES_AAR,
 const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
 - sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur. lei (gjennom flere_funksjoner): LEI-koden, morselskap og datterselskaper også i utlandet, og ISIN-koder, fra GLEIF
-- regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsbyrå eller revisjonsselskap, og byråene med flest kunder
+- regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsselskap eller revisjonsselskap, og hvem som har flest kunder. Kall dem regnskapsselskaper og revisorer, ikke byråer
 - verv: alle verv en person har og nettverket rundt hen. rolleendringer: hvem som har kommet inn i og gått ut av roller
-- overvaking og endringer: en liste over selskaper brukeren følger (med Pro også alle kundene til et byrå, automatisk), og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag. Med Pro får brukeren også endringene på e-post når noe har endret seg: hver mandag, eller hver dag eller en annen ukedag brukeren velger under Overvåking i Kløver Dashboard (der kan den også slås av)
+- overvaking og endringer: en liste over selskaper brukeren følger (med Pro også alle kundene til regnskapsselskaper og revisorer, automatisk), og hva som har skjedd med dem i en periode (endringer i registeret, nye årsregnskap, konkurs og avvikling, roller og offentlig støtte). Brukeren kan be deg sjekke endringene jevnlig, for eksempel hver mandag. Med Pro får brukeren også endringene på e-post når noe har endret seg: hver mandag, eller hver dag eller en annen ukedag brukeren velger under Overvåking i Kløver Dashboard (der kan den også slås av)
 - regnskap: resultat, balanse og nøkkeltall for de siste årene. aarsregnskap_pdf: selve årsregnskapet som sider (noter, faktisk avsatt utbytte, eldre år). revisjonsberetning (gjennom flere_funksjoner): revisors konklusjon, forbehold og merknader
 - eiere, eierskap, sok_person: aksjonærer, endelige eiere og alt en person eller et selskap eier. offentlig_eierskap: statlig og kommunalt eierskap
 - topplister: rangere aksjeselskaper etter regnskapstall. holdingselskaper (gjennom flere_funksjoner): personlige holdingselskaper der én person eier minst halvparten, rangert etter holdingselskapets egne regnskapstall. bransjetall_ssb: offisiell bransjestatistikk fra SSB
@@ -570,10 +570,10 @@ export function lagServer() {
     organisasjonsform: z.string().regex(/^[A-Za-zÆØÅæøå]{2,5}$/).optional().describe('Bare kunder med denne organisasjonsformen, for eksempel AS eller ENK'),
   };
   verktoy(server, 'regnskapsforer_kunder', 'Kundene til en regnskapsfører eller revisor',
-    'Alle virksomhetene som har registrert et regnskapsbyrå som regnskapsfører, eller et revisjonsselskap som revisor, i Enhetsregisteret. Gir antall kunder, nye kunder siste 12 måneder, fordeling på organisasjonsform, bransje og kommune, og kundelisten med kommune, bransje, ansatte og siste omsetning. Gir også byråets omsetning per kunde, sammenlignet med andre godkjente byråer av samme størrelse, i samme fylke og i hele landet (median, plassering og fordeling). Kan filtreres på kundenes kommune, bransje og organisasjonsform. Oppgi byråets organisasjonsnummer (finn det med sok_selskap).',
+    'Alle virksomhetene som har registrert et regnskapsselskap som regnskapsfører, eller et revisjonsselskap som revisor, i Enhetsregisteret. Gir antall kunder, nye kunder siste 12 måneder, fordeling på organisasjonsform, bransje og kommune, og kundelisten med kommune, bransje, ansatte og siste omsetning. Gir også selskapets omsetning per kunde, sammenlignet med andre godkjente regnskapsselskaper av samme størrelse, i samme fylke og i hele landet (median, plassering og fordeling). Kan filtreres på kundenes kommune, bransje og organisasjonsform. Oppgi organisasjonsnummeret til regnskapsselskapet eller revisoren (finn det med sok_selskap).',
     {
       orgnr: ORGNR,
-      rolle: z.enum(['regnskapsforer', 'revisor']).optional().describe('Standard: den rollen byrået har flest kunder i'),
+      rolle: z.enum(['regnskapsforer', 'revisor']).optional().describe('Standard: den rollen selskapet har flest kunder i'),
       ...KUNDEFILTER,
       sortering: z.enum(['storst_omsetning', 'flest_ansatte', 'nyeste', 'navn']).optional().describe('storst_omsetning: størst omsetning i siste regnskap (bare kunder med regnskap). nyeste: sist registrerte kunder først. Standard: flest_ansatte'),
       antall: z.number().int().min(1).max(50).optional().describe('Kunder per side, standard 25'),
@@ -582,11 +582,11 @@ export function lagServer() {
     a => kunder(env, orgnr(a.orgnr), a));
 
   verktoy(server, 'storste_regnskapsforere', 'Regnskapsførere og revisorer med flest kunder',
-    'Rangerer regnskapsbyråer (eller revisjonsselskaper) etter hvor mange virksomheter som har registrert dem i Enhetsregisteret. Kan avgrenses til kunder i en kommune, en bransje eller en organisasjonsform, og til byråer som ligger i en bestemt kommune. Svarer for eksempel på «hvilke regnskapsbyråer har flest kunder i Bodø» eller «hvem er revisor for flest IT-selskaper».',
+    'Rangerer regnskapsselskaper (eller revisjonsselskaper) etter hvor mange virksomheter som har registrert dem i Enhetsregisteret. Kan avgrenses til kunder i en kommune, en bransje eller en organisasjonsform, og til selskaper som ligger i en bestemt kommune. Svarer for eksempel på «hvilke regnskapsselskaper har flest kunder i Bodø» eller «hvem er revisor for flest IT-selskaper».',
     {
       rolle: z.enum(['regnskapsforer', 'revisor']).optional().describe('Standard: regnskapsforer'),
       ...KUNDEFILTER,
-      byraa_kommune: z.string().optional().describe('Bare byråer med forretningsadresse i denne kommunen'),
+      byraa_kommune: z.string().optional().describe('Bare regnskapsselskaper og revisorer med forretningsadresse i denne kommunen'),
       antall: z.number().int().min(1).max(50).optional().describe('Standard 20'),
     },
     a => storsteByraa(env, a));
@@ -601,7 +601,7 @@ export function lagServer() {
     a => verv(env, a));
 
   verktoy(server, 'rolleendringer', 'Endringer i roller',
-    'Hvem som har kommet inn i eller gått ut av roller, slik Kløver har logget det fra Enhetsregisteret hver natt. Med organisasjonsnummer: endringer i selskapets daglige leder, styre, regnskapsfører og revisor (og for et regnskapsbyrå eller revisjonsselskap: kunder som har kommet til eller forsvunnet). Med verv_id: endringer for én person. Med rolle: alle endringer i den rollen i en periode, for eksempel nye daglige ledere siste uke. Historikken starter da loggingen begynte; eldre endringer finnes ikke.',
+    'Hvem som har kommet inn i eller gått ut av roller, slik Kløver har logget det fra Enhetsregisteret hver natt. Med organisasjonsnummer: endringer i selskapets daglige leder, styre, regnskapsfører og revisor (og for et regnskapsselskap eller revisjonsselskap: kunder som har kommet til eller forsvunnet). Med verv_id: endringer for én person. Med rolle: alle endringer i den rollen i en periode, for eksempel nye daglige ledere siste uke. Historikken starter da loggingen begynte; eldre endringer finnes ikke.',
     {
       orgnr: z.string().optional().describe('Organisasjonsnummer'),
       verv_id: z.string().regex(/^v[0-9a-f]{12}$/).optional().describe('Personnøkkelen fra roller eller verv'),
@@ -621,7 +621,7 @@ export function lagServer() {
     return [MAKS_LISTE[pakke] || MAKS_LISTE.basis, pakke === 'pro'];
   };
   verktoy(server, 'overvaking', 'Overvåkingsliste',
-    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Med Pro kan brukeren også følge alle kundene til regnskapsbyråer og revisjonsselskaper automatisk, så mange brukeren vil (folg_byraa med byraa, og slutt_byraa med byraa): kundene hentes hver natt fra Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. Kunder kan fjernes én og én med fjern, og ta_med_igjen tar med alle som er fjernet. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
+    'Brukerens egen liste over selskaper å følge med på, lagret på kontoen i Kløver og den samme som i Kløver Dashboard (plass til 200 selskaper i Basis og 2 000 i Pro). Legg til høyst 200 om gangen. Vis listen, legg til eller fjern selskaper, eller tøm listen. Med Pro kan brukeren også følge alle kundene til regnskapsselskaper og revisjonsselskaper automatisk, så mange brukeren vil (folg_byraa med byraa, og slutt_byraa med byraa): kundene hentes hver natt fra Enhetsregisteret, så nye kunder kommer med og kunder som slutter, faller ut. Kunder kan fjernes én og én med fjern, og ta_med_igjen tar med alle som er fjernet. Bruk endringer for å se hva som har skjedd med selskapene. Legg bare til selskaper brukeren ber om.',
     {
       handling: z.enum(['vis', 'legg_til', 'fjern', 'tom', 'folg_byraa', 'slutt_byraa', 'ta_med_igjen']).optional().describe('Standard: vis. folg_byraa krever byraa og Pro. slutt_byraa trenger byraa når brukeren følger kundene til flere selskaper'),
       orgnr: ORGNR_LISTE,

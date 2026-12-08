@@ -792,7 +792,7 @@ const PN = [
     { kick: 'Oslo · Konsulentselskaper', title: 'Størst omsetning', href: '#/lister', q: { liste: 'oms', nace: '70.200,62.200', kommune: '0301', minans: 5 }, sub: r => `${nf.format(r.ans)} ansatte` },
     { kick: 'Konsern · Regnskap 2023–2025', title: 'Wikborg Rein i tall', href: '#/selskap/916782195', table: '916782195', konsern: true },
     { kick: 'Hele landet · Advokatselskaper', title: 'Tjente mest', href: '#/lister', q: { liste: 'tjente', nace: '69.100', minans: 5 }, sub: r => `Omsetning ${kr(r.rev)}` },
-    { kick: 'Oslo · Regnskapsbyråer', title: 'Høyest driftsmargin', href: '#/lister', q: { liste: 'lonnsom', nace: '69.202', kommune: '0301', min: 3e6 }, pct: true, sub: r => `Omsetning ${kr(r.rev)}` },
+    { kick: 'Oslo · Regnskapsselskaper', title: 'Høyest driftsmargin', href: '#/lister', q: { liste: 'lonnsom', nace: '69.202', kommune: '0301', min: 3e6 }, pct: true, sub: r => `Omsetning ${kr(r.rev)}` },
   ] },
   { bg: 'pn-mork', cap: 'Eierskap', items: [
     { kick: 'Eierkart · 2025', title: 'Hva eier Petter Stordalen?', href: '#/person/p415692fb019b', map: 'p415692fb019b', root: 'Petter Stordalen', fot: 'Se hele eierkartet' },
@@ -1284,7 +1284,7 @@ async function listIdeas() {
     kons: d => d?.rader.map(c => co(c, kr(c.v), `${short(c)} · ${ans(c)} · driftsresultat ${kr(c.op)}`)),
     // 3. Advokatselskaper: tjente mest
     adv: d => d?.rader.map(c => co(c, kr(c.v), st.adv === 'rev' ? `Årsresultat ${kr(c.net)} · ${ans(c)}` : `Omsetning ${kr(c.rev)} · ${ans(c)}`)),
-    // 4. Regnskapsbyråer i Oslo: høyest driftsmargin
+    // 4. Regnskapsselskaper i Oslo: høyest driftsmargin
     regn: d => d?.rader.map(c => co(c, pc(c.v), `Driftsresultat ${kr(c.op)} · omsetning ${kr(c.rev)}`)),
   };
   const seg = (k, opts) => `<div class="seg" data-thumb data-idea="${k}" role="tablist">${opts.map(([v, t]) => `<button type="button" role="tab" data-v="${v}" class="${st[k] === v ? 'on' : ''}" aria-selected="${st[k] === v}">${t}</button>`).join('')}</div>`;
@@ -1297,7 +1297,7 @@ async function listIdeas() {
   <div class="wrap" style="padding-bottom:110px"><div class="ideas">
     ${card('i-kons', 'Oslo · Konsulentselskaper', 'Mest og minst lønnsomme per ansatt', `Driftsresultat delt på antall ansatte, ${Y}. Bedriftsrådgivning og IT-konsulenter med minst 5 ansatte og 5 mill. kr i omsetning.`, seg('kons', [['mest', 'Mest lønnsomme'], ['minst', 'Minst lønnsomme']]), '<span data-tot="kons"></span> Antall ansatte er det Enhetsregisteret oppgir i dag.')}
     ${card('i-adv', 'Hele landet · Advokatselskaper', `Advokatselskapene som tjente mest i ${Y}`, 'Juridisk tjenesteyting med minst 5 ansatte. Mange advokatfirmaer er organisert som DA eller ANS og har ikke offentlig regnskap, så de er ikke med.', seg('adv', [['net', 'Årsresultat'], ['rev', 'Omsetning'], ['per', 'Per ansatt']]), '<span data-tot="adv"></span>')}
-    ${card('i-regn', 'Oslo · Regnskapsbyråer', `Høyest driftsmargin i ${Y}`, 'Driftsresultat delt på omsetning. Regnskapsføring og bokføring med ansatte og minst 3 mill. kr i omsetning.', '', '<span data-tot="regn"></span>')}
+    ${card('i-regn', 'Oslo · Regnskapsselskaper', `Høyest driftsmargin i ${Y}`, 'Driftsresultat delt på omsetning. Regnskapsføring og bokføring med ansatte og minst 3 mill. kr i omsetning.', '', '<span data-tot="regn"></span>')}
   </div>
   <p class="note">${ic('info')} <span>Kilder: Enhetsregisteret og Regnskapsregisteret (åpne data, NLOD). Bare aksjeselskaper (AS og ASA) er med. Bransjekodene er de nye fra SSB (SN2025).</span></p></div>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
@@ -3239,7 +3239,7 @@ const CL_EVNER = [
   ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke offentlige kontrakter har DNV vunnet i år?'],
   ['clock', 'Nyetableringer og konkurser', 'Nye selskaper, konkurser og avviklinger i en periode, per kommune eller bransje.', 'Hvor mange selskaper i Bergen gikk konkurs i november?'],
   ['user', 'Verv og nettverk', 'Alle verv en person har, og hvem hen sitter i flest styrer sammen med.', 'Hvilke styreverv har Petter Stordalen, og hvem sitter han oftest sammen med?'],
-  ['copy', 'Regnskapsførere og revisorer', 'Kundene til et byrå, og byråene med flest kunder i en kommune eller bransje.', 'Hvilke regnskapsbyråer har flest kunder i Bodø?'],
+  ['copy', 'Regnskapsførere og revisorer', 'Kundene til et regnskapsselskap eller en revisor, og hvem som har flest kunder i en kommune eller bransje.', 'Hvilke regnskapsselskaper har flest kunder i Bodø?'],
   ['right', 'Endringer i roller', 'Hvem som har kommet inn i og gått ut av ledelse, styre, regnskapsfører og revisor.', 'Hvem har blitt ny daglig leder den siste uka?'],
   ['filter', 'Overvåking', 'Følg en liste med selskaper og se hva som har endret seg: adresse, konkurs, årsregnskap, roller og mer.', 'Hva har endret seg i selskapene mine siden forrige uke?'],
 ];
@@ -3395,8 +3395,8 @@ const CL_AR = [['Aider AS', 17383], ['Sparebank 1 Regnskapshuset SMN AS', 10351]
 const clArtefakt = () => `<div class="cl-ar-w glass rv" aria-hidden="true">
   <div class="cl-ar-top"><i></i><i></i><i></i><span>Artefakt</span></div>
   <div class="cl-ar-b">
-    <div class="cl-ar-t"><b>Regnskapsbyråene med flest kunder</b><span>Hele landet · kunder registrert i Enhetsregisteret</span></div>
-    <div class="cl-ar-k"><div><span>Byråer</span><b class="num">2 628</b></div><div><span>Kundeforhold</span><b class="num">436 725</b></div><div><span>Størst</span><b>Aider AS</b></div></div>
+    <div class="cl-ar-t"><b>Regnskapsselskapene med flest kunder</b><span>Hele landet · kunder registrert i Enhetsregisteret</span></div>
+    <div class="cl-ar-k"><div><span>Selskaper</span><b class="num">2 628</b></div><div><span>Kundeforhold</span><b class="num">436 725</b></div><div><span>Størst</span><b>Aider AS</b></div></div>
     <ol class="cl-ar-r">${CL_AR.map(([n, v]) => `<li><span class="n">${esc(n)}</span><span class="s"><i style="width:${(v / CL_AR[0][1] * 100).toFixed(1)}%"></i></span><span class="v num">${nf.format(v)}</span></li>`).join('')}</ol>
     <p class="cl-ar-f">Kilde: Enhetsregisteret, Brønnøysundregistrene. Oppdatert 30.11.2026.</p>
   </div>
@@ -3655,7 +3655,7 @@ function claudePage(q) {
         <li>${ic('check')}Rapporter, notater og presentasjoner</li>
         <li>${ic('check')}Samme tall som i svarene, fra registrene</li>
       </ul>
-      <div class="cl-ar-q rv"><span>Prøv for eksempel</span><q>Lag et dashboard over regnskapsbyråene med flest kunder.</q><q>Lag en graf over omsetningen til Equinor, Aker BP og Vår Energi de siste tre årene.</q></div>
+      <div class="cl-ar-q rv"><span>Prøv for eksempel</span><q>Lag et dashboard over regnskapsselskapene med flest kunder.</q><q>Lag en graf over omsetningen til Equinor, Aker BP og Vår Energi de siste tre årene.</q></div>
     </div>
     ${clArtefakt()}
   </div></section>
@@ -3709,13 +3709,13 @@ const KDP_VERKTOY = [
   ['kundekontroll', 'Kundekontroll', 'Grunnlaget for KYC og hvitvasking i ett oppslag: ledelse, eiere over 5 og 25 %, konsern, siste regnskap og sanksjoner.'],
   ['sanksjonssjekk', 'Sanksjonssjekk', 'Sjekk et navn mot sanksjonslistene til EU (med FNs sanksjoner), Storbritannia og USA.'],
   ['segmentering', 'Segmentering', 'Finn alle virksomheter etter bransje, sted, størrelse og resultat. Lagre filtrene du bruker ofte.'],
-  ['regnskapsforere', 'Regnskapsførere', 'Byråene med flest kunder, og hvem kundene er. Avgrens til en kommune eller en bransje.'],
+  ['regnskapsforere', 'Regnskapsførere', 'Regnskapsselskapene og revisorene med flest kunder, og hvem kundene er. Avgrens til en kommune eller en bransje.'],
   ['holding', 'Holdingselskaper', 'Holdingselskaper der én person eier minst halvparten, rangert etter tallene i regnskapet.'],
   ['nyetableringer', 'Nyetableringer', 'Nye selskaper, konkurser, avviklinger og slettede enheter i en periode.'],
   ['bransjetall', 'Bransjetall', 'Offisiell statistikk fra SSB for en hel bransje, også for ett fylke.'],
 ];
 const KDP_FOR = [
-  ['regnskapsforere', 'Regnskapsførere og revisorer', ['Se hvem som er kunder hos byråene i kommunen din', 'Finn nye selskaper i området og bransjen du jobber i', 'Følg kundene dine og se endringer i roller og regnskap']],
+  ['regnskapsforere', 'Regnskapsførere og revisorer', ['Se hvem som er kunder hos regnskapsselskapene i kommunen din', 'Finn nye selskaper i området og bransjen du jobber i', 'Følg kundene dine og se endringer i roller og regnskap']],
   ['kundekontroll', 'Banker, advokater og meglere', ['Kundekontroll av et selskap i ett oppslag', 'Eiere over 5 og 25 %, konsern og offentlig eierskap', 'Sanksjonssjekk mot EU, Storbritannia og USA']],
   ['segmentering', 'Salg og markedsføring', ['Lag lister over virksomheter etter bransje, sted og størrelse', 'Lagre segmentene og bruk dem igjen', 'Se nye selskaper i bransjen din hver uke']],
   ['bransjetall', 'Investorer, analytikere og journalister', ['Regnskap og årsregnskap med noter, flere år tilbake', 'Eiere, konsern og personlige holdingselskaper', 'Bransjetall fra SSB å sammenligne med']],
@@ -3741,10 +3741,10 @@ const kdpBilde = () => `<div class="kdp-mock" aria-hidden="true">
     </div>
     <div class="kdp-mtopp"><div class="kdp-logo">${KS_LOGO}Kløver <small>Dashboard</small></div><span>${ic('search')}<i></i></span></div>
     <div class="kdp-inn">
-      <div class="kdp-tit"><b>Regnskapsførere og revisorer</b><span>Byråene med flest kunder i Enhetsregisteret</span></div>
+      <div class="kdp-tit"><b>Regnskapsførere og revisorer</b><span>Regnskapsselskapene med flest kunder i Enhetsregisteret</span></div>
       <div class="kdp-filt"><span>Hele landet</span><span>Alle bransjer</span><span>Alle selskapsformer</span></div>
       <div class="kdp-kort">
-        <div class="cl-ar-k"><div><span>Byråer</span><b class="num">2 628</b></div><div><span>Kundeforhold</span><b class="num">436 725</b></div><div><span>Størst</span><b>Aider AS</b></div></div>
+        <div class="cl-ar-k"><div><span>Selskaper</span><b class="num">2 628</b></div><div><span>Kundeforhold</span><b class="num">436 725</b></div><div><span>Størst</span><b>Aider AS</b></div></div>
         <ol class="cl-ar-r">${CL_AR.map(([n, v]) => `<li><span class="n">${esc(n)}</span><span class="s"><i style="width:${(v / CL_AR[0][1] * 100).toFixed(1)}%"></i></span><span class="v num">${nf.format(v)}</span></li>`).join('')}</ol>
         <p class="cl-ar-f">Kilde: Enhetsregisteret, Brønnøysundregistrene. Oppdatert 30.11.2026.</p>
       </div>
@@ -3808,19 +3808,19 @@ function dashboardPage(q) {
 
 // ---------- Priser: tre pakker ----------
 // Basis er det Kløver har i dag, til dagens pris. Pro er det vi bygger nå (PEP, kundekontrollrapport, alle kundene til
-// byrået, eksport). Max er kreditt, pant og Norden, som krever avtaler, og har venteliste til avtalene er på plass.
+// regnskapsselskaper og revisorer, eksport). Max er kreditt, pant og Norden, som krever avtaler, og har venteliste til avtalene er på plass.
 // Pakkekonstantene (PRO_KLAR, PAKKE_PRIS, pkTekst, KOMMER, ikonene) står ved abonnementet lenger opp, fordi pakkevalget (velgPakke) bruker dem.
 // VENTELISTE_API: adressen ventelisten sender { epost, pakke, behov, annet } til. Tom: knappene åpner en e-post til oss i stedet (vlEpost).
 const VENTELISTE_API = '';
 const PK_IK_BASIS = KD_IKON;
 const PK_BASIS = ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle norske selskaper', 'Segmentering og topplister', 'Sanksjonssjekk og grunnlag for kundekontroll', 'Kundelistene til alle regnskapsførere', 'Følg opptil 200 selskaper', '1 bruker'];
-const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude','Alle kundene til byrået ditt følges automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', KOMMER('Sjekk av politisk eksponerte personer (PEP)'), KOMMER('Anbud fra Doffin'), KOMMER('3 brukere')];
+const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude','Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', KOMMER('Sjekk av politisk eksponerte personer (PEP)'), KOMMER('Anbud fra Doffin'), KOMMER('3 brukere')];
 const PK_MAX = ['Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
   ['Oppslag og data', [['Regnskap, roller, eiere og konsern', 1, 1, 1], ['Segmentering og topplister', 1, 1, 1], ['Kundelistene til alle regnskapsførere', 1, 1, 1], ['Kløver MCP for Claude', 1, 1, 1]]],
   ['Kundekontroll', [['Sanksjonssjekk (EU, FN, Storbritannia, USA)', 1, 1, 1], ['Sjekk av politisk eksponerte personer (PEP)', 0, KOMMER(''), 1], ['Kundekontrollrapport som lagres i 5 år', 0, 1, 1]]],
-  ['Følge med', [['Selskaper du kan følge', '200', '2 000', '10 000'], ['Alle kundene til byrået følges automatisk', 0, 1, 1], ['E-post med endringer', 0, 'Hver uke', 'Hver dag']]],
+  ['Følge med', [['Selskaper du kan følge', '200', '2 000', '10 000'], ['Alle kundene til regnskapsselskaper og revisorer følges automatisk', 0, 1, 1], ['E-post med endringer', 0, 'Hver uke', 'Hver dag']]],
   ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Anbud fra Doffin', 0, KOMMER(''), 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
   ['Kreditt', [['Kredittvurdering og anbefalt kredittramme', 0, 0, 1], ['Betalingsanmerkninger', 0, 0, 1], ['Pant og heftelser fra Løsøreregisteret', 0, 0, 1]]],
   ['Norden', [['Selskaper i Sverige, Danmark og Finland', 0, 0, 1]]],
@@ -3831,12 +3831,12 @@ const PK_FAQ = [
   ['Hva skjer når prøveperioden er over?', `Da starter abonnementet, og du betaler for pakken du valgte. Sier du opp før de ${PROEVE_DAGER} dagene er over, trekkes ingenting.`],
   ['Hvorfor er ikke Max klar?', 'Kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
   ['Hva koster det med mva.?', 'Prisene er uten mva. Mva. på 25 % kommer i tillegg, og du ser hele beløpet før du betaler.'],
-  ['Skal flere i byrået bruke Kløver?', 'Pro får tre brukere, og det kommer snart. Til da har hvert abonnement én bruker. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
+  ['Skal flere i selskapet bruke Kløver?', 'Pro får tre brukere, og det kommer snart. Til da har hvert abonnement én bruker. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
 ];
 // Ventelisten: samme vindu for Max og (til den er klar) Pro
 const VL = {
   max: { navn: 'Max', ik: PK_IK_MAX, t: 'Max kommer i 2027', p: 'Vi jobber med avtalene om kredittdata og pant. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.', behov: ['Kredittvurdering', 'Betalingsanmerkninger', 'Pant og heftelser', 'Selskaper i Norden'] },
-  pro: { navn: 'Pro', ik: PK_IK_PRO, t: 'Pro kommer snart', p: 'Vi bygger PEP-sjekk, kundekontrollrapport og overvåking av alle kundene til byrået. Står du på ventelisten, sier vi fra når Pro er klar, og du får 30 dager gratis.', behov: ['PEP-sjekk', 'Kundekontrollrapport', 'Overvåking av alle kundene', 'Eksport'] },
+  pro: { navn: 'Pro', ik: PK_IK_PRO, t: 'Pro kommer snart', p: 'Vi bygger PEP-sjekk, kundekontrollrapport og overvåking av alle kundene til regnskapsselskaper og revisorer. Står du på ventelisten, sier vi fra når Pro er klar, og du får 30 dager gratis.', behov: ['PEP-sjekk', 'Kundekontrollrapport', 'Overvåking av alle kundene', 'Eksport'] },
 };
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
 const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
@@ -3945,7 +3945,7 @@ function priserPage(q) {
   <section class="sec pk-sec"><div class="wrap">
     <div class="pk-bryter">${aboBryter()}</div>
     <div class="pk-g">${kort.join('')}</div>
-    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i byrået bruke Kløver? Skriv til ${epost()}.</p>
+    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i selskapet bruke Kløver? Skriv til ${epost()}.</p>
   </div></section>
 
   <section class="sec alt" id="sammenlign"><div class="wrap">
