@@ -563,6 +563,7 @@ async function route() {
   else if (seg[0] === 'angrerett') angrerett();
   else await home();
   reveal(V); onScroll();
+  $$('.pk-g,.po-g', V).forEach(karusell);
 }
 addEventListener('hashchange', route);
 
@@ -3848,6 +3849,43 @@ const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, lab, list
 </div></article>`;
 const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
   : v?.kommer ? `${v.t ? `${v.t} ` : ''}${KOMMER_MERKE}` : v);
+// Pakkene på mobil og nettbrett (.pk-g og .po-g, se route): kortene ligger ved siden av hverandre og blas sidelengs, som
+// panelene øverst på forsiden (.pn-row). Over kortene står samme kontroll som faktakortene på selskapssiden (.ins-ctl):
+// en strek som viser hvor du er, «1 / 3» og piler. Første gang kortene vises, dytter de seg litt til siden, så det er
+// tydelig at det er flere. På pc står kortene i rad, og kontrollen er skjult (CSS).
+function karusell(g) {
+  const kort = [...g.children], n = kort.length;
+  if (n < 2) return;
+  const ctl = document.createElement('div');
+  ctl.className = 'ins-ctl kar-ctl';
+  ctl.innerHTML = `<div class="trk" aria-hidden="true"><i></i></div><span class="muted num kar-n"></span>
+    <button class="rbtn" type="button" data-kar="-1" aria-label="Forrige pakke">${ic('left')}</button><button class="rbtn" type="button" data-kar="1" aria-label="Neste pakke">${ic('right')}</button>`;
+  g.before(ctl);
+  const bar = $('.trk i', ctl), tall = $('.kar-n', ctl), [forrige, neste] = $$('.rbtn', ctl);
+  const steg = () => kort[1].offsetLeft - kort[0].offsetLeft || 1;
+  const blas = () => g.scrollWidth > g.clientWidth + 4;
+  const upd = () => {
+    const s = steg(), slutt = g.scrollLeft + g.clientWidth >= g.scrollWidth - 4;
+    const i = slutt ? n - 1 : Math.min(n - 1, Math.round(g.scrollLeft / s)), b = Math.min(n, Math.max(1, Math.round(g.clientWidth / s))) / n * 100;
+    tall.textContent = `${i + 1} / ${n}`;
+    bar.style.width = `${b}%`; bar.style.left = `${slutt ? 100 - b : Math.min(100 - b, i / n * 100)}%`;
+    forrige.disabled = g.scrollLeft < 4; neste.disabled = slutt;
+  };
+  g.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
+  ctl.addEventListener('click', e => { const b = e.target.closest('[data-kar]'); if (b) g.scrollBy({ left: +b.dataset.kar * steg(), behavior: RM ? 'auto' : 'smooth' }); });
+  addEventListener('resize', upd, { signal: pageAC.signal });
+  upd();
+  // Kortene som ligger utenfor til høyre, kommer fram sammen med det første (ellers står de tomme til man blar dit)
+  const o = new IntersectionObserver(es => {
+    if (!es[0].isIntersecting) return;
+    o.disconnect();
+    if (!blas()) return;
+    kort.forEach(k => k.classList.add('in'));
+    if (!RM && g.scrollLeft < 4) g.classList.add('kar-dytt');
+  }, { threshold: .3 });
+  o.observe(g);
+  pageAC.signal.addEventListener('abort', () => o.disconnect());
+}
 function vlSkjema(pk) {
   const v = VL[pk];
   return `<form class="vl-f" novalidate data-pakke="${pk}">

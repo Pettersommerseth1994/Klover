@@ -2074,8 +2074,6 @@ html:has(.vl[open]){overflow:hidden}
 @media(max-width:960px){
   .po-top{flex-direction:column;align-items:flex-start}
   .po-top .abo-seg{align-self:flex-start}
-  .po-g{grid-template-columns:minmax(0,1fr);max-width:560px}
-  .po-fot{max-width:560px}
 }
 .vp-fot{font-size:13px;line-height:1.5;color:var(--mut)}
 @media(max-width:640px){
@@ -2086,9 +2084,21 @@ html:has(.vl[open]){overflow:hidden}
   .vp-top{padding:0 6px}
   .vp-fot{padding:0 6px}
 }
+/* Mobil og nettbrett: pakkene (.pk-g på prissiden, .po-g på produktsidene) ligger ved siden av hverandre og blas
+   sidelengs, som panelene øverst på forsiden (.pn-row). Kontrollen over (karusell i app.js) viser hvor du er, og kortene
+   dytter seg litt til siden første gang de vises (kar-dytt). Luft over og under, så skyggen rundt kortene ikke kuttes. */
+.ins-ctl.kar-ctl{display:none}
+.kar-n{min-width:48px;font-size:13px;text-align:right}
+@keyframes kar-dytt{45%{transform:translateX(-40px)}}
 @media(max-width:1040px){
-  .pk-g{grid-template-columns:minmax(0,1fr);max-width:560px}
-  .pk-t{min-height:0}
+  .pk-g,.po-g{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(46vw,380px);max-width:none;overflow-x:auto;scroll-snap-type:x mandatory;margin:-12px calc(-1 * var(--pad)) -20px;padding:12px var(--pad) 32px;scroll-padding:0 var(--pad);scrollbar-width:none;overscroll-behavior-x:contain}
+  .pk-g::-webkit-scrollbar,.po-g::-webkit-scrollbar{display:none}
+  .pk-g>.pk,.po-g>.pk{scroll-snap-align:start}
+  .ins-ctl.kar-ctl{display:flex;margin-bottom:16px}
+  .kar-dytt>.pk{animation:kar-dytt 1.2s var(--ease) .9s}
+}
+@media(max-width:760px){
+  .pk-g,.po-g{grid-auto-columns:82vw}
 }
 @media(max-width:560px){
   .pk{--f:10px}
