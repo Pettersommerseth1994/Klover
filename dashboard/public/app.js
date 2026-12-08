@@ -16,7 +16,12 @@ const ABO = {
   maaned: { url: '/api/kjop?valg=maaned', kr: '159 kr', per: 'i måneden eks. mva.', binding: 'Ingen binding. Si opp når du vil' },
   aar: { url: '/api/kjop?valg=aar', kr: '1 499 kr', per: 'i året eks. mva.', binding: 'Betales for ett år om gangen. Si opp når du vil' },
 };
-const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere. Vi skriver 20 %.
+// Pro på kjøpssiden (når PRO_KLAR): samme priser som på kloverdata.no (PAKKE_PRIS i assets/app.js)
+const ABO_PRO = {
+  maaned: { ...ABO.maaned, url: '/api/kjop?valg=maaned&pakke=pro', kr: '349 kr' },
+  aar: { ...ABO.aar, url: '/api/kjop?valg=aar&pakke=pro', kr: '3 290 kr' },
+};
+const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere (Pro: 12 × 349 kr = 4 188 kr, 21 %). Vi skriver 20 %.
 const NETTSIDE = 'https://kloverdata.no';
 const PDF = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
 const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
@@ -572,12 +577,17 @@ function visInnlogging(melding) {
 }
 const hentMeg = () => fetch('/api/meg').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
 
-// Innlogget, men uten et abonnement som gir tilgang: velg månedlig eller årlig, med prøveperiode første gang.
-// Har kunden hatt abonnement før, vises kvitteringene under.
+// Innlogget, men uten et abonnement som gir tilgang: velg Basis eller Pro (når PRO_KLAR), månedlig eller årlig, med
+// prøveperiode første gang. Har kunden hatt abonnement før, vises kvitteringene under.
+const KJOP_PUNKTER = { basis: ['Dashboardet og Kløver MCP for Claude', 'Følg opptil 200 selskaper'], pro: ['Dashboardet og Kløver MCP for Claude', ...PRO_PUNKTER] };
 function visKjop(meg = {}, melding) {
   document.title = 'Velg abonnement – Kløver Dashboard';
   const proeve = !!meg.proeve, dager = meg.proeve_dager || 7;
   const knappTekst = proeve ? `Prøv gratis i ${dager} dager →` : 'Kjøp abonnement →';
+  const valgt = { pakke: 'basis', valg: 'maaned' };
+  const pris = () => (valgt.pakke === 'pro' ? ABO_PRO : ABO)[valgt.valg];
+  const punkter = () => [...(proeve ? [`Prøv gratis i ${dager} dager`] : []), pris().binding, ...KJOP_PUNKTER[valgt.pakke]]
+    .map(p => `<li>${HAKE}<span>${esc(p)}</span></li>`).join('');
   app.innerHTML = `<div class="inn">
     <aside class="inn-side">
       <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver</a>
@@ -597,13 +607,12 @@ function visKjop(meg = {}, melding) {
           : meg.har_hatt ? 'Velg abonnement for å få tilgang til dashboardet og Claude igjen.' : 'Ett abonnement gir deg både dashboardet og Kløver MCP for Claude.'}</p></div>
         ${melding ? `<p class="varsel" role="alert">${esc(melding)}</p>` : ''}
         <div class="kjop">
-          <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
+          <div class="kjop-valg">
+            ${PRO_KLAR ? '<div class="bryter pakke" role="group" aria-label="Pakke"><button type="button" data-pakke="basis" aria-pressed="true">Basis</button><button type="button" data-pakke="pro" aria-pressed="false">Pro</button></div>' : ''}
+            <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-abo="maaned" aria-pressed="true">Månedlig</button><button type="button" data-abo="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div>
+          </div>
           <div class="kjop-pris"><b data-abo-t="kr">${ABO.maaned.kr}</b><span data-abo-t="per">${ABO.maaned.per}</span></div>
-          <ul>
-            ${proeve ? `<li>${HAKE}<span>Prøv gratis i ${dager} dager</span></li>` : ''}
-            <li>${HAKE}<span data-abo-t="binding">${ABO.maaned.binding}</span></li>
-            <li>${HAKE}Dashboardet og Kløver MCP for Claude</li>
-          </ul>
+          <ul id="kjop-punkter">${punkter()}</ul>
           <a class="knapp svart stor" id="kjop" href="${ABO.maaned.url}">${knappTekst}</a>
           <p class="mut liten">Tilgangen starter med en gang. Er du forbruker, ber du med kjøpet om at tjenesten starter i angrefristen. Se <a href="${NETTSIDE}/#/angrerett">angrerett</a>.</p>
         </div>
@@ -613,13 +622,16 @@ function visKjop(meg = {}, melding) {
       </div>
     </main>
   </div>`;
-  // Månedlig eller årlig: pris, tekst og kjøpslenke følger valget
-  $('.periode', app).addEventListener('click', e => {
-    const b = e.target.closest('[data-abo]');
+  // Basis eller Pro, månedlig eller årlig: pris, tekst, punktene og kjøpslenken følger valget
+  $('.kjop-valg', app).addEventListener('click', e => {
+    const b = e.target.closest('[data-abo],[data-pakke]');
     if (!b) return;
-    const v = ABO[b.dataset.abo];
-    $$('.periode [data-abo]', app).forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (b.dataset.pakke) valgt.pakke = b.dataset.pakke; else valgt.valg = b.dataset.abo;
+    $$('[data-abo]', app).forEach(x => x.setAttribute('aria-pressed', x.dataset.abo === valgt.valg));
+    $$('[data-pakke]', app).forEach(x => x.setAttribute('aria-pressed', x.dataset.pakke === valgt.pakke));
+    const v = pris();
     $$('[data-abo-t]', app).forEach(el => { el.textContent = v[el.dataset.aboT]; });
+    $('#kjop-punkter', app).innerHTML = punkter();
     $('#kjop', app).href = v.url;
   });
   $('#kjop-ut').addEventListener('click', loggUt);
