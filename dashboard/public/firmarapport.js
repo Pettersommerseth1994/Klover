@@ -2,8 +2,9 @@
 // ---------- Firmarapporten som PDF (Pro) ----------
 // Lastes først når en Pro-kunde trykker «Firmarapport» på selskapssiden (lastFirmarapport i app.js), så resten av dashboardet
 // slipper å hente den. PDF-en skrives her uten bibliotek, som Excel-filen i app.js: A4, standardskriftene Helvetica og
-// Helvetica-Bold med WinAnsi-tegnsettet (som har æ, ø og å), og bare tekst, streker og flater. Ingenting sendes noe sted:
-// tallene er de samme som selskapssiden viser, og filen lages i nettleseren.
+// Helvetica-Bold med WinAnsi-tegnsettet (som har æ, ø og å), tekst, streker og flater, og kundens egen logo som bilde når
+// den er valgt i profilen. Ingenting sendes noe sted: tallene er de samme som selskapssiden viser, og filen lages i nettleseren.
+// Logoen øverst følger profilen (rapportlogo): Kløvers, kundens egen eller ingen.
 // Bruker api, nf, nf1, orgnrTekst, filnavn og lagreFil fra app.js.
 (() => {
   // ---------- Tegn og bredder ----------
@@ -116,6 +117,8 @@
         L.rund(x, y, b, b, [r, 0, r, r], f);
         L.rund(x + b + g, y, b, b, [0, r, r, r], f);
       },
+      // Logoen (bildet /Im1 i ressursene), med nederste venstre hjørne i x, y
+      bilde(x, y, w, h) { ops.push(`q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(y)} cm /Im1 Do Q`); },
       sider,
     };
     return L;
@@ -127,17 +130,37 @@
   async function pakk(t) {
     if (typeof CompressionStream === 'undefined') return null;
     try {
-      const s = new Blob([t]).stream().pipeThrough(new CompressionStream('deflate'));
+      const s = new Blob([t]).stream().pipeThrough(new CompressionStream('deflate')); // tekst eller bytes
       return new Uint8Array(await new Response(s).arrayBuffer());
     } catch { return null; }
   }
   const pdfTekst = t => `<FEFF${[...String(t)].map(ch => { const c = ch.codePointAt(0); return c > 0xFFFF ? '003F' : c.toString(16).padStart(4, '0'); }).join('').toUpperCase()}>`;
-  async function pdf(sider, tittel) {
+  // Logoen fra profilen (PNG eller JPEG som data-adresse) som punkter: farger (RGB) og gjennomsiktighet hver for seg
+  async function lesBilde(url) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data, ant = c.width * c.height;
+    const rgb = new Uint8Array(ant * 3), alfa = new Uint8Array(ant);
+    let gjennom = false;
+    for (let i = 0; i < ant; i++) {
+      rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2];
+      alfa[i] = px[i * 4 + 3];
+      if (alfa[i] < 255) gjennom = true;
+    }
+    return { w: c.width, h: c.height, rgb, alfa: gjennom ? alfa : null };
+  }
+  async function pdf(sider, tittel, { bilde = null, forfatter = 'Kløver' } = {}) {
     const enc = new TextEncoder(), deler = [], pos = [];
     let lengde = 0;
     const legg = d => { const b = typeof d === 'string' ? enc.encode(d) : d; deler.push(b); lengde += b.length; };
     const obj = (nr, innhold) => { pos[nr] = lengde; legg(`${nr} 0 obj\n`); innhold.forEach(legg); legg('\nendobj\n'); };
-    const forste = 6, kids = sider.map((_, i) => `${forste + i * 2} 0 R`).join(' ');
+    // Logoen er objekt 6, og gjennomsiktigheten (SMask) objekt 7. Sidene kommer etter.
+    const forste = 6 + (bilde ? (bilde.alfa ? 2 : 1) : 0), kids = sider.map((_, i) => `${forste + i * 2} 0 R`).join(' ');
     const naa = new Date(), to = v => String(v).padStart(2, '0');
     const d = `D:${naa.getFullYear()}${to(naa.getMonth() + 1)}${to(naa.getDate())}${to(naa.getHours())}${to(naa.getMinutes())}${to(naa.getSeconds())}`;
     // Fire tegn over 127 i en kommentar øverst, så programmer ser at filen har binært innhold
@@ -147,10 +170,20 @@
     obj(2, [`<< /Type /Pages /Kids [${kids}] /Count ${sider.length} >>`]);
     obj(3, ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']);
     obj(4, ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']);
-    obj(5, [`<< /Title ${pdfTekst(tittel)} /Author ${pdfTekst('Kløver')} /Producer ${pdfTekst('Kløver Dashboard')} /CreationDate (${d}) >>`]);
+    obj(5, [`<< /Title ${pdfTekst(tittel)} /Author ${pdfTekst(forfatter)} /Producer ${pdfTekst('Kløver Dashboard')} /CreationDate (${d}) >>`]);
+    const strom = async (nr, felt, data) => {
+      const pakket = await pakk(data);
+      obj(nr, [`<< ${felt} /Length ${(pakket || data).length}${pakket ? ' /Filter /FlateDecode' : ''} >>\nstream\n`, pakket || data, '\nendstream']);
+    };
+    if (bilde) {
+      const felles = `/Type /XObject /Subtype /Image /Width ${bilde.w} /Height ${bilde.h} /BitsPerComponent 8`;
+      await strom(6, `${felles} /ColorSpace /DeviceRGB${bilde.alfa ? ' /SMask 7 0 R' : ''}`, bilde.rgb);
+      if (bilde.alfa) await strom(7, `${felles} /ColorSpace /DeviceGray`, bilde.alfa);
+    }
+    const ressurser = `/Font << /F1 3 0 R /F2 4 0 R >>${bilde ? ' /XObject << /Im1 6 0 R >>' : ''}`;
     for (let i = 0; i < sider.length; i++) {
       const s = forste + i * 2, innhold = sider[i].join('\n'), pakket = await pakk(innhold);
-      obj(s, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${s + 1} 0 R >>`]);
+      obj(s, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << ${ressurser} >> /Contents ${s + 1} 0 R >>`]);
       obj(s + 1, pakket
         ? [`<< /Length ${pakket.length} /Filter /FlateDecode >>\nstream\n`, pakket, '\nendstream']
         : [`<< /Length ${enc.encode(innhold).length} >>\nstream\n`, innhold, '\nendstream']);
@@ -180,31 +213,50 @@
   const jaNei = v => (v === true ? 'Ja' : v === false ? 'Nei' : '');
 
   // ---------- Rapporten ----------
-  async function lag(orgnr, s) {
+  async function lag(orgnr, s, profil = null) {
     const hent = (navn, args) => api(navn, args).catch(e => ({ feilet: e?.message || 'Kunne ikke hentes.' }));
     const [r, ro, ei, ko] = await Promise.all([hent('regnskap', { orgnr }), hent('roller', { orgnr }), hent('eiere', { orgnr, antall: 50 }), hent('konsern', { orgnr })]);
     const ikkeHentet = hva => `${hva} kunne ikke hentes da rapporten ble laget. Prøv å lage rapporten på nytt om litt.`;
     const naa = new Date();
     const hentet = `${naa.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })} kl. ${naa.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}`;
     const L = lerret();
+    // Logoen øverst: Kløvers, kundens egen (bildet fra profilen) eller ingen. Kan ikke bildet leses, blir det ingen logo.
+    const valgt = ['egen', 'uten'].includes(profil?.rapportlogo) ? profil.rapportlogo : 'klover';
+    const bilde = valgt === 'egen' && profil.logo ? await lesBilde(profil.logo).catch(() => null) : null;
+    const merke = valgt === 'egen' && !bilde ? 'uten' : valgt;
+    const firma = profil?.firma || '';
+    // Logoen så stor som mulig innenfor b × h, med samme form
+    const pass = (b, h) => { const k = Math.min(b / bilde.w, h / bilde.h); return [bilde.w * k, bilde.h * k]; };
 
     // Toppen på side 2 og videre: merket og selskapet
     L.paaNySide = () => {
       if (L.side() === 1) return;
-      L.klover(V, H - 40, 11);
-      L.tekst(V + 16, H - 38.5, 'Kløver', { str: 9, fet: true });
-      L.tekst(W - V, H - 38.5, `Firmarapport · ${s.navn}`, { str: 8, f: C.mut, just: 'h' });
+      if (merke === 'klover') {
+        L.klover(V, H - 40, 11);
+        L.tekst(V + 16, H - 38.5, 'Kløver', { str: 9, fet: true });
+      } else if (merke === 'egen') {
+        const [b, h] = pass(90, 14);
+        L.bilde(V, H - 35 - h / 2, b, h);
+      } else L.tekst(V, H - 38.5, 'Firmarapport', { str: 9, fet: true });
+      L.tekst(W - V, H - 38.5, merke === 'uten' ? s.navn : `Firmarapport · ${s.navn}`, { str: 8, f: C.mut, just: 'h' });
       L.strek(V, H - 47, W - V, H - 47);
       L.y = H - 70;
     };
     L.ny();
 
     // Side 1: merket, tittelen og selskapet
-    L.rund(V, H - 52, 24, 24, 6, C.ac);
-    L.klover(V + 5.5, H - 46.5, 13);
-    L.tekst(V + 32, H - 44.5, 'Kløver', { str: 14, fet: true });
-    L.tekst(W - V, H - 39, 'Firmarapport', { str: 9.5, fet: true, just: 'h' });
-    L.tekst(W - V, H - 51, hentet, { str: 8, f: C.mut, just: 'h' });
+    if (merke === 'klover') {
+      L.rund(V, H - 52, 24, 24, 6, C.ac);
+      L.klover(V + 5.5, H - 46.5, 13);
+      L.tekst(V + 32, H - 44.5, 'Kløver', { str: 14, fet: true });
+    } else if (merke === 'egen') {
+      const [b, h] = pass(180, 30);
+      L.bilde(V, H - 43 - h / 2, b, h);
+    } else L.tekst(V, H - 44.5, 'Firmarapport', { str: 14, fet: true });
+    // Til høyre: tittelen (eller firmanavnet når tittelen står til venstre) og når rapporten ble laget
+    const oppe = merke === 'uten' ? firma : 'Firmarapport';
+    if (oppe) L.tekst(W - V, H - 39, oppe, { str: 9.5, fet: true, just: 'h' });
+    L.tekst(W - V, oppe ? H - 51 : H - 44.5, hentet, { str: 8, f: C.mut, just: 'h' });
     L.strek(V, H - 64, W - V, H - 64);
     L.y = H - 100;
     const statusB = s.status ? bredde(s.status, 8, true) + 22 : 0;
@@ -442,21 +494,22 @@
     // Om rapporten
     del('Om rapporten');
     avsnitt('Rapporten viser opplysningene slik de stod i de offentlige registrene da den ble laget. Kløver gjengir tallene og opplysningene uten å endre dem, men kan ikke svare for feil i registrene. Endelige eiere er regnet ut av Kløver ved å følge eierkjeden gjennom selskaper, og er ikke Registeret over reelle rettighetshavere.', { str: 8.5, f: C.mut });
-    avsnitt(`Kilder: Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene) og Aksjonærregisteret (Skatteetaten). Laget ${hentet} med Kløver Dashboard, kloverdata.no.`, { str: 8.5, f: C.mut });
+    const av = [profil?.navn, firma].filter(Boolean).join(', ');
+    avsnitt(`Kilder: Enhetsregisteret og Regnskapsregisteret (Brønnøysundregistrene) og Aksjonærregisteret (Skatteetaten). Laget ${hentet}${av ? ` av ${av}` : ''} med Kløver Dashboard, kloverdata.no.`, { str: 8.5, f: C.mut });
 
     // Bunnen på hver side, når vi vet hvor mange sider det ble
     const N = L.sider.length;
     L.sider.forEach((ops, i) => {
       ops.push(`${farge(C.ln)} RG 0.6 w ${n(V)} 44 m ${n(W - V)} 44 l S`);
       const t = (x, tekst, just) => { const b = bredde(tekst, 7.5), xx = just === 'h' ? x - b : x; ops.push(`BT /F1 7.5 Tf ${farge(C.mut)} rg ${n(xx)} 32 Td <${hex(tekst)}> Tj ET`); };
-      t(V, `Firmarapport for ${s.navn} (${orgnrTekst(orgnr)}) · Kløver · kloverdata.no`, 'v');
+      t(V, linjerMaks(`Firmarapport for ${s.navn} (${orgnrTekst(orgnr)})${merke === 'klover' ? ' · Kløver · kloverdata.no' : firma ? ` · ${firma}` : ''}`, CW - 60, 7.5, false, 1)[0], 'v');
       t(W - V, `Side ${i + 1} av ${N}`, 'h');
     });
-    return pdf(L.sider, `Firmarapport – ${s.navn}`);
+    return pdf(L.sider, `Firmarapport – ${s.navn}`, { bilde: merke === 'egen' ? bilde : null, forfatter: merke === 'klover' ? 'Kløver' : firma || 'Firmarapport' });
   }
 
-  window.firmarapport = async (orgnr, s) => {
-    const fil = await lag(orgnr, s);
+  window.firmarapport = async (orgnr, s, profil) => {
+    const fil = await lag(orgnr, s, profil);
     lagreFil(fil, `${filnavn(`firmarapport ${s.navn}`)}.pdf`);
   };
   // Til testing: lager filen uten å lagre den

@@ -6,7 +6,7 @@
 //   STRIPE_WEBHOOK_SECRET  hemmeligheten for varslene (whsec_…), wrangler secret put
 //   STRIPE_MVA             valgfri: ID-en til momssatsen (txr_…), 25 % som kommer i tillegg til prisen (eksklusiv)
 // Prisene finnes med oppslagsnøklene (lookup key i Stripe), så nye priser ikke krever ny kode:
-//   Basis  klover_maaned og klover_aar (produktet «Kløver»)
+//   Basis  klover_maaned og klover_aar (produktet «Kløver Basis»)
 //   Pro    klover_pro_maaned og klover_pro_aar (produktet «Kløver Pro», pakke=pro i metadata)
 import { env } from 'cloudflare:workers';
 
@@ -106,6 +106,43 @@ export async function kvitteringer(stripeKunde) {
     url: f.hosted_invoice_url || null,
     pdf: f.invoice_pdf || null,
   }));
+}
+
+// Bytt pakke (Basis eller Pro) eller plan (måned eller år) i det samme abonnementet: abonnementslinjen får den nye prisen.
+// Mellomlegget faktureres med en gang (always_invoice). Dyrere gir et trekk nå, billigere gir et beløp til gode som trekkes
+// fra neste betaling. Med pending_if_incomplete blir byttet bare gjort når betalingen går gjennom. I prøveperioden
+// trekkes ingenting, og byttet gjelder med en gang.
+// Uten utfor: bare hva byttet koster nå { total, eks_mva, valuta, proeve }, i kroner. Negativt er et beløp til gode. Med utfor: { abonnement, betal } der betal er
+// adressen til fakturaen når betalingen må fullføres hos Stripe (for eksempel BankID eller 3D Secure på kortet).
+export async function byttPris(abonnementId, nokkel, { utfor = false } = {}) {
+  const pris = (await priser())[nokkel];
+  if (!pris) throw new Error(`Stripe: fant ingen aktiv pris med oppslagsnøkkelen ${nokkel}`);
+  const sub = await stripe('GET', `/subscriptions/${encodeURIComponent(abonnementId)}`);
+  const linje = sub.items?.data?.[0];
+  if (!linje) throw new Error('Stripe: abonnementet har ingen abonnementslinje');
+  const proeve = sub.status === 'trialing';
+  // Momsen (tax_rates) står på abonnementslinjen og blir med når prisen byttes. Den sendes ikke på nytt, siden
+  // pending_if_incomplete bare tillater noen felt.
+  const items = [{ id: linje.id, price: pris.id }];
+  const pakke = /^klover_pro_/.test(nokkel) ? 'pro' : 'basis';
+  const proration = proeve ? 'none' : 'always_invoice';
+  if (!utfor) {
+    const f = await stripe('POST', '/invoices/create_preview', {
+      customer: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id, subscription: sub.id,
+      subscription_details: { items, proration_behavior: proration, proration_date: Math.floor(Date.now() / 1000) },
+    });
+    const eks = f.total_excluding_tax ?? f.subtotal ?? f.total;
+    return { total: proeve ? 0 : f.total / 100, eks_mva: proeve ? 0 : eks / 100, valuta: String(f.currency || 'nok').toUpperCase(), proeve };
+  }
+  const ny = await stripe('POST', `/subscriptions/${encodeURIComponent(sub.id)}`, {
+    items, proration_behavior: proration, payment_behavior: proeve ? undefined : 'pending_if_incomplete', expand: ['latest_invoice'],
+    // Med pending_if_incomplete kan bare noen felt endres samtidig, så metadata settes i et eget kall etterpå
+  });
+  const betal = ny.pending_update ? ny.latest_invoice?.hosted_invoice_url || null : null;
+  if (!ny.pending_update && sub.metadata?.pakke !== pakke) {
+    await stripe('POST', `/subscriptions/${encodeURIComponent(sub.id)}`, { metadata: { pakke } }).catch(e => console.error('pakke i metadata', e?.message || e));
+  }
+  return { abonnement: ny, betal, ventende: !!ny.pending_update };
 }
 
 // Kundeportalen hos Stripe: bytt kort (kort), bytt plan (plan) eller hele oversikten. Gir adressen.

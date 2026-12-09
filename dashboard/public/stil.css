@@ -509,6 +509,29 @@ body.sok-apen{overflow:hidden}
 .modal .kilde{font-size:12.5px;color:var(--mut)}
 .modal-knapper{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .modal-knapper svg{width:15px;height:15px}
+/* Siden «Bytt pakke» (visPakkebytte i app.js): kortene fra kjøpssiden, side om side */
+.pk-valg{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px}
+.pakker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:860px}
+.pakker .kjop{background:#fff}
+.pakker .kjop.naa{background:var(--bg2);border-color:#cfcfc4}
+.pakker .kjop ul{flex:1}
+.pakker .kjop .knapp:disabled{opacity:1;background:transparent;border-color:var(--ln);color:var(--mut);cursor:default}
+.pakke-topp{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pakke-topp h2{font-size:20px;font-weight:600;letter-spacing:-.02em}
+.pk-feil a{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+@media(max-width:720px){.pakker{grid-template-columns:1fr}}
+/* Segmentering: «Følg alle i overvåkingen» til venstre, «Last ned» til høyre */
+.seg-verktoy{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px}
+.seg-verktoy .last-ned{margin:0;flex:1 1 auto}
+.seg-folg{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* Profilen: vinduet ved første innlogging (profilModal) og kortet på kontosiden (tegnProfil) */
+.profil-modal .pro-merke{align-self:flex-start}
+.profil-modal .sfelt input,.profil-modal .sfelt select{width:100%}
+.kp-egen{display:flex;flex-direction:column;gap:10px}
+.kp-logo{display:flex;align-items:center;min-height:72px;padding:12px 14px;border:1px dashed var(--ln);border-radius:10px;background:#fff}
+.kp-logo img{display:block;max-width:220px;max-height:48px;object-fit:contain}
+.kp-egen .knapp{cursor:pointer}
+.kp-lagre{align-items:center}
 /* Vinduet «Oppgrader til Pro» (proModal i app.js) */
 .pro-modal .pro-merke{align-self:flex-start}
 .pro-liste{display:flex;flex-direction:column;gap:7px;list-style:none;padding:0;margin:0}

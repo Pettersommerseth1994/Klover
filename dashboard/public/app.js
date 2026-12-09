@@ -301,8 +301,8 @@ const stolpe = (tekst, verdiTekst, p) => `<div class="stolpe"><div><span>${tekst
 
 // ---------- Pro ----------
 // PRO_KLAR: Pro kan kjøpes. Samme bryter som PRO_KLAR i assets/app.js på kloverdata.no, og de to settes til true samtidig.
-// Før det viser vinduet «Pro kommer snart» og en e-post til ventelisten. Etterpå går «Oppgrader til Pro» til kundeportalen,
-// der Pro må være lagt inn som valg (se mcp/OPPSETT-BETALING.md, punktet om kundeportalen).
+// Før det viser vinduet «Pro kommer snart» og en e-post til ventelisten. Etterpå går «Oppgrader til Pro» til siden
+// «Bytt pakke» (#/konto/pakke/pro), som bytter pakken i abonnementet hos betalingsløsningen.
 const PRO_KLAR = true;
 let minPakke = null;
 const harPro = () => minPakke === 'pro';
@@ -340,15 +340,10 @@ function proModal(nokkel) {
   document.body.append(d);
   d.addEventListener('click', async e => {
     if (e.target === d || e.target.closest('[data-lukk]')) { d.close(); return; }
-    const o = e.target.closest('[data-oppgrader]');
-    if (!o) return;
-    // Til kundeportalen, der kunden velger Pro (bytt plan i abonnementet som gir tilgang)
-    o.disabled = true;
-    try {
-      const a = hovedAbo(await kontoData());
-      if (!a) throw new Error('Fant ikke abonnementet ditt. Prøv igjen fra kontosiden.');
-      await tilPortal('plan', a.id);
-    } catch (x) { o.disabled = false; $('.pro-feil', d).textContent = x.message; }
+    // Til siden «Bytt pakke», med Pro valgt
+    if (!e.target.closest('[data-oppgrader]')) return;
+    d.close();
+    location.hash = '#/konto/pakke/pro';
   });
   d.addEventListener('close', () => d.remove());
   d.showModal();
@@ -514,6 +509,65 @@ document.addEventListener('click', async e => {
   }
 });
 
+// ---------- Profilen ----------
+// Firmanavn, navn og rolle, og logoen på firmarapporten (/api/profil, mcp/src/profil.js). Første gang noen logger inn,
+// spør et vindu om firmanavn, navn og rolle. Det kommer ikke igjen når det er lagret eller hoppet over, og alt kan
+// endres på kontosiden.
+let profilLast = null;
+const profilData = () => (profilLast ??= fetch('/api/profil').then(r => (r.ok ? r.json() : Promise.reject(new Error('Klarte ikke å hente profilen akkurat nå.')))).catch(e => { profilLast = null; throw e; }));
+async function lagreProfil(endring) {
+  const r = await fetch('/api/profil', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(endring) });
+  const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok) throw new Error(svar.feil || 'Klarte ikke å lagre profilen.');
+  profilLast = Promise.resolve(svar);
+  visProfilNavn(svar);
+  return svar;
+}
+const ROLLER = ['Regnskapsfører', 'Revisor', 'Daglig leder eller eier', 'Økonomisjef eller controller', 'Salg og marked', 'Advokat', 'Bank, finans eller investor', 'Journalist eller analytiker', 'Annet'];
+const rolleValg = valgt => `<option value="">Velg rolle</option>${[...ROLLER, ...(valgt && !ROLLER.includes(valgt) ? [valgt] : [])].map(r => `<option${r === valgt ? ' selected' : ''}>${esc(r)}</option>`).join('')}`;
+// Navnet og firmaet nederst i menyen, når de er fylt ut
+function visProfilNavn(p) {
+  const k = $('#profil');
+  if (!k) return;
+  const epost = $('.t b', k).title;
+  $('.t b', k).textContent = p?.navn || epost || 'Innlogget';
+  $('.t > span', k).textContent = p?.firma || 'Konto og abonnement';
+  $('.av', k).textContent = p?.navn ? p.navn.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() : epostInitialer(epost || '?');
+}
+function profilModal(p = {}) {
+  const d = document.createElement('dialog');
+  d.className = 'modal profil-modal';
+  d.setAttribute('aria-labelledby', 'profil-tittel');
+  d.innerHTML = `<form class="modal-inn" id="profil-f">
+    <span class="merke pro-merke">Velkommen til Kløver</span>
+    <h2 id="profil-tittel">Fortell oss litt om deg</h2>
+    <p>Navnet ditt vises i dashboardet, og firmanavnet kan stå på firmarapportene du laster ned. Rollen hjelper oss å gjøre Kløver bedre.</p>
+    <div class="stabel liten-gap">
+      <label class="sfelt"><span>Firmanavn</span><input type="text" name="firma" autocomplete="organization" maxlength="120" value="${esc(p.firma || '')}"></label>
+      <label class="sfelt"><span>Ditt navn</span><input type="text" name="navn" autocomplete="name" maxlength="100" value="${esc(p.navn || '')}"></label>
+      <label class="sfelt"><span>Din rolle</span><select name="rolle">${rolleValg(p.rolle)}</select></label>
+    </div>
+    <p class="pro-feil" role="alert"></p>
+    <div class="modal-knapper"><button type="button" class="knapp" data-hopp>Hopp over</button><button type="submit" class="knapp svart">Lagre</button></div>
+    <p class="kilde">Du kan endre dette når du vil under Konto og abonnement.</p>
+  </form>`;
+  document.body.append(d);
+  let lagret = false;
+  const f = $('#profil-f', d);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const b = $('[type=submit]', f), v = Object.fromEntries(new FormData(f));
+    b.disabled = true; b.textContent = 'Lagrer …';
+    try { await lagreProfil({ firma: v.firma, navn: v.navn, rolle: v.rolle, spurt: true }); lagret = true; d.close(); }
+    catch (x) { b.disabled = false; b.textContent = 'Lagre'; $('.pro-feil', d).textContent = x.message; }
+  });
+  $('[data-hopp]', d).addEventListener('click', () => d.close());
+  // Hoppet over (knappen eller Esc): ikke spør igjen
+  d.addEventListener('close', () => { if (!lagret) lagreProfil({ spurt: true }).catch(() => {}); d.remove(); });
+  d.showModal();
+  $('[name=firma]', d).focus();
+}
+
 // ---------- Firmarapport som PDF (Pro) ----------
 // Knappen på selskapssiden. Basis får Pro-vinduet (data-pro over). Koden som lager PDF-en ligger i firmarapport.js og
 // hentes første gang noen trykker, så resten av dashboardet slipper å laste den.
@@ -532,7 +586,9 @@ document.addEventListener('click', async e => {
   b.disabled = true; tekst.textContent = 'Lager rapporten …';
   try {
     await lastFirmarapport();
-    await window.firmarapport(orgnr, await api('selskap', { orgnr }));
+    // Logoen øverst (Kløvers, kundens egen eller ingen), og firmanavnet og navnet fra profilen
+    const [s, p] = await Promise.all([api('selskap', { orgnr }), profilData().catch(() => null)]);
+    await window.firmarapport(orgnr, s, p);
     tekst.textContent = 'Lastet ned';
   } catch (err) {
     tekst.textContent = 'Prøv igjen';
@@ -883,6 +939,7 @@ async function rute() {
   if (deler[0] === 'selskap' && /^\d{9}$/.test(deler[1] || '')) await visSelskap(deler[1], deler[2] || 'oversikt', mitt);
   else if (deler[0] === 'person' && deler[1]) await visPerson(deler[1], mitt);
   else if (deler[0] === 'overvaking') await visOvervaking(mitt);
+  else if (deler[0] === 'konto' && deler[1] === 'pakke') await visPakkebytte(mitt, deler[2]);
   else if (deler[0] === 'konto') await visKonto(mitt);
   else if (VERKTOY[deler[0]]) await VERKTOY[deler[0]](mitt, deler[1]);
   else await visOversikt(mitt);
@@ -2144,6 +2201,40 @@ async function segApi(body) {
   if (!r.ok) throw new Error(d.feil || 'Noe gikk galt.');
   return d.segmenter || [];
 }
+// «Følg alle i overvåkingen» på treffene i et segment: henter segmentet 50 om gangen (det meste segmentering gir per side),
+// hopper over selskapene som allerede følges, og legger til 200 om gangen (det meste overvaking tar per kall), til listen er
+// full. Basis har plass til 200 selskaper, Pro til 2 000. status(tekst) viser hvor langt det har kommet.
+async function folgSegment(args, totalt, status) {
+  const ov = await api('overvaking', { handling: 'vis' }, { husk: false });
+  const ledig = Math.max((ov.plass_til || 0) - (ov.antall || 0), 0);
+  if (!ledig) {
+    if (!harPro()) { proModal('overvaking'); return; }
+    throw new Error(`Overvåkingslisten er full (${nf.format(ov.plass_til || 0)} selskaper). Fjern noen før du legger til flere.`);
+  }
+  const n = Math.min(totalt, ledig), sider = Math.ceil(n / 50);
+  const tekst = totalt > ledig
+    ? `Segmentet har ${nf.format(totalt)} treff, men overvåkingslisten har bare plass til ${nf.format(ledig)} til. De første ${nf.format(ledig)} som du ikke allerede følger, legges til, i samme rekkefølge som listen.${harPro() ? '' : ' Med Pro kan du følge opptil 2 000 selskaper.'}`
+    : `Alle ${nf.format(totalt)} selskapene i segmentet legges til i overvåkingslisten. Selskaper du allerede følger, blir ikke lagt til på nytt.`;
+  const bruk = sider > 1 ? ` Å hente listen bruker ${nf.format(sider)} av søkene i hele registre du har per dag.` : '';
+  if (!(await bekreft({ tittel: `Følge ${nf.format(n)} selskaper?`, tekst: tekst + bruk, ja: 'Følg selskapene' }))) return;
+  const har = new Set((ov.selskaper || []).map(x => x.orgnr)), nye = [];
+  for (let s = 0; nye.length < ledig; s++) {
+    status(`Henter selskapene … ${nf.format(nye.length)} av ${nf.format(n)}`);
+    const x = await api('segmentering', { ...args, antall: 50, side: s });
+    for (const v of x.virksomheter || []) if (v.orgnr && !har.has(v.orgnr)) { har.add(v.orgnr); nye.push(v.orgnr); }
+    if (s + 1 >= (x.sider || 0) || !(x.virksomheter || []).length) break;
+  }
+  const liste = nye.slice(0, ledig);
+  for (let i = 0; i < liste.length; i += 200) {
+    status(`Legger til … ${nf.format(i)} av ${nf.format(liste.length)}`);
+    await api('overvaking', { handling: 'legg_til', orgnr: liste.slice(i, i + 200) }, { husk: false });
+  }
+  glem('overvaking');
+  oppdaterTeller();
+  status('');
+  const etter = await api('overvaking', { handling: 'vis' }, { husk: false }).catch(() => null);
+  visMelding(`${liste.length ? `La til ${nf.format(liste.length)} selskaper.` : 'Du følger allerede alle selskapene i segmentet.'}${etter ? ` Du følger nå ${nf.format(etter.antall)} av ${nf.format(etter.plass_til)} mulige.` : ''} Se dem under Overvåking.`, liste.length ? 'Selskapene følges' : 'Ingen nye selskaper');
+}
 // Skjemaet om til argumentene til segmentering (samme som i Claude)
 function segArgs(o) {
   const a = {};
@@ -2212,14 +2303,22 @@ const VERKTOY = {
       const antall = typeof d.treff_totalt === 'number' ? nf.format(d.treff_totalt) : String(d.treff_totalt || 0);
       res.innerHTML = `<section class="kort"><div class="kort-topp"><h2>${esc(antall)} treff</h2>
           <form class="lagre" id="seg-lagre"><label class="sr" for="seg-navn">Navn på segmentet</label><input id="seg-navn" type="text" maxlength="80" placeholder="Navn på segmentet" required><button type="submit" class="knapp liten">Lagre segmentet</button></form></div>
+        <div class="seg-verktoy">${d.treff_totalt ? `<div class="seg-folg"><button type="button" class="knapp liten lys" id="seg-folg">${IKON.overvaking}Følg alle i overvåkingen</button><span class="mut liten" id="seg-folg-s" role="status"></span></div>` : ''}
         ${lastNed('segment', ['orgnr', 'navn', 'form', 'kommune', 'fylke', 'bransje', 'naeringskode', 'ansatte', 'stiftet', 'regnskapsaar', 'omsetning', 'driftsresultat', 'har_registrert', 'status'],
           (args => vis => alleSider(async n => {
             const x = await api('segmentering', { ...args, antall: 50, side: n });
             return { rader: (x.virksomheter || []).map(v => ({ ...v, regnskapsaar: v.siste_regnskap?.aar, omsetning: v.siste_regnskap?.omsetning, driftsresultat: v.siste_regnskap?.driftsresultat })), flere: n + 1 < (x.sider || 0) };
-          }, vis))(segArgs(filter)))}
+          }, vis))(segArgs(filter)))}</div>
         ${tabell(rader, ['navn', 'form', 'kommune', 'naeringskode', 'ansatte', 'omsetning', 'driftsresultat', 'har_registrert', ...(filter.status ? ['status'] : [])])}
         ${blaKnapper(d.side || 0, d.sider || 0)}${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</section>`;
       res.querySelectorAll('[data-bla]').forEach(b => (b.onclick = () => { side += +b.dataset.bla; kjor(); window.scrollTo(0, res.offsetTop - 20); }));
+      const fk = $('#seg-folg');
+      if (fk) fk.onclick = async () => {
+        fk.disabled = true;
+        try { await folgSegment(segArgs(filter), +d.treff_totalt || 0, t => { $('#seg-folg-s').textContent = t; }); }
+        catch (x) { $('#seg-folg-s').textContent = ''; visMelding(x.message); }
+        fk.disabled = false;
+      };
       $('#seg-lagre').onsubmit = async e => {
         e.preventDefault();
         const navn = $('#seg-navn').value.trim();
@@ -2404,15 +2503,184 @@ const VERKTOY = {
 };
 
 // ---------- Konto og abonnement ----------
+// ---------- Bytt pakke ----------
+// #/konto/pakke: Basis eller Pro, månedlig eller årlig, i det samme abonnementet (/api/konto/pakker og /api/konto/bytt
+// i mcp/src/dashboard.js). Prisene kommer fra betalingsløsningen. Før byttet vises hva det koster nå. #/konto/pakke/pro
+// (fra «Oppgrader til Pro») setter fokus på Pro.
+const PAKKE_PUNKTER = {
+  basis: ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle selskaper', 'Kundekontroll og sanksjonssjekk', 'Følg opptil 200 selskaper'],
+  pro: ['Alt i Basis', ...PRO_PUNKTER],
+};
+const PER = { maaned: 'i måneden eks. mva.', aar: 'i året eks. mva.' };
+async function visPakkebytte(mitt, onsket) {
+  document.title = 'Bytt pakke – Kløver Dashboard';
+  const vis = $('#vis');
+  vis.innerHTML = `<div class="stabel"><nav class="sti" aria-label="Brødsmuler"><a href="#/konto">Konto og abonnement</a> / <span>Bytt pakke</span></nav>
+    ${sidehode('Bytt pakke', 'Velg pakken og hvordan du vil betale. Byttet gjelder med en gang, i det samme abonnementet.')}
+    <div id="pk">${laster()}</div></div>`;
+  let d;
+  try {
+    const r = await fetch('/api/konto/pakker');
+    d = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+    if (!r.ok) throw new Error(d.feil || 'Fikk ikke hentet pakkene.');
+  } catch (e) { if (gjeldende(mitt)) $('#pk').innerHTML = feilKort(e); return; }
+  if (!gjeldende(mitt)) return;
+  const a = d.abonnement, naa = { pakke: a.pakke === 'pro' ? 'pro' : 'basis', plan: a.plan === 'aar' ? 'aar' : 'maaned' };
+  const valgt = { plan: naa.plan };
+  const pris = (pakke, plan) => d.valg.find(v => v.pakke === pakke && v.plan === plan);
+  const stengt = a.avsluttes ? 'Abonnementet er sagt opp. Fortsett abonnementet på kontosiden først, så kan du bytte pakke.'
+    : a.status === 'past_due' ? 'Siste betaling gikk ikke gjennom. Oppdater kortet på kontosiden først, så kan du bytte pakke.' : '';
+  const knappTekst = pakke => (pakke === naa.pakke && valgt.plan === naa.plan ? 'Dette er pakken din'
+    : pakke !== naa.pakke ? `Bytt til ${PAKKE[pakke]}` : valgt.plan === 'aar' ? 'Bytt til årlig betaling' : 'Bytt til månedlig betaling');
+  const kortHtml = pakke => {
+    const v = pris(pakke, valgt.plan), denne = pakke === naa.pakke && valgt.plan === naa.plan;
+    return `<section class="kjop pakke-kort${pakke === naa.pakke ? ' naa' : ''}" aria-labelledby="pk-${pakke}">
+      <div class="pakke-topp"><h2 id="pk-${pakke}">${PAKKE[pakke]}</h2>${pakke === naa.pakke ? '<span class="merke gronn">Din pakke</span>' : pakke === 'pro' ? '<span class="merke pro-merke">Pro</span>' : ''}</div>
+      <div class="kjop-pris"><b>${v ? pengar(v.pris, v.valuta) : '–'}</b><span>${PER[valgt.plan]}</span></div>
+      <ul>${PAKKE_PUNKTER[pakke].map(x => `<li>${HAKE}<span>${esc(x)}</span></li>`).join('')}</ul>
+      <button type="button" class="knapp stor ${pakke === 'pro' && naa.pakke !== 'pro' ? 'gul' : 'svart'}" data-velg="${pakke}"${denne || stengt || !v ? ' disabled' : ''}>${esc(knappTekst(pakke))}</button>
+    </section>`;
+  };
+  const tegn = () => {
+    $('#pk-kort').innerHTML = kortHtml('basis') + kortHtml('pro');
+    $$('[data-plan]', $('#pk')).forEach(x => x.setAttribute('aria-pressed', x.dataset.plan === valgt.plan));
+  };
+  $('#pk').innerHTML = `<div class="stabel">
+    ${stengt ? `<p class="varsel">${esc(stengt)}</p>` : ''}
+    <div class="pk-valg"><span class="mut">Du har nå <b>${esc(aboNavn(a))}</b>${a.status === 'trialing' && a.proeve_til ? `, gratis til ${esc(datoLang(a.proeve_til))}` : ''}.</span>
+      <div class="bryter periode" role="group" aria-label="Betaling"${AAR_KLAR ? '' : ' hidden'}><button type="button" data-plan="maaned" aria-pressed="false">Månedlig</button><button type="button" data-plan="aar" aria-pressed="false">Årlig <span class="spar">Spar ${ABO_SPAR} %</span></button></div></div>
+    <div class="pakker" id="pk-kort"></div>
+    <p class="pk-feil varsel" role="alert" hidden></p>
+    <p class="kilde">${a.status === 'trialing'
+      ? 'I prøveperioden trekkes ingenting. Når den er over, betaler du for pakken du har da.'
+      : 'Bytter du til noe dyrere, betaler du mellomlegget for resten av perioden med en gang. Bytter du til noe billigere, får du resten til gode, og det trekkes fra de neste betalingene. Bytter du mellom månedlig og årlig, starter en ny periode i dag.'}
+      Kort og kvitteringer finner du på <a href="#/konto">kontosiden</a>.</p>
+  </div>`;
+  tegn();
+  if (onsket === 'pro' && naa.pakke !== 'pro') $('[data-velg="pro"]')?.focus();
+  const feil = tekst => { const f = $('.pk-feil'); f.innerHTML = tekst; f.hidden = !tekst; };
+  $('#pk').addEventListener('click', async e => {
+    const pl = e.target.closest('[data-plan]'), ve = e.target.closest('[data-velg]');
+    if (pl) { valgt.plan = pl.dataset.plan; feil(''); tegn(); return; }
+    if (!ve || ve.disabled) return;
+    const pakke = ve.dataset.velg, plan = valgt.plan, v = pris(pakke, plan), tekst = ve.textContent;
+    const send = async utfor => {
+      const r = await fetch('/api/konto/bytt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, pakke, plan, utfor }) });
+      const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+      if (!r.ok) { const x = new Error(svar.feil || 'Byttet gikk ikke gjennom.'); x.betal = svar.betal; throw x; }
+      return svar;
+    };
+    feil('');
+    ve.disabled = true; ve.textContent = 'Regner ut …';
+    try {
+      const f = await send(false);
+      const deretter = `Deretter betaler du ${pengar(v.pris, v.valuta)} ${PER[plan]}.`;
+      const kost = f.proeve ? `Du er i prøveperioden, så ingenting trekkes nå. Når den er over, betaler du ${pengar(v.pris, v.valuta)} ${PER[plan]}.`
+        : f.eks_mva == null ? `Dette er et testabonnement, så ingenting trekkes. ${deretter}`
+        : f.eks_mva > 0 ? `Nå trekkes ${pengar(f.eks_mva, f.valuta)} eks. mva. fra kortet ditt. ${plan !== naa.plan ? 'Det er prisen for en ny periode fra i dag, minus det du har til gode fra perioden du er i.' : 'Det er mellomlegget for resten av perioden.'} ${deretter}`
+        : f.eks_mva < 0 ? `Du får ${pengar(-f.eks_mva, f.valuta)} eks. mva. til gode for resten av perioden, og det trekkes fra de neste betalingene. ${deretter}`
+        : `Ingenting trekkes nå. ${deretter}`;
+      ve.textContent = tekst; ve.disabled = false;
+      if (!(await bekreft({ tittel: `Bytte til ${PAKKE[pakke]} · ${PLAN[plan].toLowerCase()}?`, tekst: kost, ja: 'Bytt pakke' }))) return;
+      ve.disabled = true; ve.textContent = 'Bytter …';
+      await send(true);
+      // Ny pakke: kontoen, pakken og alt som er husket, hentes på nytt
+      kontoLast = null; minne.clear();
+      const meg = await fetch('/api/meg').then(r => (r.ok ? r.json() : null)).catch(() => null);
+      if (meg?.pakke) minPakke = meg.pakke;
+      oppdaterTeller();
+      location.hash = '#/konto';
+      visMelding(`Du har nå ${PAKKE[pakke]} · ${PLAN[plan].toLowerCase()}. ${pakke === 'pro' && naa.pakke !== 'pro' ? 'Alt i Pro er klart til bruk, både her og i Claude.' : 'Endringen gjelder både her og i Claude.'}`, 'Pakken er byttet');
+    } catch (x) {
+      ve.textContent = tekst; ve.disabled = false;
+      feil(`${esc(x.message)}${typeof x.betal === 'string' && x.betal.startsWith('https://') ? ` <a href="${esc(x.betal)}" target="_blank" rel="noopener">Fullfør betalingen</a>` : ''}`);
+    }
+  });
+}
+
 async function visKonto(mitt) {
   document.title = 'Konto og abonnement – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel">${sidehode('Konto og abonnement', 'Abonnementet ditt, bruken i dag og hvordan du kobler Kløver til Claude.')}
-    <div class="rutenett to"><div class="stabel"><div id="k-abo" class="stabel">${laster()}</div><div id="k-kvitt"></div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
+    <div class="rutenett to"><div class="stabel"><div id="k-abo" class="stabel">${laster()}</div><div id="k-kvitt"></div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-profil"></div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
+  profilData().then(p => { if (gjeldende(mitt)) tegnProfil(p); }).catch(e => { if (gjeldende(mitt)) $('#k-profil').innerHTML = feilKort(e); });
   let d;
   try { d = await kontoData(); } catch (e) { if (gjeldende(mitt)) vis.querySelector('#k-abo').innerHTML = feilKort(e); return; }
   if (!gjeldende(mitt)) return;
   tegnKonto(d, mitt);
+}
+// Profilen på kontosiden: firmanavn, navn og rolle, og logoen øverst på firmarapporten (Kløvers, din egen eller ingen).
+// Logoen gjøres mindre i nettleseren (høyst 600 × 240 punkter) før den lagres.
+const RAPPORTLOGO = { klover: 'Kløvers logo', egen: 'Din egen logo', uten: 'Ingen logo' };
+async function logoFraFil(fil) {
+  if (!/^image\/(png|jpeg)$/.test(fil.type)) throw new Error('Velg et bilde i PNG- eller JPEG-format.');
+  if (fil.size > 10e6) throw new Error('Bildet er for stort. Velg et bilde på under 10 MB.');
+  const bm = await createImageBitmap(fil).catch(() => { throw new Error('Klarte ikke å lese bildet.'); });
+  const lag = (maksB, maksH, jpeg) => {
+    const k = Math.min(1, maksB / bm.width, maksH / bm.height), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+    const g = c.getContext('2d');
+    if (jpeg) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bm, 0, 0, c.width, c.height);
+    return c.toDataURL(jpeg ? 'image/jpeg' : 'image/png', 0.9);
+  };
+  let url = lag(600, 240, fil.type === 'image/jpeg');
+  if (url.length > 280_000) url = lag(400, 160, true);
+  bm.close?.();
+  return url;
+}
+function tegnProfil(p) {
+  const ny = { logo: p.logo, rapportlogo: p.rapportlogo || 'klover' };
+  const forhand = () => (ny.logo ? `<img src="${esc(ny.logo)}" alt="Logoen din">` : '<span class="mut">Ingen logo lastet opp ennå</span>');
+  $('#k-profil').innerHTML = kort('Profil og firmarapport', `<form class="stabel" id="kp-f">
+      <div class="skjema-rad">
+        ${felt('Firmanavn', `<input type="text" name="firma" autocomplete="organization" maxlength="120" value="${esc(p.firma || '')}">`)}
+        ${felt('Ditt navn', `<input type="text" name="navn" autocomplete="name" maxlength="100" value="${esc(p.navn || '')}">`)}
+        ${felt('Din rolle', `<select name="rolle">${rolleValg(p.rolle)}</select>`)}
+      </div>
+      <fieldset class="avkrysning"><legend>Logo øverst på firmarapporten</legend>
+        ${Object.entries(RAPPORTLOGO).map(([k, t]) => `<label class="chip"><input type="radio" class="sr" name="rapportlogo" value="${k}"${k === ny.rapportlogo ? ' checked' : ''}>${t}</label>`).join('')}
+      </fieldset>
+      <div class="kp-egen" id="kp-egen"${ny.rapportlogo === 'egen' ? '' : ' hidden'}>
+        <div class="kp-logo" id="kp-logo">${forhand()}</div>
+        <div class="knapper"><label class="knapp liten"><span id="kp-last">${ny.logo ? 'Bytt logo' : 'Last opp logo'}</span><input type="file" class="sr" id="kp-fil" accept="image/png,image/jpeg"></label><button type="button" class="knapp liten" id="kp-fjern"${ny.logo ? '' : ' hidden'}>Fjern logoen</button></div>
+        <p class="kilde">PNG eller JPEG. En bred logo passer best, og gjennomsiktig bakgrunn blir med.</p>
+      </div>
+      <p class="kilde" id="kp-uten"${ny.rapportlogo === 'uten' ? '' : ' hidden'}>Rapporten får ingen logo, og Kløver nevnes bare som kilde.</p>
+      <div class="knapper kp-lagre"><button type="submit" class="knapp liten svart">Lagre</button><span class="mut liten" id="kp-status" role="status"></span></div>
+    </form>`);
+  const f = $('#kp-f'), status = $('#kp-status');
+  const vis = () => { $('#kp-egen').hidden = ny.rapportlogo !== 'egen'; $('#kp-uten').hidden = ny.rapportlogo !== 'uten'; };
+  f.addEventListener('input', () => { status.textContent = 'Ikke lagret'; });
+  f.addEventListener('change', async e => {
+    if (e.target.name === 'rapportlogo') { ny.rapportlogo = e.target.value; vis(); if (ny.rapportlogo === 'egen' && !ny.logo) $('#kp-fil').click(); }
+    if (e.target.id === 'kp-fil' && e.target.files[0]) {
+      status.textContent = 'Leser bildet …';
+      try { ny.logo = await logoFraFil(e.target.files[0]); $('#kp-logo').innerHTML = forhand(); $('#kp-last').textContent = 'Bytt logo'; $('#kp-fjern').hidden = false; status.textContent = 'Ikke lagret'; }
+      catch (x) { status.textContent = x.message; }
+      e.target.value = '';
+    }
+  });
+  // Uten logo blir det Kløvers logo på rapporten igjen, til en ny er lastet opp
+  $('#kp-fjern').addEventListener('click', e => {
+    ny.logo = null; ny.rapportlogo = 'klover';
+    $('#kp-logo').innerHTML = forhand(); $('#kp-last').textContent = 'Last opp logo'; e.currentTarget.hidden = true;
+    $('#kp-f input[value=klover]').checked = true; vis();
+    status.textContent = 'Ikke lagret';
+  });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (ny.rapportlogo === 'egen' && !ny.logo) { status.textContent = 'Last opp logoen først.'; return; }
+    const v = Object.fromEntries(new FormData(f)), b = $('[type=submit]', f);
+    b.disabled = true; status.textContent = 'Lagrer …';
+    try {
+      const svar = await lagreProfil({ firma: v.firma, navn: v.navn, rolle: v.rolle, rapportlogo: ny.rapportlogo, ...(ny.logo !== p.logo ? { logo: ny.logo } : {}), spurt: true });
+      p = svar;
+      status.textContent = 'Lagret';
+    } catch (x) { status.textContent = x.message; }
+    b.disabled = false;
+  });
 }
 function tegnKonto(d, mitt) {
   // Abonnementene som gir tilgang, eller som har en betaling som har feilet
@@ -2420,7 +2688,7 @@ function tegnKonto(d, mitt) {
   const aboHtml = a => {
     const pris = a.pris != null ? pengar(a.pris, a.valuta) : '';
     const per = a.plan === 'aar' ? 'i året eks. mva.' : a.plan === 'maaned' ? 'i måneden eks. mva.' : 'eks. mva.';
-    const proeve = a.status === 'trialing', feilet = a.status === 'past_due', annen = a.plan === 'aar' ? 'maaned' : 'aar';
+    const proeve = a.status === 'trialing', feilet = a.status === 'past_due';
     const merke = a.avsluttes || feilet ? 'rod' : 'gronn';
     const felt = [
       proeve && !a.avsluttes ? ['Første trekk', `${datoLang(a.proeve_til)}, når prøveperioden er over`] : null,
@@ -2431,7 +2699,7 @@ function tegnKonto(d, mitt) {
     ].filter(Boolean);
     const knapper = a.avsluttes
       ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
-      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${d.portal && AAR_KLAR ? `<button type="button" class="knapp liten" data-portal="plan" data-id="${esc(a.id)}">${annen === 'aar' ? `Bytt til årlig · spar ${ABO_SPAR} %` : 'Bytt til månedlig'}</button>` : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}${a.pakke !== 'pro' && !harPro() && !feilet ? '<button type="button" class="knapp liten gul" data-pro="konto">Oppgrader til Pro</button>' : ''}`;
+      : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${!feilet ? '<a class="knapp liten" href="#/konto/pakke">Bytt pakke</a>' : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}${a.pakke !== 'pro' && !harPro() && !feilet ? '<a class="knapp liten gul" href="#/konto/pakke/pro">Oppgrader til Pro</a>' : ''}`;
     // Oppsigelsen ligger i menyen bak de tre prikkene, ikke blant de vanlige knappene
     const mer = a.avsluttes ? '' : `<div class="abo-mer"><button type="button" class="abo-mer-k" data-abo-meny aria-haspopup="menu" aria-expanded="false" aria-controls="abo-meny-${esc(a.id)}" aria-label="Flere valg for abonnementet">${IKON.mer}</button>
         <div class="abo-meny" id="abo-meny-${esc(a.id)}" role="menu" aria-label="Flere valg" hidden><button type="button" role="menuitem" data-si-opp="${esc(a.id)}">Si opp abonnementet</button></div></div>`;
@@ -2551,7 +2819,7 @@ async function visPerson(id, mitt) {
   const q = new URLSearchParams(location.search);
   const feil = q.get('feil'), avbrutt = q.get('kjop') === 'avbrutt';
   // ?oppgrader=1: Basis-kunden trykket på Pro på kloverdata.no (/api/kjop). Oversikten med Pro-vinduet, der
-  // «Oppgrader til Pro» går til kundeportalen.
+  // «Oppgrader til Pro» går til siden «Bytt pakke».
   const oppgrader = q.get('oppgrader') === '1';
   velkommen = q.get('kjopt') === '1';
   if (q.toString()) history.replaceState(null, '', '/' + location.hash);
@@ -2571,4 +2839,6 @@ async function visPerson(id, mitt) {
   window.addEventListener('hashchange', rute);
   rute();
   if (oppgrader && PRO_KLAR && !harPro()) proModal('konto');
+  // Profilen: navnet i menyen, og spørsmålene første gang (ikke samtidig med Pro-vinduet)
+  profilData().then(p => { visProfilNavn(p); if (!p.spurt && !document.querySelector('dialog[open]')) profilModal(p); }).catch(() => {});
 })();

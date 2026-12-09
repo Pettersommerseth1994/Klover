@@ -22,7 +22,11 @@
 //                           Krever abonnement.
 //   GET  /api/konto         abonnementene, kvitteringene, bruken i dag og adressen til Claude-koblingen
 //   POST /api/konto/si-opp  sier opp et abonnement ved periodens slutt {id}; /api/konto/fortsett angrer oppsigelsen {id}
-//   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}
+//   POST /api/konto/portal  adressen til kundeportalen hos Stripe {hva: kort | plan | oversikt, id?}. Dashboardet bruker den
+//                           bare til kortet og betalingene. Pakken byttes på siden «Bytt pakke» (/api/konto/bytt).
+//   GET  /api/konto/pakker  pakkene og planene kunden kan bytte til, med prisene, og abonnementet som byttes
+//   POST /api/konto/bytt    bytt pakke eller plan i abonnementet {id, pakke, plan, utfor}. Uten utfor: bare hva det koster nå.
+//   GET/POST /api/profil    firmanavn, navn, rolle og logoen på firmarapporten (profil.js). Krever bare innlogging.
 //   POST /api/konto/enhet   logger ut en innlogget nettleser {id}; /api/konto/andre-ut logger ut alle andre
 //   POST /api/konto/kobling kobler fra en Claude-konto {id}. Høyst tre av hver per kunde (enheter.js).
 //
@@ -37,13 +41,14 @@ import { env } from 'cloudflare:workers';
 import { dashboardFunksjon, brukIDag } from './verktoy.js';
 import { MAKS_ENHETER, enhetAv, nyOkt, merkBrukt, listOkter, slettOkt as slettEnhet, slettEgen, listKoblinger, fjernKobling } from './enheter.js';
 import { clerkKlar, innloggingFra, brukerGyldig } from './clerk.js';
-import { stripeKlar, lagKunde, lagKasse, hentKasse, endreOppsigelse, kvitteringer, portal, PROEVE_DAGER } from './stripe.js';
+import { stripeKlar, lagKunde, lagKasse, hentKasse, endreOppsigelse, kvitteringer, portal, byttPris, priser, OPPSLAG, PROEVE_DAGER } from './stripe.js';
 import { lagreInnlogging, hentKunde, settStripeKunde, proeveLov, abonnementer, harLopende, lagreAbonnement, lagreFraStripe } from './betaling.js';
 import { fraStripe, harTilgang, pakkeNaa } from './abonnementsregel.js';
 import { kildeLenke } from './kildelenke.js';
 import { KODE_SEKUNDER } from './innlogging.js';
 import { loggInnSide } from './innloggingsside.js';
 import { rapporter } from './rapporter.js';
+import { profil } from './profil.js';
 import { epostInnstilling, forhandsvis, avmeld } from './epostvarsel.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
@@ -348,6 +353,53 @@ async function kontoPortal(req, okt) {
   }
 }
 
+// Pakkebyttet i dashboardet (siden «Bytt pakke»), i stedet for kundeportalen hos Stripe. Pakkene med prisene fra Stripe,
+// eller testprisene lokalt uten Stripe.
+async function kontoPakker(req, okt) {
+  const a = (await abonnementer(okt.kunde)).find(x => harTilgang([x]));
+  if (!a) return json({ feil: 'Du har ikke et aktivt abonnement.' }, 400);
+  let valg;
+  if (stripeKlar()) {
+    const p = await priser().catch(e => { console.error('priser', e?.message || e); return null; });
+    if (!p) return json({ feil: 'Fikk ikke hentet prisene akkurat nå. Prøv igjen om litt.' }, 502);
+    valg = Object.entries(OPPSLAG).flatMap(([pakke, planer]) => Object.entries(planer)
+      .filter(([, nokkel]) => p[nokkel]).map(([plan, nokkel]) => ({ pakke, plan, pris: p[nokkel].unit_amount / 100, valuta: String(p[nokkel].currency || 'nok').toUpperCase() })));
+  } else if (TEST()) {
+    valg = Object.entries(TEST_PRIS).flatMap(([pakke, planer]) => Object.entries(planer).map(([plan, ore]) => ({ pakke, plan, pris: ore / 100, valuta: 'NOK' })));
+  } else return json({ feil: 'Betalingsløsningen er ikke tilgjengelig her.' }, 400);
+  return json({ abonnement: visAbo(a), valg });
+}
+// Bytt pakke eller plan. Uten utfor: hva det koster nå. Med utfor: byttet, som bare blir gjort når betalingen går gjennom.
+async function kontoBytt(req, okt) {
+  if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
+  const b = (await req.json().catch(() => null)) || {};
+  const a = await eget(okt, String(b.id || ''));
+  if (!a || !harTilgang([a])) return json({ feil: 'Fant ikke abonnementet.' }, 400);
+  const pakke = b.pakke === 'pro' ? 'pro' : 'basis', plan = b.plan === 'aar' ? 'aar' : 'maaned';
+  if (a.avsluttes) return json({ feil: 'Abonnementet er sagt opp. Fortsett abonnementet først, så kan du bytte pakke.' }, 400);
+  if (a.status === 'past_due') return json({ feil: 'Siste betaling gikk ikke gjennom. Oppdater kortet først, så kan du bytte pakke.' }, 400);
+  if ((a.pakke || 'basis') === pakke && a.plan === plan) return json({ feil: 'Du har allerede denne pakken.' }, 400);
+  // Lokalt uten Stripe: det gamle testabonnementet avsluttes og et nytt lagres, med samme periode
+  if (okt.kunde === 'test' && !stripeKlar() && TEST()) {
+    if (!b.utfor) return json({ total: null, valuta: 'NOK', proeve: a.status === 'trialing' });
+    const slutt = Date.parse(a.periode_slutt) / 1000;
+    if (plan !== a.plan) await lagreAbonnement({ ...testAbo(a.plan, false, slutt, a.pakke), status: 'canceled', tilgang_til: null, proeve_til: null }, 'test');
+    await lagreAbonnement(testAbo(plan, false, slutt, pakke), 'test');
+    return json({ ok: true });
+  }
+  if (!stripeKlar()) return json({ feil: 'Betalingsløsningen er ikke tilgjengelig her.' }, 400);
+  try {
+    if (!b.utfor) return json(await byttPris(a.id, OPPSLAG[pakke][plan]));
+    const r = await byttPris(a.id, OPPSLAG[pakke][plan], { utfor: true });
+    await lagreFraStripe(r.abonnement);
+    if (r.ventende) return json({ feil: 'Betalingen gikk ikke gjennom, så pakken er ikke byttet ennå.', betal: r.betal }, 409);
+    return json({ ok: true });
+  } catch (e) {
+    console.error('bytt pakke', e?.message || e);
+    return json({ feil: b.utfor ? 'Byttet gikk ikke gjennom. Ingenting er endret. Prøv igjen om litt.' : 'Fikk ikke regnet ut prisen akkurat nå.' }, 502);
+  }
+}
+
 // Verktøyene dashboardet bruker. De andre (som topplister) er bare i Claude. Årsregnskapet slippes bare til uten år:
 // dashboardet viser listen over år og lenker til PDF-ene, mens sidene som bilder bruker mye regnetid i Workeren.
 const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'antall_kunder', 'bransjetall_ssb', 'eiere', 'eierkart', 'eierskap', 'endringer', 'forskningsmidler', 'godkjenninger', 'holdingselskaper', 'konsern', 'kundekontroll', 'lei',
@@ -362,7 +414,9 @@ async function innlogget(req, sti, okt) {
   }
   // Segmentene, rapportene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
   const rap = sti === '/api/rapporter' || sti.startsWith('/api/rapporter/');
-  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto') || sti.startsWith('/api/epost')) && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
+  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto') || sti.startsWith('/api/epost') || sti === '/api/profil') && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
+  // Profilen (firmanavn, navn, rolle og logoen på firmarapporten) krever bare innlogging
+  if (sti === '/api/profil' && (req.method === 'GET' || req.method === 'POST')) return await profil(req, String(okt.kunde));
   // E-posten med endringer (epostvarsel.js): innstillingen kan endres uten abonnement (for å slå den av), og viser om kunden har Pro
   if (sti === '/api/epost' && (req.method === 'GET' || req.method === 'POST')) {
     if (req.method === 'POST' && !erJson(req)) return json({ feil: 'Bare JSON' }, 415);
@@ -373,6 +427,8 @@ async function innlogget(req, sti, okt) {
   if (sti === '/api/konto/si-opp' && req.method === 'POST') return await kontoOppsigelse(req, okt, true);
   if (sti === '/api/konto/fortsett' && req.method === 'POST') return await kontoOppsigelse(req, okt, false);
   if (sti === '/api/konto/portal' && req.method === 'POST') return await kontoPortal(req, okt);
+  if (sti === '/api/konto/pakker' && req.method === 'GET') return await kontoPakker(req, okt);
+  if (sti === '/api/konto/bytt' && req.method === 'POST') return await kontoBytt(req, okt);
   if (sti === '/api/konto/enhet' && req.method === 'POST') return await kontoEnhet(req, okt);
   if (sti === '/api/konto/andre-ut' && req.method === 'POST') return await kontoAndreUt(req, okt);
   if (sti === '/api/konto/kobling' && req.method === 'POST') return await kontoKobling(req, okt);
