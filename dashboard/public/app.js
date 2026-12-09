@@ -2294,12 +2294,15 @@ async function folgSegment(args, totalt, status) {
     if (!harPro()) { proModal('overvaking'); return; }
     throw new Error(`Overvåkingslisten er full (${nf.format(ov.plass_til || 0)} selskaper). Fjern noen før du legger til flere.`);
   }
-  const n = Math.min(totalt, ledig), sider = Math.ceil(n / 50);
-  const tekst = totalt > ledig
-    ? `Segmentet har ${nf.format(totalt)} treff, men overvåkingslisten har bare plass til ${nf.format(ledig)} til. De første ${nf.format(ledig)} som du ikke allerede følger, legges til, i samme rekkefølge som listen.${harPro() ? '' : ' Med Pro kan du følge opptil 2 000 selskaper.'}`
-    : `Alle ${nf.format(totalt)} selskapene i segmentet legges til i overvåkingslisten. Selskaper du allerede følger, blir ikke lagt til på nytt.`;
+  // Segmenteringen sier «over 10 000» i stedet for et tall når treffene er mange (totalt er da null)
+  const over = totalt == null, n = over ? ledig : Math.min(totalt, ledig), sider = Math.ceil(n / 50);
+  const plass = `Overvåkingslisten har plass til ${nf.format(ov.plass_til || 0)} selskaper${ov.antall ? `, og du følger ${nf.format(ov.antall)} nå` : ''}.`;
+  const tekst = over || totalt > ledig
+    ? `Segmentet har ${over ? 'over 10 000' : nf.format(totalt)} treff. ${plass} Derfor legges bare de første ${nf.format(ledig)} til, i samme rekkefølge som listen. Selskaper du allerede følger, hoppes over.${harPro() ? '' : ' Med Pro kan du følge opptil 2 000 selskaper.'}`
+    : `Alle ${nf.format(totalt)} selskapene i segmentet legges til. Selskaper du allerede følger, blir ikke lagt til på nytt. ${plass}`;
   const bruk = sider > 1 ? ` Å hente listen bruker ${nf.format(sider)} av søkene i hele registre du har per dag.` : '';
-  if (!(await bekreft({ tittel: `Følge ${nf.format(n)} selskaper?`, tekst: tekst + bruk, ja: 'Følg selskapene' }))) return;
+  const forMange = over || totalt > ledig;
+  if (!(await bekreft({ tittel: forMange ? `Følge de første ${nf.format(n)} selskapene?` : `Følge ${nf.format(n)} selskaper?`, tekst: tekst + bruk, ja: forMange ? `Følg de første ${nf.format(n)}` : 'Følg selskapene' }))) return;
   const har = new Set((ov.selskaper || []).map(x => x.orgnr)), nye = [];
   for (let s = 0; nye.length < ledig; s++) {
     status(`Henter selskapene … ${nf.format(nye.length)} av ${nf.format(n)}`);
@@ -2407,7 +2410,7 @@ const VERKTOY = {
       const fk = $('#seg-folg');
       if (fk) fk.onclick = async () => {
         fk.disabled = true;
-        try { await folgSegment(segArgs(filter), +d.treff_totalt || 0, t => { $('#seg-folg-s').textContent = t; }); }
+        try { await folgSegment(segArgs(filter), typeof d.treff_totalt === 'number' ? d.treff_totalt : null, t => { $('#seg-folg-s').textContent = t; }); }
         catch (x) { $('#seg-folg-s').textContent = ''; visMelding(x.message); }
         fk.disabled = false;
       };
