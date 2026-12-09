@@ -257,6 +257,7 @@ const ETIKETT = {
   revisor_og_regnskapsforer: 'Revisor og regnskapsfører', punkter_aa_se_naermere_paa: 'Verdt å se nærmere på', finanstilsynet: 'Finanstilsynet',
   gyldig_til: 'Gyldig til', register: 'Register', godkjenninger: 'Godkjenninger og tillatelser', lei: 'LEI (GLEIF)', neste_fornyelse: 'Neste fornyelse',
   oeverste_morselskap: 'Øverste morselskap', morselskap: 'Morselskap', datterselskaper_i_utlandet: 'Datterselskaper i utlandet',
+  pep_stilling: 'PEP-stilling', organisasjon: 'Organisasjon', parti: 'Parti',
   brutto_driftsresultat_mill_kr: 'Brutto driftsresultat', lonnskostnader_mill_kr: 'Lønnskostnader', bruttoinvesteringer_mill_kr: 'Bruttoinvesteringer', lonn_mill_kr: 'Lønn',
 };
 const SKJUL = new Set(['lenke', 'kilde', 'person_id', 'verv_id', 'id', 'giver_orgnr', 'forbehold', 'merknad']);
@@ -315,10 +316,11 @@ const PRO_FUNKSJON = {
   kundekontroll: { t: 'Lagre kundekontrollen med Pro', p: 'Med Pro lagrer du kundekontrollen som en rapport med vurderingen og risikonivået ditt, her eller fra Claude. Rapporten tas vare på i 5 år, og kan skrives ut eller lagres som PDF når noen spør etter dokumentasjonen.' },
   byraa: { t: 'Følg alle kundene til regnskapsselskaper og revisorer med Pro', p: 'Med Pro velger du regnskapsselskaper eller revisorer, ditt eget eller for eksempel en konkurrent, og Kløver følger alle kundene deres automatisk. Nye kunder kommer med hver natt, og kunder som slutter, faller ut.' },
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
+  pep: { t: 'PEP-sjekk med Pro', p: 'Med Pro sjekker kundekontrollen ledelsen, styret og eierne mot norske PEP-stillinger etter forskriften som gjelder fra 1. januar 2027: statsråder, statssekretærer, stortingsrepresentanter, partienes sentralstyrer, lederne i statlige etater og flere. Også fra Claude.' },
   firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
 };
 // Det samme som står om Pro på prissiden (PK_PRO i assets/app.js), uten det som er merket «Kommer»
-const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF'];
+const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF'];
 const PRO_MAILTO = `mailto:kontakt@kloverdata.no?subject=${encodeURIComponent('Venteliste for Pro')}&body=${encodeURIComponent('Hei!\n\nJeg vil gjerne få beskjed når Pro er klar.\n')}`;
 function proModal(nokkel) {
   const f = PRO_FUNKSJON[nokkel] || PRO_FUNKSJON.konto;
@@ -2048,6 +2050,23 @@ const blaKnapper = (side, sider) => (sider > 1 ? `<div class="bla">${side > 0 ? 
 
 // ---------- Kundekontrollen og kundekontrollrapportene (Pro) ----------
 // Kundekontrollen vises likt i fanen på selskapet, på siden Kundekontroll og i en lagret rapport
+// PEP-sjekken i kundekontrollen (pep.js i MCP-en). Bare med Pro. Basis får en knapp som åpner Pro-vinduet.
+const pepStatus = t => (/^Ikke lenger/.test(t.status || '') ? `Ikke lenger i stillingen, sist registrert ${dato((t.status.match(/\d{4}-\d{2}-\d{2}/) || [])[0])}` : t.status || '') + (t.merknad ? `. ${t.merknad}` : '');
+// navn = true: ett navn fra siden Sanksjonssjekk, ikke et selskap
+function pepKort(v, navn = false) {
+  if (v?.med_i_pro) return kort('PEP-sjekk', `<p>Sjekk ${navn ? 'navnet' : 'ledelsen, styret og eierne'} mot norske PEP-stillinger etter forskriften som gjelder fra 1. januar 2027.</p>
+    <div class="knapper"><button type="button" class="knapp liten" data-pro="pep">Sjekk PEP <span class="merke">Pro</span></button></div>`);
+  if (!v?.resultat) return kort('PEP-sjekk', `<p class="tom">${esc(v?.merknad || 'PEP-sjekken er ikke tilgjengelig akkurat nå.')}</p>`);
+  const rader = (v.treff || []).map(t => ({ ...t, pep_stilling: [t.pep_stilling, t.organisasjon && !t.pep_stilling.includes(t.organisasjon) ? t.organisasjon : null, t.parti].filter(Boolean).join(', '), status: pepStatus(t) }));
+  const apne = t => (/^https:\/\//.test(t.lenke || '') ? `<a class="endr-kilde" href="${esc(t.lenke)}" target="_blank" rel="noopener" title="Åpne hos ${esc(t.kilde)}">Åpne${IKON.nettside}<span class="sr"> hos ${esc(t.kilde)}</span></a>` : '');
+  return kort('PEP-sjekk', `<p class="stort">${esc(v.resultat)}</p>
+    <p class="mut liten">${navn ? 'Navnet er sjekket mot norske PEP-stillinger.' : `${nf.format(v.antall_navn_sjekket || 0)} personer sjekket: alle med roller og endelige eiere over 5 %.`}${v.listen?.oppdatert ? ` Listen er oppdatert ${esc(dato(v.listen.oppdatert))} og har ${nf.format(v.listen.antall_personer || 0)} personer.` : ''}</p>
+    ${rader.length ? tabell(rader, ['sjekket_navn', 'rolle', 'styrke', 'pep_stilling', 'fodselsaar', 'status'], apne) : ''}${v.flere_treff ? `<p class="mut liten">${esc(v.flere_treff)}</p>` : ''}
+    <details class="fjes-mer"><summary>Hva listen dekker</summary><p class="mut liten">${esc(v.dekker || '')}</p>
+      ${v.dekker_ikke?.length ? `<p class="mut liten">Ikke med:</p><ul class="mut liten">${v.dekker_ikke.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</details>`,
+  { forbehold: v.forbehold, kilde: v.kilde });
+}
+
 function kkVisning(d, orgnr) {
   const { forbehold, orgnr: _, kilde: k, lenke, ...resten } = d;
   // Smilefjes fra Mattilsynet: oppsummering og spisestedene med brudd ved siste tilsyn, med temaene som hadde brudd
@@ -2059,7 +2078,7 @@ function kkVisning(d, orgnr) {
       <a class="mer" href="#/selskap/${esc(orgnr)}">Se alle spisestedene på oversikten →</a>`,
     { merknad: 'Smilefjeset gjelder det siste tilsynet ved hvert spisested. Strekmunn betyr brudd på regelverket og sur munn alvorlige brudd.' });
   };
-  const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
+  const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'pep_sjekk' ? pepKort(v) : nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
   return `<div class="stabel">${forbehold ? `<p class="varsel">${esc(forbehold)}</p>` : ''}${deler}${kilde(k)}</div>`;
 }
 
@@ -2382,7 +2401,7 @@ const VERKTOY = {
 
   async sanksjonssjekk() {
     document.title = 'Sanksjonssjekk – Kløver Dashboard';
-    $('#vis').innerHTML = `<div class="stabel">${sidehode('Sanksjonssjekk', 'Sjekk et navn mot sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA. For et selskap med alle roller og eiere: åpne selskapet og fanen Sanksjoner.')}
+    $('#vis').innerHTML = `<div class="stabel">${sidehode('Sanksjonssjekk', 'Sjekk et navn mot sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA, og en person mot norske PEP-stillinger med Pro. For et selskap med alle roller og eiere: åpne selskapet og fanen Sanksjoner eller Kundekontroll.')}
       <form class="kort skjema" id="sk-f"><div class="skjema-rad">${felt('Navn', tekstfelt('navn', 'Person eller selskap', true))}${felt('Fødselsår', aarfelt('fodselsaar', 'Gjør sjekken sikrere'))}
         ${felt('Type', valg('type', [['person', 'Person'], ['selskap', 'Selskap']], 'Begge'))}</div>
         <div class="knapper"><button type="submit" class="knapp svart">Sjekk navnet</button></div></form>
@@ -2391,10 +2410,13 @@ const VERKTOY = {
       e.preventDefault();
       const o = lesSkjema(e.target), res = $('#sk-res');
       res.innerHTML = laster('Sjekker …');
-      let d;
+      let d, pep = '';
+      // Personer sjekkes også mot PEP-listen med Pro. Basis får kortet med knappen til Pro-vinduet.
+      const pepSvar = o.type === 'selskap' ? null : harPro() ? api('pep_sjekk', { navn: o.navn, ...(o.fodselsaar ? { fodselsaar: +o.fodselsaar } : {}) }).catch(x => ({ merknad: x.message })) : { med_i_pro: true };
       try { d = await api('sanksjonssjekk', { navn: o.navn, ...(o.fodselsaar ? { fodselsaar: +o.fodselsaar } : {}), ...(o.type ? { type: o.type } : {}) }); } catch (x) { res.innerHTML = feilKort(x); return; }
-      res.innerHTML = kort(d.resultat || 'Resultat', `${d.treff?.length ? tabell(d.treff, ['navn_paa_listen', 'styrke', 'liste', 'type', 'fodt', 'program', 'oppfort']) : '<p class="tom">Ingen navnetreff.</p>'}
-        ${d.lister ? `<p class="mut liten">Listene hentet ${esc(dato(d.lister.hentet))}: ${Object.entries(d.lister.antall_oppforinger || {}).map(([l, a]) => `${esc(l)} ${nf.format(a)}`).join(', ')} oppføringer.</p>` : ''}`, { forbehold: d.forbehold, kilde: d.kilde });
+      if (pepSvar) pep = pepKort(await pepSvar, true);
+      res.innerHTML = `<div class="stabel">${kort(d.resultat || 'Resultat', `${d.treff?.length ? tabell(d.treff, ['navn_paa_listen', 'styrke', 'liste', 'type', 'fodt', 'program', 'oppfort']) : '<p class="tom">Ingen navnetreff.</p>'}
+        ${d.lister ? `<p class="mut liten">Listene hentet ${esc(dato(d.lister.hentet))}: ${Object.entries(d.lister.antall_oppforinger || {}).map(([l, a]) => `${esc(l)} ${nf.format(a)}`).join(', ')} oppføringer.</p>` : ''}`, { forbehold: d.forbehold, kilde: d.kilde })}${pep}</div>`;
     };
   },
 

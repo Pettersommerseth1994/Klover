@@ -12,7 +12,8 @@ import { hentTopp, normaliserTopp, LISTER, FYLKER } from '../../proxy/topplister
 import { segment, normaliser } from '../../proxy/segment.js';
 import { hentHolding, normaliserHolding } from '../../proxy/holding.js';
 import { innenfor } from '../../proxy/grenser.js';
-import { offentligEierskap, kundekontroll, sanksjonssjekk } from './kontroll.js';
+import { offentligEierskap, kundekontroll, sanksjonssjekk, personerTilPep } from './kontroll.js';
+import { pepSjekk } from './pep.js';
 import { godkjenninger } from './godkjenninger.js';
 import { lei } from './lei.js';
 import { smilefjes } from './smilefjes.js';
@@ -38,7 +39,7 @@ Verktøyene:
 - segmentering: finne alle virksomheter som oppfyller kriterier (bransje, næringskode, område, selskapsform, stiftelsesdato, ansatte, omsetning, driftsresultat og om de har registrert telefon, e-post, nettside eller postadresse), med antall treff
 - nyetableringer_og_avviklinger: nye selskaper, konkurser, avviklinger og slettinger i en periode
 - anbud: offentlige anskaffelser. offentlig_stotte: offentlig støtte et selskap har fått. forskningsmidler (gjennom flere_funksjoner): prosjekter fra Forskningsrådet og EUs forskningsprogrammer. smilefjes (gjennom flere_funksjoner): Mattilsynets smilefjestilsyn med spisestedene til et selskap
-- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML). lagre_kundekontroll (Pro): lagrer kundekontrollen som rapport i fem år, med brukerens risikonivå og vurdering. kundekontrollrapporter (gjennom flere_funksjoner): rapportene som er lagret. godkjenninger (gjennom flere_funksjoner): tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak, bilpleie) og sentral godkjenning fra DiBK
+- sanksjonssjekk og kundekontroll: grunnlag for kundekontroll (KYC/AML). Med Pro har kundekontroll også PEP-sjekk, og pep_sjekk (Pro, gjennom flere_funksjoner) sjekker ett selskap eller én person mot norske PEP-stillinger. lagre_kundekontroll (Pro): lagrer kundekontrollen som rapport i fem år, med brukerens risikonivå og vurdering. kundekontrollrapporter (gjennom flere_funksjoner): rapportene som er lagret. godkjenninger (gjennom flere_funksjoner): tillatelser fra Finanstilsynet, godkjenning fra Arbeidstilsynet (renhold, bemanningsforetak, bilpleie) og sentral godkjenning fra DiBK
 - flere_funksjoner: funksjoner som er lagt til etter at koblingen ble satt opp. Sjekk den når ingen av de andre verktøyene passer
 Regler:
 - Bruk bare tallene verktøyene gir. Ikke anslå, regn ut på egen hånd eller fyll inn tall som mangler. Si fra når noe ikke finnes.
@@ -47,6 +48,7 @@ Regler:
 - Har du bare navnet på et selskap, finn organisasjonsnummeret med sok_selskap først.
 - «Endelige eiere» er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere.
 - Treff i sanksjonssjekken er navnetreff, ikke bekreftet identitet. Si alltid det, og ta med forbeholdet.
+- Treff i PEP-sjekken må kontrolleres. Si hvor sterkt treffet er, og at listen bare dekker norske PEP-stillinger og ikke alle (dekker_ikke). Familiemedlemmer, kjente medarbeidere og utenlandske PEP-er må brukeren spørre kunden om.
 - Kundekontroll er et datagrunnlag, ikke en vurdering. Den rapporteringspliktige har selv ansvaret etter hvitvaskingsloven.
 - Lagre en kundekontrollrapport bare når brukeren ber om det. Risikonivået og vurderingen er brukerens: bruk brukerens egne ord, eller et utkast brukeren har lest og godkjent. Velg aldri risikonivå på egen hånd.
 - Svarene kan inneholde personopplysninger (navn, fødselsår og bosted). Bruk dem bare til det brukeren spør om.`;
@@ -70,7 +72,7 @@ const feil = melding => ({ content: [{ type: 'text', text: melding }], isError: 
 // Tellerne slettes etter sju dager.
 const KALL_PER_DOGN = 5000, TUNGE_PER_DOGN = 300, PERSONER_PER_DOGN = 300;
 const TUNGE = new Set(['segmentering', 'topplister', 'storste_regnskapsforere', 'regnskapsforer_kunder', 'rolleendringer', 'holdingselskaper']);
-const PERSONER = new Set(['sok_person', 'eierskap', 'verv', 'holdingselskaper']);
+const PERSONER = new Set(['sok_person', 'eierskap', 'verv', 'holdingselskaper', 'pep_sjekk']);
 const norskDato = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
 // Tabellen med tellerne. Tabeller laget før persongrensen, får kolonnen «personer» her (feilen når den finnes, ignoreres).
 let brukTabell = null;
@@ -158,6 +160,8 @@ const rapportLenke = id => `${env.DASHBOARD_URL || 'https://dashboard.kloverdata
 const RISIKO_TEKST = { lav: 'lav', middels: 'middels', hoy: 'høy' };
 const rapportRad = r => ({ id: r.id, orgnr: r.orgnr, navn: r.navn, lagret: r.lagret, lagret_av: r.lagret_av, risiko: RISIKO_TEKST[r.risiko] || 'ikke vurdert', slettes: r.slettes.slice(0, 10), lenke: rapportLenke(r.id) });
 
+const erPro = async kunde => !!kunde && kunde !== 'ukjent' && (await pakkeFor(kunde).catch(() => null)) === 'pro';
+
 async function lagreKundekontroll(kunde, a) {
   if (!kunde || kunde === 'ukjent') throw new Kildefeil('Fant ikke kontoen. Koble til Kløver på nytt.');
   if ((await pakkeFor(kunde).catch(() => null)) !== 'pro') throw new Kildefeil('Å lagre kundekontrollen som rapport krever Pro.');
@@ -209,6 +213,26 @@ const BARE_DASHBOARD = {
   antall_kunder: { input: { orgnr: z.array(ORGNR).min(1).max(50) }, fn: a => antallKunder(env, a.orgnr.map(orgnr)) },
 };
 const NYE = {
+  pep_sjekk: {
+    tittel: 'PEP-sjekk (Pro)',
+    beskrivelse: 'Sjekker om personer er politisk eksponerte personer (PEP) i Norge, mot stillingene i forskriften om PEP-stillinger som gjelder fra 1. januar 2027: kongen, statsministeren og statsrådene, statssekretærene, stortingsrepresentantene, sentralstyrene i partiene på Stortinget, departementsrådene, lederne i etatene forskriften nevner og styrene i blant andre Norges Bank, Finanstilsynet og Statnett. Med organisasjonsnummer sjekkes alle med roller og endelige eiere med minst 5 %. Med navn sjekkes én person, gjerne med fødselsår. Gir treff som må kontrolleres, sier om personen er i stillingen nå, og hvilke PEP-stillinger listen ikke dekker. Kundekontroll har den samme sjekken. Krever Pro.',
+    input: {
+      orgnr: ORGNR.optional(),
+      navn: z.string().min(3).optional().describe('Fullt navn på personen'),
+      fodselsaar: z.number().int().min(1900).max(2030).optional().describe('Fødselsår, gjør sjekken sikrere'),
+    },
+    fn: async (a, kunde) => {
+      if (!(await erPro(kunde))) throw new Kildefeil('PEP-sjekken er med i Pro. Brukeren kan bytte til Pro i Kløver Dashboard.');
+      if (a.orgnr) {
+        const o = orgnr(a.orgnr);
+        const [s, ro, ei] = await Promise.all([selskap(o), roller(env, o).catch(() => null), aksjonaerer(env, o, 15).catch(() => null)]);
+        if (s.funnet === false) return s;
+        return { orgnr: o, navn: s.navn, ...(await pepSjekk(env, personerTilPep((ro?.grupper || []).flatMap(g => g.roller), ei))) };
+      }
+      if (!a.navn) throw new Kildefeil('Oppgi et organisasjonsnummer eller et navn.');
+      return pepSjekk(env, [{ navn: a.navn, fodselsaar: a.fodselsaar, rolle: 'Søkt navn' }]);
+    },
+  },
   kundekontrollrapporter: {
     tittel: 'Lagrede kundekontrollrapporter',
     // Teksten bruker ikke LAGRES_AAR: rapporter.js og denne filen importerer hverandre, og NYE lages når filen lastes
@@ -281,7 +305,8 @@ const NYE = {
   },
 };
 // Det som er nytt eller endret, nyeste først, én setning per endring med dato. Vises i oversikten i flere_funksjoner.
-const NYHETER = ['8. desember 2026: lagre_kundekontroll (Pro) lagrer kundekontrollen av et selskap som rapport i fem år, med brukerens risikonivå og vurdering. Det er et eget verktøy, siden det lagrer noe. kundekontrollrapporter gir rapportene som er lagret.',
+const NYHETER = ['9. desember 2026: pep_sjekk (Pro) sjekker personer mot norske PEP-stillinger etter forskriften som gjelder fra 1. januar 2027. Med Pro har kundekontroll den samme sjekken av alle med roller og endelige eiere med minst 5 %.',
+  '8. desember 2026: lagre_kundekontroll (Pro) lagrer kundekontrollen av et selskap som rapport i fem år, med brukerens risikonivå og vurdering. Det er et eget verktøy, siden det lagrer noe. kundekontrollrapporter gir rapportene som er lagret.',
   '2. desember 2026: forskningsmidler gir prosjektene et selskap har fått penger til fra Forskningsrådet og fra EUs forskningsprogrammer Horisont 2020 og Horisont Europa.',
   '2. desember 2026: smilefjes gir Mattilsynets smilefjestilsyn for alle spisestedene til et selskap.',
   '2. desember 2026: lei gir LEI-koden, morselskap og datterselskaper i utlandet og ISIN-koder fra GLEIF. Kundekontrollen har LEI-koden og sier fra når det øverste morselskapet er i utlandet.',
@@ -487,9 +512,9 @@ export function lagServer() {
     a => offentligEierskap(env, orgnr(a.orgnr)));
 
   verktoy(server, 'kundekontroll', 'Kundekontroll (KYC/AML)',
-    'Samler grunnlaget for kundekontroll av et selskap i ett svar: grunndata og status, ledelse og styre, revisor og regnskapsfører, aksjonærer over 5 %, endelige eiere over 25 % og mellom 5 og 25 %, konsern, offentlig eierskap, siste regnskap, smilefjes fra Mattilsynet for selskaper med spisesteder, sanksjonssjekk og fakta som ofte ses nærmere på. Er et datagrunnlag fra registrene, ikke en vurdering.',
+    'Samler grunnlaget for kundekontroll av et selskap i ett svar: grunndata og status, ledelse og styre, revisor og regnskapsfører, aksjonærer over 5 %, endelige eiere over 25 % og mellom 5 og 25 %, konsern, offentlig eierskap, siste regnskap, smilefjes fra Mattilsynet for selskaper med spisesteder, sanksjonssjekk, PEP-sjekk mot norske PEP-stillinger (Pro) og fakta som ofte ses nærmere på. Er et datagrunnlag fra registrene, ikke en vurdering.',
     { orgnr: ORGNR },
-    a => kundekontroll(env, orgnr(a.orgnr)));
+    async (a, kunde) => kundekontroll(env, orgnr(a.orgnr), { pro: await erPro(kunde) }));
 
   verktoy(server, 'lagre_kundekontroll', 'Lagre kundekontrollen som rapport (Pro)',
     `Lagrer kundekontrollen av et selskap som en kundekontrollrapport på brukerens konto i Kløver, med risikonivået og vurderingen brukeren har valgt. Kløver henter kundekontrollen på nytt fra registrene når rapporten lagres. Rapporten kan ikke endres, får en kontrollsum, lagres i ${LAGRES_AAR} år og slettes automatisk etterpå. Brukeren finner den i Kløver Dashboard under Rapporter, der den kan skrives ut som PDF og slettes. Bare med Pro. Lagre bare når brukeren ber om det. Risikonivået og vurderingen er brukerens: bruk brukerens egne ord, eller et utkast brukeren har lest og godkjent, og velg aldri risikonivå på egen hånd. Kundekontrollen er et datagrunnlag; ansvaret etter hvitvaskingsloven ligger hos brukeren.`,

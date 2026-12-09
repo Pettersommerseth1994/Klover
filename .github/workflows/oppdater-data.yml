@@ -1,4 +1,4 @@
-# Oppdaterer sanksjonslistene, Støtteregisteret, renholdsregisteret, smilefjestilsynene, kundene til regnskapsførere og
+# Oppdaterer sanksjonslistene, PEP-listen, Støtteregisteret, renholdsregisteret, smilefjestilsynene, kundene til regnskapsførere og
 # revisorer og vervene til personer i D1-databasen «klover-mcp» hver natt, og forskningsprosjektene hver mandag. Kundelistene og vervene skrives bare med endringene, som også blir rollehistorikken.
 # Dataene lastes ned og bygges her, importeres rett til Cloudflare og lagres aldri i repoet.
 # Krever to hemmeligheter i GitHub (Settings > Secrets and variables > Actions):
@@ -86,6 +86,26 @@ jobs:
         run: |
           for forsok in 1 2 3; do
             npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file data/renhold/d1/000.sql -y && break
+            [ "$forsok" = 3 ] && exit 1
+            sleep 20
+          done
+
+      # PEP-listen (Stortinget, regjeringen.no og Enhetsregisteret) til PEP-sjekken. Tabellen oppdateres med endringene,
+      # og en kilde som feiler, hoppes over uten at personene ser ut til å ha gått av. Feiler det, går resten av jobben videre.
+      - name: Bygg PEP-listen
+        if: steps.sjekk.outputs.klar == 'ja'
+        id: pep
+        continue-on-error: true
+        env:
+          KLOVER_ID_NOKKEL: ${{ secrets.KLOVER_ID_NOKKEL }}
+        run: python3 scripts/bygg_pep.py
+
+      - name: Importer PEP-listen
+        if: steps.sjekk.outputs.klar == 'ja' && steps.pep.outcome == 'success'
+        continue-on-error: true
+        run: |
+          for forsok in 1 2 3; do
+            npx --yes wrangler@4.169.1 d1 execute klover-mcp --remote -c mcp/wrangler.toml --file data/pep/pep.sql -y && break
             [ "$forsok" = 3 ] && exit 1
             sleep 20
           done
