@@ -93,6 +93,7 @@ const IKON = {
   opp: ikon('<path d="m7 14 5-5 5 5"/>'),
   mer: ikon('<path d="M5 12h.01M12 12h.01M19 12h.01"/>'),
   last: ikon('<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>'),
+  slett: ikon('<path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="m6.5 7 .9 12.5h9.2L17.5 7"/><path d="M10.5 11v5M13.5 11v5"/>'),
 };
 // ⌘K på Mac, Ctrl K ellers
 const SOKTAST = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
@@ -581,16 +582,54 @@ const lastFirmarapport = () => (rapportLast ??= new Promise((ok, feil) => {
   sk.onerror = () => { rapportLast = null; sk.remove(); feil(new Error('Fikk ikke lastet firmarapporten. Prøv igjen.')); };
   document.head.append(sk);
 }));
+// Logoen øverst på rapporten velges hver gang rapporten lages: Kløvers, kundens egen (lastet opp under Profil på
+// kontosiden) eller ingen. Valget lagres i profilen (rapportlogo), så det er valgt neste gang. Gir null ved Avbryt.
+const RAPPORTLOGO = { klover: 'Kløvers logo', egen: 'Din egen logo', uten: 'Ingen logo' };
+function rapportValg(p) {
+  return new Promise(ferdig => {
+    const harLogo = !!p?.logo;
+    let valgt = ['egen', 'uten'].includes(p?.rapportlogo) ? p.rapportlogo : 'klover';
+    if (valgt === 'egen' && !harLogo) valgt = 'klover';
+    const vis = {
+      klover: `<span class="lv-klover">${LOGO}<b>Kløver</b></span>`,
+      egen: harLogo ? `<img src="${esc(p.logo)}" alt="">` : '<span class="mut">Ingen logo lastet opp</span>',
+      uten: '<span class="lv-uten">Firmarapport</span>',
+    };
+    const d = document.createElement('dialog');
+    d.className = 'modal rapport-modal';
+    d.setAttribute('aria-labelledby', 'rv-tittel');
+    d.innerHTML = `<form class="modal-inn" id="rv-f">
+      <button type="button" class="ikonknapp modal-x" data-nei aria-label="Lukk">${IKON.lukk}</button>
+      <h2 id="rv-tittel">Lag firmarapport</h2>
+      <fieldset class="logo-valg"><legend>Logo øverst på rapporten</legend>
+        ${Object.entries(RAPPORTLOGO).map(([k, t]) => `<label class="lv${k === 'egen' && !harLogo ? ' mangler' : ''}"><input type="radio" class="sr" name="logo" value="${k}"${k === valgt ? ' checked' : ''}${k === 'egen' && !harLogo ? ' disabled' : ''}>
+          <span class="lv-bilde">${vis[k]}</span><span class="lv-navn">${t}</span></label>`).join('')}
+      </fieldset>
+      <p class="kilde">${harLogo ? 'Valget huskes til neste gang.' : 'Vil du ha logoen din på rapporten, last den opp under <a href="#/konto" data-nei>Profil på kontosiden</a>.'}</p>
+      <div class="modal-knapper"><button type="button" class="knapp" data-nei>Avbryt</button><button type="submit" class="knapp svart">${IKON.last}Last ned PDF</button></div>
+    </form>`;
+    let svar = null;
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-nei]')) d.close(); });
+    $('#rv-f', d).addEventListener('submit', e => { e.preventDefault(); svar = new FormData(e.currentTarget).get('logo') || 'klover'; d.close(); });
+    d.addEventListener('close', () => { d.remove(); ferdig(svar); });
+    document.body.append(d);
+    d.showModal();
+    $('[type=submit]', d).focus();
+  });
+}
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-firmarapport]');
   if (!b || b.disabled) return;
   const orgnr = b.dataset.firmarapport, tekst = $('span', b), for_ = tekst.textContent;
+  // Firmanavnet og navnet fra profilen, og logoen kunden velger
+  const p = await profilData().catch(() => null);
+  const logo = await rapportValg(p);
+  if (!logo) return;
+  if (p && logo !== p.rapportlogo) lagreProfil({ rapportlogo: logo }).catch(() => {});
   b.disabled = true; tekst.textContent = 'Lager rapporten …';
   try {
-    await lastFirmarapport();
-    // Logoen øverst (Kløvers, kundens egen eller ingen), og firmanavnet og navnet fra profilen
-    const [s, p] = await Promise.all([api('selskap', { orgnr }), profilData().catch(() => null)]);
-    await window.firmarapport(orgnr, s, p);
+    const [s] = await Promise.all([api('selskap', { orgnr }), lastFirmarapport()]);
+    await window.firmarapport(orgnr, s, { ...p, rapportlogo: logo });
     tekst.textContent = 'Lastet ned';
   } catch (err) {
     tekst.textContent = 'Prøv igjen';
@@ -2220,6 +2259,31 @@ async function segApi(body) {
   if (!r.ok) throw new Error(d.feil || 'Noe gikk galt.');
   return d.segmenter || [];
 }
+// Filtrene i et lagret segment som én linje, for eksempel «Bygg og anlegg · Bergen · AS · 10–50 ansatte»
+function segTekst(o = {}) {
+  const tall = (liste, v) => (liste.find(([x]) => String(x) === String(v)) || [null, nf.format(+v)])[1];
+  const fraTil = (navn, liste, foran, etter = '') => {
+    const fra = o[`min_${navn}`], til = o[`maks_${navn}`];
+    if (fra == null && til == null) return null;
+    if (fra != null && til != null) return `${foran}${tall(liste, fra)}–${tall(liste, til)}${etter}`;
+    return `${foran}${fra != null ? 'fra' : 'til'} ${tall(liste, fra ?? til)}${etter}`;
+  };
+  const har = [['har_telefon', 'telefon'], ['har_epost', 'e-post'], ['har_nettside', 'nettside'], ['har_postadresse', 'postadresse'], ['bare_med_regnskap', 'regnskap']].filter(([k]) => o[k]).map(([, t]) => t);
+  const deler = [
+    o.bransje ? BRANSJER[o.bransje] || o.bransje : null,
+    o.naeringskode ? `næringskode ${o.naeringskode}` : null,
+    o.kommune || o.fylke || null,
+    o.form || null,
+    o.min_ansatte != null && o.maks_ansatte == null ? `minst ${o.min_ansatte} ansatte` : o.maks_ansatte != null && o.min_ansatte == null ? `høyst ${o.maks_ansatte} ansatte` : fraTil('ansatte', ANS_VALG, '', ' ansatte'),
+    fraTil('omsetning', KR_VALG, 'omsetning '),
+    fraTil('driftsresultat', RES_VALG, 'driftsresultat '),
+    o.stiftet_fra && o.stiftet_til ? `stiftet ${o.stiftet_fra}–${o.stiftet_til}` : o.stiftet_fra ? `stiftet fra ${o.stiftet_fra}` : o.stiftet_til ? `stiftet til ${o.stiftet_til}` : null,
+    har.length ? `med ${har.length > 1 ? `${har.slice(0, -1).join(', ')} og ${har.at(-1)}` : har[0]}` : null,
+    o.status === 'konkurs_eller_avvikling' ? 'konkurs eller avvikling' : o.status === 'alle' ? 'alle statuser' : null,
+  ].filter(Boolean);
+  const t = deler.length ? deler.join(' · ') : 'Alle aktive virksomheter';
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
 // «Følg alle i overvåkingen» på treffene i et segment: henter segmentet 50 om gangen (det meste segmentering gir per side),
 // hopper over selskapene som allerede følges, og legger til 200 om gangen (det meste overvaking tar per kall), til listen er
 // full. Basis har plass til 200 selskaper, Pro til 2 000. status(tekst) viser hvor langt det har kommet.
@@ -2302,14 +2366,23 @@ const VERKTOY = {
       </div>
       <div id="seg-res"></div></div>`;
     const f = $('#seg-f'), res = $('#seg-res'), lagret = $('#seg-lagret');
-    let side = 0, filter = {};
+    let side = 0, filter = {}, aktiv = null;
+    // Hvert segment med navnet og filtrene. Et trykk kjører søket, og søppelbøtta sletter etter at kunden har bekreftet.
     const visLagret = liste => {
-      lagret.innerHTML = kort('Lagrede segmenter', liste.length ? `<div class="rader">${liste.map(x => `<div class="rad enkel"><button type="button" class="lenke" data-bruk="${esc(x.id)}">${esc(x.navn)}</button><button type="button" class="knapp liten" data-slett="${esc(x.id)}" aria-label="Slett ${esc(x.navn)}">Slett</button></div>`).join('')}</div>`
+      lagret.innerHTML = kort('Lagrede segmenter', liste.length ? `<div class="segl-liste">${liste.map(x => `<div class="segl${x.id === aktiv ? ' aktiv' : ''}">
+          <button type="button" class="segl-bruk" data-bruk="${esc(x.id)}"${x.id === aktiv ? ' aria-current="true"' : ''}><span class="segl-ikon">${IKON.segmentering}</span><span class="segl-t"><b>${esc(x.navn)}</b><span>${esc(segTekst(x.filter))}</span></span></button>
+          <button type="button" class="ikonknapp segl-slett" data-slett="${esc(x.id)}" aria-label="Slett segmentet ${esc(x.navn)}" title="Slett">${IKON.slett}</button></div>`).join('')}</div>`
         : '<p class="tom">Ingen ennå. Søk, og trykk «Lagre segmentet» over treffene.</p>');
       lagret.onclick = async e => {
         const bruk = e.target.closest('[data-bruk]'), slett = e.target.closest('[data-slett]');
-        if (bruk) { const x = liste.find(y => y.id === bruk.dataset.bruk); if (x) { fyllSkjema(f, x.filter); filter = x.filter; side = 0; kjor(); } }
-        if (slett) { slett.disabled = true; visLagret(await segApi({ slett: slett.dataset.slett }).catch(() => liste)); }
+        if (bruk) { const x = liste.find(y => y.id === bruk.dataset.bruk); if (x) { aktiv = x.id; visLagret(liste); fyllSkjema(f, x.filter); filter = x.filter; side = 0; kjor(); } }
+        if (slett) {
+          const x = liste.find(y => y.id === slett.dataset.slett);
+          if (!x || !(await bekreft({ tittel: `Slette «${x.navn}»?`, tekst: 'Bare det lagrede segmentet slettes. Selskapene du følger, blir i overvåkingen.', ja: 'Slett', fare: true }))) return;
+          slett.disabled = true;
+          if (aktiv === x.id) aktiv = null;
+          visLagret(await segApi({ slett: x.id }).catch(() => liste));
+        }
       };
     };
     segApi().then(visLagret).catch(e => { lagret.innerHTML = feilKort(e); });
@@ -2345,8 +2418,10 @@ const VERKTOY = {
         try { visLagret(await segApi({ navn, filter })); $('#seg-navn').value = ''; $('#seg-navn').placeholder = 'Lagret'; } catch (x) { visMelding(x.message); }
       };
     };
-    f.onsubmit = e => { e.preventDefault(); filter = lesSkjema(f); side = 0; kjor(); };
-    $('#seg-null').onclick = () => { f.reset(); filter = {}; res.innerHTML = ''; };
+    // Et eget søk eller Nullstill: ingen av de lagrede segmentene er valgt lenger
+    const ikkeAktiv = () => { aktiv = null; lagret.querySelectorAll('.segl.aktiv').forEach(r => { r.classList.remove('aktiv'); $('[aria-current]', r)?.removeAttribute('aria-current'); }); };
+    f.onsubmit = e => { e.preventDefault(); ikkeAktiv(); filter = lesSkjema(f); side = 0; kjor(); };
+    $('#seg-null').onclick = () => { ikkeAktiv(); f.reset(); filter = {}; res.innerHTML = ''; };
   },
 
   async kundekontroll(mitt, orgnr) {
@@ -2631,9 +2706,9 @@ async function visKonto(mitt) {
   if (!gjeldende(mitt)) return;
   tegnKonto(d, mitt);
 }
-// Profilen på kontosiden: firmanavn, navn og rolle, og logoen øverst på firmarapporten (Kløvers, din egen eller ingen).
-// Logoen gjøres mindre i nettleseren (høyst 600 × 240 punkter) før den lagres.
-const RAPPORTLOGO = { klover: 'Kløvers logo', egen: 'Din egen logo', uten: 'Ingen logo' };
+// Profilen på kontosiden: firmanavn, navn og rolle, og logoen til firmaet. Hvilken logo som står øverst på
+// firmarapporten, velges når rapporten lages (rapportValg). Logoen gjøres mindre i nettleseren (høyst 600 × 240 punkter)
+// før den lagres.
 async function logoFraFil(fil) {
   if (!/^image\/(png|jpeg)$/.test(fil.type)) throw new Error('Velg et bilde i PNG- eller JPEG-format.');
   if (fil.size > 10e6) throw new Error('Bildet er for stort. Velg et bilde på under 10 MB.');
@@ -2653,30 +2728,25 @@ async function logoFraFil(fil) {
   return url;
 }
 function tegnProfil(p) {
-  const ny = { logo: p.logo, rapportlogo: p.rapportlogo || 'klover' };
+  const ny = { logo: p.logo };
   const forhand = () => (ny.logo ? `<img src="${esc(ny.logo)}" alt="Logoen din">` : '<span class="mut">Ingen logo lastet opp ennå</span>');
-  $('#k-profil').innerHTML = kort('Profil og firmarapport', `<form class="stabel" id="kp-f">
+  $('#k-profil').innerHTML = kort('Profil', `<form class="stabel" id="kp-f">
       <div class="skjema-rad">
         ${felt('Firmanavn', `<input type="text" name="firma" autocomplete="organization" maxlength="120" value="${esc(p.firma || '')}">`)}
         ${felt('Ditt navn', `<input type="text" name="navn" autocomplete="name" maxlength="100" value="${esc(p.navn || '')}">`)}
         ${felt('Din rolle', `<select name="rolle">${rolleValg(p.rolle)}</select>`)}
       </div>
-      <fieldset class="avkrysning"><legend>Logo øverst på firmarapporten</legend>
-        ${Object.entries(RAPPORTLOGO).map(([k, t]) => `<label class="chip"><input type="radio" class="sr" name="rapportlogo" value="${k}"${k === ny.rapportlogo ? ' checked' : ''}>${t}</label>`).join('')}
-      </fieldset>
-      <div class="kp-egen" id="kp-egen"${ny.rapportlogo === 'egen' ? '' : ' hidden'}>
+      <div class="kp-egen">
+        <span class="kp-etikett">Logo</span>
         <div class="kp-logo" id="kp-logo">${forhand()}</div>
         <div class="knapper"><label class="knapp liten"><span id="kp-last">${ny.logo ? 'Bytt logo' : 'Last opp logo'}</span><input type="file" class="sr" id="kp-fil" accept="image/png,image/jpeg"></label><button type="button" class="knapp liten" id="kp-fjern"${ny.logo ? '' : ' hidden'}>Fjern logoen</button></div>
-        <p class="kilde">PNG eller JPEG. En bred logo passer best, og gjennomsiktig bakgrunn blir med.</p>
+        <p class="kilde">PNG eller JPEG. En bred logo passer best, og gjennomsiktig bakgrunn blir med. Når du lager en firmarapport, velger du om logoen din skal stå øverst.</p>
       </div>
-      <p class="kilde" id="kp-uten"${ny.rapportlogo === 'uten' ? '' : ' hidden'}>Rapporten får ingen logo, og Kløver nevnes bare som kilde.</p>
       <div class="knapper kp-lagre"><button type="submit" class="knapp liten svart">Lagre</button><span class="mut liten" id="kp-status" role="status"></span></div>
     </form>`);
   const f = $('#kp-f'), status = $('#kp-status');
-  const vis = () => { $('#kp-egen').hidden = ny.rapportlogo !== 'egen'; $('#kp-uten').hidden = ny.rapportlogo !== 'uten'; };
   f.addEventListener('input', () => { status.textContent = 'Ikke lagret'; });
   f.addEventListener('change', async e => {
-    if (e.target.name === 'rapportlogo') { ny.rapportlogo = e.target.value; vis(); if (ny.rapportlogo === 'egen' && !ny.logo) $('#kp-fil').click(); }
     if (e.target.id === 'kp-fil' && e.target.files[0]) {
       status.textContent = 'Leser bildet …';
       try { ny.logo = await logoFraFil(e.target.files[0]); $('#kp-logo').innerHTML = forhand(); $('#kp-last').textContent = 'Bytt logo'; $('#kp-fjern').hidden = false; status.textContent = 'Ikke lagret'; }
@@ -2684,20 +2754,17 @@ function tegnProfil(p) {
       e.target.value = '';
     }
   });
-  // Uten logo blir det Kløvers logo på rapporten igjen, til en ny er lastet opp
   $('#kp-fjern').addEventListener('click', e => {
-    ny.logo = null; ny.rapportlogo = 'klover';
+    ny.logo = null;
     $('#kp-logo').innerHTML = forhand(); $('#kp-last').textContent = 'Last opp logo'; e.currentTarget.hidden = true;
-    $('#kp-f input[value=klover]').checked = true; vis();
     status.textContent = 'Ikke lagret';
   });
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    if (ny.rapportlogo === 'egen' && !ny.logo) { status.textContent = 'Last opp logoen først.'; return; }
     const v = Object.fromEntries(new FormData(f)), b = $('[type=submit]', f);
     b.disabled = true; status.textContent = 'Lagrer …';
     try {
-      const svar = await lagreProfil({ firma: v.firma, navn: v.navn, rolle: v.rolle, rapportlogo: ny.rapportlogo, ...(ny.logo !== p.logo ? { logo: ny.logo } : {}), spurt: true });
+      const svar = await lagreProfil({ firma: v.firma, navn: v.navn, rolle: v.rolle, ...(ny.logo !== p.logo ? { logo: ny.logo } : {}), spurt: true });
       p = svar;
       status.textContent = 'Lagret';
     } catch (x) { status.textContent = x.message; }

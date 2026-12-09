@@ -531,7 +531,43 @@ body.sok-apen{overflow:hidden}
 .kp-logo{display:flex;align-items:center;min-height:72px;padding:12px 14px;border:1px dashed var(--ln);border-radius:10px;background:#fff}
 .kp-logo img{display:block;max-width:220px;max-height:48px;object-fit:contain}
 .kp-egen .knapp{cursor:pointer}
+.kp-egen .knapp[hidden]{display:none}
 .kp-lagre{align-items:center}
+.kp-etikett{font-size:13px;color:var(--mut)}
+/* Vinduet «Lag firmarapport» (rapportValg i app.js): logoen øverst, valgt blant tre små forhåndsvisninger */
+.logo-valg{border:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.logo-valg legend{font-size:13px;color:var(--mut);margin-bottom:8px}
+.lv{display:flex;flex-direction:column;gap:8px;cursor:pointer;min-width:0}
+.lv-bilde{display:grid;place-items:center;height:76px;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:#fff;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.lv-bilde img{display:block;max-width:100%;max-height:34px;object-fit:contain}
+.lv-bilde .mut{font-size:12px;line-height:1.3;text-align:center}
+.lv-klover{display:flex;align-items:center;gap:7px;font-size:14px}
+.lv-klover svg{width:26px;height:26px;padding:5px;border-radius:7px;background:var(--ac);fill:var(--ink)}
+.lv-uten{font-size:14px;font-weight:600}
+.lv-navn{font-size:13px;font-weight:500;text-align:center}
+.lv:hover .lv-bilde{border-color:#bdbdb5}
+.lv:has(input:checked) .lv-bilde{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.lv:has(input:focus-visible) .lv-bilde{outline:2px solid var(--ac-d);outline-offset:2px}
+.lv.mangler{cursor:default}
+.lv.mangler .lv-bilde{background:var(--bg2);border-style:dashed}
+.lv.mangler .lv-navn{color:var(--mut)}
+.rapport-modal .kilde a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:480px){.logo-valg{grid-template-columns:1fr}.lv{flex-direction:row;align-items:center;gap:12px}.lv-bilde{width:128px;height:56px;flex:none}.lv-navn{text-align:left}}
+/* Lagrede segmenter i segmenteringen (visLagret i app.js): navnet og filtrene, og en knapp for å slette */
+.segl-liste{display:flex;flex-direction:column;gap:8px}
+.segl{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--ln);border-radius:12px;background:#fff;transition:border-color .15s,background .15s}
+@media(hover:hover){.segl:has(.segl-bruk:hover){border-color:var(--ink)}}
+.segl.aktiv{border-color:var(--ink);background:var(--bg2)}
+.segl-bruk{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:7px 4px 7px 7px;border:0;border-radius:9px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.segl-bruk:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.segl-ikon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--peach);flex:none}
+.segl-ikon .i{width:15px;height:15px}
+.segl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.35}
+.segl-t b{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.segl-t span{font-size:12.5px;color:var(--mut);overflow-wrap:anywhere}
+.segl .segl-slett{display:grid;flex:none;align-self:center;width:34px;height:34px;border-radius:9px;color:var(--mut);background:transparent;border-color:transparent}
+.segl .segl-slett:hover{color:#b3261e;background:#fbe3e0;border-color:#fbe3e0}
+.segl .segl-slett:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 /* Vinduet «Oppgrader til Pro» (proModal i app.js) */
 .pro-modal .pro-merke{align-self:flex-start}
 .pro-liste{display:flex;flex-direction:column;gap:7px;list-style:none;padding:0;margin:0}
