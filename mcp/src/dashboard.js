@@ -28,7 +28,12 @@
 //   POST /api/konto/bytt    bytt pakke eller plan i abonnementet {id, pakke, plan, utfor}. Uten utfor: bare hva det koster nå.
 //   GET/POST /api/profil    firmanavn, navn, rolle og logoen på firmarapporten (profil.js). Krever bare innlogging.
 //   POST /api/konto/enhet   logger ut en innlogget nettleser {id}; /api/konto/andre-ut logger ut alle andre
-//   POST /api/konto/kobling kobler fra en Claude-konto {id}. Høyst tre av hver per kunde (enheter.js).
+//   POST /api/konto/kobling kobler fra en Claude-konto {id}. Høyst tre av hver per bruker (enheter.js).
+//   GET/POST /api/konto/brukere  flere brukere på kontoen (Pro): inviter, fjern eller forlat (brukere.js)
+//
+// Økten har kontoen (kunde) og den som er logget inn (bruker). De er like, unntatt for de andre brukerne i en Pro-konto
+// (brukere.js): da er kunde eierens kunde-ID. Data hører til kontoen; innlogginger, koblinger og døgngrenser til brukeren.
+// Bare eieren kan endre abonnementet. Økter fra før brukerne kom, har ikke bruker, og bruker er da kunde.
 //
 // Økten: en tilfeldig nøkkel i en HttpOnly-kake. I KV ligger bare en hash av nøkkelen, og innholdet (kunde-ID og e-post)
 // er kryptert med nøkkelen selv. Den som ser KV, kan derfor verken lese øktene eller bruke dem.
@@ -50,6 +55,7 @@ import { loggInnSide } from './innloggingsside.js';
 import { rapporter } from './rapporter.js';
 import { profil } from './profil.js';
 import { epostInnstilling, forhandsvis, avmeld } from './epostvarsel.js';
+import { kontoFor, tilgangI, brukereRute } from './brukere.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 const OKT_DAGER = 30, SJEKK_MS = 3600_000;
@@ -60,6 +66,9 @@ const fraB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const b64url = buf => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const tilfeldig = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 const TEST = () => env.TESTINNLOGGING === '1';
+// Den som er logget inn, og om det er eieren av kontoen
+const person = okt => String(okt.bruker || okt.kunde);
+const erEier = okt => person(okt) === String(okt.kunde);
 
 // Kakene: med https «__Host-», Secure og bare for dette domenet; lokalt (http) uten
 const kakenavn = (url, navn) => (url.protocol === 'https:' ? `__Host-${navn}` : navn);
@@ -111,17 +120,21 @@ async function hentOkt(req, url) {
     await slettOkt(id);
     return ute('Innloggingen er byttet. Logg inn på nytt.');
   }
-  if (okt.kunde !== 'test' && Date.now() - (okt.sjekket || 0) > SJEKK_MS) {
-    const gyldig = await brukerGyldig(okt.kunde);
+  const p = person(okt);
+  if (p !== 'test' && Date.now() - (okt.sjekket || 0) > SJEKK_MS) {
+    const gyldig = TEST() && /^test\d$/.test(p) ? true : await brukerGyldig(p);
     if (gyldig === false) {
       await slettOkt(id);
-      await slettEnhet(okt.kunde, await oktHash(id)).catch(() => {});
+      await slettEnhet(p, await oktHash(id)).catch(() => {});
       return ute('Innloggingen er utløpt. Logg inn på nytt.');
     }
     if (gyldig) {
+      // Kontoen kan ha endret seg siden innloggingen (brukeren er tatt med i en konto eller har gått ut av den)
+      okt.bruker = p;
+      okt.kunde = await kontoFor(p, okt.epost).catch(() => okt.kunde);
       okt.sjekket = Date.now();
       await lagreOkt(id, okt);
-      await merkBrukt(okt.kunde, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
+      await merkBrukt(p, await oktHash(id), enhetAv(req.headers.get('User-Agent') || '')).catch(e => console.error('enheter', e?.message || e));
       return { okt, forny: kake(url, 'kd', id, OKT_DAGER * 86400) };
     }
     // Svarer ikke Clerk, får kunden fortsette, og sjekken prøves igjen ved neste kall
@@ -176,7 +189,8 @@ async function inn(req, url) {
   if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
   const b = (await req.json().catch(() => null)) || {};
   let person;
-  if (TEST() && b.test === true) person = { kunde: 'test', epost: 'test@kløver.lokal' };
+  // Lokalt: testbruker 2–4 er andre personer, så flere brukere på én konto kan prøves
+  if (TEST() && b.test === true) person = /^[2-4]$/.test(String(b.testbruker || '')) ? { kunde: `test${b.testbruker}`, epost: `test${b.testbruker}@kloverdata.test` } : { kunde: 'test', epost: 'test@kløver.lokal' };
   else {
     try {
       person = await innloggingFra(b.bevis, url.origin);
@@ -187,18 +201,20 @@ async function inn(req, url) {
   }
   if (!person) return json({ feil: 'Innloggingen gikk ikke gjennom. Prøv igjen.' }, 401);
   await lagreInnlogging(person.kunde, person.epost);
+  // Kontoen: eierens når personen er invitert til en Pro-konto (invitasjonen tas imot her), ellers personens egen
+  const konto = await kontoFor(person.kunde, person.epost);
   if (b.mcp) {
     const state = String(b.mcp);
     if (!/^[A-Za-z0-9_-]{16,200}$/.test(state)) return json({ feil: 'Innloggingen fra Claude er ugyldig. Start tilkoblingen på nytt fra Claude.' }, 400);
     const kode = tilfeldig();
-    await env.OAUTH_KV.put(`mcp-kode:${kode}`, JSON.stringify({ kunde: person.kunde, epost: person.epost, state }), { expirationTtl: KODE_SEKUNDER });
+    await env.OAUTH_KV.put(`mcp-kode:${kode}`, JSON.stringify({ kunde: konto, bruker: person.kunde, epost: person.epost, state }), { expirationTtl: KODE_SEKUNDER });
     const tilbake = new URL('/klover/tilbake', env.MCP_RESOURCE);
     tilbake.searchParams.set('state', state);
     tilbake.searchParams.set('kode', kode);
     return json({ videre: tilbake.href });
   }
   const id = tilfeldig();
-  await lagreOkt(id, { kunde: person.kunde, epost: person.epost, sjekket: Date.now() });
+  await lagreOkt(id, { kunde: konto, bruker: person.kunde, epost: person.epost, sjekket: Date.now() });
   await registrer(req, person.kunde, id);
   const kjop = b.kjop === 'aar' || b.kjop === 'maaned' ? b.kjop : null;
   const pro = b.pakke === 'pro' ? '&pakke=pro' : '';
@@ -226,6 +242,8 @@ async function kjop(req, url) {
   if (!(await innenfor(env.INNLOGGING_GRENSE, `kd-kjop ${ipNokkel(req)}`)) || !(await innenfor(env.INNLOGGING_ALLE, 'kd-kjop'))) return videre(url, '/?feil=grense');
   const okt = await lesOkt(lesKake(req, url, 'kd'));
   if (!okt || okt.shopify) return videre(url, `/logg-inn?kjop=${valg}${pakke === 'pro' ? '&pakke=pro' : ''}`);
+  // De andre brukerne i en konto kjøper ikke; abonnementet er eierens
+  if (!erEier(okt)) return videre(url, '/');
   if (await harLopende(okt.kunde)) {
     const oppgrader = pakke === 'pro' && pakkeNaa(await abonnementer(okt.kunde)) !== 'pro';
     return videre(url, oppgrader ? '/?oppgrader=1' : '/');
@@ -274,18 +292,20 @@ const visAbo = a => ({ id: a.id, status: a.status, plan: a.plan, pakke: a.pakke 
 async function konto(req, okt) {
   const denne = await oktHash(lesKake(req, new URL(req.url), 'kd'));
   // Denne innloggingen skal alltid stå i listen, også om den er fra før grensen kom
-  await merkBrukt(okt.kunde, denne, enhetAv(req.headers.get('User-Agent') || '')).catch(() => {});
-  const k = await hentKunde(okt.kunde).catch(() => null);
+  const p = person(okt), eier = erEier(okt);
+  await merkBrukt(p, denne, enhetAv(req.headers.get('User-Agent') || '')).catch(() => {});
+  // Kvitteringene og betalingsløsningen er bare for eieren av kontoen
+  const k = eier ? await hentKunde(okt.kunde).catch(() => null) : null;
   const [bruk, abo, kvitt, proeve, enheter, koblinger] = await Promise.all([
-    brukIDag(String(okt.kunde)),
+    brukIDag(p),
     abonnementer(okt.kunde).catch(e => { console.error('dashboard abonnementer', e?.message || e); return null; }),
-    okt.kunde === 'test' && TEST() ? TEST_KVITTERINGER
+    !eier ? [] : okt.kunde === 'test' && TEST() ? TEST_KVITTERINGER
       : k?.stripe && stripeKlar() ? kvitteringer(k.stripe).catch(e => { console.error('kvitteringer', e?.message || e); return null; }) : [],
-    proeveLov(okt.kunde).catch(() => false),
-    listOkter(okt.kunde).catch(e => { console.error('enheter', e?.message || e); return []; }),
-    listKoblinger(okt.kunde).catch(e => { console.error('koblinger', e?.message || e); return []; }),
+    eier ? proeveLov(okt.kunde).catch(() => false) : false,
+    listOkter(p).catch(e => { console.error('enheter', e?.message || e); return []; }),
+    listKoblinger(p).catch(e => { console.error('koblinger', e?.message || e); return []; }),
   ]);
-  return json({ epost: okt.epost || null, abonnementer: abo && abo.map(visAbo), pakke: abo && pakkeNaa(abo), kvitteringer: kvitt, proeve, proeve_dager: PROEVE_DAGER,
+  return json({ epost: okt.epost || null, eier, abonnementer: abo && abo.map(visAbo), pakke: abo && pakkeNaa(abo), kvitteringer: kvitt, proeve, proeve_dager: PROEVE_DAGER,
     portal: !!(k?.stripe && stripeKlar()), bruk, claude: env.MCP_RESOURCE || null, maks_enheter: MAKS_ENHETER,
     enheter: enheter.map(r => ({ id: r.id, enhet: r.enhet, brukt: r.brukt, opprettet: r.opprettet, denne: r.id === denne })),
     koblinger: koblinger.map(g => ({ id: g.id, navn: g.metadata?.klient || 'Claude', opprettet: new Date(g.createdAt * 1000).toISOString() })) });
@@ -297,21 +317,21 @@ async function kontoEnhet(req, okt) {
   if (!/^[0-9a-f]{64}$/.test(id)) return json({ feil: 'Ugyldig enhet.' }, 400);
   const url = new URL(req.url);
   if (id === await oktHash(lesKake(req, url, 'kd'))) {
-    await slettEnhet(okt.kunde, id);
+    await slettEnhet(person(okt), id);
     return json({ innlogget: false }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
   }
-  await slettEgen(okt.kunde, id);
+  await slettEgen(person(okt), id);
   return konto(req, okt);
 }
 async function kontoAndreUt(req, okt) {
   const denne = await oktHash(lesKake(req, new URL(req.url), 'kd'));
-  await Promise.all((await listOkter(okt.kunde)).filter(r => r.id !== denne).map(r => slettEnhet(okt.kunde, r.id)));
+  await Promise.all((await listOkter(person(okt))).filter(r => r.id !== denne).map(r => slettEnhet(person(okt), r.id)));
   return konto(req, okt);
 }
 async function kontoKobling(req, okt) {
   const id = await lesId(req);
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(id)) return json({ feil: 'Ugyldig kobling.' }, 400);
-  await fjernKobling(okt.kunde, id);
+  await fjernKobling(person(okt), id);
   return konto(req, okt);
 }
 // Abonnementet med denne ID-en, hvis det tilhører kunden
@@ -408,15 +428,26 @@ const DASHBOARD_VERKTOY = new Set(['aarsregnskap_pdf', 'anbud', 'antall_kunder',
 
 // Rutene som krever innlogging. Funksjonene og segmentene krever i tillegg et abonnement som gir tilgang (402 ellers).
 async function innlogget(req, sti, okt) {
+  const eier = erEier(okt);
   if (sti === '/api/meg' && req.method === 'GET') {
-    const [abo, proeve] = await Promise.all([abonnementer(okt.kunde), proeveLov(okt.kunde).catch(() => false)]);
-    return json({ innlogget: true, epost: okt.epost || null, aktiv: harTilgang(abo), pakke: pakkeNaa(abo), proeve, proeve_dager: PROEVE_DAGER, har_hatt: abo.length > 0 });
+    const [abo, proeve] = await Promise.all([abonnementer(okt.kunde), eier ? proeveLov(okt.kunde).catch(() => false) : false]);
+    return json({ innlogget: true, epost: okt.epost || null, aktiv: tilgangI(abo, okt.kunde, person(okt)), pakke: pakkeNaa(abo), eier,
+      proeve, proeve_dager: PROEVE_DAGER, har_hatt: abo.length > 0 });
   }
-  // Segmentene, rapportene og kontoen har samme grense per kunde som verktøyene (de skriver til D1 og spør Stripe)
+  // Segmentene, rapportene og kontoen har samme grense per bruker som verktøyene (de skriver til D1 og spør Stripe)
   const rap = sti === '/api/rapporter' || sti.startsWith('/api/rapporter/');
-  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto') || sti.startsWith('/api/epost') || sti === '/api/profil') && !(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
-  // Profilen (firmanavn, navn, rolle og logoen på firmarapporten) krever bare innlogging
-  if (sti === '/api/profil' && (req.method === 'GET' || req.method === 'POST')) return await profil(req, String(okt.kunde));
+  if ((sti === '/api/segmenter' || rap || sti.startsWith('/api/konto') || sti.startsWith('/api/epost') || sti === '/api/profil') && !(await innenfor(env.KUNDE_GRENSE, person(okt)))) return FOR_MANGE();
+  // Profilen (firmanavn, navn, rolle og logoen på firmarapporten) krever bare innlogging. Firmanavnet og logoen er felles
+  // for brukerne i en konto, navnet og rollen er hver brukers egne (profil.js).
+  if (sti === '/api/profil' && (req.method === 'GET' || req.method === 'POST')) return await profil(req, String(okt.kunde), person(okt));
+  // Brukerne på kontoen (brukere.js). Eieren inviterer og fjerner, de andre kan gå ut.
+  if (sti === '/api/konto/brukere' && (req.method === 'GET' || req.method === 'POST')) {
+    const abo = await abonnementer(okt.kunde);
+    return await brukereRute(req, okt, pakkeNaa(abo) === 'pro');
+  }
+  // Abonnementet kan bare endres av eieren av kontoen
+  if (!eier && ['/api/konto/si-opp', '/api/konto/fortsett', '/api/konto/portal', '/api/konto/pakker', '/api/konto/bytt'].includes(sti))
+    return json({ feil: 'Bare den som eier kontoen, kan endre abonnementet.' }, 403);
   // E-posten med endringer (epostvarsel.js): innstillingen kan endres uten abonnement (for å slå den av), og viser om kunden har Pro
   if (sti === '/api/epost' && (req.method === 'GET' || req.method === 'POST')) {
     if (req.method === 'POST' && !erJson(req)) return json({ feil: 'Bare JSON' }, 415);
@@ -435,8 +466,8 @@ async function innlogget(req, sti, okt) {
   // «Åpne hos Brønnøysundregistrene» på en endring: videre til kunngjøringen, tildelingen eller selskapets side.
   // Lenken åpnes i en ny fane, så svaret er en omdirigering (ikke Response.redirect, som ikke tåler en ny kake).
   if (sti === '/api/kilde' && req.method === 'GET') {
-    if (!(await innenfor(env.KUNDE_GRENSE, String(okt.kunde)))) return FOR_MANGE();
-    if (!harTilgang(await abonnementer(okt.kunde))) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
+    if (!(await innenfor(env.KUNDE_GRENSE, person(okt)))) return FOR_MANGE();
+    if (!tilgangI(await abonnementer(okt.kunde), okt.kunde, person(okt))) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
     return new Response(null, { status: 302, headers: { Location: await kildeLenke(new URL(req.url).searchParams), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
   }
   const m = sti.match(/^\/api\/f\/([a-z_]{2,40})$/);
@@ -444,15 +475,17 @@ async function innlogget(req, sti, okt) {
   const abo = await abonnementer(okt.kunde);
   // Kundekontrollrapportene kan leses og slettes uten abonnement, så de er tilgjengelige i alle de 5 årene de lagres,
   // også etter en oppsigelse. Å lagre nye krever Pro (rapporter.js).
-  if (rap) return await rapporter(req, sti, okt, pakkeNaa(abo) === 'pro');
-  if (!harTilgang(abo)) return json({ feil: 'Du har ikke et aktivt abonnement.', abonnement: false }, 402);
+  // De andre brukerne i en konto ser rapportene bare så lenge de har tilgang (kontoen har Pro).
+  const aktiv = tilgangI(abo, okt.kunde, person(okt));
+  if (rap && (eier || aktiv)) return await rapporter(req, sti, okt, pakkeNaa(abo) === 'pro');
+  if (!aktiv) return json({ feil: eier ? 'Du har ikke et aktivt abonnement.' : 'Kløver-kontoen du er med i, har ikke Pro nå.', abonnement: false }, 402);
   if (sti === '/api/segmenter') return await segmenter(req, String(okt.kunde));
   if (!erJson(req)) return json({ feil: 'Bare JSON' }, 415);
   const args = await req.json().catch(() => null);
   if (args === null || typeof args !== 'object' || Array.isArray(args)) return json({ feil: 'Argumentene må være et JSON-objekt' }, 400);
   if (!DASHBOARD_VERKTOY.has(m[1])) return json({ feil: `Funksjonen «${m[1]}» finnes ikke i dashboardet.` }, 404);
   if (m[1] === 'aarsregnskap_pdf' && args.aar != null) return json({ feil: 'Årsregnskapet åpnes som PDF i dashboardet.' }, 400);
-  const r = await dashboardFunksjon(m[1], args, String(okt.kunde));
+  const r = await dashboardFunksjon(m[1], args, String(okt.kunde), person(okt));
   return r.feil ? json({ feil: r.feil }, r.status || 400) : json(r.data);
 }
 
@@ -477,7 +510,7 @@ export async function dashboard(req) {
       const id = lesKake(req, url, 'kd');
       const okt = await lesOkt(id);
       await slettOkt(id);
-      if (okt) await slettEnhet(okt.kunde, await oktHash(id)).catch(() => {});
+      if (okt) await slettEnhet(person(okt), await oktHash(id)).catch(() => {});
       // Siden logger ut hos Clerk også, så neste innlogging i samme nettleser ber om e-post og kode igjen
       return json({ innlogget: false, videre: clerkKlar() ? '/logg-inn?ut=1' : null }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
     }

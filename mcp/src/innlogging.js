@@ -6,7 +6,8 @@
 import { AuthorizationError, CimdFetchError } from '@cloudflare/workers-oauth-provider';
 import { env as miljo } from 'cloudflare:workers';
 import { clerkKlar } from './clerk.js';
-import { tilgang } from './betaling.js';
+import { abonnementer } from './betaling.js';
+import { tilgangI } from './brukere.js';
 import { ikon } from './ikon.js';
 import { brukerId, begrensKoblinger } from './enheter.js';
 
@@ -118,12 +119,19 @@ async function tilbake(req, env) {
   const lagret = /^[A-Za-z0-9_-]{30,80}$/.test(kode) ? await env.OAUTH_KV.get(`mcp-kode:${kode}`, 'json') : null;
   if (lagret) await env.OAUTH_KV.delete(`mcp-kode:${kode}`);
   if (!lagret || lagret.state !== url.searchParams.get('state')) return feilside('Innloggingen er utløpt eller allerede brukt. Prøv igjen.');
+  // lagret.kunde er kontoen, lagret.bruker den som logget inn (brukere.js). De andre brukerne i en konto har tilgang med Pro.
+  const person = String(lagret.bruker || lagret.kunde), medlem = person !== String(lagret.kunde);
   let aktiv;
   try {
-    aktiv = await tilgang(lagret.kunde);
+    aktiv = tilgangI(await abonnementer(lagret.kunde), lagret.kunde, person);
   } catch (e) {
     console.error('abonnementssjekk', e?.message || e);
     return feilside('Vi fikk ikke sjekket abonnementet ditt. Prøv å koble til på nytt om litt.', 502);
+  }
+  if (!aktiv && medlem) {
+    return side('Kontoen har ikke Pro', `<h1>Kontoen har ikke Pro</h1>
+<p>Du er logget inn som <b>${esc(lagret.epost)}</b> og er med i en annen Kløver-konto. Flere brukere er med i Pro, og kontoen har ikke Pro nå.</p>
+<p>Be den som eier kontoen, om å bytte til Pro i Kløver Dashboard, og koble til fra Claude på nytt etterpå.</p>`, 403);
   }
   if (!aktiv) {
     const kjop = `${env.DASHBOARD_URL || 'https://dashboard.kloverdata.no'}/api/kjop?valg=maaned`;
@@ -134,14 +142,14 @@ async function tilbake(req, env) {
   }
   const { redirectTo } = await oauth.completeAuthorization({
     request: original,
-    userId: brukerId(lagret.kunde),
+    userId: brukerId(person),
     metadata: { klient: await klientnavn(oauth, original.clientId) },
     scope: original.scope,
     // Abonnementet sjekkes på nytt ved hver fornyelse (index.js). props er kryptert hos OAuth-pakken.
-    props: { kunde: lagret.kunde, sjekket: Date.now() },
+    props: { kunde: lagret.kunde, bruker: person, sjekket: Date.now() },
   });
-  // Høyst tre Claude-kontoer per kunde: de eldste koblingene fjernes (enheter.js)
-  await begrensKoblinger(oauth, lagret.kunde).catch(e => console.error('koblinger', e?.message || e));
+  // Høyst tre Claude-kontoer per bruker: de eldste koblingene fjernes (enheter.js)
+  await begrensKoblinger(oauth, person).catch(e => console.error('koblinger', e?.message || e));
   headers.set('Location', redirectTo);
   return new Response(null, { status: 302, headers });
 }

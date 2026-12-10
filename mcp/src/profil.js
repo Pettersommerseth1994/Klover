@@ -1,5 +1,7 @@
 // Profilen til kunden i dashboardet: firmanavn, navn og rolle (spørres om ved første innlogging), og logoen øverst på
 // firmarapporten (Kløvers, kundens egen eller ingen). Ligger i D1-tabellen profiler, én rad per kunde.
+// I en konto med flere brukere (brukere.js) er firmanavnet og logoen felles og ligger på eierens rad, mens navnet og
+// rollen er hver brukers egne og ligger på brukerens rad.
 //   GET  /api/profil   { firma, navn, rolle, logo, rapportlogo, spurt }
 //   POST /api/profil   { firma?, navn?, rolle?, logo?, rapportlogo?, spurt? }. Felt som ikke er med, endres ikke.
 //                      logo: et PNG- eller JPEG-bilde som data-adresse (dashboardet gjør det mindre først), eller null for å fjerne det.
@@ -38,13 +40,27 @@ function sjekkLogo(v) {
   return v;
 }
 
-export async function profil(req, kunde) {
-  if (req.method === 'GET') return json(await hentProfil(kunde));
+const FELLES = ['firma', 'logo', 'rapportlogo'];
+const lagre = (kunde, p, naa) => env.MCP_DB.prepare(`INSERT INTO profiler VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(kunde) DO UPDATE SET firma = excluded.firma, navn = excluded.navn,
+    rolle = excluded.rolle, logo = excluded.logo, rapportlogo = excluded.rapportlogo, spurt = excluded.spurt, endret = excluded.endret`)
+  .bind(String(kunde), p.firma, p.navn, p.rolle, p.logo, p.rapportlogo, p.spurt ? naa : null, naa).run();
+
+// kunde: kontoen. person: den som er logget inn (eieren eller en av de andre brukerne).
+export async function profil(req, kunde, person = kunde) {
+  kunde = String(kunde); person = String(person);
+  const felles = kunde !== person;
+  const les = async () => {
+    const p = await hentProfil(person);
+    if (!felles) return p;
+    const k = await hentProfil(kunde);
+    return { ...p, firma: k.firma, logo: k.logo, rapportlogo: k.rapportlogo };
+  };
+  if (req.method === 'GET') return json(await les());
   if (req.method !== 'POST') return json({ feil: 'Ikke tillatt' }, 405);
   if (!(req.headers.get('Content-Type') || '').startsWith('application/json')) return json({ feil: 'Bare JSON' }, 415);
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ feil: 'Ugyldig forespørsel' }, 400);
-  const p = await hentProfil(kunde);
+  const p = await les();
   try {
     if ('firma' in b) p.firma = tekst(b.firma, 120);
     if ('navn' in b) p.navn = tekst(b.navn, 100);
@@ -61,8 +77,11 @@ export async function profil(req, kunde) {
   // Egen logo krever at det er lastet opp en. Fjernes logoen, brukes Kløvers igjen.
   if (p.rapportlogo === 'egen' && !p.logo) p.rapportlogo = 'klover';
   const naa = new Date().toISOString();
-  await env.MCP_DB.prepare(`INSERT INTO profiler VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(kunde) DO UPDATE SET firma = excluded.firma, navn = excluded.navn,
-    rolle = excluded.rolle, logo = excluded.logo, rapportlogo = excluded.rapportlogo, spurt = excluded.spurt, endret = excluded.endret`)
-    .bind(String(kunde), p.firma, p.navn, p.rolle, p.logo, p.rapportlogo, p.spurt ? naa : null, naa).run();
+  if (!felles) await lagre(kunde, p, naa);
+  else {
+    // Navnet og rollen på brukerens egen rad, firmanavnet og logoen på eierens
+    await lagre(person, { ...(await hentProfil(person)), navn: p.navn, rolle: p.rolle, spurt: p.spurt }, naa);
+    if (FELLES.some(f => f in b)) await lagre(kunde, { ...(await hentProfil(kunde)), firma: p.firma, logo: p.logo, rapportlogo: p.rapportlogo }, naa);
+  }
   return json(p);
 }

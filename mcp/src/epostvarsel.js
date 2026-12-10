@@ -12,7 +12,8 @@
 // PER_KJORING kunder som skal ha e-post i dag og ikke har fått den, så det som ikke rekkes eller feiler, sendes i en
 // senere kjøring. En ukentlig e-post som ikke kom fram på dagen, sendes opptil ETTERSLEP dager etter.
 // Tabellen epostvarsel husker per kunde om e-posten er slått av, frekvens og dag, hvor langt e-postene har dekket og en
-// tilfeldig nøkkel til avmeldingslenken. Pro-kunder får e-posten uten å slå den på (hver mandag); de kan endre det eller
+// tilfeldig nøkkel til avmeldingslenken. I en konto med flere brukere (brukere.js) har hver bruker sin egen rad og sin egen
+// e-post, med endringene i kontoens felles overvåkingsliste. Pro-kunder får e-posten uten å slå den på (hver mandag); de kan endre det eller
 // melde seg av med lenken eller i dashboardet.
 //
 //   GET/POST /api/epost/avmeld?t=…   avmeldingen fra e-posten (uten innlogging; nøkkelen er tilgangen). GET viser en knapp,
@@ -26,6 +27,7 @@ import { env } from 'cloudflare:workers';
 import { endringer, MAKS_LISTE } from './overvaking.js';
 import { pakkeFor, hentKunde } from './betaling.js';
 import { LOGO } from './innloggingsside.js';
+import { kontoFor, sikreMedlemmer } from './brukere.js';
 
 const PER_KJORING = 40, MAKS_SELSKAPER = 100, MAKS_ENDRINGER = 8, ETTERSLEP = 2;
 const FREKVENSER = ['dag', 'uke'];
@@ -222,18 +224,20 @@ async function send({ til, emne, html, tekst, nokkel, idem }, forsok = 0) {
   throw Object.assign(new Error(`Resend svarte ${r.status} ${d.name || ''}: ${d.message || ''}`), { stopp: r.status === 429 || r.status === 401 || r.status === 403 });
 }
 
-// Én kunde: e-posten for perioden, eller ingenting når kunden ikke har Pro, ikke har e-post eller ingen endringer.
-// Perioden merkes som dekket i alle tilfellene, så kunden ikke tas med igjen før neste gang.
+// Én bruker: e-posten for perioden, eller ingenting når kontoen ikke har Pro, brukeren ikke har e-post eller ingen
+// endringer. Perioden merkes som dekket i alle tilfellene, så brukeren ikke tas med igjen før neste gang.
+// kunde er brukeren (raden i epostvarsel og adressen); listen er kontoens (eierens, når brukeren er med i en annen konto).
 async function enKunde(kunde, dag) {
   const r = await rad(kunde);
+  const konto = await kontoFor(kunde);
   const p = periodeFor(r, dag);
   if (r.av || !p) return 'ikke nå'; // innstillingen ble endret etter utvalget
   const ferdig = sendt => env.MCP_DB.prepare('UPDATE epostvarsel SET dekket_til = ?, sendt = coalesce(?, sendt) WHERE kunde = ?').bind(p.til, sendt, kunde).run();
-  if ((await pakkeFor(kunde)) !== 'pro') { await ferdig(null); return 'ikke pro'; }
+  if ((await pakkeFor(konto)) !== 'pro') { await ferdig(null); return 'ikke pro'; }
   const epost = (await hentKunde(kunde))?.epost;
   if (!epost) { await ferdig(null); return 'uten adresse'; }
   // Regnes som bruk av overvåkingslisten (overvaking.js), så listen ikke slettes mens kunden får e-posten
-  const e = await endringer(env, kunde, { fra_dato: p.fra, til_dato: p.til, uten_personnavn: true }, MAKS_LISTE.pro, true);
+  const e = await endringer(env, konto, { fra_dato: p.fra, til_dato: p.til, uten_personnavn: true }, MAKS_LISTE.pro, true);
   if (!e.selskaper?.length) { await ferdig(null); return 'ingen endringer'; }
   const m = lagEpost(e, p, r.nokkel);
   await send({ til: epost, ...m, nokkel: r.nokkel, idem: `epostvarsel-${kunde}-${p.nokkel}` });
@@ -241,7 +245,8 @@ async function enKunde(kunde, dag) {
   return 'sendt';
 }
 
-// Cron (index.js). Kundene som følger noe (selv eller gjennom byrået), ikke har meldt seg av og skal ha e-post i dag:
+// Cron (index.js). Kundene som følger noe (selv eller gjennom byrået), og de andre brukerne i kontoene deres, som ikke
+// har meldt seg av og skal ha e-post i dag:
 // daglig på hverdager, ukentlig på dagen de har valgt eller opptil ETTERSLEP dager etter, når perioden ikke er dekket.
 // Kunder uten rad i epostvarsel har standarden: hver mandag. Logger bare antall, aldri kunder eller adresser.
 export async function sendEpostvarsel(dag = idag()) {
@@ -262,7 +267,12 @@ export async function sendEpostvarsel(dag = idag()) {
   if (!vilkar.length) return;
   let kunder;
   try {
-    kunder = (await env.MCP_DB.prepare(`SELECT k.kunde FROM (SELECT kunde FROM overvaking UNION SELECT kunde FROM overvaking_byraa) k
+    await sikreMedlemmer();
+    // Eierne av listene (men ikke en som nå er med i en annen konto), og brukerne som er med i kontoene deres
+    const lister = 'SELECT kunde FROM overvaking UNION SELECT kunde FROM overvaking_byraa';
+    kunder = (await env.MCP_DB.prepare(`SELECT k.kunde FROM (
+        SELECT kunde FROM (${lister}) WHERE kunde NOT IN (SELECT bruker FROM medlemmer WHERE bruker IS NOT NULL)
+        UNION SELECT bruker AS kunde FROM medlemmer WHERE bruker IS NOT NULL AND konto IN (${lister})) k
       LEFT JOIN epostvarsel e ON e.kunde = k.kunde WHERE coalesce(e.av, 0) = 0 AND (${vilkar.join(' OR ')}) LIMIT ?`).bind(...verdier, PER_KJORING).all()).results.map(r => r.kunde);
   } catch (e) {
     if (/no such table/.test(e?.message || '')) return; // ingen har brukt overvåkingen ennå
@@ -285,8 +295,9 @@ export async function sendEpostvarsel(dag = idag()) {
 // ---------- Dashboardet ----------
 // GET: innstillingen. POST {pa?: true|false, frekvens?: 'dag'|'uke', dag?: 1–5}: endrer det som er med.
 // pro: kunden har Pro nå.
+// Innstillingen er brukerens egen (okt.bruker), også i en konto med flere brukere.
 export async function epostInnstilling(req, okt, pro) {
-  const kunde = String(okt.kunde);
+  const kunde = String(okt.bruker || okt.kunde);
   const r = await rad(kunde);
   if (req.method === 'POST') {
     const b = await req.json().catch(() => null);
@@ -308,7 +319,7 @@ export async function epostInnstilling(req, okt, pro) {
 // Bare lokalt: den siste e-posten etter innstillingen til innlogget kunde, for å se hvordan den blir
 // (?fra=…&til=… for en annen periode)
 export async function forhandsvis(okt, url) {
-  const kunde = String(okt.kunde), r = await rad(kunde), p = periodeFor(r, idag(), true);
+  const kunde = String(okt.kunde), r = await rad(String(okt.bruker || okt.kunde)), p = periodeFor(r, idag(), true);
   const fra = url.searchParams.get('fra'), til = url.searchParams.get('til');
   if (/^\d{4}-\d{2}-\d{2}$/.test(fra || '')) p.fra = fra;
   if (/^\d{4}-\d{2}-\d{2}$/.test(til || '')) p.til = til;

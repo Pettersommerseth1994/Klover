@@ -85,7 +85,7 @@ export async function hentRapport(kunde, id) {
 
 // Lagrer kundekontrollen av et selskap som rapport. b: {orgnr, risiko?, vurdering?}. fra: 'dashboard' eller 'claude'.
 // Sjekker ikke pakken; det gjør dashboard.js og verktoy.js. Gir { rapport } eller { feil, status }.
-export async function lagreRapport(kunde, epost, b, fra) {
+export async function lagreRapport(kunde, epost, b, fra, person = kunde) {
   await klar();
   kunde = String(kunde);
   const orgnr = String(b.orgnr || '').replace(/\s/g, '');
@@ -98,7 +98,7 @@ export async function lagreRapport(kunde, epost, b, fra) {
 
   // Kundekontrollen hentes på nytt her, så rapporten er det registrene viste da den ble lagret (ikke noe klienten
   // sender). Den hentes som i dashboardet, så rapporter fra Claude og dashboardet ser like ut.
-  const r = await dashboardFunksjon('kundekontroll', { orgnr }, kunde);
+  const r = await dashboardFunksjon('kundekontroll', { orgnr }, kunde, String(person));
   if (r.feil) return { feil: r.feil, status: r.status || 400 };
   if (r.data?.funnet === false) return { feil: 'Fant ikke selskapet i Enhetsregisteret.', status: 404 };
 
@@ -133,6 +133,6 @@ export async function rapporter(req, sti, okt, pro) {
     return json({ slettet: true });
   }
   if (!pro) return json({ feil: 'Å lagre kundekontrollen som rapport er med i Pro.', pro: true }, 403);
-  const r = await lagreRapport(kunde, okt.epost, b, 'dashboard');
+  const r = await lagreRapport(kunde, okt.epost, b, 'dashboard', okt.bruker || kunde);
   return r.feil ? json({ feil: r.feil }, r.status) : json(r);
 }

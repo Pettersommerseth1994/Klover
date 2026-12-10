@@ -308,6 +308,8 @@ const stolpe = (tekst, verdiTekst, p) => `<div class="stolpe"><div><span>${tekst
 const PRO_KLAR = true;
 let minPakke = null;
 const harPro = () => minPakke === 'pro';
+// minEier: den innloggede eier kontoen. De andre brukerne i en Pro-konto (Brukere på kontosiden) kan ikke endre abonnementet.
+let minEier = true;
 // Alt som er med i Pro: knapper og lenker med data-pro="<nøkkel>" åpner vinduet for Basis-kunder i stedet for å gjøre noe.
 // Nøkkelen velger overskriften og teksten øverst. Nye Pro-funksjoner legges til her.
 const PRO_FUNKSJON = {
@@ -319,9 +321,10 @@ const PRO_FUNKSJON = {
   konto: { t: 'Oppgrader til Pro', p: 'Pro har alt i Basis, og verktøyene for deg som må kjenne kundene dine etter hvitvaskingsloven.' },
   pep: { t: 'PEP-sjekk med Pro', p: 'Med Pro sjekker kundekontrollen ledelsen, styret og eierne mot norske PEP-stillinger etter forskriften som gjelder fra 1. januar 2027: statsråder, statssekretærer, stortingsrepresentanter, partienes sentralstyrer, lederne i statlige etater og flere. Også fra Claude.' },
   firmarapport: { t: 'Firmarapport med Pro', p: 'Med Pro laster du ned en firmarapport som PDF: grunndata, regnskapet for tre år, roller og signatur, eiere og konsern, med kilde på alt. Klar til å sende eller legge i kundemappen.' },
+  brukere: { t: 'Flere brukere med Pro', p: 'Med Pro kan tre personer bruke kontoen: du og to kolleger. Dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene, og hver logger inn med sin egen e-post.' },
 };
 // Det samme som står om Pro på prissiden (PK_PRO i assets/app.js), uten det som er merket «Kommer»
-const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF'];
+const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF', '3 brukere'];
 const PRO_MAILTO = `mailto:kontakt@kloverdata.no?subject=${encodeURIComponent('Venteliste for Pro')}&body=${encodeURIComponent('Hei!\n\nJeg vil gjerne få beskjed når Pro er klar.\n')}`;
 function proModal(nokkel) {
   const f = PRO_FUNKSJON[nokkel] || PRO_FUNKSJON.konto;
@@ -2613,6 +2616,7 @@ const PAKKE_PUNKTER = {
 };
 const PER = { maaned: 'i måneden eks. mva.', aar: 'i året eks. mva.' };
 async function visPakkebytte(mitt, onsket) {
+  if (!minEier) { location.replace('#/konto'); return; }
   document.title = 'Bytt pakke – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel"><nav class="sti" aria-label="Brødsmuler"><a href="#/konto">Konto og abonnement</a> / <span>Bytt pakke</span></nav>
@@ -2680,8 +2684,11 @@ async function visPakkebytte(mitt, onsket) {
         : f.eks_mva > 0 ? `Nå trekkes ${pengar(f.eks_mva, f.valuta)} eks. mva. fra kortet ditt. ${plan !== naa.plan ? 'Det er prisen for en ny periode fra i dag, minus det du har til gode fra perioden du er i.' : 'Det er mellomlegget for resten av perioden.'} ${deretter}`
         : f.eks_mva < 0 ? `Du får ${pengar(-f.eks_mva, f.valuta)} eks. mva. til gode for resten av perioden, og det trekkes fra de neste betalingene. ${deretter}`
         : `Ingenting trekkes nå. ${deretter}`;
+      // Fra Pro til Basis: de andre brukerne på kontoen mister tilgangen
+      const andre = pakke === 'basis' && naa.pakke === 'pro' ? ((await brukerApi().catch(() => null))?.brukere || []).filter(b => b.med).length : 0;
+      const mister = andre ? ` ${andre === 1 ? 'Den andre brukeren' : `De ${andre} andre brukerne`} på kontoen mister tilgangen til du bytter tilbake til Pro.` : '';
       ve.textContent = tekst; ve.disabled = false;
-      if (!(await bekreft({ tittel: `Bytte til ${PAKKE[pakke]} · ${PLAN[plan].toLowerCase()}?`, tekst: kost, ja: 'Bytt pakke' }))) return;
+      if (!(await bekreft({ tittel: `Bytte til ${PAKKE[pakke]} · ${PLAN[plan].toLowerCase()}?`, tekst: kost + mister, ja: 'Bytt pakke' }))) return;
       ve.disabled = true; ve.textContent = 'Bytter …';
       await send(true);
       // Ny pakke: kontoen, pakken og alt som er husket, hentes på nytt
@@ -2702,7 +2709,7 @@ async function visKonto(mitt) {
   document.title = 'Konto og abonnement – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel">${sidehode('Konto og abonnement', 'Abonnementet ditt, bruken i dag og hvordan du kobler Kløver til Claude.')}
-    <div class="rutenett to"><div class="stabel"><div id="k-abo" class="stabel">${laster()}</div><div id="k-kvitt"></div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-profil"></div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
+    <div class="rutenett to"><div class="stabel"><div id="k-abo" class="stabel">${laster()}</div><div id="k-brukere"></div><div id="k-kvitt"></div><div id="k-enheter"></div></div><div class="stabel"><div id="k-bruk">${laster()}</div><div id="k-profil"></div><div id="k-claude"></div><div id="k-konto"></div></div></div></div>`;
   profilData().then(p => { if (gjeldende(mitt)) tegnProfil(p); }).catch(e => { if (gjeldende(mitt)) $('#k-profil').innerHTML = feilKort(e); });
   let d;
   try { d = await kontoData(); } catch (e) { if (gjeldende(mitt)) vis.querySelector('#k-abo').innerHTML = feilKort(e); return; }
@@ -2789,11 +2796,11 @@ function tegnKonto(d, mitt) {
       ['Gir tilgang til', 'Kløver Dashboard og Kløver MCP for Claude'],
       ['Følg opptil', a.pakke === 'pro' ? '2 000 selskaper' : '200 selskaper'],
     ].filter(Boolean);
-    const knapper = a.avsluttes
+    const knapper = !d.eier ? '' : a.avsluttes
       ? `<button type="button" class="knapp liten svart" data-fortsett="${esc(a.id)}">Fortsett abonnementet</button>`
       : `${feilet && d.portal ? `<button type="button" class="knapp liten svart" data-portal="kort">Oppdater kortet</button>` : ''}${!feilet ? '<a class="knapp liten" href="#/konto/pakke">Bytt pakke</a>' : ''}${d.portal && !feilet ? '<button type="button" class="knapp liten" data-portal="kort">Endre kort</button>' : ''}${a.pakke !== 'pro' && !harPro() && !feilet ? '<a class="knapp liten gul" href="#/konto/pakke/pro">Oppgrader til Pro</a>' : ''}`;
     // Oppsigelsen ligger i menyen bak de tre prikkene, ikke blant de vanlige knappene
-    const mer = a.avsluttes ? '' : `<div class="abo-mer"><button type="button" class="abo-mer-k" data-abo-meny aria-haspopup="menu" aria-expanded="false" aria-controls="abo-meny-${esc(a.id)}" aria-label="Flere valg for abonnementet">${IKON.mer}</button>
+    const mer = a.avsluttes || !d.eier ? '' : `<div class="abo-mer"><button type="button" class="abo-mer-k" data-abo-meny aria-haspopup="menu" aria-expanded="false" aria-controls="abo-meny-${esc(a.id)}" aria-label="Flere valg for abonnementet">${IKON.mer}</button>
         <div class="abo-meny" id="abo-meny-${esc(a.id)}" role="menu" aria-label="Flere valg" hidden><button type="button" role="menuitem" data-si-opp="${esc(a.id)}">Si opp abonnementet</button></div></div>`;
     return `<div class="abo">
       <div class="abo-topp"><b>${esc(aboNavn(a))}</b><span class="abo-h"><span class="merke ${merke}">${esc(statusAv(a))}</span>${mer}</span></div>
@@ -2801,7 +2808,7 @@ function tegnKonto(d, mitt) {
       ${feilet ? '<p class="varsel">Siste betaling gikk ikke gjennom. Oppdater kortet for å beholde tilgangen.</p>' : ''}
       <dl class="felt">${felt.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${knapper ? `<div class="knapper">${knapper}</div>` : ''}
-      ${a.avsluttes ? '<p class="mut liten">Angrer du oppsigelsen, fortsetter abonnementet som før.</p>' : ''}
+      ${!d.eier ? '<p class="mut liten">Abonnementet styres av den som eier kontoen.</p>' : a.avsluttes ? '<p class="mut liten">Angrer du oppsigelsen, fortsetter abonnementet som før.</p>' : ''}
       <div class="bekreft" data-bekreft="${esc(a.id)}" hidden><p><b>Vil du si opp abonnementet?</b> ${proeve
         ? `Du har tilgang ut prøveperioden, til ${esc(datoLang(a.proeve_til))}, og ingenting blir trukket.`
         : `Du har tilgang til dashboardet og Claude ut perioden du har betalt for, til ${esc(datoLang(a.periode_slutt))}. Etter det stopper tilgangen.`}</p>
@@ -2829,9 +2836,10 @@ function tegnKonto(d, mitt) {
     if (fo) await prov(fo, 'Fortsetter …', () => endreAbo('/api/konto/fortsett', fo.dataset.fortsett));
     if (po) await prov(po, 'Åpner …', () => tilPortal(po.dataset.portal, po.dataset.id));
   };
-  // Kvitteringene
+  tegnBrukere(mitt, d.epost);
+  // Kvitteringene (bare for eieren av kontoen)
   const kv = d.kvitteringer, harProeve = abo.some(a => a.status === 'trialing' && !a.avsluttes);
-  $('#k-kvitt').innerHTML = kort('Kvitteringer', kv === null
+  $('#k-kvitt').innerHTML = !d.eier ? '' : kort('Kvitteringer', kv === null
     ? '<p class="varsel">Klarte ikke å hente kvitteringene akkurat nå. Prøv igjen om litt.</p>'
     : kv?.length ? kvitteringerHtml(kv)
     : `<p class="tom">Ingen kvitteringer ennå.${harProeve ? ' Den første kommer når prøveperioden er over.' : ''}</p>`);
@@ -2867,7 +2875,7 @@ function tegnKonto(d, mitt) {
   $('#k-bruk').innerHTML = kort('Bruk i dag', `${stolpe('Oppslag', `${nf.format(b.kall || 0)} av ${nf.format(b.maks_kall || 5000)}`, pst_(b.kall, b.maks_kall))}
     ${stolpe('Søk i hele registre', `${nf.format(b.tunge || 0)} av ${nf.format(b.maks_tunge || 300)}`, pst_(b.tunge, b.maks_tunge))}
     ${stolpe('Oppslag på personer', `${nf.format(b.personer || 0)} av ${nf.format(b.maks_personer || 300)}`, pst_(b.personer, b.maks_personer))}
-    <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt. Søk i hele registre er segmentering, topplister og kundelister. Oppslag på personer er søk etter personer, eierskap og verv.</p>`);
+    <p class="kilde">Gjelder dashboardet og Claude til sammen, og nullstilles ved midnatt.${d.pakke === 'pro' ? ' Hver bruker på kontoen har sine egne grenser.' : ''} Søk i hele registre er segmentering, topplister og kundelister. Oppslag på personer er søk etter personer, eierskap og verv.</p>`);
   // Claude-koblingen
   $('#k-claude').innerHTML = d.claude ? kort('Koble Kløver til Claude', `<p class="mut liten">Abonnementet gir også Kløver MCP for Claude. Legg til denne adressen som egen kobling i Claude, og logg inn med samme e-post (${esc(d.epost || '')}).</p>
     <div class="kode"><code id="mcp-url">${esc(d.claude)}</code><button type="button" class="knapp liten" id="kopier">Kopier</button></div>
@@ -2878,6 +2886,105 @@ function tegnKonto(d, mitt) {
     <div class="knapper"><button type="button" class="knapp liten" id="k-ut">${IKON.ut}Logg ut</button></div>
     <p class="kilde"><a href="${NETTSIDE}/#/vilkar" target="_blank" rel="noopener">Vilkår</a> · <a href="${NETTSIDE}/#/personvern" target="_blank" rel="noopener">Personvern</a> · <a href="${NETTSIDE}/#/angrerett" target="_blank" rel="noopener">Angrerett</a></p>`);
   $('#k-ut').onclick = () => $('#ut').click();
+}
+
+// ---------- Brukerne på kontoen ----------
+// Pro: eieren inviterer opptil to kolleger med e-postadressen, og de blir med når de logger inn med den
+// (/api/konto/brukere, mcp/src/brukere.js). De deler kontoens data; navn, innlogginger, døgngrenser og e-posten med
+// endringer har hver sine egne. De andre brukerne ser hvem som eier kontoen, og kan gå ut av den.
+async function brukerApi(body) {
+  const r = await fetch('/api/konto/brukere', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const svar = await r.json().catch(() => ({ feil: 'Uventet svar fra Kløver.' }));
+  if (!r.ok) throw new Error(svar.feil || 'Noe gikk galt.');
+  return svar;
+}
+const forbokstav = (navn, epost) => (navn && initialer(navn)) || String(epost || '?')[0].toUpperCase();
+async function gaUtAvKontoen(knapp) {
+  if (!(await bekreft({ tittel: 'Gå ut av kontoen?', tekst: 'Du logges ut her og i Claude, og mister tilgangen til det dere deler. Du kan bli med igjen hvis du blir invitert på nytt.', ja: 'Gå ut av kontoen', fare: true }))) return;
+  knapp.disabled = true;
+  try {
+    await brukerApi({ forlat: true });
+    minne.clear(); kontoLast = null;
+    location.replace('/logg-inn?ut=1');
+  } catch (x) {
+    knapp.disabled = false;
+    knapp.closest('.knapper').insertAdjacentHTML('afterend', `<p class="varsel" role="alert">${esc(x.message)}</p>`);
+  }
+}
+async function tegnBrukere(mitt, minEpost, d) {
+  const boks = $('#k-brukere');
+  if (!boks) return;
+  if (!d) {
+    try { d = await brukerApi(); } catch (e) { if (gjeldende(mitt)) boks.innerHTML = feilKort(e); return; }
+  }
+  if (!gjeldende(mitt) || !boks.isConnected) return;
+  if (!d.eier) {
+    const k = d.konto || {}, hvem = k.navn || k.epost || 'den som eier kontoen';
+    boks.innerHTML = kort('Brukere', `<p>Du er med i Kløver-kontoen til <b>${esc(k.firma || hvem)}</b>${k.firma && (k.navn || k.epost) ? ` (${esc(k.navn || k.epost)})` : ''}.</p>
+      <p class="mut liten">Dere deler overvåkingslisten, kundekontrollrapportene, de lagrede segmentene, firmanavnet og logoen. Abonnementet og brukerne styres av ${esc(hvem)}${k.navn && k.epost ? ` (${esc(k.epost)})` : ''}.</p>
+      <div class="knapper"><button type="button" class="knapp liten" id="kb-forlat">Gå ut av kontoen</button></div>`);
+    $('#kb-forlat').onclick = e => gaUtAvKontoen(e.currentTarget);
+    return;
+  }
+  const liste = d.brukere || [], maks = d.maks || 3, ledig = maks - 1 - liste.length;
+  // Basis uten brukere: hva Pro gir
+  if (!d.pro && !liste.length) {
+    boks.innerHTML = kort('Brukere', `<p class="mut">Med Pro kan tre personer bruke kontoen: du og to kolleger. Dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene, og hver logger inn med sin egen e-post.</p>
+      <div class="knapper"><button type="button" class="knapp liten gul" data-pro="brukere">Inviter kolleger</button></div>`);
+    return;
+  }
+  const status = b => (b.med ? `Med siden ${datoLang(b.akseptert)}${b.sist_inne ? ` · sist innlogget ${datoLang(b.sist_inne)}` : ''}` : `Invitert ${datoLang(b.invitert)}. Har ikke logget inn ennå.`);
+  const rad = b => `<div class="rad bruker"><span class="av pe">${esc(forbokstav(b.navn, b.epost))}</span>
+      <span class="t"><b>${esc(b.navn || b.epost)}${b.med ? '' : ' <span class="merke">Invitert</span>'}</b><span class="s">${b.navn ? `${esc(b.epost)} · ` : ''}${esc(status(b))}</span></span>
+      <button type="button" class="ikonknapp kb-fjern" data-fjern="${esc(b.epost)}" aria-label="Fjern ${esc(b.navn || b.epost)}" title="Fjern">${IKON.slett}</button></div>`;
+  const meg = `<div class="rad bruker"><span class="av pe">${esc(forbokstav($('#kp-f [name=navn]')?.value, minEpost))}</span>
+      <span class="t"><b>Du <span class="merke gronn">Eier</span></b><span class="s">${esc(minEpost || '')}</span></span></div>`;
+  boks.innerHTML = kort(`Brukere · ${1 + liste.length} av ${maks}`, `
+    ${!d.pro ? '<p class="varsel">De andre brukerne har ikke tilgang med Basis. Bytt til Pro for å gi dem tilgang igjen.</p>' : ''}
+    <div class="rader">${meg}${liste.map(rad).join('')}</div>
+    ${d.pro && ledig > 0 ? `<form class="lagre kb-inviter" id="kb-f" novalidate><label class="sr" for="kb-epost">E-postadressen til kollegaen</label><input id="kb-epost" type="email" maxlength="254" placeholder="kollega@firma.no" autocomplete="off" spellcheck="false" required><button type="submit" class="knapp liten svart">Inviter</button></form>`
+      : d.pro ? `<p class="mut liten">Alle de ${maks} plassene er i bruk. Fjern en bruker for å invitere en ny.</p>` : ''}
+    <p class="kb-svar" role="status"></p>
+    <p class="kilde">Kollegaen får en e-post med invitasjonen, og blir med ved å logge inn med den e-postadressen. Dere deler overvåkingslisten, kundekontrollrapportene, de lagrede segmentene, firmanavnet og logoen. Hver bruker har sitt eget navn, sine egne innlogginger og døgngrenser og sin egen e-post med endringer. Bare du kan endre abonnementet.</p>`);
+  const svar = (tekst, feil) => { const p = $('.kb-svar', boks); p.className = `kb-svar ${feil ? 'varsel' : 'mut liten'}`; p.innerHTML = tekst; };
+  $('#kb-f')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const felt = $('#kb-epost'), knapp = $('#kb-f button'), epost = felt.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(epost)) { svar('Skriv inn en gyldig e-postadresse.', true); felt.focus(); return; }
+    knapp.disabled = true; knapp.textContent = 'Inviterer …';
+    try {
+      const ny = await brukerApi({ epost });
+      tegnBrukere(mitt, minEpost, ny);
+      svar(ny.varsel ? esc(ny.varsel) : `Invitasjonen er sendt til <b>${esc(ny.sendt || epost)}</b>.`, !!ny.varsel);
+    } catch (x) {
+      knapp.disabled = false; knapp.textContent = 'Inviter';
+      svar(esc(x.message), true);
+    }
+  });
+  boks.onclick = async e => {
+    const b = e.target.closest('[data-fjern]');
+    if (!b) return;
+    const x = liste.find(y => y.epost === b.dataset.fjern), hvem = x?.navn || x?.epost || b.dataset.fjern;
+    if (!(await bekreft(x?.med
+      ? { tittel: `Fjerne ${hvem}?`, tekst: `${hvem} logges ut med en gang, her og i Claude, og mister tilgangen til kontoen. Det dere har lagret, blir liggende.`, ja: 'Fjern brukeren', fare: true }
+      : { tittel: 'Trekke tilbake invitasjonen?', tekst: `Logger ${x?.epost || hvem} inn senere, blir adressen ikke med i kontoen.`, ja: 'Trekk tilbake', fare: true }))) return;
+    b.disabled = true;
+    try { tegnBrukere(mitt, minEpost, await brukerApi({ fjern: b.dataset.fjern })); } catch (y) { b.disabled = false; svar(esc(y.message), true); }
+  };
+}
+// Med i en annen konto som ikke har Pro nå (eieren har byttet til Basis eller sagt opp)
+async function utenTilgangMedlem(meg) {
+  document.title = 'Kontoen har ikke Pro – Kløver Dashboard';
+  const d = await brukerApi().catch(() => ({}));
+  const k = d.konto || {}, hvem = k.navn || k.epost || 'den som eier kontoen';
+  app.innerHTML = `<div class="inn"><main class="inn-hoved"><div class="inn-boks">
+    <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
+    <div><h2>Kontoen har ikke Pro nå</h2><p class="mut ingress">Du er logget inn som ${esc(meg.epost || '')} og er med i Kløver-kontoen til ${esc(k.firma || hvem)}. Flere brukere er med i Pro, og kontoen har ikke Pro nå.</p></div>
+    <p>Be ${esc(hvem)}${k.navn && k.epost ? ` (${esc(k.epost)})` : ''} om å bytte til Pro, så får du tilgang igjen. Vil du heller ha ditt eget abonnement, går du ut av kontoen først.</p>
+    <div class="knapper"><button type="button" class="knapp svart" id="m-forlat">Gå ut av kontoen</button><button type="button" class="knapp" id="m-ut">Logg ut</button></div>
+  </div></main></div>`;
+  $('#m-forlat').onclick = e => gaUtAvKontoen(e.currentTarget);
+  $('#m-ut').onclick = loggUt;
 }
 
 // ---------- Personen ----------
@@ -2919,6 +3026,9 @@ async function visPerson(id, mitt) {
   if (!r) { app.innerHTML = '<p class="laster">Fikk ikke kontakt med Kløver. Prøv igjen om litt.</p>'; return; }
   if (r.status === 401) { const d = await r.json().catch(() => ({})); visInnlogging(d.feil); return; }
   const meg = await r.json();
+  minEier = meg.eier !== false;
+  // Med i en annen konto som ikke har Pro nå: be eieren om Pro, eller gå ut av kontoen
+  if (!meg.aktiv && !minEier) { utenTilgangMedlem(meg); return; }
   // Uten abonnement som gir tilgang: velg abonnement (også når kjøpet ble avbrutt)
   if (!meg.aktiv) { utenAbonnement(meg, avbrutt ? 'Kjøpet ble avbrutt. Ingenting er trukket.' : FEIL[feil]); return; }
   minPakke = meg.pakke || 'basis';

@@ -1,5 +1,6 @@
-// Innloggede enheter: høyst tre nettlesere i Kløver Dashboard og tre Claude-kontoer per kunde, så ett abonnement ikke
-// deles av mange (vilkårene sier at abonnementet gjelder én bruker). Logger kunden inn på en fjerde, blir den eldste
+// Innloggede enheter: høyst tre nettlesere i Kløver Dashboard og tre Claude-kontoer per bruker, så ett abonnement ikke
+// deles av mange (vilkårene sier at abonnementet gjelder én bruker med Basis og tre med Pro, brukere.js). «kunde» her er
+// brukeren (personen som logger inn), ikke kontoen. Logger kunden inn på en fjerde, blir den eldste
 // logget ut. Kontosiden i dashboardet viser enhetene, og kunden kan logge ut hver av dem.
 //
 // Dashboardet: tabellen «okter» i MCP_DB har én rad per innlogging (kunde, hash av økt-ID-en, nettleser, tider). Selve

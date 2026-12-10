@@ -3201,7 +3201,7 @@ const PRO_KLAR = true;
 // Årsprisene er rundt 21 % lavere enn 12 måneder, så «Spar 20 %» stemmer for alle pakkene
 const PAKKE_PRIS = { maaned: { pro: '349', max: '790' }, aar: { pro: '3 290', max: '7 490' } };
 const pkTekst = felt => `<span data-pk-t="${felt}">${PAKKE_PRIS[aboValg][felt]}</span>`;
-// Det som er lovet i en pakke, men ikke er klart (Doffin og flere brukere i Pro), merkes «Kommer».
+// Det som er lovet i en pakke, men ikke er klart (Doffin i Pro), merkes «Kommer».
 // Et punkt er enten en tekst (med i dag) eller KOMMER(tekst). pkPunkt tegner punktet i listene, pkCelle i sammenligningen.
 const KOMMER = t => ({ t, kommer: true });
 const KOMMER_MERKE = '<span class="pk-kommer">Kommer</span>';
@@ -3437,7 +3437,7 @@ const VP_PAKKER = {
   basis: { k: '', ramme: 'pn-lys', navn: 'Basis', ik: KD_IKON, tekst: 'Slå opp, følg med og finn nye kunder.', pris: () => aboTekst('tall'),
     liste: ['Regnskap, roller, eiere og konsern', 'Sanksjonssjekk', 'Følg opptil 200 selskaper', '1 bruker'] },
   pro: { k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'Kundekontroll etter hvitvaskingsloven.', pris: () => pkTekst('pro'),
-    liste: ['Alt i Basis', 'Kundekontrollrapport som lagres i 5 år, også fra Claude', 'PEP-sjekk', 'Følg opptil 2 000 selskaper', KOMMER('3 brukere')] },
+    liste: ['Alt i Basis', 'Kundekontrollrapport som lagres i 5 år, også fra Claude', 'PEP-sjekk', 'Følg opptil 2 000 selskaper', '3 brukere'] },
   max: { k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', plan: true, tekst: 'Kreditt, pant og selskaper i Norden.', pris: () => pkTekst('max'),
     liste: ['Alt i Pro', 'Kredittvurdering og betalingsanmerkninger', 'Pant og heftelser fra Løsøreregisteret', 'Selskaper i Sverige, Danmark og Finland'] },
 };
@@ -3724,7 +3724,7 @@ const KDP_FAQ = [
   ['Trenger jeg Claude for å bruke Dashboardet?', 'Nei. Kløver Dashboard virker i nettleseren, uten Claude. Abonnementet gir deg begge, så du kan bruke det ene, det andre eller begge.'],
   ['Hvordan logger jeg inn?', `Gå til <a class="lnk" href="${DASHBOARD}/">dashboard.kloverdata.no</a> og logg inn med e-posten du kjøpte abonnementet med. Du får en kode på e-post.`],
   ['Virker det på mobil?', 'Ja. Dashboardet virker i nettleseren på PC, nettbrett og mobil.'],
-  ['Kan flere bruke samme abonnement?', 'Nei, abonnementet gjelder for én bruker. Du kan være innlogget på høyst tre nettlesere samtidig. Skal flere i en virksomhet bruke Kløver, trenger hver sitt eget abonnement.'],
+  ['Kan flere bruke samme abonnement?', 'Med Basis gjelder abonnementet for én bruker. Med Pro kan du invitere to kolleger, så dere er tre. Dere deler overvåkingslisten og kundekontrollrapportene, og hver logger inn med sin egen e-post. Hver bruker kan være innlogget på høyst tre nettlesere samtidig.'],
   ['Hvor kommer tallene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Kilden står ved tallene.'],
   CL_FAQ.find(([q]) => q.startsWith('Er dette en fullstendig')),
   CL_FAQ.find(([q]) => q.startsWith('Hvordan sier jeg opp')),
@@ -3814,7 +3814,7 @@ function dashboardPage(q) {
 const VENTELISTE_API = '';
 const PK_IK_BASIS = KD_IKON;
 const PK_BASIS = ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle norske selskaper', 'Segmentering og topplister', 'Sanksjonssjekk og grunnlag for kundekontroll', 'Kundelistene til alle regnskapsførere', 'Følg opptil 200 selskaper', '1 bruker'];
-const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', KOMMER('Anbud fra Doffin'), KOMMER('3 brukere')];
+const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', '3 brukere', KOMMER('Anbud fra Doffin')];
 const PK_MAX = ['Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
@@ -3824,14 +3824,14 @@ const PK_SAML = [
   ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Anbud fra Doffin', 0, KOMMER(''), 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
   ['Kreditt', [['Kredittvurdering og anbefalt kredittramme', 0, 0, 1], ['Betalingsanmerkninger', 0, 0, 1], ['Pant og heftelser fra Løsøreregisteret', 0, 0, 1]]],
   ['Norden', [['Selskaper i Sverige, Danmark og Finland', 0, 0, 1]]],
-  ['Konto', [['Brukere', '1', KOMMER('3'), '10'], ['Fast kontaktperson', 0, 0, 1]]],
+  ['Konto', [['Brukere', '1', '3', '10'], ['Fast kontaktperson', 0, 0, 1]]],
 ];
 const PK_FAQ = [
   ['Kan jeg bytte pakke senere?', 'Ja. Du kan bytte pakke når du vil på kontosiden i Kløver Dashboard.'],
   ['Hva skjer når prøveperioden er over?', `Da starter abonnementet, og du betaler for pakken du valgte. Sier du opp før de ${PROEVE_DAGER} dagene er over, trekkes ingenting.`],
   ['Hvorfor er ikke Max klar?', 'Kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
   ['Hva koster det med mva.?', 'Prisene er uten mva. Mva. på 25 % kommer i tillegg, og du ser hele beløpet før du betaler.'],
-  ['Skal flere i selskapet bruke Kløver?', 'Pro får tre brukere, og det kommer snart. Til da har hvert abonnement én bruker. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
+  ['Skal flere i selskapet bruke Kløver?', 'Pro har tre brukere: du og to kolleger. Du inviterer dem med e-postadressen under Konto og abonnement i Kløver Dashboard. Dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
 ];
 // Ventelisten: samme vindu for Max og (til den er klar) Pro
 const VL = {
@@ -4016,7 +4016,7 @@ function priserPage(q) {
 // ---------- Juridiske sider: personvern, vilkår for bruk og angrerett ----------
 // Se dokumenter/interesseavveining.md (lokalt) for vurderingen bak personvernteksten. Tekstene bør gjennomgås av en jurist.
 const PERSONVERN_EPOST = 'kontakt@kloverdata.no', PERSONVERN_MAILTO = 'mailto:kontakt@kloverdata.no';
-const JUR_OPPDATERT = '8. desember 2026';
+const JUR_OPPDATERT = '10. desember 2026';
 const KLOVER_SELSKAP = 'Pesom Holding AS (org.nr 923 729 674)';
 const KLOVER_ADRESSE = 'Agathe Grøndahls gate 46, 0478 Oslo';
 const epost = () => `<a class="lnk" href="${PERSONVERN_MAILTO}">${esc(PERSONVERN_EPOST)}</a>`;
@@ -4056,8 +4056,9 @@ function privacy() {
         <p><b>Innlogging.</b> Du logger inn i Kløver Dashboard og kobler Claude til Kløver med e-posten din og en engangskode vi sender på e-post. Innloggingen leveres av Clerk, som lagrer e-posten din og opplysninger om innloggingene, som tidspunkt, nettleser og IP-adresse, for å sikre kontoen. I Kløver lagrer vi kundenummeret ditt, e-posten din, kundenummeret hos Stripe og status for abonnementet, slik at vi kan gi deg tilgang og vise kvitteringene.</p>
         <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>
         <p><b>Profilen.</b> I Kløver Dashboard kan du fylle ut firmanavn, navnet ditt og rollen din, og laste opp logoen til firmaet ditt. Vi lagrer det sammen med kundenummeret ditt i en database i EU. Navnet og firmanavnet vises i dashboardet, og firmanavnet, navnet og logoen kan stå på firmarapportene du laster ned. Rollen hjelper oss å forstå hvem som bruker Kløver. Firmarapportene lages i nettleseren din og lagres ikke hos Kløver. Du kan endre eller tømme profilen og fjerne logoen når du vil, under Konto og abonnement.</p>
+        <p><b>Flere brukere.</b> Med Pro kan den som eier abonnementet, invitere to kolleger. Vi lagrer e-postadressen som er invitert, og når invitasjonen ble sendt og tatt imot, sammen med kundenummeret til eieren i en database i EU, og sender en e-post med invitasjonen. Den sier hvem som inviterer, med navn og firmanavn fra profilen. Brukerne på en konto deler overvåkingslisten, kundekontrollrapportene, de lagrede segmentene, firmanavnet og logoen. Eieren ser navnet, rollen og e-postadressen til de andre brukerne, og når de sist logget inn. Hver bruker har sine egne innlogginger og sin egen e-post med endringer. Eieren kan fjerne en bruker, og brukeren kan selv gå ut av kontoen. Da slettes raden om brukeren i kontoen, og brukeren logges ut.</p>
         <p><b>E-post med endringer.</b> Med Pro sender vi deg en e-post med det som har skjedd med selskapene du følger, når noe har endret seg. Du velger om den skal komme hver dag eller hver uke, og hvilken dag. Den går til e-postadressen du logger inn med, og inneholder selskapene og endringene, men ikke navn på personer. Du kan endre det eller melde deg av under Overvåking i Kløver Dashboard, eller melde deg av med lenken i e-posten. Mens du får e-posten, regnes overvåkingslisten som brukt.</p>
-        <p><b>Kundekontrollrapporter.</b> Med Pro kan du lagre en kundekontroll som en rapport, i Kløver Dashboard eller fra Claude. Rapporten inneholder kundekontrollen slik den var da du lagret den, med navn og fødselsår på personer med roller i selskapet og på eiere med minst 5 %, og eventuelle navnetreff på sanksjonslistene og PEP-listen. Den inneholder også risikonivået og vurderingen du skriver, e-posten din og tidspunktet. Rapporten lagres sammen med kundenummeret ditt i en database i EU, og bare du kan se den, i Kløver Dashboard eller i Claude. Ber du Claude hente en rapport, sendes den til Claude som andre svar fra Kløver (se under). Den slettes automatisk fem år etter at den ble lagret, og du kan slette den selv før det. Du kan lese, skrive ut og slette rapportene også etter at abonnementet er avsluttet.</p>
+        <p><b>Kundekontrollrapporter.</b> Med Pro kan du lagre en kundekontroll som en rapport, i Kløver Dashboard eller fra Claude. Rapporten inneholder kundekontrollen slik den var da du lagret den, med navn og fødselsår på personer med roller i selskapet og på eiere med minst 5 %, og eventuelle navnetreff på sanksjonslistene og PEP-listen. Den inneholder også risikonivået og vurderingen du skriver, e-posten din og tidspunktet. Rapporten lagres sammen med kundenummeret ditt i en database i EU, og bare du og de andre brukerne på kontoen din kan se den, i Kløver Dashboard eller i Claude. Ber du Claude hente en rapport, sendes den til Claude som andre svar fra Kløver (se under). Den slettes automatisk fem år etter at den ble lagret, og du kan slette den selv før det. Du kan lese, skrive ut og slette rapportene også etter at abonnementet er avsluttet.</p>
         <p>For opplysningene i rapportene er du behandlingsansvarlig, og Kløver er databehandler som lagrer dem for deg, slik det står i punktet om kundekontrollrapporter i <a class="lnk" href="#/vilkar">vilkårene</a>. Personer som står i en rapport og vil bruke rettighetene sine, må derfor henvende seg til deg. Ber en person om å bli skjult på Kløver, gjelder det nye oppslag. Rapporter som allerede er lagret, endres ikke, fordi de dokumenterer hva registrene viste da kundekontrollen ble gjort.</p>
         <p><b>Bruk og logger.</b> For å drive tjenesten, hindre misbruk og rette feil registrerer vi tekniske opplysninger om oppslagene, som tidspunkt, IP-adresse, hvilket verktøy som ble brukt og eventuelle feilmeldinger. Loggene slettes automatisk etter kort tid, og senest etter 30 dager.</p>
         <p><b>Grunnlag.</b> Behandlingen er nødvendig for å oppfylle avtalen med deg (artikkel 6 nr. 1 bokstav b) og for å oppfylle regnskapsplikten (bokstav c). Sikkerhetslogger behandles på grunnlag av berettiget interesse (bokstav f).</p>
@@ -4066,7 +4067,7 @@ function privacy() {
       jSec('Hvem som behandler opplysningene for oss', `<p><b>Cloudflare</b> drifter Kløver og lagrer eieropplysningene, sanksjonslistene, PEP-listen, innloggingene og kundekontrollrapportene for oss, etter Cloudflares databehandleravtale. Databasene ligger i EU. Når opplysningene leveres, kan Cloudflare behandle dem utenfor EØS, og bruker da EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>Stripe</b> (Stripe Payments Europe, Irland) behandler betalingen og kvitteringene for abonnementet. Stripe er selv ansvarlig for noe av behandlingen, som kontroll mot svindel og hvitvasking, etter Stripes egen personvernerklæring. Opplysningene kan overføres til USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>Clerk</b> leverer innloggingen og lagrer e-posten din og opplysninger om innloggingene i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
-        <p><b>Resend</b> sender e-posten med endringer for oss. Den sendes fra Irland, men Resend lagrer e-postadressen din og innholdet i e-posten i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
+        <p><b>Resend</b> sender e-posten med endringer og invitasjonene til flere brukere for oss. Den sendes fra Irland, men Resend lagrer e-postadressen din og innholdet i e-posten i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>GitHub</b> driver selve nettsiden, men har ikke eieropplysningene eller kundeopplysningene. Vi selger ikke opplysninger.</p>`),
       jSec('Hvor lenge', `<p>Vi viser de tre siste årene fra aksjonærregisteret. Når et nytt år blir tilgjengelig, i mai, erstatter det det eldste, og opplysninger som ikke lenger er med, slettes.</p>
         <p>Innloggingen til Kløver MCP for Claude og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kundekontrollrapporter slettes automatisk fem år etter at de ble lagret, også om abonnementet er avsluttet før det. E-postene med endringer slettes hos Resend etter 30 dager. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
@@ -4092,7 +4093,8 @@ function vilkar() {
         <p><b>Kvitteringer.</b> Kvitteringene ligger under «Konto og abonnement» i Kløver Dashboard. Vi sender ikke kvittering på e-post hver gang abonnementet fornyes.</p>
         <p>Endrer vi prisen, varsler vi deg på e-post minst 30 dager før den nye prisen gjelder. Du kan si opp før endringen trer i kraft.</p>`),
       jSec('4. Varighet og oppsigelse', `<p>Abonnementet løper fra periode til periode, en måned eller et år etter hva du har valgt. Det er ingen binding utover perioden du har betalt for. Du sier opp under <a class="lnk" href="${CLAUDE_KONTO}" target="_blank" rel="noopener">«Konto og abonnement» i Kløver Dashboard</a>. Etter oppsigelsen har du tilgang ut perioden du har betalt for. Sier du opp i prøveperioden, har du tilgang ut prøveperioden, og ingenting blir trukket. Vi refunderer ikke påbegynte perioder, med mindre du bruker angreretten eller loven gir deg rett til det.</p>`),
-      jSec('5. Hvem som kan bruke abonnementet', `<p>Abonnementet gjelder for én bruker, og knyttes til e-postadressen det er kjøpt med. Du må ikke dele innloggingen med andre. Skal flere i en virksomhet bruke Kløver, trenger hver bruker sitt eget abonnement. Du kan være innlogget i Kløver Dashboard på høyst tre nettlesere samtidig, og ha Kløver koblet til høyst tre Claude-kontoer. Logger du inn på en ny, blir den eldste logget ut.</p>`),
+      jSec('5. Hvem som kan bruke abonnementet', `<p>Abonnementet knyttes til e-postadressen det er kjøpt med. Med Basis gjelder det for én bruker. Med Pro kan du invitere to personer til i samme virksomhet, så dere er tre brukere. Hver bruker logger inn med sin egen e-postadresse, og dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene. Du er kunden og har ansvaret for hvem du inviterer, og kan fjerne dem når du vil. Bare du kan endre eller si opp abonnementet. Bytter du fra Pro til Basis, har de andre brukerne ikke tilgang før du bytter tilbake.</p>
+        <p>Ingen må dele innloggingen sin med andre. Skal flere enn tre i en virksomhet bruke Kløver, trenger de et eget abonnement. Hver bruker kan være innlogget i Kløver Dashboard på høyst tre nettlesere samtidig, og ha Kløver koblet til høyst tre Claude-kontoer. Logger du inn på en ny, blir den eldste logget ut.</p>`),
       jSec('6. Tillatt bruk', `<p>Du kan bruke Kløver til lovlige formål i egen virksomhet eller privat. Du kan ikke:</p>
         <ul><li>selge videre, leie ut eller på annen måte gjøre tjenesten eller opplysningene tilgjengelige for andre som en egen tjeneste</li><li>laste ned, kopiere eller bygge opp egne registre eller databaser fra Kløver, automatisk eller i stort omfang</li><li>omgå grensene for antall oppslag eller andre tekniske begrensninger</li><li>bruke opplysninger om personer på en måte som bryter personvernregelverket, for eksempel til uønsket markedsføring eller kartlegging av enkeltpersoner</li></ul>
         <p>Du er selv behandlingsansvarlig for personopplysninger du henter fra Kløver og bruker videre.</p>`),

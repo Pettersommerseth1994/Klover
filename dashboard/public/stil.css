@@ -816,3 +816,12 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 /* Skjema med felt og knapp på én rad. Når knappen havner på en ny linje, får den luft over seg. */
 form.rad-skjema:not(.kort){display:flex;gap:12px}
 .bekreft-modal{width:min(440px,calc(100% - 24px))}
+/* Brukerne på kontoen (Pro): eieren og opptil to kolleger, invitasjonen og «Gå ut av kontoen» */
+.rad.bruker .t b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rad.bruker .s{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.kb-fjern{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;color:var(--mut);background:transparent;border-color:transparent}
+.kb-fjern:hover{color:#b3261e;background:#fbe3e0;border-color:#fbe3e0}
+.kb-fjern:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.kb-inviter{flex-wrap:nowrap}
+.kb-inviter input{flex:1;width:auto}
+.kb-svar:empty{display:none}

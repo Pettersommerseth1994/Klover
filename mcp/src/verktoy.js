@@ -119,12 +119,14 @@ const KATALOG = new Map(), SKRIVENDE = new Set(), ALLE = new Map();
 
 // Kjører et verktøy for en kunde, med grensene per minutt og per døgn. Gir { data } eller { feil }.
 // Brukes av MCP-en (kjor) og av dashboardet (dashboardFunksjon), så begge får de samme tallene og grensene.
-async function utfor(navn, fn, args, kunde) {
-  if (!(await innenfor(env.KUNDE_GRENSE, kunde))) return { feil: 'For mange oppslag på kort tid. Vent et minutt og prøv igjen.', status: 429 };
-  const stopp = await dognGrense(kunde, TUNGE.has(navn), PERSONER.has(navn));
+// kunde er kontoen (dataene, som overvåkingslisten), person den som spør (grensene). De er like, unntatt for de andre
+// brukerne i en Pro-konto (brukere.js), som har sine egne grenser.
+async function utfor(navn, fn, args, kunde, person = kunde) {
+  if (!(await innenfor(env.KUNDE_GRENSE, person))) return { feil: 'For mange oppslag på kort tid. Vent et minutt og prøv igjen.', status: 429 };
+  const stopp = await dognGrense(person, TUNGE.has(navn), PERSONER.has(navn));
   if (stopp) return { feil: stopp, status: 429 };
   try {
-    return { data: await fn(args, kunde) };
+    return { data: await fn(args, kunde, person) };
   } catch (e) {
     if (e instanceof Kildefeil) return { feil: e.message, status: 422 };
     console.error('verktøy', navn, e?.stack || e);
@@ -133,18 +135,19 @@ async function utfor(navn, fn, args, kunde) {
 }
 
 async function kjor(navn, fn, args) {
-  const r = await utfor(navn, fn, args, String(getMcpAuthContext()?.props?.kunde || 'ukjent'));
+  const props = getMcpAuthContext()?.props, kunde = String(props?.kunde || 'ukjent');
+  const r = await utfor(navn, fn, args, kunde, String(props?.bruker || kunde));
   return r.feil ? feil(r.feil) : svar(r.data);
 }
 
 // Kløver Dashboard: kjør et verktøy med navn og argumenter for en innlogget kunde (se dashboard.js)
-export async function dashboardFunksjon(navn, args, kunde) {
+export async function dashboardFunksjon(navn, args, kunde, person = kunde) {
   if (!ALLE.size) lagServer(); // fyller katalogen første gang
   const f = NYE[navn] || ALLE.get(navn) || BARE_DASHBOARD[navn];
   if (!f) return { feil: `Fant ingen funksjon som heter «${navn}».`, status: 404 };
   const p = z.object(f.input).safeParse(args ?? {});
   if (!p.success) return { feil: `Feil i argumentene til ${navn}: ${z.prettifyError(p.error)}`, status: 400 };
-  return utfor(navn, f.fn, { ...p.data, [FRA_DASHBOARD]: true }, kunde);
+  return utfor(navn, f.fn, { ...p.data, [FRA_DASHBOARD]: true }, kunde, person);
 }
 
 function verktoy(server, navn, tittel, beskrivelse, input, fn, annotations = LES) {
@@ -162,11 +165,12 @@ const rapportRad = r => ({ id: r.id, orgnr: r.orgnr, navn: r.navn, lagret: r.lag
 
 const erPro = async kunde => !!kunde && kunde !== 'ukjent' && (await pakkeFor(kunde).catch(() => null)) === 'pro';
 
-async function lagreKundekontroll(kunde, a) {
+async function lagreKundekontroll(kunde, a, person = kunde) {
   if (!kunde || kunde === 'ukjent') throw new Kildefeil('Fant ikke kontoen. Koble til Kløver på nytt.');
   if ((await pakkeFor(kunde).catch(() => null)) !== 'pro') throw new Kildefeil('Å lagre kundekontrollen som rapport krever Pro.');
-  const epost = (await hentKunde(kunde).catch(() => null))?.epost || null;
-  const r = await lagreRapport(kunde, epost, { ...a, orgnr: orgnr(a.orgnr) }, 'claude');
+  // Rapporten viser hvem som lagret den: e-posten til den som er koblet til, også når kontoen har flere brukere
+  const epost = (await hentKunde(person).catch(() => null))?.epost || null;
+  const r = await lagreRapport(kunde, epost, { ...a, orgnr: orgnr(a.orgnr) }, 'claude', person);
   if (r.feil) throw new Kildefeil(r.feil);
   return rensk({
     lagret: true,
@@ -523,7 +527,7 @@ export function lagServer() {
       risiko: z.enum(['lav', 'middels', 'hoy']).optional().describe('Risikonivået brukeren har valgt: lav, middels eller hoy (høy). Utelat når brukeren ikke har valgt'),
       vurdering: z.string().max(MAKS_VURDERING).optional().describe(`Brukerens vurdering med brukerens ord: hva som er sjekket, hvorfor risikonivået ble valgt og hva som må følges opp. Høyst ${MAKS_VURDERING} tegn`),
     },
-    (a, kunde) => lagreKundekontroll(kunde, a),
+    (a, kunde, person) => lagreKundekontroll(kunde, a, person),
     LAGRE);
 
   verktoy(server, 'bransjetall_ssb', 'Bransjetall fra SSB',

@@ -14,8 +14,9 @@ import { env, WorkerEntrypoint } from 'cloudflare:workers';
 import { lagServer } from './verktoy.js';
 import { innlogging } from './innlogging.js';
 import { dashboard } from './dashboard.js';
-import { tilgang, stripeVarsel } from './betaling.js';
+import { abonnementer, stripeVarsel } from './betaling.js';
 import { brukerGyldig } from './clerk.js';
+import { kontoFor, tilgangI } from './brukere.js';
 import { sendEpostvarsel } from './epostvarsel.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
@@ -25,14 +26,19 @@ const mcp = createMcpHandler(lagServer);
 // Ved hver fornyelse (omtrent hver time) sjekkes abonnementet på nytt (betaling.js, oppdatert av varslene fra Stripe),
 // og at kontoen ikke er slettet eller sperret i innloggingen. Er abonnementet over, stoppes innloggingen, og Claude ber
 // kunden logge inn igjen. Koblinger fra før byttet av betalingsløsning (props.shopify) må kobles til på nytt.
+// props.kunde er kontoen, props.bruker den som koblet til (brukere.js). Er brukeren ikke lenger med i kontoen, eller har
+// kontoen ikke lenger Pro, stoppes koblingen.
 const UTE = () => new OAuthError('temporarily_unavailable', { description: 'Innloggingen svarte ikke. Prøv igjen om litt.', statusCode: 503 });
 async function sjekkAbonnement({ grantType, props }) {
   if (grantType !== 'refresh_token' || !props?.kunde || props.kunde === 'test') return;
   if (props.shopify) throw new OAuthError('invalid_grant', { description: 'Innloggingen er byttet. Koble til Kløver på nytt.' });
-  const [aktiv, gyldig] = await Promise.all([tilgang(props.kunde).catch(() => null), brukerGyldig(props.kunde)]);
-  if (aktiv === null) throw UTE();
+  const person = String(props.bruker || props.kunde), medlem = person !== String(props.kunde);
+  const [abo, gyldig, konto] = await Promise.all([abonnementer(props.kunde).catch(() => null), brukerGyldig(person),
+    medlem ? kontoFor(person).catch(() => null) : props.kunde]);
+  if (abo === null || konto === null) throw UTE();
   if (gyldig === false) throw new OAuthError('invalid_grant', { description: 'Kontoen finnes ikke lenger. Koble til Kløver på nytt.' });
-  if (!aktiv) throw new OAuthError('invalid_grant', { description: 'Abonnementet på Kløver er ikke aktivt.' });
+  if (String(konto) !== String(props.kunde)) throw new OAuthError('invalid_grant', { description: 'Du er ikke lenger med i Kløver-kontoen. Koble til Kløver på nytt.' });
+  if (!tilgangI(abo, props.kunde, person)) throw new OAuthError('invalid_grant', { description: medlem ? 'Kløver-kontoen du er med i, har ikke lenger Pro.' : 'Abonnementet på Kløver er ikke aktivt.' });
   return { newProps: { ...props, sjekket: Date.now() } };
 }
 
