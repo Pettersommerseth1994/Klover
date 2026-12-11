@@ -19,7 +19,7 @@ import { lei } from './lei.js';
 import { smilefjes } from './smilefjes.js';
 import { forskningsmidler } from './fou.js';
 import { bransjetall } from './ssb.js';
-import { anbud } from './ted.js';
+import { anbud } from './anbud.js';
 import { offentligStotte } from './stotte.js';
 import { kunder, storsteByraa } from './regnskapskunder.js';
 import { verv, rolleendringer } from './verv.js';
@@ -27,7 +27,7 @@ import { overvaking, endringer, antallKunder, MAKS_LISTE } from './overvaking.js
 import { pakkeFor, hentKunde } from './betaling.js';
 import { listeRapporter, antallRapporter, hentRapport, lagreRapport, LAGRES_AAR, MAKS_VURDERING, FRA } from './rapporter.js';
 
-const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
+const INSTRUKSJONER = `Kløver gir data fra offentlige registre om norske selskaper og bransjer: Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, Doffin, TED og sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA.
 Verktøyene:
 - sok_selskap, selskap, roller, konsern: grunndata, kontaktinfo, ledelse, styre, signatur, prokura og konsernstruktur. lei (gjennom flere_funksjoner): LEI-koden, morselskap og datterselskaper også i utlandet, og ISIN-koder, fra GLEIF
 - regnskapsforer_kunder og storste_regnskapsforere: kundene til et regnskapsselskap eller revisjonsselskap, og hvem som har flest kunder. Kall dem regnskapsselskaper og revisorer, ikke byråer
@@ -540,17 +540,17 @@ export function lagServer() {
     a => bransjetall(a));
 
   verktoy(server, 'anbud', 'Offentlige anbud',
-    'Offentlige anskaffelser fra TED (EUs kunngjøringsbase): kontrakter et selskap har vunnet, konkurranser et offentlig organ har kunngjort som innkjøper, eller åpne konkurranser på et søkeord eller en CPV-kode. Gjelder norske kunngjøringer over EØS-terskelverdiene. Nyeste først.',
+    'Offentlige anskaffelser: kontrakter et selskap har vunnet, konkurranser et offentlig organ har kunngjort som innkjøper, eller konkurranser på et søkeord, en CPV-kode eller med frist fram i tid. Med Pro søkes det i Doffin, som har alle norske kunngjøringer fra 2017, også under EØS-terskelverdiene. Uten Pro søkes det i TED (EUs kunngjøringsbase), som bare har dem over terskelverdiene. Nyeste først, og åpne konkurranser med nærmeste frist først.',
     {
       orgnr: z.string().optional().describe('Organisasjonsnummer til leverandøren (vinner) eller innkjøperen'),
       rolle: z.enum(['vunnet', 'innkjoper']).optional().describe('vunnet: kontrakter selskapet har vunnet (standard). innkjoper: konkurranser organet har kunngjort.'),
       sok: z.string().optional().describe('Søkeord i kunngjøringene, for eksempel «renhold» eller «drone»'),
       cpv: z.string().regex(/^\d{8}$/).optional().describe('CPV-kode med åtte siffer, for eksempel «72000000» for IT-tjenester'),
-      type: z.enum(['alle', 'aapne', 'tildelinger']).optional().describe('aapne: konkurranser med frist fram i tid. tildelinger: inngåtte kontrakter. Standard: alle'),
+      type: z.enum(['alle', 'aapne', 'tildelinger']).optional().describe('aapne: konkurranser med frist fram i tid, nærmeste frist først. tildelinger: inngåtte kontrakter. Standard: alle. Med Pro kan aapne brukes alene, uten søkeord'),
       fra_dato: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Bare kunngjøringer publisert fra denne datoen, ÅÅÅÅ-MM-DD'),
       antall: z.number().int().min(1).max(50).optional().describe('Standard 10'),
     },
-    a => anbud(a));
+    async (a, kunde) => anbud(a, { pro: await erPro(kunde) }));
 
   verktoy(server, 'sanksjonssjekk', 'Sanksjonssjekk',
     'Sjekker navn mot sanksjonslistene til EU (som også har FNs sanksjoner), Storbritannia og USA (OFAC). Med organisasjonsnummer sjekkes selskapet, alle med roller og endelige eiere med minst 5 %. Med navn sjekkes ett navn, gjerne med fødselsår. Gir navnetreff som må kontrolleres, ikke bekreftet identitet.',

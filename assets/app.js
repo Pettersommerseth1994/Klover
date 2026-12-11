@@ -3201,7 +3201,7 @@ const PRO_KLAR = true;
 // Årsprisene er rundt 21 % lavere enn 12 måneder, så «Spar 20 %» stemmer for alle pakkene
 const PAKKE_PRIS = { maaned: { pro: '349', max: '790' }, aar: { pro: '3 290', max: '7 490' } };
 const pkTekst = felt => `<span data-pk-t="${felt}">${PAKKE_PRIS[aboValg][felt]}</span>`;
-// Det som er lovet i en pakke, men ikke er klart (Doffin i Pro), merkes «Kommer».
+// Det som er lovet i en pakke, men ikke er klart, merkes «Kommer».
 // Et punkt er enten en tekst (med i dag) eller KOMMER(tekst). pkPunkt tegner punktet i listene, pkCelle i sammenligningen.
 const KOMMER = t => ({ t, kommer: true });
 const KOMMER_MERKE = '<span class="pk-kommer">Kommer</span>';
@@ -3250,7 +3250,7 @@ const CL_FAQ = [
   ['Hvordan sier jeg opp?', `Logg inn i <a class="lnk" href="https://dashboard.kloverdata.no/#/konto" target="_blank" rel="noopener">Kløver Dashboard</a> med e-posten du kjøpte med, åpne «Konto og abonnement» og trykk «Si opp». Du kan si opp når du vil, og har tilgang ut perioden du har betalt for, enten du betaler månedlig eller årlig.`],
   ['Kan jeg prøve gratis?', `Ja. Første gang kan du prøve gratis i ${PROEVE_DAGER} dager. Du legger inn kort når du starter, men ingenting trekkes før prøveperioden er over. Sier du opp i prøveperioden, betaler du ingenting.`],
   ['Hvor finner jeg kvitteringene?', 'I Kløver Dashboard, under «Konto og abonnement». Der kan du også bytte kort og plan. Vi sender ikke e-post hver gang abonnementet fornyes.'],
-  ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
+  ['Hvor kommer dataene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, Doffin, TED og de offisielle sanksjonslistene. Claude får bare tall som står i registrene.'],
   ['Kan jeg følge med på selskaper?', 'Ja. Be Claude legge selskapene i overvåkingslisten din, og spør for eksempel hver mandag hva som har endret seg. Du får endringer i adresse, navn, ansatte, konkurs, avvikling og årsregnskap, hvem som har kommet inn i og gått ut av ledelse og styre, og ny offentlig støtte. Listen lagres på kontoen din, og er den samme i Kløver Dashboard.'],
   ['Er dette en fullstendig kundekontroll?', 'Nei. Det er et datagrunnlag fra offentlige registre. Endelige eiere er beregnet fra Aksjonærregisteret og er ikke det samme som Registeret over reelle rettighetshavere, og et navnetreff på en sanksjonsliste er ikke en bekreftet identitet.'],
   ['Virker det med ChatGPT?', 'Ikke ennå. Foreløpig er Kløver laget for Claude.'],
@@ -3725,7 +3725,7 @@ const KDP_FAQ = [
   ['Hvordan logger jeg inn?', `Gå til <a class="lnk" href="${DASHBOARD}/">dashboard.kloverdata.no</a> og logg inn med e-posten du kjøpte abonnementet med. Du får en kode på e-post.`],
   ['Virker det på mobil?', 'Ja. Dashboardet virker i nettleseren på PC, nettbrett og mobil.'],
   ['Kan flere bruke samme abonnement?', 'Med Basis gjelder abonnementet for én bruker. Med Pro kan du invitere to kolleger, så dere er tre. Dere deler overvåkingslisten og kundekontrollrapportene, og hver logger inn med sin egen e-post. Hver bruker kan være innlogget på høyst tre nettlesere samtidig.'],
-  ['Hvor kommer tallene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, TED og de offisielle sanksjonslistene. Kilden står ved tallene.'],
+  ['Hvor kommer tallene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, Doffin, TED og de offisielle sanksjonslistene. Kilden står ved tallene.'],
   CL_FAQ.find(([q]) => q.startsWith('Er dette en fullstendig')),
   CL_FAQ.find(([q]) => q.startsWith('Hvordan sier jeg opp')),
 ];
@@ -3814,14 +3814,14 @@ function dashboardPage(q) {
 const VENTELISTE_API = '';
 const PK_IK_BASIS = KD_IKON;
 const PK_BASIS = ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle norske selskaper', 'Segmentering og topplister', 'Sanksjonssjekk og grunnlag for kundekontroll', 'Kundelistene til alle regnskapsførere', 'Følg opptil 200 selskaper', '1 bruker'];
-const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', '3 brukere', KOMMER('Anbud fra Doffin')];
+const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', 'Alle norske anbud fra Doffin', '3 brukere'];
 const PK_MAX = ['Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
   ['Oppslag og data', [['Regnskap, roller, eiere og konsern', 1, 1, 1], ['Segmentering og topplister', 1, 1, 1], ['Kundelistene til alle regnskapsførere', 1, 1, 1], ['Kløver MCP for Claude', 1, 1, 1]]],
   ['Kundekontroll', [['Sanksjonssjekk (EU, FN, Storbritannia, USA)', 1, 1, 1], ['Sjekk av politisk eksponerte personer (PEP)', 0, 1, 1], ['Kundekontrollrapport som lagres i 5 år', 0, 1, 1]]],
   ['Følge med', [['Selskaper du kan følge', '200', '2 000', '10 000'], ['Alle kundene til regnskapsselskaper og revisorer følges automatisk', 0, 1, 1], ['E-post med endringer', 0, 'Hver uke', 'Hver dag']]],
-  ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Anbud fra Doffin', 0, KOMMER(''), 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
+  ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Offentlige anbud over EØS-terskelverdiene', 1, 1, 1], ['Alle norske anbud fra Doffin', 0, 1, 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
   ['Kreditt', [['Kredittvurdering og anbefalt kredittramme', 0, 0, 1], ['Betalingsanmerkninger', 0, 0, 1], ['Pant og heftelser fra Løsøreregisteret', 0, 0, 1]]],
   ['Norden', [['Selskaper i Sverige, Danmark og Finland', 0, 0, 1]]],
   ['Konto', [['Brukere', '1', '3', '10'], ['Fast kontaktperson', 0, 0, 1]]],

@@ -324,7 +324,7 @@ const PRO_FUNKSJON = {
   brukere: { t: 'Flere brukere med Pro', p: 'Med Pro kan tre personer bruke kontoen: du og to kolleger. Dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene, og hver logger inn med sin egen e-post.' },
 };
 // Det samme som står om Pro på prissiden (PK_PRO i assets/app.js), uten det som er merket «Kommer»
-const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF', '3 brukere'];
+const PRO_PUNKTER = ['Last ned lister som Excel og CSV', 'Følg opptil 2 000 selskaper', 'Kundekontrollrapport som lagres i 5 år', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'E-post hver dag eller uke med det som har endret seg', 'Firmarapport som PDF', 'Alle norske anbud fra Doffin', '3 brukere'];
 const PRO_MAILTO = `mailto:kontakt@kloverdata.no?subject=${encodeURIComponent('Venteliste for Pro')}&body=${encodeURIComponent('Hei!\n\nJeg vil gjerne få beskjed når Pro er klar.\n')}`;
 function proModal(nokkel) {
   const f = PRO_FUNKSJON[nokkel] || PRO_FUNKSJON.konto;
@@ -1641,8 +1641,15 @@ const FANE = {
       ${st.per_aar?.length ? `<h3>Per år</h3>${tabell(st.per_aar, ['aar', 'antall', 'sum_oppgitte_belop'])}` : ''}
       ${st.storste_givere?.length ? `<h3>Største givere</h3>${tabell(st.storste_givere, ['navn', 'antall', 'sum'])}` : ''}
       <h3>Tildelinger</h3>${tabell(st.tildelinger, ['dato', 'belop', 'giver', 'formaal', 'instrument'])}` : '<p class="tom">Ingen tildelinger i Støtteregisteret.</p>', { merknad: st.merknad, kilde: st.kilde });
-    const liste_ = Object.entries(an).find(([k, v]) => Array.isArray(v) && typeof v[0] === 'object')?.[1];
-    const anbud = an.feil ? feilKort(an.feil) : kort('Offentlige anbud vunnet', an.treff_totalt ? `<p class="stort">${nf.format(an.treff_totalt)} kunngjøringer</p>${tabell(liste_ || [])}` : '<p class="tom">Ingen kontrakter i TED.</p>', { merknad: an.merknad, kilde: an.kilde });
+    // Anbud vunnet (Doffin med Pro, TED ellers): tittelen lenker til kunngjøringen, type, innkjøper og dato under, og den
+    // estimerte verdien til høyre. Med Doffin er antallet «minst» når navnet står i flere kunngjøringer enn Kløver henter.
+    const anbudRad = x => `<div class="rad"><span class="t"><a href="${esc(x.lenke)}" target="_blank" rel="noopener">${esc(x.tittel || x.id)}</a>
+      <span class="s">${esc([x.type, x.innkjoper, dato(x.publisert)].filter(Boolean).join(' · '))}</span></span><b class="fou-belop">${x.verdi?.belop ? esc(kr(x.verdi.belop)) : ''}</b></div>`;
+    const kunngj = an.kunngjoringer || [];
+    const anbud = an.feil ? feilKort(an.feil) : kort('Offentlige anbud vunnet', kunngj.length ? `<p class="stort">${an.flere_finnes ? 'Minst ' : ''}${nf.format(an.treff_totalt)} ${an.treff_totalt === 1 ? 'kunngjøring' : 'kunngjøringer'}</p>
+      <div class="rader">${kunngj.slice(0, 6).map(anbudRad).join('')}</div>
+      ${kunngj.length > 6 ? `<details class="fjes-mer"><summary>Vis ${nf.format(kunngj.length - 6)} til</summary><div class="rader">${kunngj.slice(6).map(anbudRad).join('')}</div></details>` : ''}`
+      : '<p class="tom">Fant ingen kontrakter selskapet har vunnet.</p>', { merknad: an.merknad, kilde: an.kilde });
     // Forskningsmidler fra Forskningsrådet og EU, bare når selskapet har prosjekter
     const fouRad = (x, belop) => `<div class="rad"><span class="t"><a href="${esc(x.lenke)}" target="_blank" rel="noopener">${esc(x.akronym ? `${x.akronym}: ${x.tittel || ''}` : x.tittel || x.prosjekt)}</a>
       <span class="s">${esc([x.type || x.program, x.rolle, [x.fra, x.til].filter(Boolean).map(d => String(d).slice(0, 4)).join('–'), x.status].filter(Boolean).join(' · '))}</span></span><b class="fou-belop">${belop}</b></div>`;

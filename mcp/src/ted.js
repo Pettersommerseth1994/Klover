@@ -1,6 +1,7 @@
 // Offentlige anbud fra TED (Tenders Electronic Daily, EUs kunngjøringsbase), API v3 uten nøkkel.
-// Norske kunngjøringer over EØS-terskelverdiene ligger der. Mindre anskaffelser som bare er på Doffin, kobles på
-// når vi har en nøkkel til Doffins API. Lisens: fritt gjenbruk (Kommisjonens gjenbrukspolicy), kilde TED.
+// Norske kunngjøringer over EØS-terskelverdiene ligger der. Basis søker her. Pro søker i Doffin (doffin.js), som også har
+// de mindre anskaffelsene, og TED er reserve når Doffin ikke svarer (anbud.js). Lisens: fritt gjenbruk
+// (Kommisjonens gjenbrukspolicy), kilde TED.
 import { Kildefeil, rensk } from './felles.js';
 
 const TYPE = { 'cn-standard': 'Konkurranse', 'cn-social': 'Konkurranse', 'can-standard': 'Tildeling', 'can-social': 'Tildeling', 'can-modif': 'Endring av kontrakt', 'pin-only': 'Forhåndskunngjøring', 'pin-buyer': 'Forhåndskunngjøring', 'veat': 'Intensjonskunngjøring' };
@@ -65,7 +66,7 @@ export async function anbud(a) {
         lenke: `https://ted.europa.eu/no/notice/-/detail/${n['publication-number']}`,
       };
     }),
-    merknad: 'TED har norske kunngjøringer over EØS-terskelverdiene. Mindre anskaffelser som bare er kunngjort på Doffin, er ikke med ennå. Verdien er den samlede kontraktsverdien i kunngjøringen, ikke nødvendigvis det vinneren fikk.',
+    merknad: 'TED har norske kunngjøringer over EØS-terskelverdiene. Verdien er den samlede kontraktsverdien i kunngjøringen, ikke nødvendigvis det vinneren fikk.',
     kilde: 'TED (Tenders Electronic Daily), Den europeiske unions publikasjonskontor',
   });
 }
