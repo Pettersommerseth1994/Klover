@@ -348,7 +348,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   body.meny-apen{overflow:hidden}
 }
 @media (max-width:1100px){.rutenett.tre{grid-template-columns:repeat(2,minmax(0,1fr))}.rutenett.fire{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:760px){.rutenett.to,.rutenett.tre{grid-template-columns:1fr}.spenn2{grid-column:auto}.kort.tall b{font-size:22px}}
+@media (max-width:760px){.rutenett.to,.rutenett.tre{grid-template-columns:minmax(0,1fr)}.spenn2{grid-column:auto}.kort.tall b{font-size:22px}}
 
 /* Søkepanelet (⌘K): over hele siden, med treffene under feltet */
 .sokpanel{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:rgba(25,25,18,.3);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
@@ -589,6 +589,23 @@ body.sok-apen{overflow:hidden}
 .fjes-ikon.stopp{background:#fbe3e0;color:#8a2a20}
 .fjes{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .fjes .fyll{fill:currentColor;stroke:none}
+/* Eierne: tabell på store skjermer, liste med rader som åpnes på mobil */
+.eierliste{display:none}
+@media (max-width:700px){.eier-tabell{display:none}.eierliste{display:block}}
+.eier-sum{font-size:13px;margin-top:-6px}
+.eier{border-top:1px solid #efefef}
+.eierliste>.eier:first-child{border-top:0}
+.eier>summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}
+.eier>summary::-webkit-details-marker{display:none}
+.eier-navn{flex:1;min-width:0;font-weight:500}
+.eier>summary b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.eier>summary .i{width:16px;height:16px;color:var(--mut);transform:rotate(180deg);transition:transform .2s}
+.eier[open]>summary .i{transform:none}
+.eier-felt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:13px}
+.eier-felt dt{color:var(--mut)}
+.eier-felt dd{overflow-wrap:anywhere}
+.eier>.mer{display:inline-block;margin:0 0 12px;font-size:13.5px}
+@media(prefers-reduced-motion:reduce){.eier>summary .i{transition:none}}
 .fjes-mer summary{cursor:pointer;padding:8px 0 2px;font-size:13.5px;font-weight:500}
 .fjes-mer summary:hover{text-decoration:underline;text-underline-offset:3px}
 .fjes-mer ul{margin:4px 0 0;padding-left:20px}

@@ -1653,8 +1653,20 @@ const FANE = {
   async eiere(orgnr) {
     const [ei, ko, of, le, ek] = await Promise.all([api('eiere', { orgnr, antall: 50 }).catch(e => ({ feil: e.message })), api('konsern', { orgnr }).catch(() => null), api('offentlig_eierskap', { orgnr }).catch(() => null),
       api('lei', { orgnr }).catch(() => null), api('eierkart', { orgnr }).catch(() => null)]);
-    const aksj = ei.feil ? feilKort(ei.feil) : kort(`Aksjonærer ${ei.aar || ''}`, ei.aksjonaerer?.length ? tabell(ei.aksjonaerer, ['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer']) : '<p class="tom">Ingen aksjonærer i Aksjonærregisteret.</p>', { kilde: ei.kilde });
-    const endelige = ei.endelige_eiere?.length ? kort('Endelige eiere', tabell(ei.endelige_eiere.map(x => ({ ...x, eier_gjennom: (x.eier_gjennom || []).join(' → ') })), ['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom']), { merknad: ei.om_endelige_eiere }) : '';
+    // Eierne står i en tabell på store skjermer. På mobil blir de en liste med navn og andel, og resten når raden åpnes.
+    const eierListe = (rader, felt) => {
+      const rad = x => `<details class="eier"><summary><span class="eier-navn">${esc(x.navn)}</span><b>${pst(x.andel_prosent)}</b>${IKON.opp}</summary>
+        <dl class="eier-felt">${felt(x).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => `<dt>${k}</dt><dd>${Array.isArray(v) ? v.map(esc).join('<br>') : esc(v)}</dd>`).join('')}</dl>
+        ${x.orgnr ? `<a class="mer" href="#/selskap/${esc(x.orgnr)}">Åpne selskapet →</a>` : x.person_id ? `<a class="mer" href="#/person/${esc(x.person_id)}">Åpne personen →</a>` : ''}</details>`;
+      return `<div class="eierliste">${rader.slice(0, 10).map(rad).join('')}${rader.length > 10 ? `<details class="fjes-mer"><summary>Vis ${nf.format(rader.length - 10)} til</summary>${rader.slice(10).map(rad).join('')}</details>` : ''}</div>`;
+    };
+    const aksjFelt = x => [['Type', x.type], ['Sted', x.sted], ['Land', x.land], ['Født', x.fodselsaar],
+      ['Aksjer', x.aksjer != null ? `${nf.format(x.aksjer)}${ei.totalt_aksjer ? ` av ${nf.format(ei.totalt_aksjer)}` : ''}` : null], ['Andel året før', pst(x.andel_aaret_foer)]];
+    const endeligFelt = x => [['Type', x.type], ['Land', x.land], ['Født', x.fodselsaar],
+      ['Eier gjennom', x.veier ? x.veier.map(v => `${v.via?.length ? v.via.join(' → ') : 'Direkte'} (${pst(v.andel_prosent)})`) : x.eier_gjennom?.join(' → ')]];
+    const aksjSum = ei.antall_aksjonaerer && ei.totalt_aksjer ? `<p class="mut eier-sum">${nf.format(ei.antall_aksjonaerer)} ${ei.antall_aksjonaerer === 1 ? 'aksjonær' : 'aksjonærer'} · ${nf.format(ei.totalt_aksjer)} aksjer</p>` : '';
+    const aksj = ei.feil ? feilKort(ei.feil) : kort(`Aksjonærer ${ei.aar || ''}`, ei.aksjonaerer?.length ? `${aksjSum}<div class="eier-tabell">${tabell(ei.aksjonaerer, ['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer'])}</div>${eierListe(ei.aksjonaerer, aksjFelt)}` : '<p class="tom">Ingen aksjonærer i Aksjonærregisteret.</p>', { kilde: ei.kilde });
+    const endelige = ei.endelige_eiere?.length ? kort('Endelige eiere', `<div class="eier-tabell">${tabell(ei.endelige_eiere.map(x => ({ ...x, eier_gjennom: (x.eier_gjennom || []).join(' → ') })), ['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom'])}</div>${eierListe(ei.endelige_eiere, endeligFelt)}`, { merknad: ei.om_endelige_eiere }) : '';
     const konsern = ko?.i_konsern ? kort('Konsern', liste(ko)) : ko ? kort('Konsern', `<p class="tom">${esc(ko.merknad || 'Ikke del av et konsern.')}</p>`) : '';
     const offentlig = of && (of.statens_andel_prosent || of.kommunenes_andel_prosent) ? kort('Offentlig eierskap', `${liste({ sektor: of.sektor, statens_andel_prosent: of.statens_andel_prosent, kommunenes_andel_prosent: of.kommunenes_andel_prosent })}${of.offentlige_eiere?.length ? tabell(of.offentlige_eiere, ['navn', 'eier', 'sektor', 'andel_prosent']) : ''}`, { merknad: of.om_beregningen, kilde: of.kilde }) : '';
     // LEI fra GLEIF: morselskap og datterselskaper også i utlandet, bare for selskaper med LEI
