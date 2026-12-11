@@ -158,17 +158,15 @@ function sammenligning(orgnr) {
       ${kanUten ? `<label class="sfelt">Kunder<select data-v="k"><option value="alle">Alle kunder</option><option value="uten"${uten ? ' selected' : ''}>Uten holdingselskaper</option></select></label>` : ''}
       ${kanMidt ? `<label class="sfelt">Utvalg<select data-v="m"><option value="p">10.–90. persentil</option><option value="alle"${midt ? '' : ' selected'}>Hele fordelingen</option></select></label>` : ''}
     </div>
-    <div class="hist-tags" aria-hidden="true"><span><i class="strek stiplet"></i>Median <b>${kr(g.median)}</b></span>${harSnitt ? `<span><i class="strek"></i>Snitt <b>${kr(snitt)}</b>${andel != null ? ` · ${andel} % under` : ''}</span>` : ''}<span class="her"><i></i>${navn} <b>${kr(pk)}</b></span></div>
     <div class="hist" role="img" aria-label="Fordelingen av ${hva} blant ${esc(hvem)}${midt ? ', 10.–90. persentil' : ''}. Medianen er ${kr(g.median)}${harSnitt ? `, gjennomsnittet er ${kr(snitt)}, og ${andel} % ligger under gjennomsnittet` : ''}. ${esc(b.navn)} har ${kr(pk)}.">
-      <span class="byraalinje" data-x="${xb}"></span><span class="medianlinje" data-x="${xm}"></span>${harSnitt ? `<span class="snittlinje" data-x="${xs}"></span>` : ''}
-      <span class="hl hl-median${xm < 16 ? ' snu' : ''}" data-x="${xm}"><small>Median</small>${kr(g.median)}</span>
-      ${harSnitt ? `<span class="hl hl-snitt${xs > 84 ? ' snu' : ''}" data-x="${xs}"><small>Gjennomsnitt</small>${kr(snitt)}${andel != null ? `<em><b>${andel} %</b> ligger under</em>` : ''}</span>` : ''}
-      <span class="hl-byraa" data-xb="${xb}">${navn} · ${kr(pk)}</span>
+      <span class="byraalinje" data-l="b" data-x="${xb}"></span><span class="medianlinje" data-l="m" data-x="${xm}"></span>${harSnitt ? `<span class="snittlinje" data-l="s" data-x="${xs}"></span>` : ''}
+      <span class="tag m" data-x="${xm}" aria-hidden="true"><small>Median</small>${kr(g.median)}</span>
+      ${harSnitt ? `<span class="tag s" data-x="${xs}" aria-hidden="true"><small>Snitt</small>${kr(snitt)}</span>` : ''}
+      <span class="tag b" data-x="${xb}" aria-hidden="true"><small>${navn}</small>${kr(pk)}</span>
       <div class="soyler">${soyler}</div>
       <div class="hist-akse">${[0, 25000, 50000, 75000, 100000].map(v => `<span data-x="${sx(v)}">${v ? `${nf.format(v)}${v === 100000 ? '+' : ''}` : '0 kr'}</span>`).join('')}</div>
     </div>
-    <div class="forklaring"><span><i class="under"></i>Under snittet</span><span><i class="over"></i>Over snittet</span><span class="dobbel"><i class="her"></i>${navn}</span>
-      <span class="dobbel"><i class="strek stiplet"></i>Median</span>${harSnitt ? '<span class="dobbel"><i class="strek"></i>Gjennomsnitt</span>' : ''}</div>
+    <div class="forklaring"><span><i class="under"></i>Under snittet</span><span><i class="over"></i>Over snittet</span>${andel != null ? `<span class="andel"><b>${andel} %</b> ligger under snittet</span>` : ''}</div>
     ${midt ? `<p class="mut liten">Grafen viser selskapene fra 10. til 90. persentil, fra ${kr(m80.fra_kr)} til ${kr(m80.til_kr)} per kunde. Selskapene under 10. og over 90. persentil er tatt ut, så noen få med svært høy omsetning per kunde, for eksempel fordi de har andre inntekter enn regnskap, ikke trekker snittet opp. Medianen (50. persentil) er den samme.</p>`
       : harSnitt ? '<p class="mut liten">Noen få selskaper har svært høy omsetning per kunde, for eksempel fordi de har andre inntekter enn regnskap. De trekker snittet opp, så de fleste ligger under det. Medianen (50. persentil) er selskapet i midten: halvparten har mer og halvparten mindre.</p>' : ''}
     ${holding ? `<p class="mut liten">${uten ? `Uten holdingselskaper er omsetningen til hvert selskap delt på kundene som ikke er holdingselskaper. ${holding}` : `${holding} De har som regel enkle regnskap, så selskaper med mange av dem får lavere omsetning per kunde.`}${uoppgitt}</p>` : ''}
@@ -177,27 +175,43 @@ function sammenligning(orgnr) {
       <span class="bar"><i data-w="${(verdi(y) / nmaks) * 100}"></i></span><b>${kr(verdi(y))}</b></div>`).join('')}</div>` : ''}
   </div>`;
 }
-// Byrånavnet står på samme høyde som median og gjennomsnitt: midt over streken, til høyre eller til venstre for den, det
-// første som ikke dekker de andre tallene. Er det ikke plass, får navnet en egen rad over dem (egen-rad).
-function byraaMerke(h) {
-  const m = $('.hl-byraa', h);
-  if (!m) return;
-  h.classList.remove('egen-rad');
-  const W = h.clientWidth, w = m.offsetWidth, x = (+m.dataset.xb / 100) * W, r0 = h.getBoundingClientRect();
-  const opptatt = $$('.hl', h).map(el => { const r = el.getBoundingClientRect(); return [r.left - r0.left - 8, r.right - r0.left + 8]; });
-  const fri = l => l >= 0 && l + w <= W && opptatt.every(([fra, til]) => l + w <= fra || l >= til);
-  let l = [x - w / 2, x + 6, x - w - 6].find(fri);
-  if (l == null) { h.classList.add('egen-rad'); l = Math.min(Math.max(x - w / 2, 0), W - w); }
-  m.style.left = `${l}px`;
+// Taggene over strekene: median, snitt og selskapet, med en pil ned mot sin strek. Hver tagg prøver først å stå litt til
+// siden (median til venstre, snitt til høyre, selskapet midt over), og går en rad opp når den ikke får plass. Streken
+// starter under sin egen tagg. Taggen dekker helst ikke streken til en tagg i en høyere rad, men gjør det heller enn å
+// ikke få plass.
+function sammTagger(h) {
+  const W = h.clientWidth;
+  if (!W) return;
+  const ts = ['m', 's', 'b'].map(k => $(`.tag.${k}`, h)).filter(Boolean), rader = [], plassert = [];
+  ts.forEach(t => { t.style.left = '0px'; });
+  const radH = Math.max(...ts.map(t => t.offsetHeight)), mell = 9, pxAv = t => (+t.dataset.x / 100) * W;
+  let maksRad = 0;
+  ts.forEach(t => {
+    const w = t.offsetWidth, px = pxAv(t), k = t.classList[1], midt = px - w / 2, v = px - w + 12, hy = px - 12;
+    const valg = (k === 'm' ? [v, midt, hy] : k === 's' ? [hy, midt, v] : [midt, hy, v]).map(l => Math.min(Math.max(l, 0), W - w));
+    const ledig = (l, r) => (rader[r] || []).every(([a, b]) => l + w + 4 <= a || l >= b + 4);
+    const dekker = (l, r) => plassert.some(o => +o.dataset.r < r && Math.abs(pxAv(o) - (l + w / 2)) < w / 2 + 3);
+    for (const streng of [true, false]) for (let r = 0; r < 4; r++) {
+      const l = valg.find(x => ledig(x, r) && (!streng || !dekker(x, r)));
+      if (l == null) continue;
+      (rader[r] || (rader[r] = [])).push([l, l + w]);
+      t.style.left = `${l}px`; t.style.top = `${r * (radH + mell)}px`; t.dataset.r = r;
+      t.style.setProperty('--p', `${Math.min(Math.max(px - l, 6), w - 6)}px`);
+      plassert.push(t); maksRad = Math.max(maksRad, r);
+      return;
+    }
+  });
+  h.style.paddingTop = `${(maksRad + 1) * (radH + mell) + 2}px`;
+  ts.forEach(t => { const l = $(`[data-l="${t.classList[1]}"]`, h); if (l) l.style.top = `${+t.dataset.r * (radH + mell) + t.offsetHeight + 4}px`; });
 }
 function sammStil(rot) {
   $$('.samm [data-hp]', rot).forEach(el => { el.style.height = `${el.dataset.hp}%`; });
   $$('.samm [data-x]', rot).forEach(el => { el.style.left = `${el.dataset.x}%`; });
   $$('.samm [data-w]', rot).forEach(el => { el.style.width = `${el.dataset.w}%`; });
-  $$('.samm .hist', rot).forEach(byraaMerke);
+  $$('.samm .hist', rot).forEach(sammTagger);
 }
 let sammTid;
-addEventListener('resize', () => { clearTimeout(sammTid); sammTid = setTimeout(() => $$('.samm .hist').forEach(byraaMerke), 120); });
+addEventListener('resize', () => { clearTimeout(sammTid); sammTid = setTimeout(() => $$('.samm .hist').forEach(sammTagger), 120); });
 document.addEventListener('change', e => {
   const k = e.target.closest('.samm select[data-v]');
   if (!k) return;
@@ -998,7 +1012,7 @@ async function rute() {
   window.scrollTo(0, 0);
   if (deler[0] === 'selskap' && /^\d{9}$/.test(deler[1] || '')) await visSelskap(deler[1], deler[2] || 'oversikt', mitt);
   else if (deler[0] === 'person' && deler[1]) await visPerson(deler[1], mitt);
-  else if (deler[0] === 'overvaking') await visOvervaking(mitt);
+  else if (deler[0] === 'overvaking') { ovvSide = 0; await visOvervaking(mitt); }
   else if (deler[0] === 'konto' && deler[1] === 'pakke') await visPakkebytte(mitt, deler[2]);
   else if (deler[0] === 'konto') await visKonto(mitt);
   else if (VERKTOY[deler[0]]) await VERKTOY[deler[0]](mitt, deler[1]);
@@ -1090,6 +1104,8 @@ function endringKort(tittel, e) {
 }
 
 // ---------- Overvåking ----------
+const OVV_PER_SIDE = 20;
+let ovvSide = 0;
 async function visOvervaking(mitt, melding) {
   document.title = 'Overvåking – Kløver Dashboard';
   const vis = $('#vis');
@@ -1101,12 +1117,21 @@ async function visOvervaking(mitt, melding) {
   if (ov.feil) { $('#ovv-liste').innerHTML = feilKort(ov.feil); return; }
   visKundeneTil(ov, melding);
   // Alle kan fjernes én og én, også kundene til selskapene du følger kundene til. De kommer da ikke tilbake neste natt.
-  const rader = (ov.selskaper || []).map(s => `<div class="rad"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><a href="#/selskap/${esc(s.orgnr)}"><b>${esc(s.navn)}</b></a><span class="s">${[orgnrTekst(s.orgnr), s.kommune].filter(Boolean).map(esc).join(' · ')}</span>${s.lagt_til ? `<span class="s">Fulgt fra ${esc(dato(s.lagt_til))}</span>` : ''}${s.kunde_av?.length ? `<span class="kunde-av-rad">${kundeAv(s.kunde_av)}</span>` : ''}</span>
-    <button type="button" class="fjern-knapp" data-fjern="${esc(s.orgnr)}" aria-label="Fjern ${esc(s.navn || orgnrTekst(s.orgnr))} fra listen">${IKON.lukk}<span>Fjern</span></button></div>`).join('');
+  const radHtml = s => `<div class="rad"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><a href="#/selskap/${esc(s.orgnr)}"><b>${esc(s.navn)}</b></a><span class="s">${[orgnrTekst(s.orgnr), s.kommune].filter(Boolean).map(esc).join(' · ')}</span>${s.lagt_til ? `<span class="s">Fulgt fra ${esc(dato(s.lagt_til))}</span>` : ''}${s.kunde_av?.length ? `<span class="kunde-av-rad">${kundeAv(s.kunde_av)}</span>` : ''}</span>
+    <button type="button" class="fjern-knapp" data-fjern="${esc(s.orgnr)}" aria-label="Fjern ${esc(s.navn || orgnrTekst(s.orgnr))} fra listen">${IKON.lukk}<span>Fjern</span></button></div>`;
   const eksport = (ov.selskaper || []).map(s => ({ ...s, kunde_av: (s.kunde_av || []).join(', ') }));
-  $('#ovv-liste').innerHTML = kort(`Du følger ${nf.format(ov.antall || 0)} selskaper`, rader ? `${lastNed('overvaking', ['orgnr', 'navn', 'kommune', 'status', 'lagt_til', ['kunde_av', 'Kunde av']], eksport)}<div class="rader">${rader}</div><p class="kilde">Plass til ${nf.format(ov.plass_til || 200)} selskaper.${harPro() ? '' : ' <button type="button" class="lenkeknapp" data-pro="overvaking">Følg opptil 2 000 med Pro</button>'}</p>`
-    : '<p class="tom">Du følger ingen selskaper ennå. Søk etter et selskap og trykk «Følg selskapet».</p>');
+  // 20 selskaper per side. Siden huskes til du forlater overvåkingen, så du blir stående der når du fjerner et selskap.
+  const alle = ov.selskaper || [], sider = Math.ceil(alle.length / OVV_PER_SIDE);
+  ovvSide = Math.min(ovvSide, Math.max(0, sider - 1));
+  const tegnListe = () => {
+    const del = alle.slice(ovvSide * OVV_PER_SIDE, (ovvSide + 1) * OVV_PER_SIDE);
+    $('#ovv-liste').innerHTML = kort(`Du følger ${nf.format(ov.antall || 0)} selskaper`, alle.length ? `${lastNed('overvaking', ['orgnr', 'navn', 'kommune', 'status', 'lagt_til', ['kunde_av', 'Kunde av']], eksport)}<div class="rader">${del.map(radHtml).join('')}</div>${blaKnapper(ovvSide, sider)}<p class="kilde">Plass til ${nf.format(ov.plass_til || 200)} selskaper.${harPro() ? '' : ' <button type="button" class="lenkeknapp" data-pro="overvaking">Følg opptil 2 000 med Pro</button>'}</p>`
+      : '<p class="tom">Du følger ingen selskaper ennå. Søk etter et selskap og trykk «Følg selskapet».</p>');
+  };
+  tegnListe();
   $('#ovv-liste').onclick = async e => {
+    const bla = e.target.closest('[data-bla]');
+    if (bla) { ovvSide += +bla.dataset.bla; tegnListe(); $('#ovv-liste').scrollIntoView({ block: 'start' }); scrollBy(0, -80); return; }
     const b = e.target.closest('[data-fjern]');
     if (!b) return;
     b.disabled = true;
