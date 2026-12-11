@@ -937,13 +937,12 @@ const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"
 
 // ---------- Forside ----------
 async function home(q) {
-  document.title = 'Kløver – alt om norske selskaper';
-  const words = ['Alt', 'om', 'norske', 'selskaper,', 'enkelt', 'forklart.'], br = 3; // linjeskift etter «selskaper,»
+  document.title = 'Kløver – alt om norsk næringsliv';
   V.innerHTML = `
   <section class="hero hp" aria-labelledby="h-hero"><canvas class="field" aria-hidden="true"></canvas>
     <div class="wrap">
-      <h1 class="h1" id="h-hero" aria-label="${words.join(' ')}">${words.map((w, i) => `<span class="w" aria-hidden="true"><span class="wi" style="--i:${i}">${w}</span></span>${i === br ? '<br>' : ''}`).join(' ')}</h1>
-      <p class="lead"><span class="ld1">Søk blant alle norske virksomheter.</span> Se regnskap, eiere og topplister.</p>
+      <h1 class="h1" id="h-hero">Alt om norsk<br class="mbr"> næringsliv.</h1>
+      <p class="lead"><span class="ld1">Innsikt i regnskap, eiere, roller og topplister,</span> rett fra registrene.</p>
       <div id="hs"></div>
       <a class="fm" href="#/claude" aria-label="Kløver fungerer med Claude. Les mer"><span>Fungerer med</span><span class="fm-c">${CLAUDE_LOGO}Claude</span></a>
       ${pnPanels()}

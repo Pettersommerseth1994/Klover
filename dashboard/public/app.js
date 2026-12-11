@@ -707,7 +707,7 @@ function visKjop(meg = {}, melding) {
   app.innerHTML = `<div class="inn">
     <aside class="inn-side">
       <a class="logo" href="${NETTSIDE}/">${LOGO}Kløver</a>
-      <h1>Alt om norske selskaper.<br><span>Enkelt forklart.</span></h1>
+      <h1>Alt om norsk næringsliv.<br><span>Rett fra registrene.</span></h1>
       <p>Ett abonnement gir deg både Kløver Dashboard i nettleseren og Kløver MCP for Claude.</p>
       <ul>
         <li>${HAKE}Regnskap, roller, eiere og konsern for alle selskaper</li>
