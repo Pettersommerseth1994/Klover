@@ -1131,7 +1131,14 @@ async function visOvervaking(mitt, melding) {
   tegnListe();
   $('#ovv-liste').onclick = async e => {
     const bla = e.target.closest('[data-bla]');
-    if (bla) { ovvSide += +bla.dataset.bla; tegnListe(); $('#ovv-liste').scrollIntoView({ block: 'start' }); scrollBy(0, -80); return; }
+    // Siden blir stående der du er: blaknappene havner på samme sted på skjermen, og fokus blir på samme knapp
+    if (bla) {
+      const fra = bla.closest('.bla').getBoundingClientRect().top, retning = bla.dataset.bla;
+      ovvSide += +retning; tegnListe();
+      const ny = $('#ovv-liste .bla');
+      if (ny) { scrollBy(0, ny.getBoundingClientRect().top - fra); (ny.querySelector(`[data-bla="${retning}"]`) || ny.querySelector('[data-bla]'))?.focus({ preventScroll: true }); }
+      return;
+    }
     const b = e.target.closest('[data-fjern]');
     if (!b) return;
     b.disabled = true;
