@@ -11,6 +11,7 @@
 //
 //   GET  /api/konto/brukere                 eieren: brukerne og invitasjonene. Andre: hvem som eier kontoen.
 //   POST /api/konto/brukere {epost}         eieren inviterer (Pro). E-posten sendes gjennom Resend.
+//   POST /api/konto/brukere {send: epost}   eieren sender invitasjonen på nytt (til en som ikke har logget inn ennå)
 //   POST /api/konto/brukere {fjern: epost}  eieren fjerner en bruker eller invitasjon, og brukeren logges ut overalt
 //   POST /api/konto/brukere {forlat: true}  en bruker går ut av kontoen, og logges ut overalt
 import { env } from 'cloudflare:workers';
@@ -130,7 +131,24 @@ async function sendInvitasjon(til, fra) {
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: FRA(), to: [til], reply_to: 'kontakt@kloverdata.no', subject: m.emne, html: m.html, text: m.tekst }),
   });
-  if (!r.ok) throw new Error(`Resend svarte ${r.status}`);
+  if (!r.ok) {
+    // Hele svaret logges (uten adressen), så det går an å se hvorfor, for eksempel et domene som ikke er godkjent
+    const tekst = (await r.text().catch(() => '')).slice(0, 300);
+    throw new Error(`Resend svarte ${r.status}: ${tekst}`);
+  }
+  console.log(`invitasjon sendt (${r.status})`);
+}
+
+// Sender invitasjonen og svarer med kortet. Feiler e-posten, er invitasjonen likevel lagret, og eieren får beskjed.
+async function sendOgSvar(svar, konto, okt, e) {
+  const p = await hentProfil(konto).catch(() => null);
+  try {
+    await sendInvitasjon(e, { navn: p?.navn || null, firma: p?.firma || null, epost: okt.epost || null });
+  } catch (x) {
+    console.error('invitasjon', x?.message || x);
+    return svar({ varsel: `Invitasjonen er lagret, men e-posten ble ikke sendt. Prøv «Send invitasjonen på nytt» om litt, eller be kollegaen logge inn på ${DASH().replace(/^https?:\/\//, '')} med ${e}.` });
+  }
+  return svar({ sendt: e });
 }
 
 // ---------- Dashboardet ----------
@@ -160,6 +178,17 @@ export async function brukereRute(req, okt, pro) {
   }
   if (!eier) return json({ feil: 'Bare den som eier kontoen, kan invitere og fjerne brukere.' }, 403);
 
+  // Send invitasjonen på nytt (bare til en som ikke har logget inn ennå, og innenfor grensen per døgn)
+  if (typeof b.send === 'string') {
+    const e = norm(b.send);
+    const r = await env.MCP_DB.prepare('SELECT bruker FROM medlemmer WHERE konto = ? AND epost = ?').bind(konto, e).first();
+    if (!r) return json({ feil: 'Fant ikke invitasjonen.' }, 400);
+    if (r.bruker) return json({ feil: 'Kollegaen har allerede logget inn og er med i kontoen.' }, 400);
+    if (!pro) return json({ feil: 'Flere brukere er med i Pro.', pro: true }, 403);
+    if (!(await innenforDogn(konto))) return json({ feil: 'Du har sendt mange invitasjoner i dag. Prøv igjen i morgen.' }, 429);
+    return sendOgSvar(svar, konto, okt, e);
+  }
+
   if (typeof b.fjern === 'string') {
     const e = norm(b.fjern);
     const r = await env.MCP_DB.prepare('SELECT bruker FROM medlemmer WHERE konto = ? AND epost = ?').bind(konto, e).first();
@@ -184,12 +213,5 @@ export async function brukereRute(req, okt, pro) {
   if (!(await innenforDogn(konto))) return json({ feil: 'Du har sendt mange invitasjoner i dag. Prøv igjen i morgen.' }, 429);
 
   await env.MCP_DB.prepare('INSERT INTO medlemmer (epost, konto, invitert) VALUES (?, ?, ?)').bind(e, konto, new Date().toISOString()).run();
-  const p = await hentProfil(konto).catch(() => null);
-  try {
-    await sendInvitasjon(e, { navn: p?.navn || null, firma: p?.firma || null, epost: okt.epost || null });
-  } catch (x) {
-    console.error('invitasjon', x?.message || x);
-    return svar({ varsel: `Invitasjonen er lagret, men e-posten ble ikke sendt. Be kollegaen logge inn på ${DASH().replace(/^https?:\/\//, '')} med ${e}.` });
-  }
-  return svar({ sendt: e });
+  return sendOgSvar(svar, konto, okt, e);
 }

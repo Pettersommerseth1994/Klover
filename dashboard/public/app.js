@@ -158,6 +158,7 @@ function sammenligning(orgnr) {
       ${kanUten ? `<label class="sfelt">Kunder<select data-v="k"><option value="alle">Alle kunder</option><option value="uten"${uten ? ' selected' : ''}>Uten holdingselskaper</option></select></label>` : ''}
       ${kanMidt ? `<label class="sfelt">Utvalg<select data-v="m"><option value="p">10.–90. persentil</option><option value="alle"${midt ? '' : ' selected'}>Hele fordelingen</option></select></label>` : ''}
     </div>
+    <div class="hist-tags" aria-hidden="true"><span><i class="strek stiplet"></i>Median <b>${kr(g.median)}</b></span>${harSnitt ? `<span><i class="strek"></i>Snitt <b>${kr(snitt)}</b>${andel != null ? ` · ${andel} % under` : ''}</span>` : ''}<span class="her"><i></i>${navn} <b>${kr(pk)}</b></span></div>
     <div class="hist" role="img" aria-label="Fordelingen av ${hva} blant ${esc(hvem)}${midt ? ', 10.–90. persentil' : ''}. Medianen er ${kr(g.median)}${harSnitt ? `, gjennomsnittet er ${kr(snitt)}, og ${andel} % ligger under gjennomsnittet` : ''}. ${esc(b.navn)} har ${kr(pk)}.">
       <span class="byraalinje" data-x="${xb}"></span><span class="medianlinje" data-x="${xm}"></span>${harSnitt ? `<span class="snittlinje" data-x="${xs}"></span>` : ''}
       <span class="hl hl-median${xm < 16 ? ' snu' : ''}" data-x="${xm}"><small>Median</small>${kr(g.median)}</span>
@@ -166,8 +167,8 @@ function sammenligning(orgnr) {
       <div class="soyler">${soyler}</div>
       <div class="hist-akse">${[0, 25000, 50000, 75000, 100000].map(v => `<span data-x="${sx(v)}">${v ? `${nf.format(v)}${v === 100000 ? '+' : ''}` : '0 kr'}</span>`).join('')}</div>
     </div>
-    <div class="forklaring"><span><i class="under"></i>Under snittet</span><span><i class="over"></i>Over snittet</span><span><i class="her"></i>${navn}</span>
-      <span><i class="strek stiplet"></i>Median</span>${harSnitt ? '<span><i class="strek"></i>Gjennomsnitt</span>' : ''}</div>
+    <div class="forklaring"><span><i class="under"></i>Under snittet</span><span><i class="over"></i>Over snittet</span><span class="dobbel"><i class="her"></i>${navn}</span>
+      <span class="dobbel"><i class="strek stiplet"></i>Median</span>${harSnitt ? '<span class="dobbel"><i class="strek"></i>Gjennomsnitt</span>' : ''}</div>
     ${midt ? `<p class="mut liten">Grafen viser selskapene fra 10. til 90. persentil, fra ${kr(m80.fra_kr)} til ${kr(m80.til_kr)} per kunde. Selskapene under 10. og over 90. persentil er tatt ut, så noen få med svært høy omsetning per kunde, for eksempel fordi de har andre inntekter enn regnskap, ikke trekker snittet opp. Medianen (50. persentil) er den samme.</p>`
       : harSnitt ? '<p class="mut liten">Noen få selskaper har svært høy omsetning per kunde, for eksempel fordi de har andre inntekter enn regnskap. De trekker snittet opp, så de fleste ligger under det. Medianen (50. persentil) er selskapet i midten: halvparten har mer og halvparten mindre.</p>' : ''}
     ${holding ? `<p class="mut liten">${uten ? `Uten holdingselskaper er omsetningen til hvert selskap delt på kundene som ikke er holdingselskaper. ${holding}` : `${holding} De har som regel enkle regnskap, så selskaper med mange av dem får lavere omsetning per kunde.`}${uoppgitt}</p>` : ''}
@@ -209,8 +210,23 @@ document.addEventListener('change', e => {
   t.innerHTML = sammenligning(gml.dataset.samm);
   const ny = t.firstElementChild;
   if (!ny) return;
+  // Nedtrekkslistene blir stående (bare tallene i dem oppdateres), og resten byttes rundt dem. Byttes listen selv, mister
+  // den fokus, og settes fokus tilbake, åpner iPhone velgeren igjen.
+  const valg = $('.samm-valg', gml), nyValg = $('.samm-valg', ny), typer = el => $$('select', el).map(x => x.dataset.v).join();
+  if (valg && nyValg && typer(valg) === typer(nyValg)) {
+    $$('select', nyValg).forEach(x => {
+      const o = $(`select[data-v="${x.dataset.v}"]`, valg);
+      [...x.options].forEach((op, i) => { if (o.options[i] && o.options[i].textContent !== op.textContent) o.options[i].textContent = op.textContent; });
+      if (o.value !== x.value) o.value = x.value;
+    });
+    [...gml.children].forEach(c => { if (c !== valg) c.remove(); });
+    let foran = true;
+    [...ny.children].forEach(c => { if (c === nyValg) { foran = false; return; } if (foran) valg.before(c); else gml.append(c); });
+    sammStil(gml);
+    return;
+  }
   gml.replaceWith(ny); sammStil(ny.parentNode);
-  $(`select[data-v="${v}"]`, ny)?.focus();
+  if (matchMedia('(hover: hover)').matches) $(`select[data-v="${v}"]`, ny)?.focus();
 });
 // Toppen av kundekortet: antall kunder og omsetning per kunde side om side, forklaringen og sammenligningen
 function perKundeTopp(d, orgnr) {
@@ -1078,14 +1094,14 @@ async function visOvervaking(mitt, melding) {
   document.title = 'Overvåking – Kløver Dashboard';
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel">${sidehode('Overvåking', 'Selskapene du følger, og hva som har skjedd med dem. Listen er den samme som i Kløver MCP for Claude.')}
-    <div class="rutenett to"><div class="stabel"><div id="ovv-byraa"></div><div id="ovv-liste">${laster()}</div></div><div class="stabel"><div id="ovv-epost"></div><div id="ovv-endr">${laster()}</div></div></div></div>`;
+    <div class="rutenett to ovv-rutenett"><div class="stabel"><div id="ovv-byraa"></div><div id="ovv-liste">${laster()}</div></div><div class="stabel"><div id="ovv-epost"></div><div id="ovv-endr">${laster()}</div></div></div></div>`;
   visEpost(mitt);
   const ov = await api('overvaking', {}).catch(e => ({ feil: e.message }));
   if (!gjeldende(mitt)) return;
   if (ov.feil) { $('#ovv-liste').innerHTML = feilKort(ov.feil); return; }
   visKundeneTil(ov, melding);
   // Alle kan fjernes én og én, også kundene til selskapene du følger kundene til. De kommer da ikke tilbake neste natt.
-  const rader = (ov.selskaper || []).map(s => `<div class="rad"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><a href="#/selskap/${esc(s.orgnr)}"><b>${esc(s.navn)}</b></a><span class="s">${[orgnrTekst(s.orgnr), s.kommune, s.lagt_til && `Fulgt fra ${dato(s.lagt_til)}`].filter(Boolean).map(esc).join(' · ')}</span>${s.kunde_av?.length ? `<span class="kunde-av-rad">${kundeAv(s.kunde_av)}</span>` : ''}</span>
+  const rader = (ov.selskaper || []).map(s => `<div class="rad"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><a href="#/selskap/${esc(s.orgnr)}"><b>${esc(s.navn)}</b></a><span class="s">${[orgnrTekst(s.orgnr), s.kommune].filter(Boolean).map(esc).join(' · ')}</span>${s.lagt_til ? `<span class="s">Fulgt fra ${esc(dato(s.lagt_til))}</span>` : ''}${s.kunde_av?.length ? `<span class="kunde-av-rad">${kundeAv(s.kunde_av)}</span>` : ''}</span>
     <button type="button" class="fjern-knapp" data-fjern="${esc(s.orgnr)}" aria-label="Fjern ${esc(s.navn || orgnrTekst(s.orgnr))} fra listen">${IKON.lukk}<span>Fjern</span></button></div>`).join('');
   const eksport = (ov.selskaper || []).map(s => ({ ...s, kunde_av: (s.kunde_av || []).join(', ') }));
   $('#ovv-liste').innerHTML = kort(`Du følger ${nf.format(ov.antall || 0)} selskaper`, rader ? `${lastNed('overvaking', ['orgnr', 'navn', 'kommune', 'status', 'lagt_til', ['kunde_av', 'Kunde av']], eksport)}<div class="rader">${rader}</div><p class="kilde">Plass til ${nf.format(ov.plass_til || 200)} selskaper.${harPro() ? '' : ' <button type="button" class="lenkeknapp" data-pro="overvaking">Følg opptil 2 000 med Pro</button>'}</p>`
@@ -1131,7 +1147,7 @@ async function visEpost(mitt) {
   const T = 'E-post med endringer';
   if (!d.pro) {
     boks.innerHTML = kort(T, `<p class="mut">Med Pro får du en e-post med det som har skjedd med selskapene du følger, hver dag eller hver uke på dagen du velger.</p>
-      <div class="knapper"><button type="button" class="knapp liten" data-pro="epostvarsel">Få e-posten <span class="merke">Pro</span></button></div>`);
+      <div class="knapper"><button type="button" class="knapp liten" data-pro="epostvarsel">Få e-post <span class="merke">Pro</span></button></div>`);
     return;
   }
   const tegn = (feil = '') => {
@@ -1177,7 +1193,7 @@ function visKundeneTil(ov, melding) {
   const valgte = valgt.length ? `<div class="rader">${valgt.map(b => {
     const navn = b.navn || orgnrTekst(b.orgnr);
     return `<div class="rad"><span class="av">${esc(initialer(navn))}</span><span class="t"><a href="#/selskap/${esc(b.orgnr)}/kunder"><b>${esc(navn)}</b></a>
-      <span class="s">${[orgnrTekst(b.orgnr), pro && b.kunder != null && `${nf.format(b.kunder)} ${b.kunder === 1 ? 'kunde' : 'kunder'}`, b.fulgt_fra && `Fulgt fra ${dato(b.fulgt_fra)}`].filter(Boolean).map(esc).join(' · ')}</span></span>
+      <span class="s">${[orgnrTekst(b.orgnr), pro && b.kunder != null && `${nf.format(b.kunder)} ${b.kunder === 1 ? 'kunde' : 'kunder'}`].filter(Boolean).map(esc).join(' · ')}</span>${b.fulgt_fra ? `<span class="s">Fulgt fra ${esc(dato(b.fulgt_fra))}</span>` : ''}</span>
       <button type="button" class="knapp liten lys" data-slutt="${esc(b.orgnr)}" data-navn="${esc(navn)}">${pro ? 'Slutt å følge' : 'Fjern'}</button></div>`;
   }).join('')}</div>` : '';
   const n = pro ? ov.fjernet_fra_listen || 0 : 0;
@@ -1267,6 +1283,8 @@ const erByraa = s => [].concat(s.naering || []).some(n => /^69\.2/.test(n));
 async function visSelskap(orgnr, fane, mitt) {
   const vis = $('#vis');
   if (!vis.querySelector(`[data-selskap="${orgnr}"]`)) vis.innerHTML = laster('Henter selskapet …');
+  // Oversikten: start kallene med en gang, samtidig med selskapet (kundene til regnskapsførere venter, de trenger næringen)
+  if (!fane || fane === 'oversikt') oversiktKall(orgnr, false);
   let s;
   try { s = await api('selskap', { orgnr }); } catch (e) { if (gjeldende(mitt)) vis.innerHTML = feilKort(e); return; }
   if (!gjeldende(mitt)) return;
@@ -1519,14 +1537,24 @@ function ansatteKort(s) {
     { merknad: s.om_ansatte_per_maaned, kilde: s.kilde });
 }
 
-const FANE = {
-  async oversikt(orgnr, s) {
-    const byraa = erByraa(s);
-    const [r, ro, ei, ku, gk, sm] = await Promise.all([
-      api('regnskap', { orgnr }).catch(() => null), api('roller', { orgnr }).catch(() => null), api('eiere', { orgnr }).catch(() => null),
-      byraa ? api('regnskapsforer_kunder', { orgnr, antall: 1 }).catch(() => null) : null,
-      api('godkjenninger', { orgnr }).catch(() => null), api('smilefjes', { orgnr }).catch(() => null),
-    ]);
+// ---------- Oversikten, del for del ----------
+// Kallene bak oversikten. api() husker løftene, så visSelskap kan starte dem før selskapet er hentet, og FANE.oversikt og
+// FANE_ETTER.oversikt får de samme svarene uten nye kall.
+const oversiktKall = (orgnr, byraa) => ({
+  r: api('regnskap', { orgnr }).catch(() => null), ro: api('roller', { orgnr }).catch(() => null), ei: api('eiere', { orgnr }).catch(() => null),
+  ku: byraa ? api('regnskapsforer_kunder', { orgnr, antall: 1 }).catch(() => null) : Promise.resolve(null),
+  gk: api('godkjenninger', { orgnr }).catch(() => null), sm: api('smilefjes', { orgnr }).catch(() => null),
+});
+// Skjelett: grå, glidende felt der tallene og navnene kommer. Overskriftene og etikettene står fra start.
+const sk = (b = '') => `<span class="sk ${b}" aria-hidden="true"></span>`;
+const skKort = (tittel, linjer = 3) => kort(tittel, `<div class="sk-linjer" aria-busy="true">${Array.from({ length: linjer }, (_, i) => sk(i % 3 === 2 ? 'sk-kort' : 'sk-lang')).join('')}</div>`);
+const SK_NOKKELTALL = `<div class="kort-topp"><h2>Nøkkeltall ${sk('sk-aar')}</h2></div><div class="rutenett fire" aria-busy="true">${['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Egenkapital']
+  .map(n => `<div class="kort tall"><span class="mut">${n}</span><b>${sk('sk-tall')}</b>${sk('sk-kort')}</div>`).join('')}</div>`;
+const SK_GRAF = `<section class="kort sk-graf" aria-busy="true"><b class="mut">Tallene år for år</b>${sk('sk-flate')}</section>`;
+const SK_ROLLER = kort('Roller', `<div class="rader" aria-busy="true">${['Daglig leder', 'Styrets leder', 'Revisor', 'Regnskapsfører'].map(n => `<div class="rad enkel"><span class="mut">${n}</span>${sk('sk-navn')}</div>`).join('')}</div>`);
+const SK_EIERE = skKort('Største aksjonærer', 3);
+const OV = {
+  regnskap(orgnr, r) {
     const aar = [...(r?.aar || [])].sort((a, b) => (a.aar > b.aar ? 1 : -1));
     const [siste, forrige] = [aar.at(-1), aar.at(-2)];
     // Regnskap i annen valuta (Equinor fører i USD): beløpene får valutakoden, ikke «kr»
@@ -1540,35 +1568,63 @@ const FANE = {
     const utvikling = aar.length > 1 ? `<section class="kort gk" data-gk-kort><div class="gk-meny" role="tablist" aria-label="Velg nøkkeltall"></div>
       <div class="gk-plot"><div class="gk-topp"><b data-gk-navn></b><span class="mut liten">${esc(aar[0].aar)}–${esc(aar.at(-1).aar)}${v ? `, beløp i ${esc(v)}` : ''}</span></div>
         <div class="gk-graf" data-gk-graf tabindex="0" aria-label="Graf. Bruk piltastene for å bytte år."></div>${kilde(r.kilde)}</div></section>` : '';
+    return { nokkeltall, utvikling };
+  },
+  roller(orgnr, ro) {
     const finn = navn => (ro?.grupper || []).flatMap(g => g.roller).find(x => x.rolle === navn);
     const rolleRad = (navn, x) => (x ? `<div class="rad enkel"><span class="mut">${esc(navn)}</span>${x.person_id ? lenkePerson(x.person_id, x.navn) : x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : esc(x.navn)}</div>` : '');
     const roller = ro ? kort('Roller', `<div class="rader">${rolleRad('Daglig leder', finn('Daglig leder'))}${rolleRad('Styrets leder', finn('Styrets leder'))}${rolleRad('Revisor', finn('Revisor'))}${rolleRad('Regnskapsfører', finn('Regnskapsfører'))}</div>
       <a class="mer" href="#/selskap/${esc(orgnr)}/roller">Signatur og prokura →</a>`) : '';
+    return roller;
+  },
+  eiere(orgnr, ei) {
     const eiere = ei?.aksjonaerer?.length ? kort('Største aksjonærer', `${ei.aksjonaerer.slice(0, 5).map(a => stolpe(a.orgnr ? lenkeSelskap(a.orgnr, a.navn) : lenkePerson(a.person_id, a.navn), pst(a.andel_prosent), a.andel_prosent)).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/eiere">Endelige eiere og konsern →</a>`, { kilde: ei.kilde }) : '';
+    return eiere;
+  },
+  kunder(orgnr, ku) {
     const pkb = ku?.byraa?.omsetning_per_kunde;
     const kunder = ku?.antall_kunder ? kort(pkb ? 'Kunder og omsetning per kunde' : `Kunder som ${ku.byraa?.rolle || 'regnskapsfører'}`, `${perKundeTopp(ku, orgnr)}
       ${pkb ? '<h3>Kundene etter selskapsform</h3>' : ''}${(ku.fordeling?.organisasjonsform || []).slice(0, 4).map(f => stolpe(esc(f.form), nf.format(f.antall), (f.antall / ku.antall_kunder) * 100)).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/kunder">Se kundelisten →</a>`, ku.sammenligning
       ? { merknad: 'Sammenligningen gjelder selskaper som er godkjent av Finanstilsynet og har minst 20 kunder.', kilde: `${ku.kilde}, Regnskapsregisteret (omsetning) og Finanstilsynet (godkjente regnskapsførere)` }
       : { kilde: ku.kilde }) : '';
-    const k = s.kontakt || {};
-    const grunn = kort('Grunndata', liste({ organisasjonsform: s.organisasjonsform, naering: [].concat(s.naering || []), forretningsadresse: s.forretningsadresse, postadresse: s.postadresse,
-      epost: k.epost, telefon: k.telefon || k.mobil, nettside: k.nettside, mva_registrert: s.mva_registrert, kapital: s.kapital, stiftet: s.stiftet, sektor: s.sektor,
-      i_konsern: s.i_konsern, siste_aarsregnskap: s.siste_aarsregnskap }), { kilde: s.kilde });
-    const ansatte = ansatteKort(s);
+    return kunder;
+  },
+  godkj(orgnr, gk) {
     // Godkjenninger og tillatelser (Finanstilsynet, Arbeidstilsynet, DiBK), bare når selskapet står i et av registrene
     const godkj = gk?.godkjenninger?.length || gk?.aa_se_naermere_paa?.length ? kort('Godkjenninger', `<div class="rader">${(gk.godkjenninger || []).map(g => `<div class="rad enkel">
         <span class="t"><span>${esc(g.godkjenning)}</span><span class="s">${esc(g.register)}${g.gyldig_til ? `, gyldig til ${esc(dato(g.gyldig_til))}` : g.fra ? `, fra ${esc(dato(g.fra))}` : ''}</span></span>
         <span class="chips"><span class="${/^(Godkjent|Har tillatelse)/.test(g.status) ? 'aktiv' : /behandling/i.test(g.status) ? '' : 'stopp'}">${esc(g.status)}</span></span></div>`).join('')}</div>
       ${(gk.aa_se_naermere_paa || []).map(t => `<p class="merk">${esc(t)}</p>`).join('')}
       <a class="mer" href="#/selskap/${esc(orgnr)}/kundekontroll">Se kundekontrollen →</a>`, { kilde: gk.kilde }) : '';
+    return godkj;
+  },
+  smil(orgnr, sm) {
     // Smilefjes fra Mattilsynet for spisestedene, bare når selskapet har hatt tilsyn
     const steder = sm?.spisesteder || [], f = sm?.siste_tilsyn_per_sted || {};
     const smil = sm?.antall_spisesteder ? kort('Smilefjes', `<p class="mut liten">${nf.format(sm.antall_spisesteder)} ${sm.antall_spisesteder === 1 ? 'spisested' : 'spisesteder'} med tilsyn fra Mattilsynet. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
       <div class="rader">${steder.slice(0, 5).map(x => smilRad(x)).join('')}</div>
       ${steder.length > 5 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(steder.length)}</summary><div class="rader">${steder.slice(5).map(x => smilRad(x)).join('')}</div></details>` : ''}`, { kilde: sm.kilde }) : '';
-    return `<div class="stabel">${nokkeltall}<div class="rutenett tre lik">${utvikling ? `<div class="spenn2">${utvikling}</div>` : ''}${roller}${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}${eiere}${kunder ? `<div class="spenn2">${kunder}</div>` : ''}${godkj}${smil ? `<div class="spenn2">${smil}</div>` : ''}</div>${grunn}</div>`;
+    return smil;
+  },
+};
+
+const FANE = {
+  // Oversikten tegnes med en gang: grunndata og ansatte (fra selskapet), og skjelett bare der tallene kommer. Hver del
+  // fylles inn når svaret kommer (FANE_ETTER.oversikt), så nøkkeltallene øverst ikke venter på resten. Kallene startes
+  // allerede i visSelskap, før selskapet er hentet.
+  async oversikt(orgnr, s) {
+    const byraa = erByraa(s), ansatte = ansatteKort(s);
+    oversiktKall(orgnr, byraa);
+    const k = s.kontakt || {};
+    const grunn = kort('Grunndata', liste({ organisasjonsform: s.organisasjonsform, naering: [].concat(s.naering || []), forretningsadresse: s.forretningsadresse, postadresse: s.postadresse,
+      epost: k.epost, telefon: k.telefon || k.mobil, nettside: k.nettside, mva_registrert: s.mva_registrert, kapital: s.kapital, stiftet: s.stiftet, sektor: s.sektor,
+      i_konsern: s.i_konsern, siste_aarsregnskap: s.siste_aarsregnskap }), { kilde: s.kilde });
+    return `<div class="stabel"><div data-ov="nokkeltall">${SK_NOKKELTALL}</div>
+      <div class="rutenett tre lik"><div class="spenn2" data-ov="utvikling">${SK_GRAF}</div><div data-ov="roller">${SK_ROLLER}</div>${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}
+        <div data-ov="eiere">${SK_EIERE}</div>${byraa ? `<div class="spenn2" data-ov="kunder">${skKort('Kunder og omsetning per kunde', 4)}</div>` : ''}<div data-ov="godkj"></div><div class="spenn2" data-ov="smil"></div></div>
+      ${grunn}</div>`;
   },
 
   async regnskap(orgnr) {
@@ -1623,7 +1679,9 @@ const FANE = {
 
   async kundekontroll(orgnr) {
     const [d, r] = await Promise.all([api('kundekontroll', { orgnr }), rapApi(`?orgnr=${orgnr}`).catch(() => null)]);
-    return `<div class="stabel">${rapportBoks(orgnr, r?.rapporter || [])}${kkVisning(d, orgnr)}</div>`;
+    // Har selskapet spisesteder, hentes alle med smilefjes (kundekontrollen har bare de med brudd)
+    const sm = d?.tilsyn_mattilsynet ? await api('smilefjes', { orgnr }).catch(() => null) : null;
+    return `<div class="stabel">${rapportBoks(orgnr, r?.rapporter || [])}${kkVisning(d, orgnr, sm)}</div>`;
   },
 
   async sanksjoner(orgnr) {
@@ -1685,7 +1743,6 @@ function revisorModal(navn, aar) {
   d.innerHTML = `<div class="modal-inn">
     <button type="button" class="ikonknapp modal-x" data-lukk aria-label="Lukk">${IKON.lukk}</button>
     <h2 id="modal-tittel">Bemerkninger fra revisor</h2>
-    <p>Revisor skriver bemerkningene sine i revisjonsberetningen, som følger med årsregnskapet. Der står konklusjonen, og eventuelle forbehold, usikkerhet om fortsatt drift og brudd på andre lovkrav.</p>
     <div class="modal-del"><h3>${IKON.claude}Automatisk med Claude</h3>
       <p>Vil du ha bemerkningene hentet ut automatisk, bruker du Kløver MCP for Claude, som er med i abonnementet ditt. Claude finner revisjonsberetningen og forklarer hva revisor skriver. Spør for eksempel:</p>
       <p class="modal-sp">Har revisor tatt forbehold i årsregnskapet til ${esc(navn)} for ${esc(aar)}?</p></div>
@@ -1968,9 +2025,9 @@ const FANE_ETTER = {
     const b = $('[data-revisor]', boks);
     if (b) b.onclick = () => revisorModal(s.navn, b.dataset.aar);
   },
-  // Ansattegrafen tegnes med bredden kortet faktisk fikk, og på nytt når bredden endres
+  // Delene fylles inn etter hvert som svarene kommer (FANE.oversikt tegner skjelettet). Ansattegrafen og grafen over
+  // tallene år for år tegnes med bredden kortet faktisk fikk, og på nytt når bredden endres.
   async oversikt(orgnr, s, boks) {
-    sammStil(boks);
     // Tegner på nytt bare når bredden faktisk endres. Observatøren stopper når elementet er borte.
     const folgBredde = (el, tegn) => {
       let bredde = 0;
@@ -1980,6 +2037,7 @@ const FANE_ETTER = {
       ro.observe(el);
     };
     // Tallene år for år
+    const startGraf = () => {
     const gk = $('[data-gk-kort]', boks), data = GRAF.get(orgnr);
     if (gk && data?.aar.length > 1) {
       const { aar, v } = data, meny = $('.gk-meny', gk), plot = $('[data-gk-graf]', gk);
@@ -2004,9 +2062,24 @@ const FANE_ETTER = {
       alt();
       folgBredde(plot, graf);
     }
+    };
     // Ansatte måned for måned
     const g = $('[data-ans]', boks), am = s.ansatte_per_maaned;
     if (g && am) folgBredde(g, ansatteMarkor(g, am));
+    // Hver del fylles inn når svaret kommer, så lenge oversikten fortsatt vises. Tomme deler skjules (CSS: [data-ov]:empty).
+    const k = oversiktKall(orgnr, erByraa(s));
+    const fyll = (navn, html) => {
+      const el = $(`[data-ov="${navn}"]`, boks);
+      if (!el?.isConnected) return null;
+      el.innerHTML = html || '';
+      return el;
+    };
+    k.r.then(r => { const d = OV.regnskap(orgnr, r); fyll('nokkeltall', d.nokkeltall); if (fyll('utvikling', d.utvikling)) startGraf(); });
+    k.ro.then(ro => fyll('roller', OV.roller(orgnr, ro)));
+    k.ei.then(ei => fyll('eiere', OV.eiere(orgnr, ei)));
+    k.ku.then(ku => { const el = fyll('kunder', OV.kunder(orgnr, ku)); if (el) sammStil(el); });
+    k.gk.then(gk => fyll('godkj', OV.godkj(orgnr, gk)));
+    k.sm.then(sm => fyll('smil', OV.smil(orgnr, sm)));
   },
   async regnskap(orgnr, s, boks) {
     const mal = $('#rs-type', boks);
@@ -2014,9 +2087,16 @@ const FANE_ETTER = {
       mal.innerHTML = laster();
       let d;
       try { d = await api('regnskap', { orgnr, type }); } catch (e) { mal.innerHTML = feilKort(e); return; }
-      const aar = [...(d.aar || [])].sort((a, b) => (a.aar > b.aar ? -1 : 1));
-      if (!aar.length) { mal.innerHTML = kort('Regnskap', '<p class="tom">Regnskapsregisteret har ingen regnskap her.</p>'); return; }
-      const valg = `<div class="bryter" role="group" aria-label="Regnskapstype"><button type="button" data-type="selskap" aria-pressed="${type === 'selskap'}">Selskap</button><button type="button" data-type="konsern" aria-pressed="${type === 'konsern'}">Konsern</button></div>`;
+      // Eldste år til venstre og siste til høyre, som på nettsiden
+      const aar = [...(d.aar || [])].sort((a, b) => (a.aar > b.aar ? 1 : -1));
+      // Bryteren vises bare når selskapet også har konsernregnskap (eller det er det som vises), ellers gjør den ingenting
+      const harKonsern = type === 'konsern' || (d.andre_typer || []).includes('konsern');
+      if (!aar.length) {
+        mal.innerHTML = kort('Regnskap', `<p class="tom">Regnskapsregisteret har ingen ${type === 'konsern' ? 'konsernregnskap' : 'regnskap'} her.</p>${type === 'konsern' ? '<div class="knapper"><button type="button" class="knapp liten" data-type="selskap">Vis selskapsregnskapet</button></div>' : ''}`);
+        mal.querySelectorAll('[data-type]').forEach(b => (b.onclick = () => vis(b.dataset.type)));
+        return;
+      }
+      const valg = !harKonsern ? '' : `<div class="bryter" role="group" aria-label="Regnskapstype"><button type="button" data-type="selskap" aria-pressed="${type === 'selskap'}">Selskap</button><button type="button" data-type="konsern" aria-pressed="${type === 'konsern'}">Konsern</button></div>`;
       const tabeller = REGNSKAP.map(([tittel, del, linjer]) => {
         const finnes = linjer.filter(([k]) => aar.some(a => a[del]?.[k] != null));
         if (!finnes.length) return '';
@@ -2025,6 +2105,8 @@ const FANE_ETTER = {
       }).join('');
       mal.innerHTML = `<div class="kort-topp"><span class="mut liten">Beløp i hele ${esc(aar[0].valuta === 'NOK' || !aar[0].valuta ? 'kroner' : aar[0].valuta)}. ${aar.map(a => `${esc(a.aar)}: ${esc(a.revisjon || '')}`).join(', ')}.</span>${valg}</div>${tabeller}${kilde(d.kilde)}`;
       mal.querySelectorAll('[data-type]').forEach(b => (b.onclick = () => vis(b.dataset.type)));
+      // På mobil er tabellene bredere enn skjermen: start helt til høyre, ved det siste året
+      $$('.tabellboks', mal).forEach(t => { t.scrollLeft = t.scrollWidth; });
     };
     vis('selskap');
   },
@@ -2116,18 +2198,49 @@ function pepKort(v, navn = false) {
   { forbehold: v.forbehold, kilde: v.kilde });
 }
 
-function kkVisning(d, orgnr) {
+// sm: alle spisestedene med smilefjes (funksjonen smilefjes), når den er hentet. Lagrede rapporter har den ikke.
+function kkVisning(d, orgnr, sm = null) {
   const { forbehold, orgnr: _, kilde: k, lenke, ...resten } = d;
-  // Smilefjes fra Mattilsynet: oppsummering og spisestedene med brudd ved siste tilsyn, med temaene som hadde brudd
+  // Smilefjes fra Mattilsynet: alle spisestedene med smilefjes, som på oversikten, og bruddene under dem. Uten hele
+  // listen (lagrede rapporter): oppsummeringen og spisestedene med brudd ved siste tilsyn.
   const mattilsynet = t => {
     const f = t.siste_tilsyn || {}, b = t.spisesteder_med_brudd || [], n = t.antall_spisesteder, brudd = (f.strekmunn || 0) + (f.sur_munn || 0);
-    return kort('Tilsyn fra Mattilsynet', `<p class="mut liten">${nf.format(n)} ${n === 1 ? 'spisested' : 'spisesteder'} med tilsyn. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
-      ${b.length ? `<div class="rader">${b.map(x => smilRad(x, true)).join('')}</div>${brudd > b.length ? `<p class="mut liten">Viser ${nf.format(b.length)} av ${nf.format(brudd)} spisesteder med brudd.</p>` : ''}`
+    const alle = sm?.spisesteder || [];
+    // Brudd først, så de nyeste tilsynene
+    const rang = x => (x.smilefjes === 'Sur munn' ? 0 : x.smilefjes === 'Strekmunn' ? 1 : 2);
+    const sortert = [...alle].sort((x, y) => rang(x) - rang(y) || String(y.siste_tilsyn || '').localeCompare(String(x.siste_tilsyn || '')));
+    return kort('Smilefjes fra Mattilsynet', `<p class="mut liten">${nf.format(n)} ${n === 1 ? 'spisested' : 'spisesteder'} med tilsyn. Siste tilsyn: ${nf.format(f.smil || 0)} smil, ${nf.format(f.strekmunn || 0)} strekmunn og ${nf.format(f.sur_munn || 0)} sur munn.</p>
+      ${sortert.length ? `<div class="rader">${sortert.slice(0, 5).map(x => smilRad(x, true)).join('')}</div>
+        ${sortert.length > 5 ? `<details class="fjes-mer"><summary>Vis alle ${nf.format(sortert.length)}</summary><div class="rader">${sortert.slice(5).map(x => smilRad(x, true)).join('')}</div></details>` : ''}`
+      : b.length ? `<div class="rader">${b.map(x => smilRad(x, true)).join('')}</div>${brudd > b.length ? `<p class="mut liten">Viser ${nf.format(b.length)} av ${nf.format(brudd)} spisesteder med brudd.</p>` : ''}`
         : `<p>${n === 1 ? 'Spisestedet' : `Alle ${nf.format(n)} spisestedene`} fikk smil ved siste tilsyn.</p>`}
-      <a class="mer" href="#/selskap/${esc(orgnr)}">Se alle spisestedene på oversikten →</a>`,
+      ${sortert.length ? '' : `<a class="mer" href="#/selskap/${esc(orgnr)}">Se alle spisestedene på oversikten →</a>`}`,
     { merknad: 'Smilefjeset gjelder det siste tilsynet ved hvert spisested. Strekmunn betyr brudd på regelverket og sur munn alvorlige brudd.' });
   };
-  const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'pep_sjekk' ? pepKort(v) : nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
+  // Eierne som rader, ikke tabeller, så de leses på mobil: navnet, hva slags eier og eierkjeden under, og andelen til høyre
+  const eierRad = x => {
+    const navn = x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : x.person_id ? lenkePerson(x.person_id, x.navn) : esc(x.navn || '');
+    const om = [x.type, x.orgnr ? orgnrTekst(x.orgnr) : null, x.fodselsaar ? `f. ${x.fodselsaar}` : null, x.land && x.land !== 'Norge' ? x.land : null].filter(Boolean).map(esc).join(' · ');
+    const via = x.eier_gjennom?.length ? `<span class="s">Gjennom ${x.eier_gjennom.map(esc).join(' → ')}</span>` : x.veier?.length ? `<span class="s">Gjennom ${nf.format(x.veier.length)} eierkjeder</span>` : '';
+    return `<div class="rad"><span class="av${x.orgnr || x.type === 'Andre aksjonærer' ? '' : ' pe'}">${esc(initialer(x.navn) || '–')}</span><span class="t"><b>${navn}</b>${om ? `<span class="s">${om}</span>` : ''}${via}</span><b class="kk-andel">${pst(x.andel_prosent)}</b></div>`;
+  };
+  const eiere = v => {
+    if (!v) return '';
+    const del = (tittel, l) => (l?.length ? `<h3>${tittel}</h3><div class="rader">${l.map(eierRad).join('')}</div>` : '');
+    const innhold = del('Aksjonærer med minst 5 %', v.aksjonaerer_over_5_prosent) + del('Endelige eiere med over 25 %', v.endelige_eiere_over_25_prosent) + del('Endelige eiere med 5–25 %', v.endelige_eiere_5_til_25_prosent);
+    if (!innhold) return kort('Eiere', `<p class="tom">${esc(v.merknad || 'Ingen aksjonærer med minst 5 %.')}</p>`);
+    return kort('Eiere', `${v.aar ? `<p class="mut liten">Fra aksjonærregisteret for ${esc(v.aar)}.</p>` : ''}${innhold}`,
+      { merknad: v.endelige_eiere_over_25_prosent?.length || v.endelige_eiere_5_til_25_prosent?.length ? 'Endelige eiere er beregnet ved å følge eierkjeden oppover gjennom selskaper og gange andelene. Det er ikke Registeret over reelle rettighetshavere.' : '' });
+  };
+  const konsern = v => {
+    const m = v?.morselskap_paa_toppen;
+    if (!m) return kort('Konsern', '<p class="tom">Ikke del av et konsern.</p>');
+    const hvor = v.plassering ? `Selskapet ${v.plassering.charAt(0).toLowerCase()}${v.plassering.slice(1)}.` : '';
+    const antall = v.antall_selskaper_i_konsernet ? ` Konsernet har ${nf.format(v.antall_selskaper_i_konsernet)} ${v.antall_selskaper_i_konsernet === 1 ? 'datterselskap' : 'datterselskaper'}.` : '';
+    return kort('Konsern', `<div class="rader"><div class="rad"><span class="av">${esc(initialer(m.navn))}</span><span class="t"><b>${lenkeSelskap(m.orgnr, m.navn)}</b><span class="s">Morselskapet på toppen · ${esc(orgnrTekst(m.orgnr))}</span></span></div></div>
+      ${hvor || antall ? `<p class="mut liten">${esc(hvor + antall)}</p>` : ''}`);
+  };
+  const deler = Object.entries(resten).map(([nokkel, v]) => nokkel === 'pep_sjekk' ? pepKort(v) : nokkel === 'tilsyn_mattilsynet' ? (v ? mattilsynet(v) : '') : nokkel === 'eiere' ? eiere(v) : nokkel === 'konsern' ? konsern(v) : (v && typeof v === 'object' ? kort(etikett(nokkel), Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? tabell(v) : v.map(x => `<p class="merk">${esc(x)}</p>`).join('')) : liste(v)) : kort(etikett(nokkel), `<p>${verdi(nokkel, v)}</p>`))).join('');
   return `<div class="stabel">${forbehold ? `<p class="varsel">${esc(forbehold)}</p>` : ''}${deler}${kilde(k)}</div>`;
 }
 
@@ -2918,6 +3031,7 @@ async function gaUtAvKontoen(knapp) {
     knapp.closest('.knapper').insertAdjacentHTML('afterend', `<p class="varsel" role="alert">${esc(x.message)}</p>`);
   }
 }
+const sendtTekst = epost => `Invitasjonen er sendt til <b>${esc(epost)}</b>. Kommer den ikke i løpet av noen minutter, kan den ligge i søppelposten.`;
 async function tegnBrukere(mitt, minEpost, d) {
   const boks = $('#k-brukere');
   if (!boks) return;
@@ -2941,11 +3055,13 @@ async function tegnBrukere(mitt, minEpost, d) {
     return;
   }
   const status = b => (b.med ? `Med siden ${datoLang(b.akseptert)}${b.sist_inne ? ` · sist innlogget ${datoLang(b.sist_inne)}` : ''}` : `Invitert ${datoLang(b.invitert)}. Har ikke logget inn ennå.`);
-  const rad = b => `<div class="rad bruker"><span class="av pe">${esc(forbokstav(b.navn, b.epost))}</span>
-      <span class="t"><b>${esc(b.navn || b.epost)}${b.med ? '' : ' <span class="merke">Invitert</span>'}</b><span class="s">${b.navn ? `${esc(b.epost)} · ` : ''}${esc(status(b))}</span></span>
-      <button type="button" class="ikonknapp kb-fjern" data-fjern="${esc(b.epost)}" aria-label="Fjern ${esc(b.navn || b.epost)}" title="Fjern">${IKON.slett}</button></div>`;
-  const meg = `<div class="rad bruker"><span class="av pe">${esc(forbokstav($('#kp-f [name=navn]')?.value, minEpost))}</span>
-      <span class="t"><b>Du <span class="merke gronn">Eier</span></b><span class="s">${esc(minEpost || '')}</span></span></div>`;
+  // Klassen er kb-rad, ikke bruker: .bruker er profilknappen nederst i sidemenyen
+  const rad = b => `<div class="rad kb-rad"><span class="av pe">${esc(forbokstav(b.navn, b.epost))}</span>
+      <span class="t"><span class="kb-navn"><b>${esc(b.navn || b.epost)}</b>${b.med ? '' : '<span class="merke">Invitert</span>'}</span><span class="s">${b.navn ? `${esc(b.epost)} · ` : ''}${esc(status(b))}</span>
+      ${b.med ? '' : `<button type="button" class="lenkeknapp kb-igjen" data-igjen="${esc(b.epost)}">Send invitasjonen på nytt</button>`}</span>
+      <button type="button" class="ikonknapp kb-fjern" data-fjern="${esc(b.epost)}" aria-label="${b.med ? 'Fjern' : 'Trekk tilbake invitasjonen til'} ${esc(b.navn || b.epost)}" title="${b.med ? 'Fjern' : 'Trekk tilbake'}">${IKON.slett}</button></div>`;
+  const meg = `<div class="rad kb-rad"><span class="av pe">${esc(forbokstav($('#kp-f [name=navn]')?.value, minEpost))}</span>
+      <span class="t"><span class="kb-navn"><b>Du</b><span class="merke gronn">Eier</span></span><span class="s">${esc(minEpost || '')}</span></span></div>`;
   boks.innerHTML = kort(`Brukere · ${1 + liste.length} av ${maks}`, `
     ${!d.pro ? '<p class="varsel">De andre brukerne har ikke tilgang med Basis. Bytt til Pro for å gi dem tilgang igjen.</p>' : ''}
     <div class="rader">${meg}${liste.map(rad).join('')}</div>
@@ -2962,13 +3078,23 @@ async function tegnBrukere(mitt, minEpost, d) {
     try {
       const ny = await brukerApi({ epost });
       tegnBrukere(mitt, minEpost, ny);
-      svar(ny.varsel ? esc(ny.varsel) : `Invitasjonen er sendt til <b>${esc(ny.sendt || epost)}</b>.`, !!ny.varsel);
+      svar(ny.varsel ? esc(ny.varsel) : sendtTekst(ny.sendt || epost), !!ny.varsel);
     } catch (x) {
       knapp.disabled = false; knapp.textContent = 'Inviter';
       svar(esc(x.message), true);
     }
   });
   boks.onclick = async e => {
+    const igjen = e.target.closest('[data-igjen]');
+    if (igjen) {
+      igjen.disabled = true; igjen.textContent = 'Sender …';
+      try {
+        const ny = await brukerApi({ send: igjen.dataset.igjen });
+        tegnBrukere(mitt, minEpost, ny);
+        svar(ny.varsel ? esc(ny.varsel) : sendtTekst(ny.sendt || igjen.dataset.igjen), !!ny.varsel);
+      } catch (y) { igjen.disabled = false; igjen.textContent = 'Send invitasjonen på nytt'; svar(esc(y.message), true); }
+      return;
+    }
     const b = e.target.closest('[data-fjern]');
     if (!b) return;
     const x = liste.find(y => y.epost === b.dataset.fjern), hvem = x?.navn || x?.epost || b.dataset.fjern;

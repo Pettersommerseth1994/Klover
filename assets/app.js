@@ -1119,7 +1119,7 @@ async function segmentering(q) {
     const [v, sub] = verdi(r);
     const kt = [r.tlf && 'Tlf', r.epost && 'E-post', r.web && 'Web'].filter(Boolean);
     return `<a class="rrow" href="#/selskap/${r.orgnr}"><span class="rn num">${String(i + 1).padStart(2, '0')}</span>
-      <div style="min-width:0"><b>${esc(nice(r.navn))}</b><span class="s">${esc([r.knr ? kommuneNavn(r.knr) : '', SECTIONS.find(s => s[0] === r.seksjon)?.[3], r.form].filter(Boolean).join(' · '))}</span>${kt.length ? `<span class="sg-kt">${kt.map(t => `<i>${t}</i>`).join('')}</span>` : ''}</div>
+      <div style="min-width:0"><b>${esc(nice(r.navn))}</b><span class="s">${(() => { const k = r.knr ? kommuneNavn(r.knr) : '', mer = [SECTIONS.find(s => s[0] === r.seksjon)?.[3], r.form].filter(Boolean).join(' · '); return esc(k) + (mer ? `<span class="sg-mer">${k ? ' · ' : ''}${esc(mer)}</span>` : ''); })()}</span>${kt.length ? `<span class="sg-kt">${kt.map(t => `<i>${t}</i>`).join('')}</span>` : ''}</div>
       <div class="val"><strong class="num">${esc(v)}</strong><span class="s">${esc(sub)}</span></div></a>`;
   };
 
@@ -1682,47 +1682,6 @@ function parseYears(rs, type = 'SELSKAP') {
   return ys;
 }
 
-function facts(name, ys, ent, ro, own, konsern = false) {
-  const F = [], L = ys.at(-1), Pv = ys.at(-2), n = `<b>${esc(name)}</b>`;
-  const add = (k, big, text, sm) => F.push({ k, big, text, sm });
-  if (L) {
-    if (Pv?.rev > 0 && L.rev != null) { const g_ = (L.rev / Pv.rev - 1) * 100; add('Vekst', sgn(g_), `${n} omsatte for <b>${pc(Math.abs(g_))} ${g_ >= 0 ? 'mer' : 'mindre'}</b> i ${L.y} enn i ${Pv.y}.`); }
-    if (L.rev > 0) add('Hver dag', kr(L.rev / 365), `Det tilsvarer omtrent <b>${kr(L.rev / 365)}</b> i omsetning, hver eneste dag i ${L.y}.`);
-    if (L.rev > 0 && L.op != null) {
-      if (L.op >= 0) add('Lønnsomhet', `${Math.round(L.op / L.rev * 100)} øre`, `Av hver krone ${n} tok inn, ble <b>${Math.round(L.op / L.rev * 100)} øre</b> igjen som driftsresultat.`);
-      else add('Driftsresultat', kr(L.op), `Driftsresultatet ble <b>${kr(L.op)}</b> i ${L.y}${ys.length === 1 ? '. Det er ikke uvanlig i et første driftsår.' : '.'}`);
-    }
-    if (L.rev > 0 && L.cost) add('Kostnader', `${dec(L.cost / L.rev, 2)} kr`, `For hver krone som kom inn, brukte ${n} <b>${dec(L.cost / L.rev, 2)} kr</b> på drift.`);
-    if (Pv && L.net > 0 && Pv.net > 0) { const d = (L.net / Pv.net - 1) * 100; add('Bunnlinja', sgn(d), `Årsresultatet ${d >= 0 ? 'økte' : 'falt'} fra <b>${kr(Pv.net)}</b> til <b>${kr(L.net)}</b>.`); }
-    if (L.tax > 0) add('Skatt', kr(L.tax), `${n} kostnadsførte <b>${kr(L.tax)}</b> i skatt, rundt <b>${kr(L.tax / 365)}</b> per dag.`);
-    if (!konsern && ent?.antallAnsatte > 0 && L.rev > 0) add('Per ansatt', kr(L.rev / ent.antallAnsatte), `Hver av de ${nf.format(ent.antallAnsatte)} ansatte står for rundt <b>${kr(L.rev / ent.antallAnsatte)}</b> i omsetning.`);
-    if (L.wage > 0 && L.rev > 0) add('Lønn', pc(L.wage / L.rev * 100, 0), `Lønn utgjør <b>${pc(L.wage / L.rev * 100, 0)}</b> av inntektene${Pv?.wage && Pv.rev ? ` (${pc(Pv.wage / Pv.rev * 100, 0)} året før)` : ''}.`);
-    if (L.ass > 0 && L.eq != null) { const r = L.eq / L.ass * 100; add('Soliditet', pc(r, 0), `Egenkapitalandelen er <b>${pc(r, 0)}</b>${r >= 30 ? ', som gir en solid buffer.' : r < 0 ? '. Egenkapitalen er negativ.' : '.'}`); }
-    if (L.varer > 0 && L.ass > 0) add('Varelager', pc(L.varer / L.ass * 100, 0), `Varelageret på <b>${kr(L.varer)}</b> utgjør ${pc(L.varer / L.ass * 100, 0)} av alle eiendelene.`);
-    if (ys.length > 2) { const b = [...ys].sort((a, c) => (c.net ?? -1e15) - (a.net ?? -1e15))[0]; add('Rekordår', b.y, b.y === L.y ? `${L.y} er det <b>beste resultatåret</b> i perioden vi har tall for.` : `Beste årsresultat i perioden kom i <b>${b.y}</b> (${kr(b.net)}).`); }
-  }
-  const topU = own?.ult?.find(u => u.type !== 'rest');
-  if (topU) add('Største eier', pc(topU.pct), `<b>${esc(topU.name)}</b> eier ${pc(topU.pct)} totalt${topU.paths?.some(p => p.via.length) ? ', via holdingselskap' : ''}.${own.src === 'demo' ? ' <span class="demo" style="margin-top:8px">Eksempeldata</span>' : ''}`);
-  const nOwn = (own?.direct?.length || 0) + (own?.rest?.[0] || 0);
-  if (own?.src === 'reg' && nOwn > 1) add('Aksjonærer', nf.format(nOwn), `${n} hadde <b>${nf.format(nOwn)} aksjonærer</b> ved utgangen av ${own.year}.`);
-  if (ent?.stiftelsesdato) {
-    const days = Math.floor((Date.now() - new Date(ent.stiftelsesdato)) / 864e5);
-    if (days < 730) add('Fersk', `${nf.format(days)} dager`, `${n} ble stiftet ${fmtDate(ent.stiftelsesdato)} og er fortsatt i oppstartsfasen.`);
-    else add('Alder', `${Math.floor(days / 365.25)} år`, `${n} ble stiftet ${fmtDate(ent.stiftelsesdato)}.`);
-  }
-  const hn = ent?.historiskeNavn?.[0];
-  if (hn) add('Navnebytte', nice(hn.navn), `Selskapet het <b>${esc(nice(hn.navn))}</b>${hn.tilDato ? ` frem til ${fmtDate(hn.tilDato)}` : ''}.`, true);
-  const k = ent?.kapital;
-  if (k?.belop && k.antallAksjer) add('Aksjekapital', kr(k.belop), `Fordelt på <b>${nf.format(k.antallAksjer)} aksjer</b> à ${kr(k.belop / k.antallAksjer)}.`);
-  const roles = (ro?.rollegrupper || []).flatMap(x => x.roller).filter(r => !r.fratraadt);
-  const nm = r => (r.person ? [r.person.navn?.fornavn, r.person.navn?.mellomnavn, r.person.navn?.etternavn].filter(Boolean).join(' ') : '');
-  const dl = roles.find(r => r.type.kode === 'DAGL'), sl = roles.find(r => r.type.kode === 'LEDE');
-  if (dl && sl && nm(dl) && nm(dl) === nm(sl)) add('Ledelse', '1 person', `<b>${esc(nm(dl))}</b> er både daglig leder og styreleder.`);
-  const board = roles.filter(r => ['LEDE', 'MEDL', 'NEST'].includes(r.type.kode)).length;
-  if (board > 2) add('Styret', `${board} personer`, `Styret består av <b>${board} personer</b>.`);
-  if (L?.fravalg) add('Revisjon', 'Fravalgt', 'Selskapet har valgt bort revisjon, noe som er lov for små aksjeselskap.', true);
-  return F;
-}
 
 // Graf
 const METRICS = [['rev', 'Omsetning'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Egenkapital'], ['ass', 'Sum eiendeler'], ['r_margin', 'Driftsmargin']];
@@ -2141,7 +2100,6 @@ async function company(id) {
   // omsatte for 674 mill. kr i 2025, konsernet for 125 mrd. kr). Bryteren «Konsern / Selskap» bytter mellom dem.
   const ysS = parseYears(rs), ysK = demo ? [] : parseYears(rs, 'KONSERN');
   let type = ysK.length ? 'konsern' : 'selskap', ys = type === 'konsern' ? ysK : ysS;
-  const F = facts(name, ys, ent, ro, own, type === 'konsern');
   // Ansatte i Enhetsregisteret gjelder selskapet, ikke konsernet, så omsetning per ansatt regnes bare for selskapet
   const ansNå = ent?.harRegistrertAntallAnsatte && ent.antallAnsatte > 0 ? ent.antallAnsatte : 0;
   if (ansNå) ysS.forEach(c => { if (c.rev != null) c.ope = c.rev / ansNå; });
@@ -2152,7 +2110,7 @@ async function company(id) {
   const hn = (ent?.historiskeNavn || []).map(h => nice(h.navn));
   // Regnskapsførere og revisorer (69.2) får «Kunder», som går til boksen om Kløver Dashboard nederst (kundelisten er der)
   const byraa = !demo && /^69\.2/.test(ent?.naeringskode1?.kode || '');
-  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['innsikt', 'Innsikt', 'spark'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])];
+  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])];
   const dl = demo ? [['Type', 'Oppdiktet eksempelselskap'], ['Sted', E(id).sted]] : [
     ['Org.nr', `${fmtOrg(id)}<button class="copy" type="button" data-copy="${id}" aria-label="Kopier organisasjonsnummer">${ic('copy')}</button>`],
     ['Selskapsform', esc(ent.organisasjonsform?.beskrivelse || '')], ['Stiftet', fmtDate(ent.stiftelsesdato) || '–'],
@@ -2173,9 +2131,6 @@ async function company(id) {
       <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>
       ${ys.length ? `<div class="yearnav" role="group" aria-label="Velg regnskapsår"><span class="lbl">Regnskapsår</span><button class="rbtn" data-y="-1" aria-label="Forrige år">${ic('left')}</button><b class="num" aria-live="polite" id="yr"></b><button class="rbtn" data-y="1" aria-label="Neste år">${ic('right')}</button></div>` : ''}</nav>
     ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${KMp ? `<button type="button" class="kons-knapp" data-kons-apne aria-haspopup="dialog">${ic('tree')}<span>${ekart ? 'Eierkart' : 'Konsernkart'}</span><span class="kons-ant"${KM?.antall || ekart ? '' : ' hidden'}>${KM?.antall ? nf.format(KM.antall) : ekart ? nf.format(own.holdsN || own.holds.length) : ''}</span></button>` : ''}${typeBryter()}</div></div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
-    ${F.length ? `<section class="block" id="innsikt"><div class="block-h"><div><h2 class="h2">Kjappe fakta</h2><p>Bla gjennom det regnskapet faktisk forteller om ${esc(name)}.${type === 'konsern' ? ' Regnskapstallene er for konsernet.' : ''}</p></div>
-      <div class="ins-ctl"><div class="trk" aria-hidden="true"><i></i></div><span class="muted num" style="font-size:13px;min-width:48px;text-align:right" data-cnt></span><button class="rbtn" data-prev aria-label="Forrige fakta">${ic('left')}</button><button class="rbtn" data-next aria-label="Neste fakta">${ic('right')}</button></div></div>
-      <div class="ins"><div class="ins-track" tabindex="0" aria-label="Fakta om ${esc(name)}">${F.map((f, i) => `<article class="fact glass"><span class="idx num">${String(i + 1).padStart(2, '0')}/${String(F.length).padStart(2, '0')}</span><div class="k">${STAR}${esc(f.k)}</div><div class="big num ${f.sm ? 'sm' : ''}">${esc(f.big)}</div><p>${f.text}</p></article>`).join('')}</div></div></section>` : ''}
     ${!demo ? `<section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2><p>Klikk på et år for å bla tilbake i tid. Trykk på <span class="info info-inline">i</span> for å se hva en post betyr. <span data-rtekst>${typeTekst()}</span></p></div>${typeBryter()}</div>
       ${ys.length ? `        <div class="chart-card glass" id="chartbox" style="margin-bottom:20px"></div>
         <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${LOCAL || PROXY ? '' : ' (lagret utdrag)'}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
@@ -2292,23 +2247,6 @@ async function company(id) {
     if (e.target.matches('th[data-yi]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setYear(+e.target.dataset.yi); }
     if (e.target.id === 'chart' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); setYear(si + (e.key === 'ArrowLeft' ? -1 : 1)); }
   });
-  // Innsiktskarusell
-  const tr = $('.ins-track');
-  if (tr) {
-    const cards = $$('.fact', tr), cnt = $('[data-cnt]'), bar = $('.trk i'), prev = $('[data-prev]'), next = $('[data-next]');
-    const step = () => cards[0].offsetWidth + 16;
-    const upd = () => {
-      const i = Math.min(cards.length - 1, Math.round(tr.scrollLeft / step())), vis = Math.max(1, Math.round(tr.clientWidth / step()));
-      cnt.textContent = `${i + 1} / ${cards.length}`;
-      bar.style.width = `${Math.min(100, vis / cards.length * 100)}%`; bar.style.left = `${Math.min(100 - vis / cards.length * 100, i / cards.length * 100)}%`;
-      prev.disabled = tr.scrollLeft < 4; next.disabled = tr.scrollLeft + tr.clientWidth >= tr.scrollWidth - 4;
-    };
-    tr.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
-    prev.addEventListener('click', () => tr.scrollBy({ left: -step(), behavior: 'smooth' }));
-    next.addEventListener('click', () => tr.scrollBy({ left: step(), behavior: 'smooth' }));
-    tr.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tr.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * step(), behavior: 'smooth' }); } });
-    upd();
-  }
   // Scrollspy: marker den siste seksjonen som har passert under seksjonsmenyen
   const blocks = $$('.block'), tabsEl = $$('.subnav [data-go]');
   let spyRaf = 0;

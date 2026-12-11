@@ -351,9 +351,27 @@ export async function endringer(env, kunde, a, maks = MAKS_LISTE.basis, pro = fa
   // Rolleendringer med navn fra Kløvers logg. Brregs «rollene ble endret» brukes bare før loggen startet.
   // a.uten_personnavn (bare fra epostvarsel.js, ikke et argument i verktøyet): rollen uten navnet når det er en person.
   const alle = brreg.filter(x => !x._rolle || !start || x.dato < start);
+  // Bytte av regnskapsfører eller revisor: den gamle går ut og den nye kommer inn samme natt. Da blir det én linje med
+  // begge, «Byttet regnskapsfører fra X til Y», i stedet for to. Kom den nye uten at noen gikk ut, hadde selskapet ingen.
+  const bytte = new Map();
+  for (const r of logg) {
+    if (!r.pid.startsWith('o')) continue;
+    const k = `${r.orgnr}|${r.rolle}|${r.dato}`;
+    if (!bytte.has(k)) bytte.set(k, { inn: [], ut: [] });
+    bytte.get(k)[r.endring === 'inn' ? 'inn' : 'ut'].push(r);
+  }
   for (const r of logg) {
     const byraa = r.pid.startsWith('o');
     if (!byraa && hid.has(skjultNokkel(r.navn, r.aar))) continue;
+    if (byraa) {
+      const b = bytte.get(`${r.orgnr}|${r.rolle}|${r.dato}`);
+      if (b.inn.length === 1 && b.ut.length === 1) {
+        if (r.endring !== 'inn') continue;
+        const rolle = (ROLLENAVN[r.rolle] || r.rolle).toLowerCase();
+        alle.push({ orgnr: r.orgnr, dato: r.dato, kilde: 'Roller', hva: `Byttet ${rolle} fra ${nice(b.ut[0].navn)} til ${nice(r.navn)}` });
+        continue;
+      }
+    }
     const navn = byraa ? nice(r.navn) : a.uten_personnavn ? null : `${r.navn}${r.aar ? ` (f. ${r.aar})` : ''}`;
     alle.push({ orgnr: r.orgnr, dato: r.dato, kilde: 'Roller', hva: endringstekst(r, navn) });
   }

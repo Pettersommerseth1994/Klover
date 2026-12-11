@@ -427,7 +427,8 @@ body.sok-apen{overflow:hidden}
 /* Menyen til venstre har den varme gule gradienten. De andre hvite flatene har den samme, men litt svakere,
    så det ikke blir for gult når mange kort står sammen. */
 .meny{background:linear-gradient(180deg,#f8f5e8 0,#fdfcf7 150px,#fff 100%)}
-.kort,.sokliste,.sokpanel-boks,.profilmeny,.snarvei{background:linear-gradient(180deg,#fbfaf2 0,#fefdf9 150px,#fff 100%)}
+/* Gradienten går over en fast lengde og ender i en lys kremfarge, ikke helt hvit: høye kort ble ellers hvite nederst */
+.kort,.sokliste,.sokpanel-boks,.profilmeny,.snarvei{background:linear-gradient(180deg,#fbfaf2 0,#fcfbf5 260px,#fdfcf8 560px,#fefdfa 100%)}
 
 /* Knapper rett i et kort skal ikke strekkes */
 .kort>.knapp{align-self:flex-start}
@@ -494,7 +495,7 @@ body.sok-apen{overflow:hidden}
 .rev-t b{font-size:14px;font-weight:600}
 .rev-t span{font-size:12.5px;color:var(--mut)}
 .rev-rad>svg{width:16px;height:16px;color:var(--mut);flex:none}
-.modal{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;padding:0;border:1px solid var(--ln);border-radius:18px;color:var(--ink);background:linear-gradient(180deg,#fbfaf2 0,#fefdf9 150px,#fff 100%);box-shadow:0 30px 80px rgba(10,20,30,.25)}
+.modal{width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;padding:0;border:1px solid var(--ln);border-radius:18px;color:var(--ink);background:linear-gradient(180deg,#fbfaf2 0,#fcfbf5 260px,#fefdfa 100%);box-shadow:0 30px 80px rgba(10,20,30,.25)}
 .modal::backdrop{background:rgba(20,20,15,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 .modal[open]{animation:modal-inn .25s ease}
 @keyframes modal-inn{from{opacity:0;transform:translateY(8px) scale(.98)}}
@@ -724,7 +725,8 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 /* Strekene går fra tallene øverst ned til grunnlinjen (aksen under er 22px). Byråets strek ligger bak søylene. */
 .samm .medianlinje,.samm .snittlinje,.samm .byraalinje{position:absolute;top:2px;bottom:22px;z-index:2;pointer-events:none}
 .samm .byraalinje{z-index:0;width:0;border-left:1px solid var(--ink)}
-.samm .medianlinje{width:0;border-left:1.5px dashed var(--ink)}
+/* Stiplet med bakgrunn, ikke border-style dashed: Safari på iPhone tegner en stiplet kant på en strek uten bredde som én prikk */
+.samm .medianlinje{width:2px;margin-left:-1px;background:repeating-linear-gradient(to bottom,var(--ink) 0 4px,transparent 4px 7px)}
 .samm .snittlinje{width:2px;margin-left:-1px;background:var(--ink)}
 .samm .hl{position:absolute;top:0;z-index:1;background:#fff;display:flex;flex-direction:column;font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.15;white-space:nowrap}
 .samm .hl small{font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--mut)}
@@ -749,7 +751,23 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 .samm .forklaring i.under{background:#727318}
 .samm .forklaring i.her{background:var(--ink)}
 .samm .forklaring i.strek{width:0;height:12px;border-left:2px solid var(--ink);background:none;border-radius:0}
-.samm .forklaring i.strek.stiplet{border-left:1.5px dashed var(--ink)}
+.samm .forklaring i.strek.stiplet,.samm .hist-tags i.strek.stiplet{width:2px;border-left:0;background:repeating-linear-gradient(to bottom,var(--ink) 0 3px,transparent 3px 5px)}
+/* Tallene for median, snitt og selskapet som små merker over grafen på mobil, i stedet for over strekene, der de går i hverandre */
+.samm .hist-tags{display:none;flex-wrap:wrap;gap:6px;margin-top:2px}
+.samm .hist-tags span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#f4f3ee;font-size:12px;color:var(--mut);white-space:nowrap}
+.samm .hist-tags b{font-weight:600;color:var(--ink)}
+.samm .hist-tags i{display:inline-block;flex:none}
+.samm .hist-tags i.strek{width:2px;height:12px;background:var(--ink)}
+.samm .hist-tags .her{background:var(--ink);color:#fff}
+.samm .hist-tags .her b{color:#fff}
+.samm .hist-tags .her i{display:none}
+@media (max-width:560px){
+  .samm .hist-tags{display:flex}
+  .samm .hist,.samm .hist.egen-rad{padding-top:6px}
+  .samm .hl,.samm .hl-byraa{display:none}
+  .samm .medianlinje,.samm .snittlinje,.samm .egen-rad .medianlinje,.samm .egen-rad .snittlinje{top:0}
+  .samm .forklaring .dobbel{display:none}
+}
 .samm h3{margin-top:2px}
 .samm .naboer{display:flex;flex-direction:column}
 .samm .nabo{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,30%) auto;gap:12px;align-items:center;padding:8px 10px;border-radius:8px;font-size:14px}
@@ -817,11 +835,37 @@ a.ek-lenke:hover span:first-child{text-decoration:underline;text-underline-offse
 form.rad-skjema:not(.kort){display:flex;gap:12px}
 .bekreft-modal{width:min(440px,calc(100% - 24px))}
 /* Brukerne på kontoen (Pro): eieren og opptil to kolleger, invitasjonen og «Gå ut av kontoen» */
-.rad.bruker .t b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.rad.bruker .s{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.kb-navn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.kb-navn b{overflow-wrap:anywhere}
+.rad.kb-rad:hover b{text-decoration:none}
+.rad.kb-rad .s{overflow-wrap:anywhere}
+.kb-igjen{align-self:flex-start;margin-top:3px;font-size:12.5px}
 .kb-fjern{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;color:var(--mut);background:transparent;border-color:transparent}
 .kb-fjern:hover{color:#b3261e;background:#fbe3e0;border-color:#fbe3e0}
 .kb-fjern:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .kb-inviter{flex-wrap:nowrap}
 .kb-inviter input{flex:1;width:auto}
 .kb-svar:empty{display:none}
+
+/* Overvåkingen på mobil: endringene øverst, så man ikke må bla forbi alle selskapene for å se hva som har skjedd */
+@media (max-width:760px){
+  .ovv-rutenett{gap:16px}
+  .ovv-rutenett>.stabel{display:contents}
+  .ovv-rutenett #ovv-endr{order:-1}
+  .ovv-rutenett>.stabel>div:empty{display:none}
+}
+.kk-andel{flex:none;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Skjelett mens tallene hentes: bare der tallene og navnene kommer, overskriftene og etikettene står fra start */
+.sk{display:inline-block;width:8em;max-width:100%;height:1em;border-radius:6px;vertical-align:middle;background:linear-gradient(90deg,#edece4 0,#f6f5ee 40%,#edece4 80%);background-size:300% 100%;animation:sk 1.4s ease-in-out infinite}
+.kort.tall .sk-tall{display:block;width:72%;height:24px;margin:2px 0}
+.kort.tall .sk-kort{display:block;width:48%;height:12px;margin-top:4px}
+.sk-lang{display:block;width:92%}
+.sk-linjer .sk-kort{display:block;width:55%}
+.sk-aar{width:2.6em;height:.75em}
+.sk-navn{width:9em}
+.sk-linjer{display:flex;flex-direction:column;gap:12px}
+.sk-graf{gap:12px}
+.sk-flate{display:block;width:100%;height:220px;border-radius:10px}
+[data-ov]:empty{display:none}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
