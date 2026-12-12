@@ -894,6 +894,8 @@ function settProfil(apen) {
   if (!pm) return;
   pm.hidden = !apen;
   $('#profil').setAttribute('aria-expanded', apen);
+  // På mobil åpnes menyen under kortet nederst i menypanelet: rull så hele menyen synes
+  if (apen && matchMedia('(max-width:860px)').matches) requestAnimationFrame(() => pm.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   if (apen) kontoData().then(visPlan).catch(() => { $('#pm-plan').textContent = 'Se kontoen for abonnementet'; });
 }
 // Planen øverst i profilmenyen
@@ -2192,6 +2194,8 @@ const BRANSJER = {
 const FYLKER = ['Oslo', 'Akershus', 'Østfold', 'Buskerud', 'Vestfold', 'Telemark', 'Agder', 'Rogaland', 'Vestland', 'Møre og Romsdal', 'Trøndelag', 'Nordland', 'Troms', 'Finnmark', 'Innlandet'];
 const FORMER = [['AS', 'Aksjeselskap'], ['ASA', 'Allmennaksjeselskap'], ['ENK', 'Enkeltpersonforetak'], ['NUF', 'Utenlandsk foretak'], ['ANS', 'Ansvarlig selskap'],
   ['DA', 'Delt ansvar'], ['SA', 'Samvirkeforetak'], ['STI', 'Stiftelse'], ['FLI', 'Forening, lag eller innretning'], ['BRL', 'Borettslag'], ['ESEK', 'Eierseksjonssameie']];
+// Vanlige bransjer som hurtigvalg på siden for bransjetall. Tosifrede koder, som SSB har etter begge næringsstandardene.
+const SSB_VALG = [['69', 'Regnskap og juss'], ['62', 'IT-tjenester'], ['41', 'Oppføring av bygg'], ['43', 'Håndverkere'], ['47', 'Detaljhandel'], ['56', 'Servering'], ['68', 'Eiendom'], ['86', 'Helsetjenester']];
 const valg = (navn, liste, tom = 'Alle') => `<select name="${navn}">${tom === null ? '' : `<option value="">${esc(tom)}</option>`}${liste.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
 const felt = (etikett_, innhold) => `<label class="sfelt"><span>${esc(etikett_)}</span>${innhold}</label>`;
 // Fødselsår: et vanlig tekstfelt med tall-tastatur, uten pilene i tallfelt
@@ -2716,28 +2720,55 @@ const VERKTOY = {
     kjor();
   },
 
-  async bransjetall() {
+  async bransjetall(mitt) {
     document.title = 'Bransjetall – Kløver Dashboard';
     $('#vis').innerHTML = `<div class="stabel">${sidehode('Bransjetall fra SSB', 'Offisiell statistikk for en hel bransje: antall foretak, sysselsatte og omsetning, og hovedtallene for de siste årene. Kan også gi tall for ett fylke.')}
-      <form class="kort skjema" id="br-f"><div class="skjema-rad">${felt('Næringskode', tekstfelt('naeringskode', 'For eksempel 62, 56.101 eller bokstaven F', true))}
+      <form class="kort skjema" id="br-f">
+        <div class="br-valg"><span class="mut liten" id="br-valg-t">Vanlige bransjer</span><div class="br-chips" role="group" aria-labelledby="br-valg-t">${SSB_VALG.map(([k, t]) => `<button type="button" class="chip" data-kode="${k}" aria-pressed="false">${esc(t)} <span class="br-kode">${k}</span></button>`).join('')}</div></div>
+        <div class="skjema-rad">${felt('Næringskode', tekstfelt('naeringskode', 'For eksempel 62, 56.101 eller bokstaven F', true))}
         ${felt('Fylke', valg('fylke', FYLKER.map(f => [f, f]), 'Hele landet'))}</div>
         <div class="knapper"><button type="submit" class="knapp svart">Vis bransjetall</button></div></form>
       <div id="br-res"></div></div>`;
-    $('#br-f').onsubmit = async e => {
-      e.preventDefault();
-      const o = lesSkjema(e.target), res = $('#br-res');
+    const f = $('#br-f'), kodeFelt = f.elements.naeringskode;
+    const merkValgt = () => f.querySelectorAll('[data-kode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kode === kodeFelt.value.trim())));
+    const kjor = async o => {
+      const res = $('#br-res');
       res.innerHTML = laster();
       let d;
-      try { d = await api('bransjetall_ssb', o); } catch (x) { res.innerHTML = feilKort(x); return; }
+      try { d = await api('bransjetall_ssb', o); } catch (x) { if (gjeldende(mitt)) res.innerHTML = feilKort(x); return; }
+      if (!gjeldende(mitt)) return;
       const h = d.hovedtall, fy = d.fylke, mill = '<p class="mut liten">Beløp i millioner kroner.</p>';
       const kol = rader => [...new Set((rader || []).flatMap(r => Object.keys(r)))];
+      const fl = d.siste_aar_foreloepig?.[0];
+      // Nøkkeltallene øverst. De foreløpige tallene og hovedtallene er etter hver sin næringsstandard, så de sammenlignes ikke
+      // med hverandre; endringen står bare på hovedtallene, fra året før etter samme standard.
+      const hs = [...(h?.aar || [])].sort((a, b) => b.aar - a.aar), [na, for_] = hs;
+      const flis = (navn, verdi, ekstra = '') => `<div class="br-tall"><span class="mut">${navn}</span><b>${verdi}</b>${ekstra}</div>`;
+      const millKr = m => (m == null ? '–' : `${kortTall(m * 1e6)} kr`);
+      const antall = n => (n == null ? '–' : nf.format(n));
+      const endr = (k, aar) => (for_ ? endringTekst(endring(na[k], for_[k]), aar) : '');
       res.innerHTML = `<div class="stabel">
-        ${d.siste_aar_foreloepig?.length ? kort('Siste år, foreløpige tall', `${tabell(d.siste_aar_foreloepig, ['aar', 'kode', 'bransje', 'foretak', 'sysselsatte', 'netto_omsetning_mill_kr'])}${mill}`) : ''}
-        ${h?.aar?.length ? kort(`Hovedtall: ${h.bransje} (${h.standard} ${h.kode})`, `${tabell(h.aar, kol(h.aar))}<p class="mut liten">Beløp i millioner kroner.${h.oppdatert ? ` Oppdatert ${esc(dato(h.oppdatert))}.` : ''}</p>`) : ''}
-        ${fy ? kort(`${fy.fylke}: ${fy.bransje} (${fy.standard} ${fy.kode})`, `${tabell([fy], ['aar', 'bedrifter', 'sysselsatte', 'omsetning_mill_kr', 'lonn_mill_kr'])}${mill}`) : ''}
-        ${!d.siste_aar_foreloepig?.length && !h && !fy ? '<div class="kort"><p class="tom">Fant ingen tall for næringskoden.</p></div>' : ''}
+        ${fl ? kort(`${esc(fl.bransje)}`, `<p class="mut liten">Foreløpige tall for ${esc(fl.aar)}, ${esc(fl.standard)} ${esc(fl.kode)}.</p>
+          <div class="br-tallrad">${flis('Foretak', antall(fl.foretak))}${flis('Sysselsatte', antall(fl.sysselsatte))}${flis('Netto omsetning', millKr(fl.netto_omsetning_mill_kr))}</div>`) : ''}
+        ${na ? kort(`Hovedtall: ${esc(h.bransje)}`, `<p class="mut liten">${esc(h.standard)} ${esc(h.kode)}, ${esc(hs.at(-1).aar)}–${esc(na.aar)}.</p>
+          <div class="br-tallrad">${flis('Omsetning', millKr(na.omsetning_mill_kr), endr('omsetning_mill_kr', for_?.aar))}${flis('Brutto driftsresultat', millKr(na.brutto_driftsresultat_mill_kr), endr('brutto_driftsresultat_mill_kr', for_?.aar))}
+            ${flis('Lønnskostnader', millKr(na.lonnskostnader_mill_kr), endr('lonnskostnader_mill_kr', for_?.aar))}${flis('Årsverk', antall(na.aarsverk), endr('aarsverk', for_?.aar))}</div>
+          ${tabell(hs, kol(hs))}<p class="mut liten">Beløp i millioner kroner.${h.oppdatert ? ` Oppdatert ${esc(dato(h.oppdatert))}.` : ''}</p>`) : ''}
+        ${fy ? kort(`${esc(fy.fylke)}: ${esc(fy.bransje)} (${esc(fy.standard)} ${esc(fy.kode)})`, `${tabell([fy], ['aar', 'bedrifter', 'sysselsatte', 'omsetning_mill_kr', 'lonn_mill_kr'])}${mill}`) : ''}
+        ${!fl && !na && !fy ? '<div class="kort"><p class="tom">Fant ingen tall for næringskoden.</p></div>' : ''}
         ${d.merknad ? `<p class="kilde">${esc(d.merknad)}</p>` : ''}${kilde(d.kilde)}</div>`;
     };
+    f.onsubmit = e => { e.preventDefault(); merkValgt(); kjor(lesSkjema(e.target)); };
+    kodeFelt.addEventListener('input', merkValgt);
+    f.querySelector('.br-chips').onclick = e => {
+      const b = e.target.closest('[data-kode]');
+      if (!b) return;
+      kodeFelt.value = b.dataset.kode;
+      f.requestSubmit();
+    };
+    // Siden starter med regnskap og juss, så den ikke står tom
+    kodeFelt.value = SSB_VALG[0][0];
+    f.requestSubmit();
   },
   async holding() {
     document.title = 'Personlige holdingselskaper – Kløver Dashboard';
