@@ -895,5 +895,23 @@ form.rad-skjema:not(.kort){display:flex;gap:12px}
 .sk-graf{gap:12px}
 .sk-flate{display:block;width:100%;height:220px;border-radius:10px}
 [data-ov]:empty{display:none}
+/* Toppen av selskapet og personen, og de andre fanene, mens de hentes */
+.sk-h1{width:11em;height:.85em}
+.sk-status{width:5.5em;height:22px;border-radius:999px}
+.sk-naering{width:22em}
+.sk-fakta{width:6.5em;height:.9em}
+.sk-linje{width:min(26em,100%)}
+.sk-celle{width:4.5em;height:.85em}
+.sk-pst{flex:none;width:3em}
+.sk-knapp{width:9.5em;height:34px;border-radius:10px}
+.sk-stort{width:min(16em,80%);height:1.4em}
+.sk-av{flex:none;width:34px;height:34px;border-radius:9px}
+.sk-under{display:block;width:12em;height:.75em;margin-top:6px}
+.sk-chip{width:6em;height:26px;border-radius:999px}
+.sk-chips{display:flex;gap:6px;flex-wrap:wrap}
+.sk-topplinje{flex:1;min-width:0}
+.rad.enkel .sk-celle{width:7em}
+.eier>.eier-sk{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0}
+[data-del]:empty{display:none}
 @keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
