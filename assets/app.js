@@ -1914,11 +1914,6 @@ function kontaktKnapper(ent) {
   ].filter(Boolean).join('');
 }
 
-function skeleton() {
-  V.innerHTML = `<section class="ph"><div class="wrap"><div class="skel" style="height:12px;width:120px;margin-bottom:30px"></div><div class="skel" style="height:76px;width:min(680px,90%)"></div><div class="skel" style="height:18px;width:min(360px,70%);margin-top:22px"></div></div></section>
-  <div class="wrap" style="padding-bottom:110px"><div class="skel" style="height:50px;border-radius:999px;margin:30px 0 40px"></div><div class="kgrid">${'<div class="skel" style="height:150px"></div>'.repeat(6)}</div></div>`;
-}
-
 // «Utfyllende informasjon» nederst på selskapssiden: det samme som i Kløver MCP for Claude, i Kløver Dashboard.
 // Knappen går rett til selskapet i dashboardet (innloggingen husker hvor man skulle).
 const LAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
@@ -2076,25 +2071,70 @@ async function segDemo() {
   vis(0);
 }
 
+// Selskapssiden tegnes i trinn, så toppen ikke venter på resten. Alle kallene startes med en gang, men siden fylles
+// ovenfra: navnet og fakta når Enhetsregisteret svarer, nøkkeltall og regnskap når regnskapet kommer, og eiere og roller
+// til slutt. Overskriftene og etikettene står fra start, og skjelettet står bare der navnene og tallene kommer.
+const skI = (b, h = '.8em') => `<span class="skel ski" style="width:${b};height:${h}"></span>`;
+const CO_FAKTA = ['Selskapsform', 'Stiftet', 'Ansatte', 'Kommune', 'Revisjon'];
+const CO_NOKKEL = ['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Sum egenkapital', 'Driftsmargin', 'Egenkapitalandel'];
+const coFaner = (demo, byraa) => (demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])]);
+const coMeny = (tabs, aar = '') => `<nav class="subnav glass-hi" aria-label="Seksjoner"><button class="sn-cur" type="button" data-sncur aria-expanded="false" aria-controls="sn-tabs"><span id="sn-cur-t">${tabs[0][1]}</span>${ic('down')}</button>
+      <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>${aar}</nav>`;
+const eiereSkjelett = name => `<div class="block-h"><div><h2 class="h2">${name ? `Hvem eier ${esc(name)}?` : skI('min(420px,70%)')}</h2><p>Endelige eiere regnes ut gjennom alle ledd, også via holdingselskaper.</p></div></div><div class="glass card">${skelRows(5)}</div>`;
+const rollerSkjelett = () => `<div class="block-h"><div><h2 class="h2">Hvem leder selskapet?</h2></div><span class="muted" style="font-size:12px">Kilde: Enhetsregisteret</span></div><div class="glass card">${skelRows(4)}</div>`;
+// Siden før Enhetsregisteret har svart: organisasjonsnummeret er kjent, resten er skjelett
+const coSkjelett = id => `<div class="co-page">
+  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
+    <div class="crumb"><a href="#/">Kløver</a><span>/</span><span id="co-bransje">${skI('180px', '11px')}</span></div>
+    <div class="co-top" id="co-top"><div><h1>${skI('min(560px,85%)')}</h1></div>
+      <aside class="facts glass card" aria-label="Nøkkelinformasjon"><dl><dt>Org.nr</dt><dd>${fmtOrg(id)}</dd>${CO_FAKTA.map((k, i) => `<dt>${k}</dt><dd>${skI(`${[96, 72, 40, 64, 70][i]}px`, '12px')}</dd>`).join('')}</dl></aside></div></div></section>
+  <div class="wrap" style="padding-bottom:40px" id="co-kropp">${coMeny(coFaner(false))}
+    <section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2">Nøkkeltall</h2><p>${skI('min(360px,70%)', '12px')}</p></div></div>
+      <div class="kgrid kb k6">${CO_NOKKEL.map(t => `<div class="kc glass"><div class="k">${t}</div><div class="v num">${skI('64%')}</div><div class="d">${skI('44%', '11px')}</div></div>`).join('')}</div></section>
+    <section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2></div></div><div class="chart-card glass sk-graf"><span class="skel"></span></div></section>
+    <section class="block" id="eiere">${eiereSkjelett()}</section>
+    <section class="block" id="roller">${rollerSkjelett()}</section>
+  </div></div>`;
 async function company(id) {
-  skeleton();
-  await loadOwn();
-  const demo = id.startsWith('d-');
-  let ent = null, rs = null, ro = null;
-  if (!demo) {
-    [ent, rs, ro] = await Promise.all([api(`enhetsregisteret/api/enheter/${id}`), api(`regnskapsregisteret/regnskap/${id}`), api(`enhetsregisteret/api/enheter/${id}/roller`), loadMeta()]);
-    if (!ent?.navn) { V.innerHTML = `<section class="ph"><div class="wrap"><div class="lab nl">Selskap</div><h1 class="h2">Fant ikke selskapet</h1><p class="lead" style="margin-top:16px">Vi fant ingen enhet med organisasjonsnummer ${esc(fmtOrg(id))} i Enhetsregisteret.</p><button class="btn" style="margin-top:24px" data-cmdk-open>${ic('search')} Søk på nytt</button></div></section>`; $('[data-cmdk-open]').onclick = openPalette; return; }
-  } else if (!E(id)) { location.hash = '#/'; return; }
+  const demo = id.startsWith('d-'), sig = pageAC.signal;
+  // Alle kallene startes med en gang. Siden fylles likevel ovenfra, så eiere og roller tegnes aldri før toppen.
+  const ownLast = loadOwn();
+  const entP = demo ? Promise.resolve(null) : api(`enhetsregisteret/api/enheter/${id}`);
+  const rsP = demo ? Promise.resolve(null) : api(`regnskapsregisteret/regnskap/${id}`);
+  const roP = demo ? Promise.resolve(null) : api(`enhetsregisteret/api/enheter/${id}/roller`);
+  const metaP = loadMeta();
+  const ownP = ownership(id).catch(() => ({ src: null, direct: [], ult: [], holds: [] }));
+  const linkP = demo ? Promise.resolve(new Map()) : roP.then(roleLinksFor).catch(() => new Map());
+  if (demo) { await ownLast; if (!E(id)) { location.hash = '#/'; return; } }
+  V.innerHTML = coSkjelett(id);
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  thumb($('#sn-tabs'));
+
+  // 1. Toppen: navn, bransje, kontakt og fakta. Revisjon kommer med regnskapet.
+  const ent = await entP;
+  if (sig.aborted) return;
+  if (!demo && !ent?.navn) { V.innerHTML = `<section class="ph"><div class="wrap"><div class="lab nl">Selskap</div><h1 class="h2">Fant ikke selskapet</h1><p class="lead" style="margin-top:16px">Vi fant ingen enhet med organisasjonsnummer ${esc(fmtOrg(id))} i Enhetsregisteret.</p><button class="btn" style="margin-top:24px" data-cmdk-open>${ic('search')} Søk på nytt</button></div></section>`; $('[data-cmdk-open]').onclick = openPalette; return; }
   const name = demo ? E(id).navn : nice(ent.navn);
   document.title = `${name} – Kløver`;
   recent.add({ href: `#/selskap/${id}`, title: name, sub: demo ? 'Eksempelselskap' : `${fmtOrg(id)} · ${nice(ent.forretningsadresse?.poststed || '')}`, kind: 'co' });
-  const [own, roleLinks, ks] = await Promise.all([ownership(id), demo ? new Map() : roleLinksFor(ro),
-    !demo && ent?.erIKonsern ? api(`enhetsregisteret/api/konsernstruktur/${id}`).catch(() => null) : null]);
-  // Konsernkart når Brønnøysund har konsernstruktur for selskapet. Ellers eierkart når selskapet eier aksjer i andre
-  // selskaper: det samme kartet over alt selskapet eier, fra Aksjonærregisteret, uten selskapene over.
-  const KM = konsernModell(ks, id);
-  const ekart = !KM && !demo && own.src === 'reg' && own.holds.length > 0;
-  const KMp = KM ? Promise.resolve(KM) : ekart ? eierkartFraAksjonaer(id, name).catch(() => null) : null;
+  const ksP = !demo && ent?.erIKonsern ? api(`enhetsregisteret/api/konsernstruktur/${id}`).catch(() => null) : Promise.resolve(null);
+  const hn = (ent?.historiskeNavn || []).map(h => nice(h.navn));
+  const dl = demo ? [['Type', 'Oppdiktet eksempelselskap'], ['Sted', E(id).sted]] : [
+    ['Org.nr', `${fmtOrg(id)}<button class="copy" type="button" data-copy="${id}" aria-label="Kopier organisasjonsnummer">${ic('copy')}</button>`],
+    ['Selskapsform', esc(ent.organisasjonsform?.beskrivelse || '')], ['Stiftet', fmtDate(ent.stiftelsesdato) || '–'],
+    ['Ansatte', ent.harRegistrertAntallAnsatte && Number.isFinite(ent.antallAnsatte) ? nf.format(ent.antallAnsatte) : 'Ikke registrert'], ['Kommune', esc(nice(ent.forretningsadresse?.kommune || '–'))],
+    ['Revisjon', `<span id="co-revisjon">${skI('70px', '12px')}</span>`],
+  ];
+  $('#co-bransje').textContent = demo ? 'Eksempelselskap' : ent.naeringskode1?.beskrivelse || 'Selskap';
+  $('#co-top').innerHTML = `<div><h1>${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
+        <div class="chips" style="margin-top:18px">${demo ? '<span class="demo">Eksempeldata</span>' : ''}${ent?.konkurs || ent?.underAvvikling || ent?.underTvangsavviklingEllerTvangsopplosning ? '<span class="chip ex">Konkurs eller avvikling</span>' : ''}${kontaktKnapper(ent)}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
+        ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}</div>
+      <aside class="facts glass card" aria-label="Nøkkelinformasjon"><dl>${dl.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></aside>`;
+
+  // 2. Nøkkeltall og regnskap
+  const rs = await rsP;
+  await metaP;
+  if (sig.aborted) return;
   // Konsern som leverer konsernregnskap, vises som konsern først: morselskapet alene kan være lite (NorgesGruppen ASA
   // omsatte for 674 mill. kr i 2025, konsernet for 125 mrd. kr). Bryteren «Konsern / Selskap» bytter mellom dem.
   const ysS = parseYears(rs), ysK = demo ? [] : parseYears(rs, 'KONSERN');
@@ -2106,42 +2146,25 @@ async function company(id) {
   const typeTekst = () => (type === 'konsern' ? 'Tallene er for konsernet: morselskapet og datterselskapene samlet.' : ysK.length ? 'Tallene er for selskapet alene, uten datterselskapene.' : '');
   let si = ys.length - 1, metric = 'rev', cmp = true;
   try { cmp = localStorage.getItem('klover.cmp') !== '0'; } catch (e) { /* privat modus */ }
-  const hn = (ent?.historiskeNavn || []).map(h => nice(h.navn));
   // Regnskapsførere og revisorer (69.2) får «Kunder», som går til boksen om Kløver Dashboard nederst (kundelisten er der)
   const byraa = !demo && /^69\.2/.test(ent?.naeringskode1?.kode || '');
-  const tabs = demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])];
-  const dl = demo ? [['Type', 'Oppdiktet eksempelselskap'], ['Sted', E(id).sted]] : [
-    ['Org.nr', `${fmtOrg(id)}<button class="copy" type="button" data-copy="${id}" aria-label="Kopier organisasjonsnummer">${ic('copy')}</button>`],
-    ['Selskapsform', esc(ent.organisasjonsform?.beskrivelse || '')], ['Stiftet', fmtDate(ent.stiftelsesdato) || '–'],
-    ['Ansatte', ent.harRegistrertAntallAnsatte && Number.isFinite(ent.antallAnsatte) ? nf.format(ent.antallAnsatte) : 'Ikke registrert'], ['Kommune', esc(nice(ent.forretningsadresse?.kommune || '–'))],
-    ['Revisjon', ys.at(-1)?.fravalg ? 'Fravalgt' : ys.length ? 'Revidert' : '–'],
-  ];
-  V.innerHTML = `<div class="co-page">
-  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
-    <div class="crumb"><a href="#/">Kløver</a><span>/</span><span>${demo ? 'Eksempelselskap' : esc(ent.naeringskode1?.beskrivelse || 'Selskap')}</span></div>
-    <div class="co-top">
-      <div><h1>${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
-        <div class="chips" style="margin-top:18px">${demo ? '<span class="demo">Eksempeldata</span>' : ''}${ent?.konkurs || ent?.underAvvikling || ent?.underTvangsavviklingEllerTvangsopplosning ? '<span class="chip ex">Konkurs eller avvikling</span>' : ''}${kontaktKnapper(ent)}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
-        ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}</div>
-      <aside class="facts glass card" aria-label="Nøkkelinformasjon"><dl>${dl.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></aside>
-    </div></div></section>
-  <div class="wrap" style="padding-bottom:40px">
-    <nav class="subnav glass-hi" aria-label="Seksjoner"><button class="sn-cur" type="button" data-sncur aria-expanded="false" aria-controls="sn-tabs"><span id="sn-cur-t">${tabs[0][1]}</span>${ic('down')}</button>
-      <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>
-      ${ys.length ? `<div class="yearnav" role="group" aria-label="Velg regnskapsår"><span class="lbl">Regnskapsår</span><button class="rbtn" data-y="-1" aria-label="Forrige år">${ic('left')}</button><b class="num" aria-live="polite" id="yr"></b><button class="rbtn" data-y="1" aria-label="Neste år">${ic('right')}</button></div>` : ''}</nav>
-    ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${KMp ? `<button type="button" class="kons-knapp" data-kons-apne aria-haspopup="dialog">${ic('tree')}<span>${ekart ? 'Eierkart' : 'Konsernkart'}</span><span class="kons-ant"${KM?.antall || ekart ? '' : ' hidden'}>${KM?.antall ? nf.format(KM.antall) : ekart ? nf.format(own.holdsN || own.holds.length) : ''}</span></button>` : ''}${typeBryter()}</div></div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
+  const tabs = coFaner(demo, byraa);
+  const rev = $('#co-revisjon');
+  if (rev) rev.textContent = ys.at(-1)?.fravalg ? 'Fravalgt' : ys.length ? 'Revidert' : '–';
+  // Konsernkartet eller eierkartet: knappen kommer når konsernstrukturen og eierne er hentet (trinn 3)
+  let KMp = null, ekart = false;
+  $('#co-kropp').innerHTML = `${coMeny(tabs, ys.length ? `<div class="yearnav" role="group" aria-label="Velg regnskapsår"><span class="lbl">Regnskapsår</span><button class="rbtn" data-y="-1" aria-label="Forrige år">${ic('left')}</button><b class="num" aria-live="polite" id="yr"></b><button class="rbtn" data-y="1" aria-label="Neste år">${ic('right')}</button></div>` : '')}
+    ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${typeBryter()}</div></div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
     ${!demo ? `<section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2><p>Klikk på et år for å bla tilbake i tid. Trykk på <span class="info info-inline">i</span> for å se hva en post betyr. <span data-rtekst>${typeTekst()}</span></p></div>${typeBryter()}</div>
       ${ys.length ? `        <div class="chart-card glass" id="chartbox" style="margin-bottom:20px"></div>
         <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${LOCAL || PROXY ? '' : ' (lagret utdrag)'}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
         : `<div class="glass card empty">${rs?.mangler ? 'Regnskapet til dette selskapet er ikke med i den publiserte demoen ennå. Den har lagret regnskap for selskapene i topplistene.' : 'Ingen regnskap funnet i Regnskapsregisteret.'}</div>`}
       <div id="pdfaar"></div>
       </section>` : ''}
-    <section class="block" id="eiere">${ownershipBlock(own, name)}</section>
-    ${!demo ? `<section class="block" id="roller">${rolesBlock(ro, roleLinks)}<div id="rendr"></div></section>` : ''}
+    <section class="block" id="eiere">${eiereSkjelett(name)}</section>
+    ${!demo ? `<section class="block" id="roller">${rollerSkjelett()}</section>` : ''}
     ${!demo ? `<section class="block" id="hendelser"><div class="block-h"><div><h2 class="h2">Kunngjøringer og endringer</h2><p>Henter endringene fra Brønnøysundregistrene …</p></div></div></section>` : ''}
-    ${!demo ? utfyllendeKD(id, name, ys, ent) : ''}
-  </div></div>`;
-  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+    ${!demo ? utfyllendeKD(id, name, ys, ent) : ''}`;
   if (!demo) pdfAar(id);
 
   const draw = () => {
@@ -2265,12 +2288,29 @@ async function company(id) {
   draw();
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
   if (!demo) {
-    endringerSeksjon(id); hendelserSeksjon(id); ansatteSeksjon(id, ent, ysK.length > 0);
-    if (ekart) KMp.then(m => { if (!m?.antall) $('[data-kons-apne]')?.remove(); });
+    hendelserSeksjon(id); ansatteSeksjon(id, ent, ysK.length > 0);
     tilpassUkdTittel();
     document.fonts?.ready.then(tilpassUkdTittel);
     let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(tilpassUkdTittel, 100); }, { signal: pageAC.signal });
   }
+
+  // 3. Eiere, konsernkartet og roller
+  const own = await ownP;
+  if (sig.aborted) return;
+  $('#eiere').innerHTML = ownershipBlock(own, name);
+  // Konsernkart når Brønnøysund har konsernstruktur for selskapet. Ellers eierkart når selskapet eier aksjer i andre
+  // selskaper: det samme kartet over alt selskapet eier, fra Aksjonærregisteret, uten selskapene over.
+  const KM = konsernModell(await ksP, id);
+  if (sig.aborted) return;
+  ekart = !KM && !demo && own.src === 'reg' && own.holds.length > 0;
+  KMp = KM ? Promise.resolve(KM) : ekart ? eierkartFraAksjonaer(id, name).catch(() => null) : null;
+  if (KMp) $('#oversikt .co-ctl')?.insertAdjacentHTML('afterbegin', `<button type="button" class="kons-knapp" data-kons-apne aria-haspopup="dialog">${ic('tree')}<span>${ekart ? 'Eierkart' : 'Konsernkart'}</span><span class="kons-ant"${KM?.antall || ekart ? '' : ' hidden'}>${KM?.antall ? nf.format(KM.antall) : ekart ? nf.format(own.holdsN || own.holds.length) : ''}</span></button>`);
+  if (ekart) KMp.then(m => { if (!m?.antall) $('[data-kons-apne]')?.remove(); });
+  if (demo) return;
+  const [ro, roleLinks] = await Promise.all([roP, linkP, ownLast]);
+  if (sig.aborted) return;
+  $('#roller').innerHTML = `${rolesBlock(ro, roleLinks)}<div id="rendr"></div>`;
+  endringerSeksjon(id);
 }
 
 // ---------- Person og eiertre ----------
@@ -2451,16 +2491,32 @@ function personIkkeFunnet(tekst) {
   $('#pf-sok').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
 }
 
+// Eiersiden tegnes i to trinn: navnet, fødselsåret og stedet så snart eieren er funnet, og eierkartet og treet når
+// eierskapet er regnet ut. Til da står skjelettet bare der tallene og selskapene kommer.
+const personSkjelett = () => `
+  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
+    <div class="crumb"><a href="#/?til=eiersok">Eiersøk</a><span>/</span><span>Person</span></div>
+    <h1 class="h1" style="font-size:clamp(34px,4.4vw,60px)" id="p-navn">${skI('min(480px,80%)')}</h1>
+    <div id="p-ingress"><p class="lead" style="margin-top:20px">${skI('min(520px,90%)', '.7em')}</p></div>
+    <div class="chips" style="margin-top:18px" id="p-chips">${skI('86px', '30px')} ${skI('104px', '30px')}</div>
+  </div></section>
+  <div class="wrap" style="padding-bottom:110px" id="p-kropp"><div class="glass card sk-graf"><span class="skel"></span></div><div class="glass card" style="margin-top:24px">${skelRows(5)}</div></div>`;
 async function person(id) {
-  skeleton();
-  let p, tree, src;
-  if (isRegKey(id) && !(await regMeta())) { personIkkeFunnet('Klarte ikke å hente aksjonærregisteret akkurat nå. Prøv igjen om litt.'); return; }
+  const sig = pageAC.signal;
+  V.innerHTML = personSkjelett();
+  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+  let p, treeP, src;
+  if (isRegKey(id) && !(await regMeta())) { if (!sig.aborted) personIkkeFunnet('Klarte ikke å hente aksjonærregisteret akkurat nå. Prøv igjen om litt.'); return; }
+  if (sig.aborted) return;
   if (isRegKey(id)) {
+    // Treet hentes mens navnet tegnes
+    treeP = regTree(id); treeP.catch(() => {});
     const h = await regHold(id);
+    if (sig.aborted) return;
     if (!h) { personIkkeFunnet(`Denne eieren finnes ikke i aksjonærregisteret for ${REG.meta.år}. Søk etter personen eller selskapet her.`); return; }
     const [, navn, yr, place] = h.i || [];
     p = { navn: nice(navn || 'Ukjent eier'), sted: nice(place || ''), yr };
-    tree = await regTree(id); src = 'reg';
+    src = 'reg';
   } else {
     await loadOwn();
     const e = E(id);
@@ -2468,10 +2524,15 @@ async function person(id) {
       personIkkeFunnet(/^[pf][0-9a-f]{10}$/.test(id) ? 'Lenken er gammel. Personene i Kløver fikk nye adresser 1. desember 2026. Søk etter personen her.' : 'Fant ingen eier med denne adressen. Søk etter personen eller selskapet her.');
       return;
     }
-    p = { navn: e.navn, sted: e.sted }; tree = buildTree(id); src = 'demo';
+    p = { navn: e.navn, sted: e.sted }; treeP = Promise.resolve(buildTree(id)); src = 'demo';
   }
   document.title = `${p.navn} – Kløver`;
   recent.add({ href: `#/person/${id}`, title: p.navn, sub: src === 'reg' ? [p.yr && `Født ${p.yr}`, p.sted].filter(Boolean).join(' · ') : 'Eiertre · eksempeldata', kind: 'pe' });
+  $('#p-navn').textContent = p.navn;
+  $('#p-chips').innerHTML = `${p.yr ? `<span class="chip">Født ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}`;
+  // Eierskapet: kartet, treet og ingressen med antall selskaper
+  const tree = await treeP;
+  if (sig.aborted) return;
   const agg = aggregate(tree);
   const direct = tree.length, fn = first(p.navn);
   let skjultN = 0, skjultAsa = 0; (function tell(ns) { ns.forEach(n => { skjultN += n.hidden || 0; if (n.why === 'asa') skjultAsa += n.hidden || 0; tell(n.kids); }); })(tree);
@@ -2483,11 +2544,7 @@ async function person(id) {
   if (smaa.some(n => n.id === tid)) tid = smaa.length < agg.size ? [...agg.values()].filter(a => !smaa.some(n => n.id === a.id)).sort((a, b) => b.total - a.total)[0].id : 'smaa';
   const find = (nodes, k) => { for (const n of nodes) { if (keyOf(n) === k) return n; const f = find(n.kids, k); if (f) return f; } };
   const all = (nodes, f) => nodes.forEach(n => { f(n); all(n.kids, f); });
-  V.innerHTML = `
-  <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
-    <div class="crumb"><a href="#/?til=eiersok">Eiersøk</a><span>/</span><span>Person</span></div>
-    <h1 class="h1" style="font-size:clamp(34px,4.4vw,60px)">${esc(p.navn)}</h1>
-    <p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b>, ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
+  $('#p-ingress').innerHTML = `<p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b>, ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
     ${agg.size || skjultN ? `<p class="muted" style="margin-top:8px;font-size:14px;max-width:680px">${[
       agg.size && `Prosentene er ${esc(first(p.navn))}s reelle andel, ganget gjennom alle ledd og lagt sammen når det finnes flere veier.`,
       smaa.length && 'Små aksjeposter under 1 % er samlet i én boks i kartet.',
@@ -2496,16 +2553,12 @@ async function person(id) {
         const lite = skjultN - skjultAsa && `${nf.format(skjultN - skjultAsa)} ${skjultN - skjultAsa === 1 ? 'selskap' : 'selskaper'} under selskaper der ${esc(first(p.navn))} eier under 1 %`;
         return `${asa && lite ? `${nf.format(skjultN)} selskaper lenger ned i kjeden er ikke tatt med: ${asa} og ${lite}` : `${asa || lite} er ikke tatt med`}, fordi det er selskapenes egen virksomhet, ikke ${esc(first(p.navn))}s eierskap.`;
       })(),
-    ].filter(Boolean).join(' ')}</p>` : ''}
-    <div class="chips" style="margin-top:18px">${p.yr ? `<span class="chip">Født ${esc(p.yr)}</span>` : ''}${p.sted ? `<span class="chip">${esc(p.sted)}</span>` : ''}${src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${REG.meta.år}</span>` : '<span class="demo">Eksempeldata</span>'}</div>
-  </div></section>
-  <div class="wrap" style="padding-bottom:110px">
+    ].filter(Boolean).join(' ')}</p>` : ''}`;
+  $('#p-kropp').innerHTML = `
     <div id="pbox"></div>
     <div class="tv-bar"><div class="seg" id="pmode" data-thumb role="tablist" aria-label="Visning"><button type="button" role="tab" data-m="tree" class="on" aria-selected="true">Eiertre</button><button type="button" role="tab" data-m="list" aria-selected="false">Samlet oversikt</button></div><button class="btn ghost" data-x>Utvid alle</button></div>
     <div id="tv"></div>
-    <div id="pverv"></div>
-  </div>`;
-  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
+    <div id="pverv"></div>`;
   const nodeHtml = (n, parent) => {
     const e = { navn: n.name }, k = keyOf(n), has = n.kids.length, isOpen = open.has(k), tot = agg.get(n.id).total;
     return `<div class="node"><div class="nrow glass ${selected === k ? 'picked' : ''}" data-key="${k}" role="treeitem" tabindex="0" aria-expanded="${has ? isOpen : ''}" aria-selected="${selected === k}">

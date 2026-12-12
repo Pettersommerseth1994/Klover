@@ -760,6 +760,11 @@ table.own-t tbody[hidden]{display:none}
 /* Skjelett */
 .skel{background:linear-gradient(90deg,#efeeea 0%,#f7f6f2 50%,#efeeea 100%);background-size:200% 100%;animation:sk 1.4s infinite;border-radius:4px}
 @keyframes sk{to{background-position:-200% 0}}
+/* Selskaps- og eiersiden mens de hentes: grå felt bare der navnene og tallene kommer */
+.ski{display:inline-block;vertical-align:middle;max-width:100%}
+.sk-graf{height:340px;padding:22px}
+.sk-graf .skel{display:block;width:100%;height:100%;border-radius:12px}
+@media (max-width:560px){.sk-graf{height:260px;padding:16px}}
 
 /* Tooltip */
 .tip{position:fixed;z-index:95;max-width:320px;padding:12px 14px;font-size:13px;line-height:1.45;color:var(--ink);background:rgba(250,249,246,.92);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.8);box-shadow:0 18px 44px rgba(10,20,30,.18);border-radius:4px;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .2s var(--ease)}
