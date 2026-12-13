@@ -76,6 +76,15 @@ function kake(url, navn, verdi, maksAlder) {
   const sikker = url.protocol === 'https:' ? '; Secure' : '';
   return `${kakenavn(url, navn)}=${verdi}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maksAlder}${sikker}`;
 }
+// Merket for nettsiden: «klover_inne=1» på hele kloverdata.no, uten HttpOnly, så kloverdata.no kan vise «Dashboard»
+// i stedet for «Logg inn». Det sier bare at nettleseren er logget inn, og gir ingen tilgang: innloggingen er kd-kaka.
+// Det settes og fjernes sammen med kd-kaka. Lokalt (localhost) gjelder det bare dette domenet.
+function merke(url, inne) {
+  const domene = /(^|\.)kloverdata\.no$/.test(url.hostname) ? '; Domain=kloverdata.no' : '';
+  const sikker = url.protocol === 'https:' ? '; Secure' : '';
+  return `klover_inne=${inne ? '1' : ''}; Path=/; SameSite=Lax; Max-Age=${inne ? OKT_DAGER * 86400 : 0}${domene}${sikker}`;
+}
+const medMerke = (res, url, inne) => { res.headers.append('Set-Cookie', merke(url, inne)); return res; };
 function lesKake(req, url, navn) {
   const n = kakenavn(url, navn) + '=';
   return (req.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(n))?.slice(n.length) || null;
@@ -114,8 +123,8 @@ const registrer = async (req, kunde, id) => nyOkt(kunde, await oktHash(id), enhe
 async function hentOkt(req, url) {
   const id = lesKake(req, url, 'kd');
   const okt = await lesOkt(id);
-  const ute = feil => ({ svar: json({ innlogget: false, feil }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }) });
-  if (!okt) return { svar: json({ innlogget: false }, 401) };
+  const ute = feil => ({ svar: medMerke(json({ innlogget: false, feil }, 401, { 'Set-Cookie': kake(url, 'kd', '', 0) }), url, false) });
+  if (!okt) return { svar: medMerke(json({ innlogget: false }, 401), url, false) };
   if (okt.shopify || String(okt.kunde).startsWith('gid://')) {
     await slettOkt(id);
     return ute('Innloggingen er byttet. Logg inn på nytt.');
@@ -219,7 +228,7 @@ async function inn(req, url) {
   const kjop = b.kjop === 'aar' || b.kjop === 'maaned' ? b.kjop : null;
   const pro = b.pakke === 'pro' ? '&pakke=pro' : '';
   const til = typeof b.til === 'string' && /^#\/[\w/-]{0,120}$/.test(b.til) ? b.til : '';
-  return json({ videre: kjop ? `/api/kjop?valg=${kjop}${pro}` : `/${til}` }, 200, { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) });
+  return medMerke(json({ videre: kjop ? `/api/kjop?valg=${kjop}${pro}` : `/${til}` }, 200, { 'Set-Cookie': kake(url, 'kd', id, OKT_DAGER * 86400) }), url, true);
 }
 
 // ---------- Kjøpet ----------
@@ -318,7 +327,7 @@ async function kontoEnhet(req, okt) {
   const url = new URL(req.url);
   if (id === await oktHash(lesKake(req, url, 'kd'))) {
     await slettEnhet(person(okt), id);
-    return json({ innlogget: false }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
+    return medMerke(json({ innlogget: false }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) }), url, false);
   }
   await slettEgen(person(okt), id);
   return konto(req, okt);
@@ -512,12 +521,13 @@ export async function dashboard(req) {
       await slettOkt(id);
       if (okt) await slettEnhet(person(okt), await oktHash(id)).catch(() => {});
       // Siden logger ut hos Clerk også, så neste innlogging i samme nettleser ber om e-post og kode igjen
-      return json({ innlogget: false, videre: clerkKlar() ? '/logg-inn?ut=1' : null }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) });
+      return medMerke(json({ innlogget: false, videre: clerkKlar() ? '/logg-inn?ut=1' : null }, 200, { 'Set-Cookie': kake(url, 'kd', '', 0) }), url, false);
     }
     const { okt, svar, forny } = await hentOkt(req, url);
     if (svar) return svar;
     const res = await innlogget(req, sti, okt);
-    if (forny) res.headers.append('Set-Cookie', forny);
+    // Fornyes innloggingen, fornyes merket for nettsiden også (og innlogginger fra før merket fantes, får det her)
+    if (forny) medMerke(res, url, true).headers.append('Set-Cookie', forny);
     return res;
   } catch (e) {
     console.error('dashboard', sti, e?.stack || e);

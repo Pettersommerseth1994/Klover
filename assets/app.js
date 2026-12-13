@@ -1967,7 +1967,7 @@ function kdKunder(id, name) {
       <h2 class="h2 ukd-tittel" id="ukd-h"><span class="l1"><span class="a">Hvem er kundene til</span> <span class="b">${esc(name)}?</span></span><span class="l2">Se dem i Kløver Dashboard.</span></h2>
       <p>Kundelisten viser alle selskapene som har ${esc(name)} som regnskapsfører eller revisor, hentet fra rollene i Enhetsregisteret.</p>
       <ul>${KD_PUNKTER.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
-      <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
+      <div class="ukd-k"><a class="ukd-btn" href="${kdKunderUrl(id)}">Se kundene til ${esc(name)} ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">${innTekst('Har du bruker? Logg inn', 'Åpne dashboardet')}</a></div>
       <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Kløver MCP for Claude.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
@@ -1992,7 +1992,7 @@ function utfyllendeKD(id, name, ys, ent) {
       <h2 class="h2 ukd-tittel" id="ukd-h"><span class="l1">Alt om ${esc(name)},</span><span class="l2">på én side.</span></h2>
       <p>I Kløver Dashboard får du det samme som i Kløver MCP for Claude: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
-      <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">Har du bruker? Logg inn</a></div>
+      <div class="ukd-k"><a class="ukd-btn" href="${DASHBOARD}/#/selskap/${id}">Åpne i Kløver Dashboard ${ic('arrow')}</a><a class="ukd-inn" href="${DASHBOARD}/">${innTekst('Har du bruker? Logg inn', 'Åpne dashboardet')}</a></div>
       <p class="ukd-f">Prøv gratis i ${PROEVE_DAGER} dager, så ${ABO.maaned.kr} i måneden uten binding${AAR_KLAR ? `, eller ${ABO.aar.kr} i året` : ''}, eks. mva. Gir både dashboardet og Kløver MCP for Claude.</p>
     </div>
     <div class="ukd-h" aria-hidden="true">
@@ -3365,6 +3365,10 @@ function oppsettNedtrekk(dd) {
 }
 // Produkter i headeren: Kløver MCP for Claude, Kløver Dashboard og abonnementet som gir begge
 const DASHBOARD = 'https://dashboard.kloverdata.no';
+// Logget inn i dashboardet? Klassen kl-inne settes i index.html fra merket klover_inne, som dashboardet setter på hele
+// kloverdata.no. Da peker lenkene til dashboardet i stedet for å be om innlogging. Merket gir ingen tilgang.
+const INNE = document.documentElement.classList.contains('kl-inne');
+const innTekst = (ute, inne) => (INNE ? inne : ute);
 const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
 // Mobilmenyen: lenkene, Produkter som trekkspill (de to produktene) og «Logg inn» nederst.
 // Returnerer en funksjon som lukker Produkter igjen.
@@ -3380,7 +3384,7 @@ function mobilMeny(nav) {
     </div></div></div>
     ${lenke('Priser', '#/priser')}
     ${lenke('Om dataene', '#/om')}
-    <div class="mv-fot"><span>Har du abonnement?</span><a class="mv-inn" href="${DASHBOARD}/">Logg inn</a></div>`;
+    <div class="mv-fot"><span>${innTekst('Har du abonnement?', 'Du er logget inn')}</span><a class="mv-inn" href="${DASHBOARD}/">${innTekst('Logg inn', 'Dashboard')}</a></div>`;
   // Radene glir inn etter hverandre når menyen åpnes (forsinkelsen regnes ut fra --i i CSS)
   [...nav.children].forEach((el, i) => el.style.setProperty('--i', i));
   const knapp = $('.mv-pr', nav), fold = $('#mv-pr', nav);
@@ -3776,7 +3780,7 @@ function dashboardPage(q) {
       <h1 class="h1 cl-h"><span>Hele næringslivet,</span><br><span>i ett dashboard.</span></h1>
       <p class="lead" style="margin:22px 0 0">Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.</p>
       <ul class="cl-ok"><li>Prøv gratis i ${PROEVE_DAGER} dager</li><li>PC og mobil</li><li>Kløver MCP for Claude med i prisen</li></ul>
-      <div class="cl-cta">${proevKnapp()}<a class="btn ghost lg" href="${DASHBOARD}/">Logg inn</a></div>
+      <div class="cl-cta">${proevKnapp()}<a class="btn ghost lg" href="${DASHBOARD}/">${innTekst('Logg inn', 'Åpne dashboardet')}</a></div>
       <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
     </div>
     ${kdpBilde()}
@@ -4089,7 +4093,7 @@ function privacy() {
         <p>Innloggingen til Kløver MCP for Claude og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kundekontrollrapporter slettes automatisk fem år etter at de ble lagret, også om abonnementet er avsluttet før det. E-postene med endringer slettes hos Resend etter 30 dager. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
       jSec('Dine rettigheter', `<p>Du kan be om innsyn i hva vi har registrert om deg, og om retting hvis noe er feil. Du kan be om sletting, og du kan protestere mot behandling som bygger på berettiget interesse. Har du særlige grunner, for eksempel beskyttet adresse eller trusler, fjerner vi deg fra eieropplysningene. Vi svarer innen 30 dager. Send henvendelsen til ${epost()}.</p>
         <p>Du kan klage til <a class="lnk" href="https://www.datatilsynet.no/" target="_blank" rel="noopener">Datatilsynet</a> hvis du mener vi behandler opplysningene dine i strid med reglene.</p>`),
-      jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Kløver MCP for Claude og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen, også fra Clerk, som leverer innloggingen. Kassen hos Stripe bruker Stripes egne informasjonskapsler, blant annet for å hindre svindel.</p>`),
+      jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Kløver MCP for Claude og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen, også fra Clerk, som leverer innloggingen. En av dem forteller kloverdata.no at du er logget inn, så det står «Dashboard» i stedet for «Logg inn». Den inneholder ingen opplysninger om deg. Kassen hos Stripe bruker Stripes egne informasjonskapsler, blant annet for å hindre svindel.</p>`),
     ],
   });
 }
@@ -4187,7 +4191,7 @@ function produktMeny() {
       ['Regnskap, roller og eiere', 'Kundekontroll og sanksjoner', 'Virker på alle Claude-planer'])}
     ${prod('#/dashboard', KD_IKON, true, 'Kløver Dashboard', 'Slå opp, følg med og finn nye kunder, rett i nettleseren.',
       ['Alt om hvert selskap', 'Følg med på endringer', 'Segmentering og kundelister'])}
-    <a class="pm-inn" href="${DASHBOARD}/">Har du abonnement? Logg inn</a>`;
+    <a class="pm-inn" href="${DASHBOARD}/">${innTekst('Har du abonnement? Logg inn', 'Åpne dashboardet')}</a>`;
   const mob = $('#mnav');
   if (mob) lukkProdukter = mobilMeny(mob);
   panel.addEventListener('keydown', e => {

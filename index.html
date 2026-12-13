@@ -29,6 +29,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet">
 <!-- Logoen folder seg ut første gang siden lastes i et besøk (.kl-ut i styles.css) -->
 <script>try{if(!sessionStorage.getItem('kl-ut')){sessionStorage.setItem('kl-ut','1');document.documentElement.classList.add('kl-ut')}}catch(e){}</script>
+<!-- Logget inn i Kløver Dashboard (merket klover_inne=1 fra dashboardet): «Dashboard» i stedet for «Logg inn» (.kl-inne i styles.css) -->
+<script>try{if(/(?:^|;\s*)klover_inne=1(?:;|$)/.test(document.cookie))document.documentElement.classList.add('kl-inne')}catch(e){}</script>
 <link rel="stylesheet" href="assets/styles.css?v=03ade23">
 </head>
 <body>
@@ -49,7 +51,7 @@
   </nav>
   <div class="hd-r">
     <button class="sbtn" type="button" data-cmdk aria-label="Søk (Ctrl+K)"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="t">Søk</span><span class="kbd" data-kbd>⌘K</span></button>
-    <a class="hd-inn" href="https://dashboard.kloverdata.no/">Logg inn</a>
+    <a class="hd-inn" href="https://dashboard.kloverdata.no/"><span class="inn-nei">Logg inn</span><span class="inn-ja">Dashboard</span></a>
     <button class="mb" type="button" data-menu aria-expanded="false" aria-controls="mnav" aria-label="Åpne menyen"><span class="mb-t" aria-hidden="true"><span>Meny</span><span>Lukk</span></span><i class="mb-ik" aria-hidden="true"></i></button>
   </div>
 </header>
@@ -65,7 +67,7 @@
     <div class="cols">
       <div><a class="lgo" href="#/" style="color:#fff;margin-bottom:16px" aria-label="Kløver – til forsiden"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>Kløver</a><p>Alt om norske selskaper, enkelt forklart.<br>Søk blant alle norske virksomheter. Se regnskap, eiere og topplister.</p></div>
       <div><h5>Utforsk</h5><a href="#/topplister">Topplister</a><a href="#/segmenter">Segmenter</a><a href="#/?til=eiersok">Eiersøk</a><a href="#/" data-cmdk-link>Søk: <span data-kbd>⌘K</span></a></div>
-      <div><h5>Produkter</h5><a href="#/claude">Kløver MCP for Claude</a><a href="https://klover-mcp.klover.workers.dev/">MCP-serveren</a><a href="#/dashboard">Kløver Dashboard</a><a href="#/priser">Priser</a><a href="https://dashboard.kloverdata.no/">Logg inn</a></div>
+      <div><h5>Produkter</h5><a href="#/claude">Kløver MCP for Claude</a><a href="https://klover-mcp.klover.workers.dev/">MCP-serveren</a><a href="#/dashboard">Kløver Dashboard</a><a href="#/priser">Priser</a><a href="https://dashboard.kloverdata.no/"><span class="inn-nei">Logg inn</span><span class="inn-ja">Åpne dashboardet</span></a></div>
       <div><h5>Data</h5><a href="#/om">Om dataene</a><a href="https://www.brreg.no/bruke-data-fra-bronnoysundregistrene/apne-data/" target="_blank" rel="noopener">Brønnøysundregistrene</a><a href="#/personvern">Personvern</a></div>
       <div><h5>Kontakt</h5><button type="button" class="ft-kopi" data-kopier="kontakt@kloverdata.no" aria-label="Kopier e-postadressen kontakt@kloverdata.no"><span data-t="kontakt@kloverdata.no">kontakt@kloverdata.no</span></button><a href="#/claude?til=faq">Spørsmål og svar</a></div>
     </div>
