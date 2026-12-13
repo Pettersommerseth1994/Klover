@@ -99,7 +99,10 @@ async function api(p) {
     if (PROXY) {
       try { const r = await fetch(`${PROXY}/regnskap/${m[1]}`); if (r.ok) return await r.json(); if (r.status === 404) return []; } catch (e) { /* faller tilbake */ }
     }
-    return (await getJSON(`data/regnskap/${m[1]}.json`)) ?? { mangler: true };
+    // Registeret svarer ikke: lagret kopi for selskapene i topplistene, merket så kildelinjen kan si det
+    const lagret = await getJSON(`data/regnskap/${m[1]}.json`);
+    if (lagret) { lagret.lagret = true; return lagret; }
+    return { mangler: true };
   }
   return getJSON('https://data.brreg.no/' + p);
 }
@@ -2182,8 +2185,8 @@ async function company(id) {
     ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${typeBryter()}</div></div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
     ${!demo ? `<section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2><p>Klikk på et år for å bla tilbake i tid. Trykk på <span class="info info-inline">i</span> for å se hva en post betyr. <span data-rtekst>${typeTekst()}</span></p></div>${typeBryter()}</div>
       ${ys.length ? `        <div class="chart-card glass" id="chartbox" style="margin-bottom:28px"></div>
-        <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${LOCAL || PROXY ? '' : ' (lagret utdrag)'}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
-        : `<div class="glass card empty">${rs?.mangler ? 'Regnskapet til dette selskapet er ikke med i den publiserte demoen ennå. Den har lagret regnskap for selskapene i topplistene.' : 'Ingen regnskap funnet i Regnskapsregisteret.'}</div>`}
+        <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${rs?.lagret ? ' (lagret kopi: registeret svarer ikke akkurat nå)' : ''}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
+        : `<div class="glass card empty">${rs?.mangler ? 'Vi får ikke hentet regnskapet fra Regnskapsregisteret akkurat nå. Prøv igjen om litt.' : 'Ingen regnskap funnet i Regnskapsregisteret.'}</div>`}
       <div id="pdfaar"></div>
       </section>` : ''}
     <section class="block" id="eiere">${eiereSkjelett(name)}</section>
