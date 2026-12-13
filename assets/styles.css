@@ -1624,6 +1624,9 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 /* Logget inn i Kløver Dashboard (klassen kl-inne settes i index.html): den andre teksten vises */
 .inn-ja,.kl-inne .inn-nei{display:none}
 .kl-inne .inn-ja{display:inline}
+/* Knappen «Skriv ut eller lagre som PDF» på databehandleravtalen, og utskrift av de juridiske sidene */
+.pv-knapper{margin:0 0 8px}
+@media print{.skip,.hd,.mnav,.mscrim,.ft,.cmdk,.tip,.ph .field,.pv-knapper{display:none!important}body{background:#fff!important}.ph,.sec{padding:0!important}.ph .h1{font-size:28pt!important}.pv-s{break-inside:avoid-page}}
 .hd-inn{display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.75);border:1px solid rgba(0,0,0,.08);font-size:14px;font-weight:500;white-space:nowrap;transition:border-color .25s,background .25s}
 .hd-inn:hover{background:#fff;border-color:var(--ink)}
 @media(max-width:900px){.hd-inn{display:none}}

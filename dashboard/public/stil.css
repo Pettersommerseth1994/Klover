@@ -473,6 +473,7 @@ body.sok-apen{overflow:hidden}
 .kode{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:10px;border:1px solid var(--ln);background:#fff;font-size:12.5px}
 .kode code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace}
 .kilde a{text-decoration:underline;text-underline-offset:3px}
+.lenke{text-decoration:underline;text-underline-offset:3px}
 
 /* Menyen til venstre har den varme gule gradienten. De andre hvite flatene har den samme, men litt svakere,
    så det ikke blir for gult når mange kort står sammen. */

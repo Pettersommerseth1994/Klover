@@ -589,6 +589,7 @@ async function route() {
   else if (seg[0] === 'priser') priserPage(q);
   else if (seg[0] === 'vilkar') vilkar();
   else if (seg[0] === 'angrerett') angrerett();
+  else if (seg[0] === 'databehandleravtale') databehandleravtale();
   else await home();
   reveal(V); onScroll();
   $$('.pk-g,.po-g', V).forEach(karusell);
@@ -3743,6 +3744,8 @@ const KDP_FOR = [
   ['segmentering', 'Salg og markedsføring', ['Lag lister over virksomheter etter bransje, sted og størrelse', 'Lagre segmentene og bruk dem igjen', 'Se nye selskaper i bransjen din hver uke']],
   ['bransjetall', 'Investorer, analytikere og journalister', ['Regnskap og årsregnskap med noter, flere år tilbake', 'Eiere, konsern og personlige holdingselskaper', 'Bransjetall fra SSB å sammenligne med']],
 ];
+// Spørsmålet om databehandleravtale, på prissiden og siden om Kløver Dashboard
+const DBA_FAQ = ['Har dere databehandleravtale?', 'Ja. Når du lagrer kundekontrollrapporter, er du behandlingsansvarlig for personopplysningene i dem, og Kløver er databehandler. <a class="lnk" href="#/databehandleravtale">Databehandleravtalen</a> er en del av vilkårene og gjelder uten at den må signeres. Du kan skrive den ut eller lagre den som PDF.'];
 const KDP_FAQ = [
   ['Trenger jeg Claude for å bruke Dashboardet?', 'Nei. Kløver Dashboard virker i nettleseren, uten Claude. Abonnementet gir deg begge, så du kan bruke det ene, det andre eller begge.'],
   ['Hvordan logger jeg inn?', `Gå til <a class="lnk" href="${DASHBOARD}/">dashboard.kloverdata.no</a> og logg inn med e-posten du kjøpte abonnementet med. Du får en kode på e-post.`],
@@ -3751,6 +3754,7 @@ const KDP_FAQ = [
   ['Hvor kommer tallene fra?', 'Enhetsregisteret, Regnskapsregisteret og Støtteregisteret (Brønnøysundregistrene), Aksjonærregisteret (Skatteetaten), SSB, Doffin, TED og de offisielle sanksjonslistene. Kilden står ved tallene.'],
   CL_FAQ.find(([q]) => q.startsWith('Er dette en fullstendig')),
   CL_FAQ.find(([q]) => q.startsWith('Hvordan sier jeg opp')),
+  DBA_FAQ,
 ];
 // Utsnitt av Dashboardet: menyen med fargeovergangen og siden for regnskapsførere. På smal skjerm vises toppen fra
 // mobilutgaven i stedet for menyen. Bare et bilde: ingenting her er klikkbart.
@@ -3855,6 +3859,7 @@ const PK_FAQ = [
   ['Hvorfor er ikke Max klar?', 'Kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
   ['Hva koster det med mva.?', 'Prisene er uten mva. Mva. på 25 % kommer i tillegg, og du ser hele beløpet før du betaler.'],
   ['Skal flere i selskapet bruke Kløver?', 'Pro har tre brukere: du og to kolleger. Du inviterer dem med e-postadressen under Konto og abonnement i Kløver Dashboard. Dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
+  DBA_FAQ,
 ];
 // Ventelisten: samme vindu for Max og (til den er klar) Pro
 const VL = {
@@ -4039,12 +4044,12 @@ function priserPage(q) {
 // ---------- Juridiske sider: personvern, vilkår for bruk og angrerett ----------
 // Se dokumenter/interesseavveining.md (lokalt) for vurderingen bak personvernteksten. Tekstene bør gjennomgås av en jurist.
 const PERSONVERN_EPOST = 'kontakt@kloverdata.no', PERSONVERN_MAILTO = 'mailto:kontakt@kloverdata.no';
-const JUR_OPPDATERT = '10. desember 2026';
+const JUR_OPPDATERT = '13. desember 2026';
 const KLOVER_SELSKAP = 'Pesom Holding AS (org.nr 923 729 674)';
 const KLOVER_ADRESSE = 'Agathe Grøndahls gate 46, 0478 Oslo';
 const epost = () => `<a class="lnk" href="${PERSONVERN_MAILTO}">${esc(PERSONVERN_EPOST)}</a>`;
 const jSec = (h, body) => `<section class="pv-s"><h2>${h}</h2>${body}</section>`;
-function juridiskSide({ tittel, lab, h1, lead, deler }) {
+function juridiskSide({ tittel, lab, h1, lead, deler, dato = JUR_OPPDATERT }) {
   document.title = `${tittel} – Kløver`;
   V.innerHTML = `
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap"><div class="lab nl">${lab}</div>
@@ -4052,7 +4057,7 @@ function juridiskSide({ tittel, lab, h1, lead, deler }) {
     <p class="lead" style="margin-top:22px">${lead}</p></div></section>
   <section class="sec" style="padding-top:30px"><div class="wrap pv">
     ${deler.join('')}
-    <p class="pv-dato">Sist oppdatert ${JUR_OPPDATERT}.</p>
+    <p class="pv-dato">Sist oppdatert ${dato}.</p>
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
 }
@@ -4063,7 +4068,7 @@ function privacy() {
     lead: 'Slik behandler Kløver personopplysninger: om personer som eier aksjer eller har roller i norske selskaper, og om deg som kjøper abonnementet Kløver.',
     deler: [
       jSec('Hvem er ansvarlig', `<p>${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}, er behandlingsansvarlig for personopplysningene på Kløver. Spørsmål om personvern sender du til ${epost()} eller i brev til adressen over.</p>
-        <p>Unntaket er kundekontrollrapportene kundene lagrer i Kløver Dashboard eller fra Claude. For opplysningene i dem er kunden behandlingsansvarlig, og Kløver er databehandler (se under).</p>`),
+        <p>Unntaket er kundekontrollrapportene kundene lagrer i Kløver Dashboard eller fra Claude. For opplysningene i dem er kunden behandlingsansvarlig, og Kløver er databehandler etter <a class="lnk" href="#/databehandleravtale">databehandleravtalen</a>.</p>`),
       jSec('Opplysninger om personer i registrene', `<p>For personer som eier aksjer i norske aksjeselskaper viser vi navn, fødselsår, poststed, antall aksjer, eierandel og endringen fra året før. Eierandeler gjennom holdingselskaper regnes ut fra de samme opplysningene.</p>
         <p>Topplisten over personlige holdingselskaper viser holdingselskaper der én person eier minst halvparten, med eierens navn, fødselsår og eierandel og holdingselskapets egne tall fra regnskapet. Den viser ikke hva personen eier til sammen.</p>
         <p>For personer med roller i selskaper, som styremedlem eller daglig leder, viser vi navn, fødselsår og rolle.</p>
@@ -4082,7 +4087,7 @@ function privacy() {
         <p><b>Flere brukere.</b> Med Pro kan den som eier abonnementet, invitere to kolleger. Vi lagrer e-postadressen som er invitert, og når invitasjonen ble sendt og tatt imot, sammen med kundenummeret til eieren i en database i EU, og sender en e-post med invitasjonen. Den sier hvem som inviterer, med navn og firmanavn fra profilen. Brukerne på en konto deler overvåkingslisten, kundekontrollrapportene, de lagrede segmentene, firmanavnet og logoen. Eieren ser navnet, rollen og e-postadressen til de andre brukerne, og når de sist logget inn. Hver bruker har sine egne innlogginger og sin egen e-post med endringer. Eieren kan fjerne en bruker, og brukeren kan selv gå ut av kontoen. Da slettes raden om brukeren i kontoen, og brukeren logges ut.</p>
         <p><b>E-post med endringer.</b> Med Pro sender vi deg en e-post med det som har skjedd med selskapene du følger, når noe har endret seg. Du velger om den skal komme hver dag eller hver uke, og hvilken dag. Den går til e-postadressen du logger inn med, og inneholder selskapene og endringene, men ikke navn på personer. Du kan endre det eller melde deg av under Overvåking i Kløver Dashboard, eller melde deg av med lenken i e-posten. Mens du får e-posten, regnes overvåkingslisten som brukt.</p>
         <p><b>Kundekontrollrapporter.</b> Med Pro kan du lagre en kundekontroll som en rapport, i Kløver Dashboard eller fra Claude. Rapporten inneholder kundekontrollen slik den var da du lagret den, med navn og fødselsår på personer med roller i selskapet og på eiere med minst 5 %, og eventuelle navnetreff på sanksjonslistene og PEP-listen. Den inneholder også risikonivået og vurderingen du skriver, e-posten din og tidspunktet. Rapporten lagres sammen med kundenummeret ditt i en database i EU, og bare du og de andre brukerne på kontoen din kan se den, i Kløver Dashboard eller i Claude. Ber du Claude hente en rapport, sendes den til Claude som andre svar fra Kløver (se under). Den slettes automatisk fem år etter at den ble lagret, og du kan slette den selv før det. Du kan lese, skrive ut og slette rapportene også etter at abonnementet er avsluttet.</p>
-        <p>For opplysningene i rapportene er du behandlingsansvarlig, og Kløver er databehandler som lagrer dem for deg, slik det står i punktet om kundekontrollrapporter i <a class="lnk" href="#/vilkar">vilkårene</a>. Personer som står i en rapport og vil bruke rettighetene sine, må derfor henvende seg til deg. Ber en person om å bli skjult på Kløver, gjelder det nye oppslag. Rapporter som allerede er lagret, endres ikke, fordi de dokumenterer hva registrene viste da kundekontrollen ble gjort.</p>
+        <p>For opplysningene i rapportene er du behandlingsansvarlig, og Kløver er databehandler som lagrer dem for deg, slik det står i <a class="lnk" href="#/databehandleravtale">databehandleravtalen</a>. Personer som står i en rapport og vil bruke rettighetene sine, må derfor henvende seg til deg. Ber en person om å bli skjult på Kløver, gjelder det nye oppslag. Rapporter som allerede er lagret, endres ikke, fordi de dokumenterer hva registrene viste da kundekontrollen ble gjort.</p>
         <p><b>Bruk og logger.</b> For å drive tjenesten, hindre misbruk og rette feil registrerer vi tekniske opplysninger om oppslagene, som tidspunkt, IP-adresse, hvilket verktøy som ble brukt og eventuelle feilmeldinger. Loggene slettes automatisk etter kort tid, og senest etter 30 dager.</p>
         <p><b>Grunnlag.</b> Behandlingen er nødvendig for å oppfylle avtalen med deg (artikkel 6 nr. 1 bokstav b) og for å oppfylle regnskapsplikten (bokstav c). Sikkerhetslogger behandles på grunnlag av berettiget interesse (bokstav f).</p>
         <p><b>Claude.</b> Når du bruker Kløver i Claude, sender Claude spørsmål til Kløver og får svarene tilbake. Anthropic, som leverer Claude, behandler samtalene dine etter sine egne vilkår og sin egen personvernerklæring. Kløver ser bare oppslagene Claude gjør hos oss, ikke resten av samtalen.</p>
@@ -4126,8 +4131,7 @@ function vilkar() {
       jSec('8. Kundekontrollrapporter', `<p>Med pakken Pro kan du lagre kundekontrollen av et selskap som en rapport, i Kløver Dashboard eller fra Claude, med risikonivå og en vurdering du skriver eller godkjenner selv. Rapporten viser opplysningene slik de var i registrene da den ble lagret, og endres ikke etterpå. Hver rapport har en kontrollsum som viser at innholdet ikke er endret.</p>
         <p><b>Lagring.</b> Vi tar vare på hver rapport i fem år fra den ble lagret, og sletter den automatisk etterpå. Du kan slette en rapport selv før det, og en slettet rapport kan ikke hentes tilbake. Avslutter du abonnementet eller går over til Basis, kan du fortsatt lese, skrive ut og slette rapportene du har lagret, men ikke lagre nye.</p>
         <p><b>Ditt ansvar.</b> Du er selv ansvarlig for kundetiltakene og vurderingene, og for å oppbevare dokumentasjonen så lenge hvitvaskingsloven krever. Loven krever at den oppbevares i fem år etter at kundeforholdet er avsluttet. Varer kundeforholdet lenger enn fem år fra du lagret rapporten, må du derfor lagre en ny rapport underveis eller ta vare på en kopi selv, for eksempel som PDF. Lagrer du rapporten fra Claude, er risikonivået og vurderingen dine, også når Claude har skrevet et utkast. Les gjennom før du lagrer.</p>
-        <p><b>Databehandleravtale.</b> For personopplysningene i rapportene er du behandlingsansvarlig, og Kløver er databehandler. Når vi lagrer rapporter for deg, gjelder dette som databehandleravtale etter personvernforordningen artikkel 28:</p>
-        <ul><li>Vi behandler opplysningene bare for å lagre rapportene, vise dem til deg (også i Claude, når du ber Claude hente dem) og slette dem, slik du velger i Kløver Dashboard eller Claude og slik det står her. Vi bruker dem ikke til noe annet.</li><li>Bare de som drifter Kløver, har tilgang til opplysningene, og de har taushetsplikt.</li><li>Vi sikrer opplysningene med blant annet kryptert overføring og tilgangskontroll. Skjer det et sikkerhetsbrudd som gjelder rapportene dine, varsler vi deg uten ugrunnet opphold.</li><li>Rapportene lagres i en database i EU hos Cloudflare, som er vår underleverandør. Når opplysningene leveres, kan Cloudflare behandle dem utenfor EØS, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler. Vi varsler deg før vi tar i bruk en ny underleverandør for rapportene, og du kan da si opp.</li><li>Vi hjelper deg med å svare på henvendelser fra personene i rapportene, og gir deg opplysningene du trenger for å vise at kravene i personvernforordningen er oppfylt.</li><li>Rapportene slettes slik det står over. Vil du ha alle slettet med en gang, kan du slette dem selv eller be oss om det på ${epost()}.</li></ul>`),
+        <p><b>Databehandleravtale.</b> For personopplysningene i rapportene er du behandlingsansvarlig, og Kløver er databehandler. Behandlingen følger <a class="lnk" href="#/databehandleravtale">databehandleravtalen</a>, som er en del av vilkårene.</p>`),
       jSec('9. Tilgjengelighet og endringer i tjenesten', `<p>Vi arbeider for at tjenesten skal være stabil, men kan ikke garantere at den alltid er tilgjengelig eller uten feil. Tjenesten er avhengig av Claude, betalingsløsningen, Cloudflare og registrene vi henter opplysninger fra. Vi kan endre, legge til eller fjerne verktøy. Vesentlige endringer til ugunst for deg varsler vi i forkant.</p>`),
       jSec('10. Ansvarsbegrensning', `<p>Vi er ikke ansvarlige for indirekte tap, som tapt fortjeneste, tapte data eller tap som følge av beslutninger tatt på grunnlag av opplysningene. Vårt samlede ansvar er begrenset til det du har betalt for abonnementet de siste tolv månedene. Begrensningene gjelder ikke ved grov uaktsomhet eller forsett, eller der loven ikke tillater dem.</p>`),
       jSec('11. Rettigheter', `<p>Kløvers tjenester, design, programkode og sammenstillinger av opplysninger tilhører ${KLOVER_SELSKAP}. Opplysningene fra de offentlige registrene er underlagt kildenes egne lisenser, som Norsk lisens for offentlige data (NLOD), CC BY 4.0 og Open Government Licence.</p>`),
@@ -4140,9 +4144,49 @@ function vilkar() {
   });
 }
 
+// Databehandleravtalen for kundekontrollrapportene (personvernforordningen artikkel 28). Kunden er behandlingsansvarlig
+// for opplysningene i rapportene, og Kløver er databehandler. Avtalen er en del av vilkårene (punkt 8). Rapportene ligger i
+// D1-databasen klover-mcp i EU (mcp/src/rapporter.js), og Cloudflare er eneste underleverandør for dem.
+function databehandleravtale() {
+  const dba = '<a class="lnk" href="#/databehandleravtale">databehandleravtalen</a>';
+  juridiskSide({
+    tittel: 'Databehandleravtale', lab: 'Databehandleravtale', h1: 'Databehandleravtale',
+    lead: 'Avtalen gjelder når du lagrer kundekontrollrapporter i Kløver. For personopplysningene i rapportene er du behandlingsansvarlig, og Kløver er databehandler. Avtalen er en del av <a class="lnk" href="#/vilkar">vilkårene</a> og gjelder uten at den må signeres.',
+    deler: [
+      `<p class="pv-knapper"><button class="btn ghost" type="button" onclick="print()">Skriv ut eller lagre som PDF</button></p>`,
+      jSec('1. Partene og hva avtalen gjelder', `<p>Avtalen er mellom deg som kunde («du», behandlingsansvarlig) og ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE} («Kløver», «vi», databehandler). Den oppfyller kravene til databehandleravtale i personvernforordningen artikkel 28.</p>
+        <p>Avtalen gjelder personopplysningene i kundekontrollrapportene du og brukerne dine lagrer i Kløver Dashboard eller fra Kløver MCP for Claude. For opplysningene om deg som kunde, som e-post, innlogging og betaling, er Kløver behandlingsansvarlig, slik det står i <a class="lnk" href="#/personvern">personvernerklæringen</a>. Går avtalen og vilkårene mot hverandre, gjelder avtalen for opplysningene i rapportene.</p>`),
+      jSec('2. Hva vi gjør med opplysningene', `<p>Vi lagrer rapportene, viser dem til deg og brukerne du har invitert, lar deg skrive dem ut, og sletter dem. Ber du Claude hente en rapport, leverer vi den til Claude-kontoen din.</p>
+        <p>Vi bruker ikke opplysningene i rapportene til noe annet, som analyse, markedsføring, salg eller trening av KI-modeller.</p>`),
+      jSec('3. Hvilke opplysninger og personer', `<p>En rapport er et øyeblikksbilde av kundekontrollen av et selskap. Den kan inneholde opplysninger om:</p>
+        <ul><li>personer med roller i selskapet, som daglig leder, styremedlemmer og de som kan signere: navn, fødselsår og rolle</li><li>eiere og endelige eiere: navn, fødselsår og eierandel</li><li>personer med treff i PEP-listen eller sanksjonslistene: navn, stilling og hvilken liste treffet er på</li><li>deg og brukerne dine: hvem som lagret rapporten, og når</li><li>det du skriver selv: risikonivået og vurderingen din</li></ul>
+        <p>Rapportene skal ikke inneholde særlige kategorier av personopplysninger, som helseopplysninger. Hva du skriver i vurderingen, bestemmer du.</p>`),
+      jSec('4. Hvor lenge, og sletting', `<p>Hver rapport lagres i fem år fra den ble lagret, og slettes automatisk etterpå. Avtalen gjelder så lenge vi lagrer rapporter for deg, også etter at abonnementet er sagt opp. I hele perioden kan du lese, skrive ut og slette rapportene i Kløver Dashboard.</p>
+        <p>Vil du ha alle rapportene slettet med en gang, kan du slette dem selv eller be oss om det på ${epost()}. Cloudflare tar vare på historikken til databasen i inntil 30 dager, så en slettet rapport er helt borte senest 30 dager etter at den ble slettet.</p>`),
+      jSec('5. Instruksene dine', `<p>Vi behandler opplysningene bare etter instruksene dine. Instruksene er denne avtalen og valgene du gjør i Kløver Dashboard og i Claude, som å lagre, lese og slette rapporter.</p>
+        <p>Mener vi at en instruks er i strid med personvernregelverket, sier vi fra til deg. Krever loven at vi behandler opplysningene på en annen måte, for eksempel etter pålegg fra en myndighet, varsler vi deg først, så sant loven tillater det.</p>`),
+      jSec('6. Taushetsplikt og tilgang', `<p>Ellers enn deg og brukerne du har invitert, har bare de som drifter Kløver tilgang til rapportene, og bare når det trengs for å drifte tjenesten eller hjelpe deg. De har taushetsplikt.</p>`),
+      jSec('7. Sikkerhet', `<p>Vi sikrer opplysningene med tiltak som passer til risikoen, blant annet:</p>
+        <ul><li>kryptert overføring mellom nettleseren, Claude og Kløver</li><li>egen innlogging for hver bruker, og tilgangskontroll så hver kunde bare ser sine egne rapporter</li><li>en kontrollsum i hver rapport, som viser om innholdet er endret</li><li>drift hos Cloudflare, som har sikkerhetssertifiseringer som ISO 27001 og SOC 2</li></ul>`),
+      jSec('8. Underleverandører', `<p>Rapportene lagres i en database i EU hos Cloudflare, Inc., som er vår eneste underleverandør for rapportene. Vi har en databehandleravtale med Cloudflare som gir opplysningene samme vern som denne avtalen. Når opplysningene leveres til deg, kan de gå gjennom Cloudflares nettverk utenfor EØS, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
+        <p>Du godkjenner Cloudflare som underleverandør når du lagrer rapporter. Vi varsler deg på e-post minst 30 dager før vi tar i bruk en ny underleverandør for rapportene. Har du innvendinger, kan du si opp og slette rapportene før endringen.</p>
+        <p>Ber du Claude hente rapporter, behandler Anthropic dem i Claude etter din egen avtale med Anthropic. Anthropic er ikke vår underleverandør.</p>`),
+      jSec('9. Hjelp til deg', `<p>Vi hjelper deg, så langt det er rimelig, med å:</p>
+        <ul><li>svare på henvendelser fra personene i rapportene, som krav om innsyn, retting eller sletting</li><li>oppfylle kravene til sikkerhet, og melde fra til Datatilsynet og de berørte ved et sikkerhetsbrudd</li><li>vurdere personvernkonsekvenser og drøfte med Datatilsynet, hvis du trenger det</li></ul>
+        <p>Kommer en henvendelse om rapportene dine til oss, sender vi den videre til deg.</p>`),
+      jSec('10. Sikkerhetsbrudd', `<p>Skjer det et sikkerhetsbrudd som gjelder rapportene dine, varsler vi deg uten ugrunnet opphold, så du kan melde fra til Datatilsynet innen 72 timer når det kreves. Varselet sier hva som har skjedd, hvilke opplysninger og omtrent hvor mange personer det gjelder, hva det kan føre til, og hva vi gjør med det. Vet vi ikke alt med en gang, sender vi det vi vet, og resten etter hvert.</p>`),
+      jSec('11. Dokumentasjon og revisjon', `<p>Vi gir deg opplysningene du trenger for å vise at kravene i personvernforordningen er oppfylt. Ofte holder det at vi svarer skriftlig og viser til Cloudflares sertifiseringer.</p>
+        <p>Trenger du mer, kan du be om en revisjon av hvordan vi behandler opplysningene i rapportene, gjort av deg eller en uavhengig revisor med taushetsplikt. Gi oss beskjed minst 30 dager i forveien. Revisjon kan kreves høyst én gang i året, med mindre det har vært et sikkerhetsbrudd eller Datatilsynet krever det. Du dekker kostnadene, med mindre revisjonen viser at vi har brutt avtalen.</p>`),
+      jSec('12. Ansvar', `<p>Partene er ansvarlige etter personvernforordningen artikkel 82. Ansvarsbegrensningen i vilkårene gjelder også for denne avtalen, så langt loven tillater det.</p>`),
+      jSec('13. Endringer', `<p>Vesentlige endringer i avtalen varsler vi på e-post minst 30 dager før de gjelder, slik det står i vilkårene. Endringer som loven krever, kan gjelde fra loven krever det.</p>`),
+      jSec('14. Kontakt', `<p>Spørsmål om avtalen sender du til ${epost()}. ${KLOVER_SELSKAP}, ${KLOVER_ADRESSE}.</p>`),
+    ],
+  });
+}
+
 function angrerett() {
   juridiskSide({
-    tittel: 'Angrerett', lab: 'Angrerett', h1: 'Angrerett',
+    tittel: 'Angrerett', lab: 'Angrerett', h1: 'Angrerett', dato: '10. desember 2026',
     lead: 'Kjøper du abonnementet Kløver som forbruker, har du 14 dagers angrerett etter angrerettloven.',
     deler: [
       jSec('Hvem som har angrerett', `<p>Angreretten gjelder når du kjøper som privatperson (forbruker). Kjøper du på vegne av en virksomhet, gjelder ikke angrerettloven, men du kan fortsatt si opp abonnementet når du vil, se <a class="lnk" href="#/vilkar">vilkår for bruk</a>.</p>`),

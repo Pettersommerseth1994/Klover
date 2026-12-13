@@ -2503,7 +2503,7 @@ function lagreRapport(orgnr, navn) {
   d.innerHTML = `<form class="modal-inn">
     <button type="button" class="ikonknapp modal-x" data-lukk aria-label="Lukk">${IKON.lukk}</button>
     <h2 id="modal-tittel">Lagre kundekontrollen</h2>
-    <p class="mut">Rapporten tar vare på kundekontrollen av ${esc(navn)} slik den er nå, med vurderingen din. Den lagres til ${esc(datoLang(til))}, og slettes automatisk etterpå.</p>
+    <p class="mut">Rapporten tar vare på kundekontrollen av ${esc(navn)} slik den er nå, med vurderingen din. Den lagres til ${esc(datoLang(til))}, og slettes automatisk etterpå. Kløver lagrer den for deg etter <a class="lenke" href="${NETTSIDE}/#/databehandleravtale" target="_blank" rel="noopener">databehandleravtalen</a>.</p>
     <div class="sfelt"><span id="risiko-t">Risikonivå</span><div class="bryter" role="group" aria-labelledby="risiko-t">
       <button type="button" data-risiko="" aria-pressed="true">Ikke vurdert</button>${Object.entries(RISIKO).map(([k, [t]]) => `<button type="button" data-risiko="${k}" aria-pressed="false">${esc(t.replace(' risiko', ''))}</button>`).join('')}</div></div>
     <label class="sfelt"><span>Vurderingen din</span><textarea name="vurdering" rows="6" maxlength="4000" placeholder="Hva du har sjekket, hvorfor du valgte risikonivået, og hva som må følges opp"></textarea></label>
@@ -2808,7 +2808,8 @@ const VERKTOY = {
     if (id) return visRapport(mitt, id);
     document.title = 'Rapporter – Kløver Dashboard';
     $('#vis').innerHTML = `<div class="stabel">${sidehode('Kundekontrollrapporter', `Kundekontrollene du har lagret her eller fra Claude, med vurderingen og risikonivået ditt. Hver rapport tas vare på i ${RAPPORT_AAR} år fra den ble lagret, og slettes automatisk etterpå.`)}
-      <div id="rap-res">${laster()}</div></div>`;
+      <div id="rap-res">${laster()}</div>
+      <p class="kilde">Kløver lagrer rapportene for deg etter <a href="${NETTSIDE}/#/databehandleravtale" target="_blank" rel="noopener">databehandleravtalen</a>.</p></div>`;
     let l;
     try { l = (await rapApi()).rapporter || []; } catch (x) { if (gjeldende(mitt)) $('#rap-res').innerHTML = feilKort(x); return; }
     if (!gjeldende(mitt)) return;
@@ -3260,7 +3261,7 @@ function tegnKonto(d, mitt) {
   // Kontoen
   $('#k-konto').innerHTML = kort('Konto', `<dl class="felt"><div class="hel"><dt>E-post</dt><dd>${esc(d.epost || '')}</dd></div></dl>
     <div class="knapper"><button type="button" class="knapp liten" id="k-ut">${IKON.ut}Logg ut</button></div>
-    <p class="kilde"><a href="${NETTSIDE}/#/vilkar" target="_blank" rel="noopener">Vilkår</a> · <a href="${NETTSIDE}/#/personvern" target="_blank" rel="noopener">Personvern</a> · <a href="${NETTSIDE}/#/angrerett" target="_blank" rel="noopener">Angrerett</a></p>`);
+    <p class="kilde"><a href="${NETTSIDE}/#/vilkar" target="_blank" rel="noopener">Vilkår</a> · <a href="${NETTSIDE}/#/personvern" target="_blank" rel="noopener">Personvern</a> · <a href="${NETTSIDE}/#/angrerett" target="_blank" rel="noopener">Angrerett</a> · <a href="${NETTSIDE}/#/databehandleravtale" target="_blank" rel="noopener">Databehandleravtale</a></p>`);
   $('#k-ut').onclick = () => $('#ut').click();
 }
 
