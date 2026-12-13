@@ -25,7 +25,7 @@ const googleBekreftelse = env => String(env.GOOGLE_BEKREFTELSE || '').split(',')
   .filter(k => /^[\w-]{20,100}$/.test(k)).map(k => `<meta name="google-site-verification" content="${k}">`).join('');
 
 // Kløver-logoen, samme som på kløver.com
-const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
+const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13z"/><path d="M23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2z"/><path d="M17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/><path d="M8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17z"/></svg>';
 
 const STIL = `
 :root{--ac:#EBECA0;--ink:#111;--mut:#6b6f76;--ln:#e3e3e3;--bg:#FEFDFA;--bg2:#F7F6F1;--warn:#8a5a00}
@@ -34,6 +34,15 @@ body{font-family:'Inter Tight',system-ui,-apple-system,sans-serif;font-size:16px
 main{width:100%;max-width:460px;background:#fff;border:1px solid var(--ln);border-radius:16px;padding:32px 28px;box-shadow:0 8px 30px rgba(10,20,30,.08)}
 .logo{font-weight:700;letter-spacing:-.03em;font-size:21px;margin-bottom:24px;display:flex;align-items:center;gap:8px;color:var(--ink)}
 .logo svg{width:22px;height:22px;fill:currentColor}
+/* Logoen folder seg ut når siden lastes: bladene kommer fram fra midten, ett og ett med klokka */
+.logo svg path{transform-box:view-box}
+.logo svg path:nth-child(1){transform-origin:15px 15px}.logo svg path:nth-child(2){transform-origin:17px 15px}
+.logo svg path:nth-child(3){transform-origin:17px 17px}.logo svg path:nth-child(4){transform-origin:15px 17px}
+@media (prefers-reduced-motion:no-preference){
+  .kl-ut .logo svg path{animation:kl-ut .62s cubic-bezier(.2,.9,.25,1.25) .1s both}
+  .kl-ut .logo svg path:nth-child(2){animation-delay:.19s}.kl-ut .logo svg path:nth-child(3){animation-delay:.28s}.kl-ut .logo svg path:nth-child(4){animation-delay:.37s}
+}
+@keyframes kl-ut{from{transform:scale(0) rotate(-40deg);opacity:0}}
 h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin-bottom:12px}
 p{color:var(--mut);margin-bottom:12px}
 p b{color:var(--ink);font-weight:600}
@@ -49,7 +58,7 @@ button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 function side(tittel, innhold, status = 200, headers = new Headers(), hode = '') {
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
-  return new Response(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return new Response(`<!doctype html><html lang="nb" class="kl-ut"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(tittel)}</title><link rel="icon" type="image/svg+xml" href="/ikon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/ikon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">${hode}
 <style>${STIL}</style></head><body><main><div class="logo">${LOGO}Kløver</div>${innhold}</main></body></html>`, { status, headers });
 }

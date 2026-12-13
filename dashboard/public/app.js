@@ -24,7 +24,11 @@ const ABO_PRO = {
 const ABO_SPAR = 20; // 12 × 159 kr = 1 908 kr, så årsprisen er 21 % lavere (Pro: 12 × 349 kr = 4 188 kr, 21 %). Vi skriver 20 %.
 const NETTSIDE = 'https://kloverdata.no';
 const PDF = 'https://data.brreg.no/regnskapsregisteret/regnskap/aarsregnskap/kopi';
-const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
+const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13z"/><path d="M23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2z"/><path d="M17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/><path d="M8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17z"/></svg>';
+// Logoen folder seg ut første gang den vises i et besøk (.kl-ut i stil.css). Klassen tas bort når det siste bladet er
+// ute, så logoen står stille når siden tegnes på nytt.
+try { if (!sessionStorage.getItem('kl-ut')) { sessionStorage.setItem('kl-ut', '1'); document.documentElement.classList.add('kl-ut'); } } catch { /* uten lagring: ingen animasjon */ }
+addEventListener('animationend', e => { if (e.animationName === 'kl-ut' && !e.target.nextElementSibling) document.documentElement.classList.remove('kl-ut'); });
 const HAKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 const SOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 // Ikonene i menyen (strek, farge fra teksten)
