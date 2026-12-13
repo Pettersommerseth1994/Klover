@@ -2219,6 +2219,7 @@ async function company(id) {
     }
   };
   // Grafen: nøkkeltall-meny til venstre og graf til høyre. På mobil ligger menyen over grafen og kan scrolles sidelengs.
+  // Under årsresultatet står resultatmarginen (årsresultat delt på driftsinntekter) med liten grå skrift.
   const valTxt = (k, y) => (k.startsWith('r_') ? pc(y?.[k]) : kr(y?.[k]));
   const chgTxt = k => {
     const v = ys[si][k], p = ys[si - 1]?.[k];
@@ -2231,7 +2232,7 @@ async function company(id) {
     const mob = innerWidth <= 560;
     box.className = 'chart-card glass cv-A';
     const note = ys.length === 1 ? '<p class="chart-note">Selskapet har levert ett regnskap så langt. Grafen fylles på år for år.</p>' : '';
-    const items = METRICS.map(([k, t]) => `<button role="tab" data-m="${k}" class="${k === metric ? 'on' : ''}" aria-selected="${k === metric}"><span class="t">${t}</span><span class="c">${chgTxt(k)}</span><span class="v num">${valTxt(k, L)}</span></button>`).join('');
+    const items = METRICS.map(([k, t]) => `<button role="tab" data-m="${k}" class="${k === metric ? 'on' : ''}" aria-selected="${k === metric}"><span class="t">${t}</span><span class="c">${chgTxt(k)}</span><span class="v num">${valTxt(k, L)}</span>${k === 'net' && L?.rev > 0 && L.r_nm != null ? `<span class="m">Resultatmargin ${pc(L.r_nm)}</span>` : ''}</button>`).join('');
     let menu = `<div class="cv-menu" role="tablist" aria-label="Velg nøkkeltall">${items}</div>`;
     if (mob) menu = `<div class="cv-mwrap at-start"><button class="cv-arr l" type="button" data-mscroll="-1" aria-label="Forrige nøkkeltall">${ic('left')}</button>${menu}<button class="cv-arr r" type="button" data-mscroll="1" aria-label="Flere nøkkeltall">${ic('right')}</button></div>`;
     box.innerHTML = `${menu}<div class="cv-plot"><div class="cv-head"><b>${lab}</b><span class="muted">${ys[0].y}${ys.length > 1 ? `–${ys.at(-1).y}` : ''}</span></div><div class="chart" id="chart" tabindex="0" aria-label="Graf. Bruk piltastene for å bytte år."></div>${note}</div>`;

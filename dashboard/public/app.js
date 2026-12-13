@@ -1455,12 +1455,14 @@ const REGNSKAP = [
 const GRAF_TALL = [
   ['Driftsinntekter', a => a.resultat?.sum_driftsinntekter],
   ['Driftsresultat', a => a.resultat?.driftsresultat],
-  ['Årsresultat', a => a.resultat?.aarsresultat],
+  ['Årsresultat', a => a.resultat?.aarsresultat, false, ['Resultatmargin', a => (a.resultat?.sum_driftsinntekter > 0 && a.resultat?.aarsresultat != null ? a.resultat.aarsresultat / a.resultat.sum_driftsinntekter * 100 : null)]],
   ['Egenkapital', a => a.balanse?.egenkapital],
   ['Sum eiendeler', a => a.balanse?.sum_eiendeler],
   ['Driftsmargin', a => a.noekkeltall?.driftsmargin_prosent, true],
 ];
 const GRAF = new Map(); // orgnr → { aar, v }, fra oversikten til grafen
+// Det fjerde feltet er en liten grå linje under verdien: resultatmarginen under årsresultatet (årsresultat delt på
+// driftsinntekter, som på kloverdata.no). Vises bare når selskapet har driftsinntekter.
 // Beløp med valutakoden når regnskapet ikke er i kroner (Equinor fører i USD)
 const belopI = (n, v) => (v && n != null && n !== '' ? kr(n).replace(/ kr$/, ` ${v}`) : kr(n));
 // Kort form til aksen og over søylene: 1 132,3 mrd., 400 mill., 850 k
@@ -1473,14 +1475,14 @@ function kortTall(n) {
 }
 const fortegn = (d, tekst) => `<span class="${d >= 0 ? 'opp' : 'ned'}">${d >= 0 ? '+' : '−'}${tekst}</span>`;
 function grafMeny(aar, k, si, v) {
-  return GRAF_TALL.map(([navn, fn, prosent], j) => {
-    const x = fn(aar[si]), f = si > 0 ? fn(aar[si - 1]) : null;
+  return GRAF_TALL.map(([navn, fn, prosent, under], j) => {
+    const x = fn(aar[si]), f = si > 0 ? fn(aar[si - 1]) : null, u = under?.[1](aar[si]);
     let c = '';
     if (x != null && f != null) {
       if (prosent) c = fortegn(x - f, `${nf1.format(Math.abs(x - f))} pp`);
       else { const e = endring(x, f); if (e != null) c = fortegn(e, `${nf1.format(Math.abs(e))} %`); }
     }
-    return `<button type="button" role="tab" aria-selected="${j === k}" data-gk="${j}"><span class="t">${esc(navn)}</span><span class="c">${c}</span><span class="v">${esc((prosent ? pst(x) : belopI(x, v)) || '–')}</span></button>`;
+    return `<button type="button" role="tab" aria-selected="${j === k}" data-gk="${j}"><span class="t">${esc(navn)}</span><span class="c">${c}</span><span class="v">${esc((prosent ? pst(x) : belopI(x, v)) || '–')}</span>${u != null ? `<span class="m">${esc(under[0])} ${esc(pst(u))}</span>` : ''}</button>`;
   }).join('');
 }
 function grafSVG(aar, k, si, cw, v, hh = 0) {
@@ -2339,7 +2341,7 @@ const FANE_ETTER = {
       mal.innerHTML = `${kort(d.byraa?.omsetning_per_kunde ? 'Kunder og omsetning per kunde' : `Kunder som ${d.byraa?.rolle || 'regnskapsfører'}`, `${perKundeTopp(d, orgnr)}
         ${d.konkurs_eller_avvikling ? `<p class="mut">${nf.format(d.konkurs_eller_avvikling)} av kundene er konkurs eller under avvikling.</p>` : ''}
         <div class="rutenett tre">${fordeling('Selskapsform', d.fordeling?.organisasjonsform, 'form')}${fordeling('Bransje', d.fordeling?.bransje, 'bransje')}${fordeling('Kommune', d.fordeling?.kommune, 'kommune')}</div>`, { merknad: d.merknad, kilde: d.kilde })}
-        <section class="kort"><div class="kort-topp"><h2>Kundelisten</h2><span class="ku-valg"><button type="button" class="knapp liten" id="ku-folg" data-pro="byraa">${PLUSS}Følg alle kundene</button><label class="velg">Sorter <select id="ku-sort">
+        <section class="kort"><div class="kort-topp"><h2>Kundelisten</h2><span class="ku-valg"><button type="button" class="knapp liten" id="ku-folg" data-pro="byraa">${PLUSS}Følg alle kundene</button><label class="velg ku-sort"><span class="ku-sort-t">Sorter</span> <select id="ku-sort">
           <option value="storst_omsetning">Størst omsetning</option><option value="flest_ansatte">Flest ansatte</option><option value="nyeste">Sist registrert</option><option value="navn">Navn</option></select></label></span></div>
           ${lastNed(`kunder ${s?.navn || orgnr}`, ['orgnr', 'navn', 'form', 'kommune', 'bransje', 'ansatte', 'omsetning', 'omsetning_aar', 'status', 'registrert'],
             // Sortert etter omsetning er bare kundene med regnskap med, så nedlastingen tar da alle etter antall ansatte
