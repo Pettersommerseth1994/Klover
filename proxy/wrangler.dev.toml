@@ -64,3 +64,11 @@ namespace_id = "1006"
   [ratelimits.simple]
   limit = 60
   period = 60
+
+# Telleren til «Mest søkt på» (soktdata.js): et treff telles høyst én gang i minuttet per IP-adresse
+[[ratelimits]]
+name = "SOKT_GRENSE"
+namespace_id = "1010"
+  [ratelimits.simple]
+  limit = 1
+  period = 60

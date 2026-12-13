@@ -160,6 +160,9 @@ a.chip:hover,button.chip:hover{border-color:var(--ink)}
 .it span.s{font-size:13px;color:var(--mut)}
 .it .go-i{margin-left:auto;opacity:0;color:var(--mut)}
 .it.act .go-i{opacity:1}
+/* «Mest søkt på» i søket: plassen som i topplistene */
+.drop .rn{flex:none;width:22px;margin-right:-2px;font-size:17px;font-weight:300;letter-spacing:-.03em;line-height:1;color:rgba(0,0,0,.3);text-align:right}
+.drop .rn.topp{color:var(--mut)}
 .av{width:34px;height:34px;border-radius:4px;display:grid;place-items:center;font-size:12px;font-weight:500;flex:none;background:#fff;border:1px solid var(--ln);color:var(--ink)}
 .av.pe{border-radius:50%;background:var(--peach);border-color:transparent}
 .empty{padding:28px 16px;text-align:center;color:var(--mut);font-size:14px}

@@ -450,6 +450,19 @@ async function searchAll(q) {
     sub: [fmtOrg(e.organisasjonsnummer), e.organisasjonsform?.kode, nice(e.forretningsadresse?.poststed || e.postadresse?.poststed || '')].filter(Boolean).join(' · ') }));
   return [...out.filter(x => x.kind === 'pe'), ...cos, ...out.filter(x => x.kind === 'co')];
 }
+// «Mest søkt på»: selskaper og personer som er åpnet fra søket minst 500 ganger (proxy/soktdata.js). Hentes én gang per
+// besøk. Treffene som åpnes fra søket, telles der: bare hvilket selskap eller hvilken person, ikke hva som ble skrevet.
+let MEST = null, MEST_LISTE = null;
+const mestItem = ([t, id, navn, a, b]) => (t === 'p'
+  ? { href: `#/person/${id}`, title: nice(navn), kind: 'pe', sub: [a && `Født ${a}`, nice(b || '')].filter(Boolean).join(' · ') }
+  : { href: `#/selskap/${id}`, title: nice(navn), kind: 'co', sub: [fmtOrg(id), a, nice(b || '')].filter(Boolean).join(' · ') });
+const mestSokt = () => (MEST ??= getJSON(`${REG_API}/sokt`).then(d => (MEST_LISTE = (Array.isArray(d?.liste) ? d.liste : [])
+  .filter(r => /^(\d{9}|[pf][0-9a-f]{12})$/.test(r?.[1])).map(mestItem))));
+const tellSok = x => {
+  const id = x?.sok && /^#\/(?:selskap|person)\/(\d{9}|[pf][0-9a-f]{12})$/.exec(x.href)?.[1];
+  if (!id) return;
+  try { if (!navigator.sendBeacon(`${REG_API}/sokt`, id)) fetch(`${REG_API}/sokt`, { method: 'POST', body: id, keepalive: true }).catch(() => {}); } catch (e) { /* telles ikke */ }
+};
 function makeSearch({ mode = 'hero', placeholder = innerWidth < 560 ? 'Søk etter selskap eller person' : 'Søk etter selskap, organisasjonsnummer eller person' } = {}) {
   const w = document.createElement('div');
   w.className = 'search';
@@ -460,14 +473,25 @@ function makeSearch({ mode = 'hero', placeholder = innerWidth < 560 ? 'Søk ette
   const render = () => {
     let sec = '';
     drop.innerHTML = items.length ? items.map((x, i) => (x.sec !== sec ? `<div class="sec-h">${esc((sec = x.sec))}</div>` : '') +
-      `<a class="it ${i === act ? 'act' : ''}" href="${x.href}" role="option" id="${id}-${i}" aria-selected="${i === act}"><span class="av ${x.kind}">${esc(ini(x.title))}</span><div><b>${esc(x.title)}</b><span class="s">${esc(x.sub)}</span></div><span class="go-i">${ic('arrow')}</span></a>`).join('')
+      `<a class="it ${i === act ? 'act' : ''}" href="${x.href}" role="option" id="${id}-${i}" aria-selected="${i === act}">${x.nr ? `<span class="rn num${x.nr <= 3 ? ' topp' : ''}" aria-hidden="true">${String(x.nr).padStart(2, '0')}</span>` : ''}<span class="av ${x.kind}">${esc(ini(x.title))}</span><div><b>${esc(x.title)}</b><span class="s">${esc(x.sub)}</span></div><span class="go-i">${ic('arrow')}</span></a>`).join('')
       : `<div class="empty">Ingen treff på «${esc(inp.value.trim())}». Prøv et annet navn eller et organisasjonsnummer.</div>`;
     drop.hidden = false; inp.setAttribute('aria-expanded', 'true');
     if (act >= 0) { inp.setAttribute('aria-activedescendant', `${id}-${act}`); $(`#${id}-${act}`)?.scrollIntoView({ block: 'nearest' }); }
   };
-  const suggest = async () => {
-    const rc = recent.get().map(x => ({ ...x, sec: 'Nylig besøkt' }));
-    items = [...rc, ...EXAMPLES.filter(x => !rc.some(r => r.href === x.href)).map(x => ({ ...x, sec: 'Prøv' }))]; act = -1; render();
+  // Uten noe skrevet: nylig besøkt, og «Mest søkt på» som en toppliste. Er listen tom, kommer eksemplene i stedet.
+  // Med listen vises bare de tre siste besøkte, så listen synes uten å rulle.
+  const suggest = () => {
+    const my = ++seq;
+    const tegn = mest => {
+      if (my !== seq) return;
+      const rc = recent.get().slice(0, mest.length ? 3 : 6).map(x => ({ ...x, sec: 'Nylig besøkt' }));
+      const ellers = mest.length ? mest.map((x, i) => ({ ...x, sec: 'Mest søkt på', nr: i + 1 }))
+        : EXAMPLES.filter(x => !rc.some(r => r.href === x.href)).map(x => ({ ...x, sec: 'Prøv' }));
+      items = [...rc, ...ellers]; act = -1; render();
+    };
+    if (MEST_LISTE) return tegn(MEST_LISTE);
+    tegn([]);
+    mestSokt().then(m => { if (m.length && !inp.value.trim()) tegn(m); });
   };
   const run = async () => {
     const q = inp.value.trim(), my = ++seq;
@@ -475,9 +499,9 @@ function makeSearch({ mode = 'hero', placeholder = innerWidth < 560 ? 'Søk ette
     drop.hidden = false;
     const res = await searchAll(q);
     if (my !== seq) return;
-    items = res; act = res.length ? 0 : -1; render();
+    items = res.map(x => ({ ...x, sok: true })); act = res.length ? 0 : -1; render();
   };
-  const go = x => { if (!x) return; closePalette(); location.hash = x.href; };
+  const go = x => { if (!x) return; tellSok(x); closePalette(); location.hash = x.href; };
   inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 160); });
   inp.addEventListener('focus', () => { if (!inp.value.trim()) suggest(); else if (items.length) drop.hidden = false; });
   if (mode !== 'palette') inp.addEventListener('blur', () => setTimeout(() => { drop.hidden = true; inp.setAttribute('aria-expanded', 'false'); }, 160));
@@ -486,8 +510,9 @@ function makeSearch({ mode = 'hero', placeholder = innerWidth < 560 ? 'Søk ette
     else if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim().length > 1 && !items.length) await run(); go(items[Math.max(act, 0)]); }
     else if (e.key === 'Escape') { if (mode === 'palette') closePalette(); else { drop.hidden = true; inp.blur(); } }
   });
-  drop.addEventListener('click', e => { if (e.target.closest('.it')) closePalette(); });
+  drop.addEventListener('click', e => { const a = e.target.closest('.it'); if (!a) return; tellSok(items[+a.id.slice(id.length + 1)]); closePalette(); });
   $('.go', w)?.addEventListener('click', async () => { if (inp.value.trim().length < 2) return inp.focus(); await run(); go(items[0]); });
+  mestSokt();
   if (mode === 'palette') suggest();
   return { el: w, input: inp };
 }
@@ -4041,7 +4066,7 @@ function privacy() {
         <p>Kløver samler også vervene en person har på tvers av selskaper. Personsidene viser vervene og de fem personene hen sitter i flest selskaper sammen med. Kløver MCP for Claude og Kløver Dashboard kan i tillegg vise hele nettverket, og hvem som har kommet inn i og gått ut av roller fra 1. desember 2026, fordi rollene i Enhetsregisteret sammenlignes hver natt. Endringene vises også på person- og selskapssidene. Bare navn og fødselsår lagres, ikke fødselsdatoen. Endringene tas vare på i fem år, og eldre endringer slettes automatisk.</p>`),
       jSec('Hvorfor, og med hvilket grunnlag', `<p>Formålet er å gjøre det enkelt å se hvem som eier og styrer norske selskaper. Det er nyttig for næringslivet, for pressen og for alle som vil forstå hvem som står bak et selskap. Abonnementet Kløver gir de samme opplysningene til kunder som trenger dem i arbeidet, for eksempel til kundekontroll etter hvitvaskingsloven. PEP-listen gjør det mulig for kunder med plikter etter hvitvaskingsloven å finne ut om en kunde, en i ledelsen eller en eier er en politisk eksponert person.</p>
         <p>Grunnlaget er berettiget interesse etter personvernforordningen artikkel 6 nr. 1 bokstav f. Vi har vurdert at interessen i åpenhet om eierskap veier tyngre enn ulempen for den enkelte, fordi opplysningene allerede er offentlige og vi bare viser det som trengs. Du kan be om å få vurderingen.</p>`),
-      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Topplisten over personlige holdingselskaper viser høyst 100 om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Kløver MCP for Claude og i Kløver Dashboard.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
+      jSec('Slik begrenser vi bruken', `<ul><li>Du kan slå opp ett selskap eller én person om gangen. Topplisten over personlige holdingselskaper viser høyst 100 om gangen. Det går ikke an å laste ned hele registeret fra Kløver.</li><li>Personsøket krever minst tre tegn og viser et begrenset antall treff.</li><li>Antall oppslag er begrenset, både per besøkende på nettsiden og per kunde med abonnement, for å gjøre det vanskelig å hente ut registeret automatisk. En kunde kan slå opp høyst 300 personer i døgnet, i Claude og Kløver Dashboard til sammen.</li><li>Personer som har bedt om det, er skjult både på nettsiden, i Kløver MCP for Claude og i Kløver Dashboard.</li><li>Søket på nettsiden teller hvor mange ganger et selskap eller en person er åpnet fra søket. Vi lagrer bare hvilket selskap eller hvilken person det gjelder, antallet og datoen for siste gang, ikke hvem som søkte eller hva som ble skrevet. De som er åpnet minst 500 ganger, vises under «Mest søkt på» i søket. Skjulte personer telles ikke og vises ikke.</li><li>Persondataene ligger adskilt fra de andre dataene og kan slettes samlet.</li></ul>`),
       jSec('Når du kjøper abonnementet Kløver', `<p><b>Kjøp og betaling.</b> Abonnementet betales med kort gjennom Stripe. Stripe behandler navn, e-post, faktureringsadresse, eventuelt organisasjonsnummer og betalingsopplysninger. Kortnummeret lagres hos Stripe, ikke hos Kløver. Vi bruker opplysningene til å levere abonnementet, vise kvitteringene dine og oppfylle regnskapsplikten.</p>
         <p><b>Innlogging.</b> Du logger inn i Kløver Dashboard og kobler Claude til Kløver med e-posten din og en engangskode vi sender på e-post. Innloggingen leveres av Clerk, som lagrer e-posten din og opplysninger om innloggingene, som tidspunkt, nettleser og IP-adresse, for å sikre kontoen. I Kløver lagrer vi kundenummeret ditt, e-posten din, kundenummeret hos Stripe og status for abonnementet, slik at vi kan gi deg tilgang og vise kvitteringene.</p>
         <p><b>Overvåkingslisten.</b> Legger du selskaper i overvåkingslisten, lagrer vi organisasjonsnumrene sammen med kundenummeret ditt, så Claude kan hente listen igjen. Listen slettes når du tømmer den, og automatisk 90 dager etter at du sist brukte den.</p>

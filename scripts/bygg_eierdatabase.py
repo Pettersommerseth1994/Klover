@@ -41,6 +41,10 @@ CREATE TABLE eierskap (id TEXT PRIMARY KEY, d TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE navn (tok TEXT NOT NULL, id TEXT NOT NULL, navn TEXT NOT NULL, yr TEXT, sted TEXT, n INTEGER NOT NULL, PRIMARY KEY (tok, id)) WITHOUT ROWID;
 -- Personer som har bedt om å ikke vises (scripts/skjul_person.py). Slettes ikke når dataene bygges på nytt.
 CREATE TABLE IF NOT EXISTS skjult (id TEXT PRIMARY KEY, navn TEXT, yr TEXT, dato TEXT NOT NULL, grunn TEXT);
+-- «Mest søkt på» i søket på nettsiden (proxy/soktdata.js): hvor mange ganger et selskap eller en person er åpnet fra
+-- søket. Slettes ikke når dataene bygges på nytt.
+CREATE TABLE IF NOT EXISTS sokt (id TEXT PRIMARY KEY, n INTEGER NOT NULL, sist TEXT NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sokt_n ON sokt (n);
 """
 TABELLER = ("meta", "eiere", "eierskap", "navn")
 # Til D1: de samme tabellene med «_ny» bak navnet, og byttet til slutt

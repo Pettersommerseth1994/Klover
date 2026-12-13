@@ -9,11 +9,14 @@
 //                          /verv/{id}: vervene og de nærmeste forbindelsene til en person, fra «klover-mcp» (binding MCP_DB).
 //                          /endringer/{orgnr}: endringer i ledelse, styre, regnskapsfører og revisor som Kløver har logget.
 //   GET /holding?liste=... Personlige holdingselskaper fra tabellen holding i «klover-eiere» (scripts/bygg_holding.py).
+//   GET /sokt, POST /sokt  «Mest søkt på» i søket: listen, og telleren nettsiden sender ID-en til når noen åpner et treff
+//                          fra søket (soktdata.js, tabellen sokt i «klover-eiere»).
 import { hentTopp, normaliserTopp } from './topplister.js';
 import { segment, normaliser } from './segment.js';
 import { eierePost, eierskapPost, personsok, normTok } from './eierdata.js';
 import { vervForEier, endringerForSelskap } from './vervdata.js';
 import { hentHolding, normaliserHolding } from './holding.js';
+import { tellSok, mestSokt } from './soktdata.js';
 import { ipNokkel, innenfor } from './grenser.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' };
@@ -104,6 +107,7 @@ async function eiere(url, env) {
   if (m) return { recs: await eierskapPost(env, m[1]) };
   if (p === '/personsok') return personsok(env, url.searchParams.get('q') || '', eierAntall(url));
   if (p === '/holding') return hentHolding(env, url.searchParams);
+  if (p === '/sokt') return mestSokt(env);
   m = p.match(/^\/verv\/(p[0-9a-f]{12})$/);
   if (m) return (await vervForEier(env, m[1])) ?? undefined;
   m = p.match(/^\/endringer\/(\d{9})$/);
@@ -111,11 +115,25 @@ async function eiere(url, env) {
   return undefined;
 }
 
+// Telleren til «Mest søkt på». Svarer alltid 204 når forespørselen kommer fra Kløver, så nettsiden ikke venter på noe.
+// Et treff telles høyst én gang i minuttet per besøkende (binding SOKT_GRENSE), så det tar tid å dytte noe opp på listen.
+async function sokt(req, env) {
+  const h = eierHeaders(req), tom = status => new Response(null, { status, headers: h });
+  if (!env.EIERE) return tom(404);
+  if (!EIER_ORIGINS.includes(req.headers.get('Origin'))) return tom(403);
+  if (+(req.headers.get('Content-Length') || 0) > 64) return tom(413);
+  const id = (await req.text()).trim();
+  if (!(await innenfor(env.EIER_GRENSE, ipNokkel(req))) || !(await innenfor(env.SOKT_GRENSE, `${ipNokkel(req)}|${id}`))) return tom(204);
+  try { await tellSok(env, id); } catch (e) { console.error('sokt', e?.message || e); }
+  return tom(204);
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    const isEier = /^\/(eiere|eierskap|personsok|verv|endringer|holding)(\/|$)/.test(url.pathname);
+    const isEier = /^\/(eiere|eierskap|personsok|verv|endringer|holding|sokt)(\/|$)/.test(url.pathname);
     if (req.method === 'OPTIONS') return new Response(null, { headers: isEier ? eierHeaders(req) : CORS });
+    if (req.method === 'POST' && url.pathname === '/sokt') return sokt(req, env);
     if (req.method !== 'GET') return new Response('Ikke funnet', { status: 404, headers: CORS });
     if (isEier) {
       const h = eierHeaders(req);
