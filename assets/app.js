@@ -431,14 +431,18 @@ const recent = {
   add(x) { try { localStorage.setItem(RK, JSON.stringify([x, ...recent.get().filter(y => y.href !== x.href)].slice(0, 6))); } catch (e) { /* privat modus */ } },
 };
 
-// Logoen øverst folder seg ut igjen når den trykkes: klassen kl-ut tas av og settes på igjen, så animasjonen starter på nytt
-document.addEventListener('click', e => {
-  if (!e.target.closest('.hd .lgo')) return;
+// Logoen øverst folder seg ut igjen, blad for blad, når den trykkes: klassen kl-ut tas av og settes på igjen, så
+// animasjonen starter på nytt. Ikke på nytt mens den fortsatt folder seg ut. Ingenting skjer når musa er over den.
+let klUt = 0;
+const foldUt = () => {
+  if (Date.now() - klUt < 900) return;
+  klUt = Date.now();
   const h = document.documentElement;
   h.classList.remove('kl-ut');
   void h.offsetWidth;
   h.classList.add('kl-ut');
-});
+};
+document.addEventListener('click', e => { if (e.target.closest('.hd .lgo')) foldUt(); });
 
 // ---------- Søk ----------
 // Person-ID-ene lages av navn, fødselsår og poststed med en hemmelig nøkkel (scripts/personnokkel.py), så de må sjekkes
@@ -871,7 +875,7 @@ const pnMap = async it => {
   return slim(pnPrune(tree));
 };
 // Bare et bilde: boksene er ikke knapper, hele panelet er lenken
-const pnMapHtml = (it, T) => flowBox(fullGraph(T, aggregate(T), it.root, 7), 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>');
+const pnMapHtml = (it, T) => flowBox(fullGraph(T, aggregate(T), it.root, 7), 'map mini').replace(/<button type="button" class="fn/g, '<span class="fn').replace(/<\/button>/g, '</span>').replace(/Reell andel /g, '');
 const pnTable = async it => {
   const [rs] = await Promise.all([api(`regnskapsregisteret/regnskap/${it.table}`), loadMeta()]);
   const ys = parseYears(rs, it.konsern ? 'KONSERN' : 'SELSKAP').slice(-3).map(y => Object.fromEntries(['y', 'rev', 'op', 'net', 'eq', 'r_margin', 'fx', 'cur'].filter(k => y[k] != null).map(k => [k, y[k]])));
@@ -2462,12 +2466,6 @@ function ownTarget(agg, id) {
 }
 const viaTxt = p => (p.chain.length > 1 ? `gjennom ${p.chain.slice(0, -1).map(c => esc(c.name)).join(' og ')}` : 'direkte');
 const mathTxt = p => (p.chain.length > 1 ? `${p.chain.map(c => pcp(c.andel)).join(' × ')} = <b>${pcp(p.eff)}</b>` : `direkte <b>${pcp(p.eff)}</b>`);
-// Ring som viser hvor stor del av selskapet personen eier, delt etter veiene
-function ownRing(segs, size = 46) {
-  const r = 18, C = 2 * Math.PI * r; let acc = 0;
-  const arcs = segs.map(([v, c]) => { const len = Math.max(0, v) / 100 * C, o = `<circle r="${r}" cx="22" cy="22" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`; acc += len; return o; }).join('');
-  return `<svg class="ring" viewBox="0 0 44 44" width="${size}" height="${size}" aria-hidden="true"><circle r="${r}" cx="22" cy="22" fill="none" stroke="#ecebe6" stroke-width="7"/><g transform="rotate(-90 22 22)">${arcs}</g></svg>`;
-}
 // Graf for alt personen eier: hver gren (direkte eierskap) får sin farge
 function fullGraph(tree, agg, pname, max = 14) {
   const top = new Set([...agg.values()].sort((a, b) => b.total - a.total).slice(0, max).map(a => a.id));
@@ -2494,19 +2492,22 @@ function fullGraph(tree, agg, pname, max = 14) {
     });
   });
   const ns = [...nodes.values()].sort((a, b) => a.col - b.col || PATH_C.indexOf(a.br) - PATH_C.indexOf(b.br) || (b.total || 0) - (a.total || 0));
-  ns.forEach(n => { if (!n.pe) n.sub = `<b class="num">${pcp(n.total)}</b>`; });
+  ns.forEach(n => { if (!n.pe) n.sub = `Reell andel <b class="num">${pcp(n.total)}</b>`; });
   return { cols, nodes: ns, links: [...links.values()], keep };
 }
 // Flytdiagrammet: noder i kolonner (på mobil i rader) og streker tegnet i SVG når boksene har fått plass
 // Store kart (klassen «lv»): ett ledd per rad, med en etikett som sier hvor langt fra personen leddet er
 const lvLab = i => (i === 1 ? 'Eier direkte' : i === 2 ? 'Gjennom ett selskap' : `Gjennom ${i - 1} selskaper`);
+// Ikonet i boksen: kløveren for selskapet kartet starter fra, initialene for en person, ellers et bygg
+const flytIkon = n => (n.blek ? ic('pluss') : n.rot || n.midt ? `<span class="fn-fl">${KLOVER_SVG}</span>` : n.pe ? `<span class="fn-fl">${esc(ini(n.name))}</span>` : ic('bygg'));
 function flowBox(G, cls = '') {
   const lv = /\blv\b/.test(cls);
-  const colsHtml = Array.from({ length: G.cols }, (_, i) => `<div class="fcol${lv && G.nodes.filter(n => n.col === i).length > 6 ? ' many' : ''}">${lv && i ? `<span class="fl-lab">${lvLab(i)}</span>` : ''}${G.nodes.filter(n => n.col === i).map(n => `<button type="button" class="fn${n.pe ? ' pe' : ''}${n.rot ? ' rot' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}"${n.br ? ` style="--br:${n.br}"` : ''}>
-      <span class="av${n.pe && !n.rot ? ' pe' : ''}">${esc(ini(n.name))}</span><span class="fn-t"><span class="fn-n">${esc(n.name)}</span>${n.sub ? `<span class="fn-s">${n.sub}</span>` : ''}</span></button>`).join('')}</div>`).join('');
+  const colsHtml = Array.from({ length: G.cols }, (_, i) => `<div class="fcol${lv && G.nodes.filter(n => n.col === i).length > 6 ? ' many' : ''}">${lv && i ? `<span class="fl-lab">${lvLab(i)}</span>` : ''}${G.nodes.filter(n => n.col === i).map(n => `<button type="button" class="fn${n.pe ? ' pe' : ''}${n.rot ? ' rot' : ''}${n.midt ? ' midt' : ''}${n.blek ? ' blek' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}">
+      <span class="fn-hd">${flytIkon(n)}<span class="fn-n">${esc(n.name)}</span></span>${n.sub ? `<span class="fn-s">${n.sub}</span>` : ''}</button>`).join('')}</div>`).join('');
   const L = G.links.map(({ key, f, t, w, c, lb, pi, tip }) => ({ key, f, t, w, c, lb, pi, tip }));
   return `<div class="flow ${cls}" style="--cols:${G.cols}" data-links='${esc(JSON.stringify(L))}'><svg class="flow-l"></svg>${colsHtml}<div class="ftip" hidden></div></div>`;
 }
+let flytPil = 0;
 function drawFlow(fl) {
   const svg = fl && $('.flow-l', fl);
   if (!svg) return;
@@ -2518,42 +2519,44 @@ function drawFlow(fl) {
   const mid = id => (vert ? pos.get(id).x + pos.get(id).w / 2 : pos.get(id).y + pos.get(id).h / 2);
   outs.forEach(a => a.sort((x, y) => mid(x.t) - mid(y.t)));
   ins.forEach(a => a.sort((x, y) => mid(x.f) - mid(y.f)));
-  // Tykkelse: 100 % gir 12 px. Strekene fra samme boks legges ved siden av hverandre, som i et Sankey-diagram.
-  const sw = l => Math.max(2, l.w / 100 * 12);
-  const stack = (arr, l, size) => { const tot = arr.reduce((s, x) => s + sw(x), 0) + (arr.length - 1) * 3, room = Math.min(tot, size - 12); let o = -room / 2; for (const x of arr) { const w = sw(x) * room / tot; if (x === l) return o + w / 2; o += w + 3 * room / tot; } return 0; };
+  // Strekene fra samme boks fordeles jevnt langs kanten, som i eierkartet på selskapssiden
+  const spre = (arr, l, size) => (arr.length < 2 ? 0 : size * .72 * ((arr.indexOf(l) + 1) / (arr.length + 1) - .5));
+  const pil = fl.dataset.pil || (fl.dataset.pil = `fl-pil-${++flytPil}`);
   let s = '';
   const labs = [];
   links.forEach(l => {
     if (!pos.has(l.f) || !pos.has(l.t)) return;
-    const a = pos.get(l.f), b = pos.get(l.t), w = sw(l);
+    const a = pos.get(l.f), b = pos.get(l.t);
     let x1, y1, x2, y2, d, cp;
     if (!vert) {
-      x1 = a.x + a.w; y1 = a.y + a.h / 2 + stack(outs.get(l.f), l, a.h); x2 = b.x; y2 = b.y + b.h / 2 + stack(ins.get(l.t), l, b.h);
-      const m = (x1 + x2) / 2; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${m.toFixed(1)} ${y1.toFixed(1)} ${m.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      cp = [m, y1, m, y2];
+      x1 = a.x + a.w; y1 = a.y + a.h / 2 + spre(outs.get(l.f), l, a.h); x2 = b.x; y2 = b.y + b.h / 2 + spre(ins.get(l.t), l, b.h);
+      const k = (x2 - x1) * .55; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1 + k).toFixed(1)} ${y1.toFixed(1)} ${(x2 - k).toFixed(1)} ${y2.toFixed(1)} ${(x2 - 3).toFixed(1)} ${y2.toFixed(1)}`;
+      cp = [x1 + k, y1, x2 - k, y2];
     } else {
-      x1 = a.x + a.w / 2 + stack(outs.get(l.f), l, a.w); y1 = a.y + a.h; x2 = b.x + b.w / 2 + stack(ins.get(l.t), l, b.w); y2 = b.y;
-      const m = (y1 + y2) / 2; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${m.toFixed(1)} ${x2.toFixed(1)} ${m.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      cp = [x1, m, x2, m];
+      x1 = a.x + a.w / 2 + spre(outs.get(l.f), l, a.w); y1 = a.y + a.h; x2 = b.x + b.w / 2 + spre(ins.get(l.t), l, b.w); y2 = b.y;
+      const k = (y2 - y1) * .55; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${(y1 + k).toFixed(1)} ${x2.toFixed(1)} ${(y2 - k).toFixed(1)} ${x2.toFixed(1)} ${(y2 - 3).toFixed(1)}`;
+      cp = [x1, y1 + k, x2, y2 - k];
     }
     const pi = l.pi.join(',');
-    s += `<g class="lk" data-pi="${pi}" style="--c:${l.c}"><path class="lk-b" d="${d}" stroke-width="${w.toFixed(1)}"/><path class="lk-h" d="${d}" stroke-width="${Math.max(18, w + 10).toFixed(1)}" data-ftip="${esc(l.tip)}" data-pi="${pi}"/></g>`;
+    s += `<g class="lk" data-pi="${pi}"><path class="lk-b" d="${d}" marker-end="url(#${pil})"/><path class="lk-h" d="${d}" stroke-width="18" data-ftip="${esc(l.tip)}" data-pi="${pi}"/></g>`;
     if (!l.lb) return;
-    // Etiketten står 70 % ut på streken, nær selskapet den peker på – da kolliderer de sjeldnere der strekene krysser
-    // I store kart (ett ledd per rad) står etiketten midt på streken, så den ikke treffer ledd-etiketten over kortene
-    const t = fl.classList.contains('lv') && vert ? .5 : .7, u = 1 - t, bz = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
-    const lw = l.lb.length * 7 + 16, lx = bz(x1, cp[0], cp[2], x2), ly = bz(y1, cp[1], cp[3], y2);
-    labs.push({ x: lx, y: ly, w: lw, pi, c: l.c, lb: l.lb });
+    // Pillen står midt på streken. Går streken bak en boks der (rader som er brutt i to), flyttes den nærmere boksen
+    // den peker på, til et sted uten bokser.
+    const lw = l.lb.length * 7.2 + 24, bz = (t, p0, p1, p2, p3) => { const u = 1 - t; return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3; };
+    const iBoks = (x, y) => [...pos.values()].some(r => x + lw / 2 > r.x - 4 && x - lw / 2 < r.x + r.w + 4 && y + 14 > r.y - 4 && y - 14 < r.y + r.h + 4);
+    let lx, ly;
+    for (const t of [.5, .6, .7, .8, .88, .94]) { lx = bz(t, x1, cp[0], cp[2], x2); ly = bz(t, y1, cp[1], cp[3], y2); if (!iBoks(lx, ly)) break; }
+    labs.push({ x: lx, y: ly, w: lw, pi, lb: l.lb });
   });
-  // Etiketter som overlapper, skyves fra hverandre på tvers av strekene
-  const ax = vert ? 'x' : 'y', size = q => (vert ? q.w : 22);
+  // Piller som overlapper, skyves fra hverandre på tvers av strekene
+  const ax = vert ? 'x' : 'y', size = q => (vert ? q.w : 28);
   labs.sort((p, q) => p[ax] - q[ax]);
   for (let i = 0; i < labs.length; i++) for (let j = 0; j < i; j++) {
     const a = labs[j], b = labs[i];
-    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && Math.abs(a.y - b.y) < 24) b[ax] = a[ax] + (size(a) + size(b)) / 2 + 4;
+    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && Math.abs(a.y - b.y) < 30) b[ax] = a[ax] + (size(a) + size(b)) / 2 + 4;
   }
-  const lab = labs.map(q => `<g class="lb" data-pi="${q.pi}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})" style="--c:${q.c}"><rect x="${-q.w / 2}" y="-11" width="${q.w}" height="22" rx="11"/><text text-anchor="middle" dy="4.2">${esc(q.lb)}</text></g>`).join('');
-  svg.innerHTML = s + lab;
+  const lab = labs.map(q => `<g class="lb" data-pi="${q.pi}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})"><rect x="${-q.w / 2}" y="-14" width="${q.w}" height="28" rx="14"/><text text-anchor="middle" dy="4.5">${esc(q.lb)}</text></g>`).join('');
+  svg.innerHTML = `<defs><marker id="${pil}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs>${s}${lab}`;
 }
 // Fremhev veiene med disse nummerne (null = alle)
 function hlFlow(box, pis) {
@@ -2580,7 +2583,7 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
     // Boksen for småpostene, med en tynn strek fra personen. Egen sti-nummer, så fremhevingen ikke treffer andre streker.
     const pi = G.keep.length;
     G.nodes.find(n => n.id === 'P').sub = `${agg.size} selskaper`;
-    G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
+    G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', blek: 1, sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
     G.links.push({ key: 'P>smaa', f: 'P', t: 'smaa', w: 2, c: '#cfcfcf', lb: '< 1 %', pi: [pi], tip: `${smaa.length} selskaper der ${fn} eier under 1 %` });
   }
   if (sv.navn) G.nodes.find(n => n.id === 'P').rot = 1;
@@ -2606,18 +2609,20 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
       <p class="map-smaa">Små eierandeler ${esc(fn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
       <div class="map-paths">${smaaListe}</div>${smaaFot}</aside>` : '';
   const card = smaaKort || (T ? `<aside class="map-card" aria-live="polite"><span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
-      <div class="map-tot">${ownRing(T.paths.map(p => [p.eff, p.c]), 64)}<div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
+      <div class="map-tot"><div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
+      <span class="map-b"><i style="width:${Math.min(100, Math.max(0, T.total))}%"></i></span>
       <div class="map-paths">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
       ${T.paths.length > 1 ? `<div class="mp sum"><div><span>Til sammen</span><span class="num">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
       <a class="btn ghost sm" href="#/selskap/${esc(T.id)}">Åpne selskapet ${ic('arrow')}</a></aside>` : '');
   const vist = G.nodes.length - 1 - (ut.size ? 1 : 0) + ut.size;
   const more = agg.size > vist ? `<p class="ov-n">Viser de ${vist} største av ${agg.size} selskaper.</p>` : '';
   // Mange ledd eller selskaper: kolonnene blir for smale, så kartet tegnes med ett ledd per rad
-  const lv = G.cols > 4 || G.nodes.length > 9;
+  // Kartet tegnes alltid ovenfra og ned, med ett ledd per rad, som eierkartet på selskapssiden
+  const lv = true;
   return `<div class="ov${sv.modal ? '' : ' glass'} ov-m" data-selpi="${pis.join(',')}">
     ${sv.modal ? '' : `<div class="ov-h"><div><span class="ov-k">Eierkart</span><h3>Alt ${esc(fn)} eier</h3><p class="ov-trykk">Trykk på et selskap for å se hvordan andelen er regnet ut.</p></div></div>`}
     <div class="map-grid${lv ? ' lv' : ''}">${flowBox(G, lv ? 'map lv' : 'map')}${card}</div>
-    <p class="ov-n">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(fn)}.</p>${more}</div>`;
+    <p class="ov-n">Tallet på hver pil er eierandelen i det leddet. Reell andel er det som til slutt havner hos ${esc(fn)}.</p>${more}</div>`;
 }
 
 // Finnes ikke eieren (eller lenken er gammel), vises en melding med søket, så man kan finne personen igjen
@@ -3133,15 +3138,15 @@ function konsKart(KM) {
   const id = x => x.organisasjonsnummer, nodes = [], links = [];
   const cols = (mor ? 1 : 0) + 1 + (barn.length ? 1 : 0), c0 = mor ? 1 : 0;
   if (mor) nodes.push({ id: id(mor), name: konsNavn(mor), col: 0, pi: new Set([0]), sub: 'Morselskap' });
-  nodes.push({ id: id(n), name: konsNavn(n), col: c0, pi: new Set([0]), br: '#EA750D', sub: KM.antall ? `<b class="num">${nf.format(KM.antall)}</b> selskaper i konsernet` : 'Ingen datterselskaper' });
+  nodes.push({ id: id(n), name: konsNavn(n), col: c0, pi: new Set([0]), br: '#EA750D', midt: 1, sub: KM.antall ? `<b class="num">${nf.format(KM.antall)}</b> selskaper i konsernet` : 'Ingen datterselskaper' });
   if (mor) links.push({ key: 'm', f: id(mor), t: id(n), w: 25, c: '#6b6f76', lb: konsTall(n.grunnlag) === 100 ? '' : konsPst(n.grunnlag), pi: [0], tip: `${konsNavn(mor)} eier ${konsPst(n.grunnlag)} av ${konsNavn(n)}` });
   vis.forEach((b, i) => {
     const c = PATH_C[i % (PATH_C.length - 1)], u = konsUnder(KM, b);
     nodes.push({ id: id(b), name: konsNavn(b), col: c0 + 1, pi: new Set([i + 1]), br: c, sub: u ? `<b class="num">${nf.format(u)}</b> under` : 'Ingen under' });
     links.push({ key: `l${i}`, f: id(n), t: id(b), w: 25, c, lb: konsTall(b.grunnlag) === 100 ? '' : konsPst(b.grunnlag), pi: [i + 1], tip: `${konsNavn(n)} eier ${konsPst(b.grunnlag)} av ${konsNavn(b)}` });
   });
-  if (rest > 0) nodes.push({ id: 'mer', name: `${nf.format(rest)} til`, col: c0 + 1, pi: new Set(), pe: 1, sub: 'Se dem i kortet' });
-  const lv = barn.length > 4;
+  if (rest > 0) nodes.push({ id: 'mer', name: `${nf.format(rest)} til`, col: c0 + 1, pi: new Set(), pe: 1, blek: 1, sub: 'Se dem i kortet' });
+  const lv = true;
   const etiketter = [...(mor ? ['Morselskap'] : []), 'Selskapet', 'Eier direkte'];
   let k = 0, html = flowBox({ cols, nodes, links }, lv ? 'map lv' : 'map').replace(/<span class="fl-lab">[^<]*<\/span>/g, () => `<span class="fl-lab">${etiketter[++k] || ''}</span>`);
   // Kortet: det valgte selskapet og hva det eier

@@ -68,7 +68,6 @@ a{color:inherit;text-decoration:none}
 .inn-logo svg{width:30px;height:30px;margin-right:10px;padding:7px;border-radius:9px;fill:#fff;background:var(--flis);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(60,25,4,.18)}
 .meny .logo .tile{width:30px;height:30px;border-radius:9px;margin-right:10px}
 .meny .logo .tile svg{width:15px;height:15px;transition:transform .8s var(--spring)}
-.meny .logo:hover .tile svg{transform:rotate(90deg)}
 .meny .logo .merke,.inn-logo .merke{margin-left:.26em;padding:0;border-radius:0;background:none;font-size:inherit;font-weight:400;letter-spacing:inherit;color:var(--mut)}
 /* Logoen folder seg ut første gang den vises i et besøk (klassen kl-ut settes i app.js, og står fast på
    innloggingssiden): bladene kommer fram fra midten, ett og ett med klokka. Hvert blad vokser fra hjørnet mot midten. */
@@ -1282,3 +1281,77 @@ a.eep-n:hover{color:var(--acc-ink)}
   .ekr-topp{flex-direction:column;align-items:flex-start}
 }
 .ekr-topp h2 .sk{display:block;width:min(300px,70vw);height:22px}
+
+/* ---------- Eierkartet i modalen: samme uttrykk som eierkartet øverst i fanen og på kloverdata.no ----------
+   Prikkete flate, hvite bokser med tallene i en indre boks, tynne grå piler med andelen i en mørk pille, og selskapet
+   kartet starter fra på meshen. Kortet til høyre er som panelet med endelige eiere. */
+.ekmodal{background:#fff}
+.ek-grid{grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.ek-grid .ek-flyt{padding:40px 24px 36px;border-radius:22px;background-color:var(--paper-2);background-image:radial-gradient(circle,#D2CDC7 1px,transparent 1.4px);
+  background-size:22px 22px;background-position:11px 11px;box-shadow:inset 0 0 0 1px var(--hair)}
+.ek-grid .ek-flyt.lv{gap:80px}
+.ek-flyt.lv .ek-kol{gap:14px}
+.ek-flyt.lv .ek-kol.mange{row-gap:56px}
+.ek-flyt .ek-n,.ek-flyt.lv .ek-n{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:5px;border:0;border-radius:16px;background:#fff;color:var(--ink);
+  font-size:14px;font-weight:500;letter-spacing:-.01em;text-align:left;box-shadow:0 0 0 1px rgba(15,13,11,.07),0 1px 2px rgba(15,13,11,.04),0 12px 26px -14px rgba(15,13,11,.16);
+  transition:transform .4s var(--spring),box-shadow .4s}
+.ek-flyt.lv .ek-n{flex:0 1 210px}
+.ek-flyt.lv .ek-kol.mange .ek-n{flex-basis:150px}
+.ek-flyt .ek-n:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(15,13,11,.1),0 2px 4px rgba(15,13,11,.05),0 18px 34px -16px rgba(15,13,11,.22)}
+.ek-hd{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 9px}
+.ek-hd>svg.i{width:16px;height:16px;flex:none;color:var(--mut)}
+.ek-flyt .ek-nn{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;overflow-wrap:anywhere}
+.ek-flyt .ek-ns{display:block;margin:0;padding:9px 10px;border-radius:12px;font-size:12.5px;font-weight:400;line-height:1.45;color:var(--mut);text-align:center;box-shadow:inset 0 0 0 1px rgba(15,13,11,.07)}
+.ek-flyt .ek-ns b{font-weight:500;color:var(--ink)}
+/* Selskapet kartet starter fra: på meshen */
+.ek-flyt .ek-n.rot{position:relative;isolation:isolate;overflow:hidden;padding:6px;border-radius:20px;color:#fff;background:var(--m-base);box-shadow:0 24px 50px -22px rgba(60,25,5,.6);font-weight:500}
+.ek-flyt.lv .ek-n.rot{flex:0 1 380px}
+.ek-flyt .ek-n.rot:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:linear-gradient(0deg,rgba(20,8,2,.18),rgba(20,8,2,.5)),var(--mesh);transform:rotate(180deg)}
+.ek-flyt .ek-n.rot:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
+.ek-flyt .ek-n.rot:hover{transform:none;box-shadow:0 24px 50px -22px rgba(60,25,5,.6)}
+.ek-flyt .ek-n.rot .ek-hd{gap:10px;min-height:0;padding:8px 10px 12px;font-size:16px;color:#fff}
+.ek-flyt .ek-n.rot .ek-ns{border-radius:14px;font-size:13px;color:#fff;background:linear-gradient(115deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.ek-flyt .ek-n.rot .ek-ns b{color:#fff}
+.ek-fl{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;flex:none;background:linear-gradient(115deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 8px 20px -10px rgba(0,0,0,.35)}
+.ek-fl svg{width:15px;height:15px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.2))}
+@media (prefers-reduced-motion:no-preference){.ek-flyt .ek-n.rot:before{animation:drift 26s ease-in-out infinite alternate}}
+/* Bleke bokser (småpostene), valgt selskap og boksene som ikke er på veien til det */
+.ek-flyt .ek-n.blek{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(15,13,11,.05)}
+.ek-flyt .ek-n.blek>*{opacity:.5}
+.ek-flyt .ek-n.blek:hover>*{opacity:.8}
+.ek-flyt .ek-n.valgt{box-shadow:0 0 0 2px var(--m2),0 0 0 7px rgba(236,128,11,.16),0 12px 26px -14px rgba(15,13,11,.2)}
+.ek-flyt .ek-n.dim{opacity:1;background:rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(15,13,11,.05)}
+.ek-flyt .ek-n.dim>*{opacity:.45}
+/* Pilene og pillene */
+.ek-l .ek-lk-b{fill:none;stroke:#A39D96;stroke-width:1.4;stroke-opacity:1}
+.ek-l marker path{fill:none;stroke:#A39D96;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ek-l .ek-lk.hl .ek-lk-b{stroke:#5E5852;stroke-width:1.8}
+.ek-flyt .ek-lk.dim,.ek-flyt .ek-lb.dim{opacity:.28}
+.ek-l .ek-lb rect{fill:#5E5852;stroke:none}
+.ek-l .ek-lb text{font-size:12.5px;font-weight:500;fill:#fff;font-family:inherit}
+.ek-ledd{top:-24px;font-size:12px;font-weight:400;color:var(--mut)}
+/* Kortet til høyre */
+.ek-kort{padding:22px;border-radius:22px}
+.ek-kort h4{font-size:18px}
+.ek-tot{margin:14px 0 12px}
+.ek-tot b{font-size:40px;font-weight:500;letter-spacing:-.04em}
+.ek-b{display:block;appearance:none;-webkit-appearance:none;width:100%;height:6px;margin-bottom:8px;border:0;border-radius:9px;background:var(--paper-3);overflow:hidden}
+.ek-b::-webkit-progress-bar{background:var(--paper-3);border-radius:9px}
+.ek-b::-webkit-progress-value{background:linear-gradient(90deg,var(--m1),var(--m3));border-radius:9px}
+.ek-b::-moz-progress-bar{background:linear-gradient(90deg,var(--m1),var(--m3));border-radius:9px}
+.ek-mp{padding:11px 0;border-bottom:0;border-top:1px solid var(--hair)}
+.ek-dot{display:none}
+@media (max-width:1100px){.ek-grid{grid-template-columns:minmax(0,1fr) 300px}}
+@media (max-width:900px){.ek-grid{grid-template-columns:1fr}}
+@media (max-width:560px){
+  .ek-grid .ek-flyt{padding:30px 12px 24px}
+  .ek-grid .ek-flyt.lv{gap:64px}
+  .ek-flyt.lv .ek-kol{column-gap:10px}
+  .ek-flyt.lv .ek-n,.ek-flyt.lv .ek-kol.mange .ek-n{flex:1 1 calc(50% - 5px);max-width:calc(50% - 5px)}
+  .ek-flyt.lv .ek-n.rot{flex:1 1 100%;max-width:100%}
+  .ek-hd{min-height:40px;padding:7px;font-size:13px}
+  .ek-flyt .ek-ns{padding:8px;font-size:12px}
+  .ek-ledd{top:-22px}
+}

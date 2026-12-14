@@ -29,6 +29,14 @@ const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.
 // ute, så logoen står stille når siden tegnes på nytt.
 try { if (!sessionStorage.getItem('kl-ut')) { sessionStorage.setItem('kl-ut', '1'); document.documentElement.classList.add('kl-ut'); } } catch { /* uten lagring: ingen animasjon */ }
 addEventListener('animationend', e => { if (e.animationName === 'kl-ut' && !e.target.nextElementSibling) document.documentElement.classList.remove('kl-ut'); });
+// Logoen i menyen folder seg ut igjen, blad for blad, når den trykkes. Ikke på nytt mens den fortsatt folder seg ut.
+// Ingenting skjer når musa er over den.
+document.addEventListener('click', e => {
+  const h = document.documentElement;
+  if (!e.target.closest('.meny .logo') || h.classList.contains('kl-ut')) return;
+  void h.offsetWidth;
+  h.classList.add('kl-ut');
+});
 const HAKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 const SOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 // Ikonene i menyen (strek, farge fra teksten)
@@ -2199,12 +2207,6 @@ function ekMaal(agg, id) {
 }
 const ekVia = p => `Via ${p.chain.slice(0, -1).map(c => esc(c.name)).join(' og ')}`;
 const ekRegn = p => (p.chain.length > 1 ? `${p.chain.map(c => pcp(c.andel)).join(' × ')} = <b>${pcp(p.eff)}</b>` : `direkte <b>${pcp(p.eff)}</b>`);
-// Ring som viser hvor stor del av selskapet eieren har, delt etter veiene
-function ekRing(segs, size = 64) {
-  const r = 18, C = 2 * Math.PI * r; let acc = 0;
-  const arcs = segs.map(([v, c]) => { const len = Math.max(0, v) / 100 * C, o = `<circle r="${r}" cx="22" cy="22" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}"/>`; acc += len; return o; }).join('');
-  return `<svg class="ek-ring" viewBox="0 0 44 44" width="${size}" height="${size}" aria-hidden="true"><circle r="${r}" cx="22" cy="22" fill="none" stroke="#ecebe6" stroke-width="7"/><g transform="rotate(-90 22 22)">${arcs}</g></svg>`;
-}
 // Grafen: hver gren (direkte eierskap) får sin farge. De 14 selskapene med størst samlet andel er med.
 function ekGraf(tree, agg, navn, max = 14) {
   const top = new Set([...agg.values()].sort((a, b) => b.total - a.total).slice(0, max).map(a => a.id));
@@ -2231,7 +2233,7 @@ function ekGraf(tree, agg, navn, max = 14) {
     });
   });
   const ns = [...nodes.values()].sort((a, b) => a.col - b.col || EK_FARGER.indexOf(a.br) - EK_FARGER.indexOf(b.br) || (b.total || 0) - (a.total || 0));
-  ns.forEach(n => { if (!n.rot) n.sub = `<b>${pcp(n.total)}</b>`; });
+  ns.forEach(n => { if (!n.rot) n.sub = `Reell andel <b>${pcp(n.total)}</b>`; });
   return { cols, nodes: ns, links: [...links.values()], keep };
 }
 // Boksene i kolonner (på mobil i rader). Store kart (klassen «lv»): ett ledd per rad, med etikett over.
@@ -2239,13 +2241,15 @@ const ekLedd = i => (i === 1 ? 'Eier direkte' : i === 2 ? 'Gjennom ett selskap' 
 function ekBoks(G, lv) {
   const kol = Array.from({ length: G.cols }, (_, i) => {
     const ns = G.nodes.filter(n => n.col === i);
-    return `<div class="ek-kol${lv && ns.length > 6 ? ' mange' : ''}">${lv && i ? `<span class="ek-ledd">${ekLedd(i)}</span>` : ''}${ns.map(n => `<button type="button" class="ek-n${n.rot ? ' rot' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}"${n.br ? ` data-br="${n.br}"` : ''}>
-      <span class="av">${esc(ekIni(n.name))}</span><span class="ek-nt"><span class="ek-nn">${esc(n.name)}</span>${n.sub ? `<span class="ek-ns">${n.sub}</span>` : ''}</span></button>`).join('')}</div>`;
+    return `<div class="ek-kol${lv && ns.length > 6 ? ' mange' : ''}">${lv && i ? `<span class="ek-ledd">${ekLedd(i)}</span>` : ''}${ns.map(n => `<button type="button" class="ek-n${n.rot ? ' rot' : ''}${n.blek ? ' blek' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}">
+      <span class="ek-hd">${n.blek ? IKON.pluss : n.rot ? `<span class="ek-fl">${LOGO}</span>` : IKON.bygg}<span class="ek-nn">${esc(n.name)}</span></span>${n.sub ? `<span class="ek-ns">${n.sub}</span>` : ''}</button>`).join('')}</div>`;
   }).join('');
   return `<div class="ek-flyt${lv ? ' lv' : ''}" data-cols="${G.cols}" data-links="${esc(JSON.stringify(G.links))}"><svg class="ek-l"></svg>${kol}<div class="ek-tips" hidden></div></div>`;
 }
-// Strekene tegnes når boksene har fått plass. Tykkelse: 100 % gir 12 px. Strekene fra samme boks legges ved siden av
-// hverandre, som i et Sankey-diagram. Etikettene som overlapper, skyves fra hverandre.
+// Strekene tegnes når boksene har fått plass: tynne grå piler fra boksen over til boksen under, fordelt jevnt langs
+// kanten, med andelen i en mørk pille midt på. Står pillen bak en boks (rader som er brutt i to), flyttes den nærmere
+// boksen den peker på. Piller som overlapper, skyves fra hverandre.
+let ekPilNr = 0;
 function ekTegn(fl) {
   const svg = fl && $('.ek-l', fl);
   if (!svg) return;
@@ -2257,36 +2261,40 @@ function ekTegn(fl) {
   const mid = id => (vert ? pos.get(id).x + pos.get(id).w / 2 : pos.get(id).y + pos.get(id).h / 2);
   outs.forEach(a => a.sort((x, y) => mid(x.t) - mid(y.t)));
   ins.forEach(a => a.sort((x, y) => mid(x.f) - mid(y.f)));
-  const sw = l => Math.max(2, l.w / 100 * 12);
-  const stack = (arr, l, size) => { const tot = arr.reduce((s, x) => s + sw(x), 0) + (arr.length - 1) * 3, room = Math.min(tot, size - 12); let o = -room / 2; for (const x of arr) { const w = sw(x) * room / tot; if (x === l) return o + w / 2; o += w + 3 * room / tot; } return 0; };
+  const spre = (arr, l, size) => (arr.length < 2 ? 0 : size * .72 * ((arr.indexOf(l) + 1) / (arr.length + 1) - .5));
+  const pil = fl.dataset.pil || (fl.dataset.pil = `ek-pil-${++ekPilNr}`);
   let s = '';
   const labs = [];
   links.forEach(l => {
     if (!pos.has(l.f) || !pos.has(l.t)) return;
-    const a = pos.get(l.f), b = pos.get(l.t), w = sw(l);
+    const a = pos.get(l.f), b = pos.get(l.t);
     let x1, y1, x2, y2, d, cp;
     if (!vert) {
-      x1 = a.x + a.w; y1 = a.y + a.h / 2 + stack(outs.get(l.f), l, a.h); x2 = b.x; y2 = b.y + b.h / 2 + stack(ins.get(l.t), l, b.h);
-      const m = (x1 + x2) / 2; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${m.toFixed(1)} ${y1.toFixed(1)} ${m.toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      cp = [m, y1, m, y2];
+      x1 = a.x + a.w; y1 = a.y + a.h / 2 + spre(outs.get(l.f), l, a.h); x2 = b.x; y2 = b.y + b.h / 2 + spre(ins.get(l.t), l, b.h);
+      const k = (x2 - x1) * .55; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1 + k).toFixed(1)} ${y1.toFixed(1)} ${(x2 - k).toFixed(1)} ${y2.toFixed(1)} ${(x2 - 3).toFixed(1)} ${y2.toFixed(1)}`;
+      cp = [x1 + k, y1, x2 - k, y2];
     } else {
-      x1 = a.x + a.w / 2 + stack(outs.get(l.f), l, a.w); y1 = a.y + a.h; x2 = b.x + b.w / 2 + stack(ins.get(l.t), l, b.w); y2 = b.y;
-      const m = (y1 + y2) / 2; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${m.toFixed(1)} ${x2.toFixed(1)} ${m.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-      cp = [x1, m, x2, m];
+      x1 = a.x + a.w / 2 + spre(outs.get(l.f), l, a.w); y1 = a.y + a.h; x2 = b.x + b.w / 2 + spre(ins.get(l.t), l, b.w); y2 = b.y;
+      const k = (y2 - y1) * .55; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${(y1 + k).toFixed(1)} ${x2.toFixed(1)} ${(y2 - k).toFixed(1)} ${x2.toFixed(1)} ${(y2 - 3).toFixed(1)}`;
+      cp = [x1, y1 + k, x2, y2 - k];
     }
     const pi = l.pi.join(',');
-    s += `<g class="ek-lk" data-pi="${pi}"><path class="ek-lk-b" d="${d}" stroke="${l.c}" stroke-width="${w.toFixed(1)}"/><path class="ek-lk-h" d="${d}" stroke-width="${Math.max(18, w + 10).toFixed(1)}" data-tips="${esc(l.tip)}" data-pi="${pi}"/></g>`;
+    s += `<g class="ek-lk" data-pi="${pi}"><path class="ek-lk-b" d="${d}" marker-end="url(#${pil})"/><path class="ek-lk-h" d="${d}" stroke-width="18" data-tips="${esc(l.tip)}" data-pi="${pi}"/></g>`;
     if (!l.lb) return;
-    const t = fl.classList.contains('lv') && vert ? .5 : .7, u = 1 - t, bz = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
-    labs.push({ x: bz(x1, cp[0], cp[2], x2), y: bz(y1, cp[1], cp[3], y2), w: l.lb.length * 7 + 16, pi, c: l.c, lb: l.lb });
+    const lw = l.lb.length * 7.2 + 24, bz = (t, p0, p1, p2, p3) => { const u = 1 - t; return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3; };
+    const iBoks = (x, y) => [...pos.values()].some(r => x + lw / 2 > r.x - 4 && x - lw / 2 < r.x + r.w + 4 && y + 14 > r.y - 4 && y - 14 < r.y + r.h + 4);
+    let lx, ly;
+    for (const t of [.5, .6, .7, .8, .88, .94]) { lx = bz(t, x1, cp[0], cp[2], x2); ly = bz(t, y1, cp[1], cp[3], y2); if (!iBoks(lx, ly)) break; }
+    labs.push({ x: lx, y: ly, w: lw, pi, lb: l.lb });
   });
-  const ax = vert ? 'x' : 'y', size = q => (vert ? q.w : 22);
+  const ax = vert ? 'x' : 'y', size = q => (vert ? q.w : 28);
   labs.sort((p, q) => p[ax] - q[ax]);
   for (let i = 0; i < labs.length; i++) for (let j = 0; j < i; j++) {
     const a = labs[j], b = labs[i];
-    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && Math.abs(a.y - b.y) < 24) b[ax] = a[ax] + (size(a) + size(b)) / 2 + 4;
+    if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && Math.abs(a.y - b.y) < 30) b[ax] = a[ax] + (size(a) + size(b)) / 2 + 4;
   }
-  svg.innerHTML = s + labs.map(q => `<g class="ek-lb" data-pi="${q.pi}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})"><rect x="${-q.w / 2}" y="-11" width="${q.w}" height="22" rx="11" stroke="${q.c}"/><text text-anchor="middle" dy="4.2">${esc(q.lb)}</text></g>`).join('');
+  svg.innerHTML = `<defs><marker id="${pil}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs>${s}`
+    + labs.map(q => `<g class="ek-lb" data-pi="${q.pi}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})"><rect x="${-q.w / 2}" y="-14" width="${q.w}" height="28" rx="14"/><text text-anchor="middle" dy="4.5">${esc(q.lb)}</text></g>`).join('');
 }
 // Fremhev veiene med disse nummerne (null = alle)
 function ekHl(box, pis) {
@@ -2309,7 +2317,7 @@ function ekKart(tree, agg, navn, tid, sv = {}) {
   if (ut.size) {
     const pi = G.keep.length;
     G.nodes.find(n => n.id === 'P').sub = `${agg.size} selskaper`;
-    G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
+    G.nodes.push({ id: 'smaa', name: `${smaa.length} aksjeposter under 1 %`, col: 1, pi: new Set([pi]), br: '#cfcfcf', blek: 1, sub: `${smaa.slice(0, 2).map(n => n.name.replace(/ ASA$/i, '')).join(', ')}${smaa.length > 2 ? ` og ${smaa.length - 2} til` : ''}` });
     G.links.push({ key: 'P>smaa', f: 'P', t: 'smaa', w: 2, c: '#cfcfcf', lb: '< 1 %', pi: [pi], tip: `${smaa.length} selskaper der ${navn} eier under 1 %` });
   }
   const T = tid === 'smaa' ? null : ekMaal(agg, tid);
@@ -2334,15 +2342,17 @@ function ekKart(tree, agg, navn, tid, sv = {}) {
       <p class="ek-smaa-t">Små eierandeler ${esc(navn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
       <div class="ek-veier">${liste}</div>${fot}</aside>`
     : T ? `<aside class="ek-kort" aria-live="polite"><span class="ek-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
-      <div class="ek-tot">${ekRing(T.paths.map(p => [p.eff, p.c]))}<div><b>${pcp(T.total)}</b><span>Eies av ${esc(navn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
+      <div class="ek-tot"><div><b>${pcp(T.total)}</b><span>Eies av ${esc(navn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
+      <progress class="ek-b" max="100" value="${Math.max(0, Math.min(100, T.total))}">${pcp(T.total)}</progress>
       <div class="ek-veier">${T.paths.map(p => `<div class="ek-mp" data-c="${p.c}"><span class="ek-dot"></span><div><span>${p.chain.length > 1 ? ekVia(p) : 'Direkte'}</span><span class="ek-tall">${ekRegn(p)}</span></div></div>`).join('')}
       ${T.paths.length > 1 ? `<div class="ek-mp sum"><div><span>Til sammen</span><span class="ek-tall">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
       <a class="knapp ek-sm" href="#/selskap/${esc(T.id)}">Åpne selskapet${IKON.pil}</a></aside>` : '';
   const vist = G.nodes.length - 1 - (ut.size ? 1 : 0) + ut.size;
-  const lv = G.cols > 4 || G.nodes.length > 9;
+  // Kartet tegnes alltid ovenfra og ned, med ett ledd per rad, som eierkartet øverst i fanen
+  const lv = true;
   return `<div class="ek-m" data-selpi="${pis.join(',')}">
     <div class="ek-grid${lv ? ' lv' : ''}">${ekBoks(G, lv)}${kort}</div>
-    <p class="kilde">Tallet på hver strek er eierandelen i det leddet. Jo tykkere strek, jo mer av selskapet havner hos ${esc(navn)}.${agg.size > vist ? ` Viser de ${vist} største av ${agg.size} selskaper.` : ''}</p></div>`;
+    <p class="kilde">Tallet på hver pil er eierandelen i det leddet. Reell andel er det som til slutt havner hos ${esc(navn)}.${agg.size > vist ? ` Viser de ${vist} største av ${agg.size} selskaper.` : ''}</p></div>`;
 }
 // Fargene, kolonnene og høyden fra data-attributtene (CSSOM, som CSP-en tillater)
 function ekStil(rot) {
