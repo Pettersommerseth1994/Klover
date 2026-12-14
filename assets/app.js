@@ -78,7 +78,7 @@ const trend = up => `<svg class="ar" viewBox="0 0 12 12" aria-hidden="true"><pat
 const arrow = v => (v == null ? '' : `<span class="${v >= 0 ? 'up' : 'dn'}">${trend(v >= 0)}${dec(Math.abs(v), 1)} %</span>`);
 const fmtOrg = o => String(o).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
 const fmtDate = d => (d ? d.slice(0, 10).split('-').reverse().join('.') : '');
-const UP = new Set(['AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS', 'BDO', 'SMN', 'DNB', 'DNV', 'OBOS', 'IBM']);
+const UP = new Set(['II', 'III', 'AS', 'ASA', 'ANS', 'DA', 'SA', 'BA', 'NUF', 'KS', 'IKS', 'A/S', 'HF', 'IL', 'BKS', 'BDO', 'SMN', 'DNB', 'DNV', 'OBOS', 'IBM']);
 const SMALL = new Set(['og', 'i', 'av', 'for', 'på', 'til', 'med', 'fra', 'von', 'van', 'der', 'den', 'de', 'la', 'du']);
 // Pene navn fra STORE BOKSTAVER: «NÆRINGS- OG FISKERIDEPARTEMENTET» → «Nærings- og Fiskeridepartementet», «N.A.» beholdes
 const nice = n => String(n || '').toLowerCase().split(' ').map((w, i) => (UP.has(w.toUpperCase().replace(/,$/, '')) || (w.length <= 4 && /^[^aeiouyæøå\d]+$/.test(w)) || /^(\p{L}\.)+\p{L}?\.?,?$/u.test(w) ? w.toUpperCase()
@@ -113,7 +113,7 @@ const P = {
   skjold: '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>', graf: '<path d="M4 20h16M7 16v-4M11.5 16V7M16 16v-6"/>',
   bjelle: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.5 20a1.8 1.8 0 0 0 3 0"/>', gange: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M18 6 6 18"/>',
   stjerne: '<path d="M12 3.5c.4 4.6 3.9 8.1 8.5 8.5-4.6.4-8.1 3.9-8.5 8.5-.4-4.6-3.9-8.1-8.5-8.5 4.6-.4 8.1-3.9 8.5-8.5z"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', pluss: '<path d="M12 5v14M5 12h14"/>', left: '<path d="m15 18-6-6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', pluss: '<path d="M12 5v14M5 12h14"/>', bygg: '<path d="M4 20V6.5L12 3l8 3.5V20"/><path d="M9 20v-5h6v5M8 9.5h.01M12 9.5h.01M16 9.5h.01"/>', left: '<path d="m15 18-6-6 6-6"/>',
   ext: '<path d="M7 17 17 7M8 7h9v9"/>', dok: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2C10.7 20 4 13.3 4 5a2 2 0 0 1 2-2"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
   filter: '<path d="M3 5h18M6 12h12M10 19h4"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 5 5L20 7"/>',
@@ -430,6 +430,15 @@ const recent = {
   get() { try { return (JSON.parse(localStorage.getItem(RK)) || []).filter(x => !/^#\/person\/[pf][0-9a-f]{10}$/.test(x.href || '')).map(x => ({ ...x, sub: x.sub?.replace(/^f\. /, 'Født ') })); } catch (e) { return []; } },
   add(x) { try { localStorage.setItem(RK, JSON.stringify([x, ...recent.get().filter(y => y.href !== x.href)].slice(0, 6))); } catch (e) { /* privat modus */ } },
 };
+
+// Logoen øverst folder seg ut igjen når den trykkes: klassen kl-ut tas av og settes på igjen, så animasjonen starter på nytt
+document.addEventListener('click', e => {
+  if (!e.target.closest('.hd .lgo')) return;
+  const h = document.documentElement;
+  h.classList.remove('kl-ut');
+  void h.offsetWidth;
+  h.classList.add('kl-ut');
+});
 
 // ---------- Søk ----------
 // Person-ID-ene lages av navn, fødselsår og poststed med en hemmelig nøkkel (scripts/personnokkel.py), så de må sjekkes
@@ -1838,8 +1847,8 @@ document.fonts?.ready.then(fitFin);
 
 const OWN_C = ['#EA750D', '#0F0D0B', '#6F6963', '#D9D4CE', '#A19A93', '#F6C796'];
 const pcp = v => (v == null ? '–' : v < .01 ? '< 0,01 %' : pc(v, v < 1 ? 2 : 1));
-function ownershipBlock(own, name) {
-  const badge = own.src === 'reg' ? `<span class="src-tag">Aksjonærregisteret ${own.year}</span>` : own.src === 'demo' ? '<span class="demo">Eksempeldata</span>' : '';
+function ownershipBlock(own, name, info = {}) {
+  const badge = own.src === 'reg' ? `<span class="chip">Aksjonærregisteret ${own.year}</span>` : own.src === 'demo' ? '<span class="demo">Eksempeldata</span>' : '';
   const head = `<div class="block-h"><div><h2 class="h2">Hvem eier ${esc(name)}?</h2><p>${own.src === 'reg' ? `Per 31.12.${own.year}. ` : ''}Endelige eiere regnes ut gjennom alle ledd, også via holdingselskaper.</p></div>${badge}</div>`;
   if (!own.src) return head + `<div class="glass card own-empty"><div><b>Klarte ikke å hente eierne akkurat nå</b><p class="muted">Prøv igjen om litt.</p></div><button class="btn" type="button" onclick="location.reload()">Prøv igjen</button></div>`;
   if (own.none) return head + `<div class="glass card own-empty"><div><b>Ikke i aksjonærregisteret</b><p class="muted">Registeret gjelder aksjeselskaper. ${esc(name)} har ingen registrerte aksjonærer for ${own.year}.</p></div></div>`;
@@ -1861,7 +1870,32 @@ function ownershipBlock(own, name) {
   const more = (rows, n, total) => (rows.length > n ? `<button class="lnk" type="button" data-more-own data-label="Vis alle ${nf.format(total || rows.length)}" style="font-size:13px;margin-top:10px">Vis alle ${nf.format(total || rows.length)}</button>` : '');
   const hdr = `<thead><tr><th>Eier</th><th class="sh">Aksjer</th><th>Andel</th><th class="ch">${own.src === 'reg' && own.prevYear ? `Fra ${own.prevYear}` : ''}</th></tr></thead>`;
   const H = own.holds.map(h => ({ ...h, type: 'c', sub: `Org.nr ${fmtOrg(h.id)}` }));
-  return head + `<div class="own">
+  const aksjer = d => (d.shares != null ? `<br>${nf.format(d.shares)} aksjer` : '');
+  const ndTekst = d => (d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'p' ? [d.yr && `Født ${d.yr}`, esc(d.place)].filter(Boolean).join(' · ') || 'Person'
+    : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
+  const node = ({ href, ikon, navn, tekst, pct, blek }) => { const t = href ? 'a' : 'div';
+    return `<${t} class="nd${blek ? ' blek' : ''}"${href ? ` href="${href}"` : ''}${pct ? ` data-pct="${pct}"` : ''}><div class="nd-h">${ic(ikon)}<span>${esc(navn)}</span>${pct ? `<b class="nd-pct">${pct}</b>` : ''}</div><div class="nd-p">${tekst}</div></${t}>`; };
+  const eiere = own.direct.filter(d => d.type !== 'self').sort((a, b) => b.pct - a.pct), egne = own.direct.find(d => d.type === 'self');
+  const ovre = eiere.slice(0, egne ? 3 : eiere.length > 4 ? 3 : 4).map(d => node({ href: d.href, ikon: d.type === 'p' || d.type === 'h' ? 'user' : 'bygg', navn: d.name, tekst: ndTekst(d) + aksjer(d), pct: pcp(d.pct) }));
+  const andreN = eiere.length - ovre.length + (own.rest?.[0] || 0), andreP = eiere.slice(ovre.length).reduce((x, d) => x + d.pct, 0) + (own.rest?.[1] || 0);
+  if (egne) ovre.push(node({ ikon: 'bygg', navn: 'Egne aksjer', tekst: ndTekst(egne) + aksjer(egne), pct: pcp(egne.pct), blek: true }));
+  else if (andreN > 0) ovre.push(node({ ikon: 'users', navn: `${nf.format(andreN)} andre aksjonærer`, tekst: 'Til sammen', pct: pcp(andreP), blek: true }));
+  const datter = [...H].sort((a, b) => b.pct - a.pct), holdN = Math.max(own.holdsN || 0, H.length);
+  const nedre = datter.slice(0, holdN > 4 ? 3 : 4).map(h => node({ href: h.href, ikon: 'bygg', navn: h.name, tekst: `Org.nr ${fmtOrg(h.id)}`, pct: pcp(h.pct) }));
+  if (holdN > 4) nedre.push(node({ ikon: 'pluss', navn: `${nf.format(holdN - 3)} selskaper til`, tekst: `${esc(name)} eier ${nf.format(holdN)} selskaper direkte`, blek: true }));
+  const antallEiere = own.direct.length + (own.rest?.[0] || 0);
+  const midtTekst = [info.form && `${esc(info.form)}${info.sted ? ` i ${esc(info.sted)}` : ''}`, holdN ? `Eier ${nf.format(holdN)} ${holdN === 1 ? 'selskap' : 'selskaper'} direkte` : antallEiere ? `${nf.format(antallEiere)} ${antallEiere === 1 ? 'aksjonær' : 'aksjonærer'}` : ''].filter(Boolean).join('<br>');
+  const midt = `<div class="nd nd-c" id="ek-c"><div class="shade"></div><div class="nd-h"><span class="ek-flis">${KLOVER_SVG}</span><span>${esc(name)}</span></div>${midtTekst ? `<div class="nd-p">${midtTekst}</div>` : ''}</div>`;
+  const EU = U.filter(u => u.type !== 'self'), topp = EU.slice(0, 5), resten = 100 - topp.reduce((x, u) => x + u.pct, 0);
+  const viaTekst = u => { const p = (u.paths || [])[0]; return u.type === 'f' ? 'Utenlandsk eier' : u.type === 'h' ? 'Har bedt om å ikke bli vist' : p?.via?.length ? `Via ${esc(p.via[0])}` : 'Direkte'; };
+  const eeRad = (u, x) => { const t = u.href && !x ? 'a' : 'span';
+    return `<li${x ? ' class="ee-x"' : ''}><${t} class="ee-n"${t === 'a' ? ` href="${u.href}"` : ''}>${esc(u.name)}${x ? '' : `<small>${viaTekst(u)}</small>`}</${t}><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, u.pct))}%"></i></span><b class="num">${pcp(u.pct)}</b></li>`; };
+  const kart = (ovre.length || nedre.length) ? `<div class="ek" id="ek"><svg class="ek-l" aria-hidden="true"><defs><marker id="pilhode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
+      ${ovre.length ? `<div class="ek-rad ek-eiere">${ovre.join('')}</div>` : ''}<div class="ek-rad ek-midt">${midt}</div>${nedre.length ? `<div class="ek-rad ek-datter">${nedre.join('')}</div>` : ''}</div>` : '';
+  const panel = EU.length ? `<aside class="ee"><h3 class="ee-h">Endelige eiere</h3><ul class="ee-l">${topp.map(u => eeRad(u)).join('')}${resten > .05 ? eeRad({ name: rest ? `${rest.name}${EU.length > 5 || egne ? ' og flere' : ''}` : `${EU.length - 5} andre eiere`, pct: resten }, true) : ''}</ul><p class="src">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
+  return head + `${kart || panel ? `<div class="eier-g${kart ? '' : ' uten-kart'}">${kart}${panel}</div>` : ''}
+    <div class="own-mer"><button class="btn" type="button" data-own-alle aria-expanded="false" aria-controls="own-alle"><span>Vis alle aksjonærer</span>${ic('down')}</button></div>
+    <div class="own-alle" id="own-alle" hidden><div class="own">
     ${U.length ? `<div class="glass card"><div class="vt">Endelige eiere</div>
       <div class="ownbar" role="img" aria-label="${top.map(u => `${esc(u.name)} ${pcp(u.pct)}`).join(', ')}">${top.map((u, i) => `<i style="width:${u.pct}%;background:${OWN_C[i % OWN_C.length]}"></i>`).join('')}${other > .05 ? `<i style="width:${other}%;background:var(--ln)"></i>` : ''}</div>
       ${top.map((u, i) => row(u, i)).join('')}${other > .05 ? `<div class="lg-row"><span class="sw" style="background:var(--ln)"></span><div><b>Andre</b><div class="via">${rest ? esc(rest.name) + (U.length > 6 ? ' og flere' : '') : `${U.length - 6} flere eiere`}${U.length > 6 ? ` · <button class="own-vis" type="button" data-andre aria-expanded="false" aria-controls="own-andre"><span>Vis</span>${ic('down')}</button>` : ''}</div></div><span class="pc num">${pcp(other)}</span></div>
@@ -1869,7 +1903,44 @@ function ownershipBlock(own, name) {
     <div class="glass card">
       ${own.direct.length ? `<div class="vt">Direkte aksjonærer</div><table class="mini own-t">${hdr}${list(own.direct, 8)}</table>${more(own.direct, 8, own.direct.length)}${own.rest ? `<p class="muted" style="font-size:12px;margin-top:8px">+ ${nf.format(own.rest[0])} andre aksjonærer med til sammen ${pcp(own.rest[1])}</p>` : ''}` : ''}
       ${H.length ? `<div class="vt" style="margin-top:${own.direct.length ? 22 : 0}px">${esc(name)} eier selv${own.holdsN > H.length ? ` (${nf.format(own.holdsN)})` : ''}</div><table class="mini own-t"><tbody>${H.slice(0, 8).map(h => `<tr data-href="${h.href}"><td><span class="who"><span class="av">${esc(ini(h.name))}</span><span><b>${esc(h.name)}</b><small>${h.sub}</small></span></span></td><td class="num">${pcp(h.pct)}</td></tr>`).join('')}</tbody>${H.length > 8 ? `<tbody class="more-own" hidden>${H.slice(8).map(h => `<tr data-href="${h.href}"><td><span class="who"><span class="av">${esc(ini(h.name))}</span><span><b>${esc(h.name)}</b><small>${h.sub}</small></span></span></td><td class="num">${pcp(h.pct)}</td></tr>`).join('')}</tbody>` : ''}</table>${more(H, 8, H.length)}` : ''}
-    </div></div>`;
+    </div></div></div>`;
+}
+// Linjene i eierkartet: fra hver eier ned til selskapet og fra selskapet ned til det det eier, med prosenten i en mørk pille.
+// Tegnes på nytt når kartet endrer størrelse. På smale skjermer er kartet en liste uten linjer (CSS).
+function eierkart(ek) {
+  if (!ek) return;
+  const svg = $('.ek-l', ek), midt = $('#ek-c', ek);
+  const tegn = () => {
+    $$('.e', svg).forEach(p => p.remove());
+    $$('.pill-d', ek).forEach(p => p.remove());
+    if (!ek.isConnected || ek.offsetParent === null || innerWidth <= 760) return;
+    const o = ek.getBoundingClientRect(), c = midt.getBoundingClientRect();
+    const linje = (x1, y1, x2, y2, pct, blek) => {
+      const k = (y2 - y1) * .55;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2 - 3}`);
+      p.setAttribute('class', `e${blek ? ' blek' : ''}`);
+      p.setAttribute('marker-end', 'url(#pilhode)');
+      svg.appendChild(p);
+      if (!pct) return;
+      const sp = document.createElement('span');
+      sp.className = `pill-d${blek ? ' blek' : ''}`;
+      sp.textContent = pct;
+      sp.style.left = `${(x1 + x2) / 2}px`;
+      sp.style.top = `${(y1 + y2) / 2}px`;
+      ek.appendChild(sp);
+    };
+    const ov = $$('.ek-eiere .nd', ek);
+    ov.forEach((n, i) => { const r = n.getBoundingClientRect(); linje(r.left - o.left + r.width / 2, r.bottom - o.top, c.left - o.left + c.width * (i + 1) / (ov.length + 1), c.top - o.top, n.dataset.pct, n.classList.contains('blek')); });
+    const ne = $$('.ek-datter .nd', ek);
+    ne.forEach((n, i) => { const r = n.getBoundingClientRect(); linje(c.left - o.left + c.width * (i + 1) / (ne.length + 1), c.bottom - o.top, r.left - o.left + r.width / 2, r.top - o.top, n.dataset.pct, n.classList.contains('blek')); });
+  };
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => requestAnimationFrame(tegn));
+    ro.observe(ek);
+    pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
+  } else tegn();
+  document.fonts?.ready.then(tegn);
 }
 // Kjønn i styret, anslått ut fra fornavn: Brønnøysundregistrene oppgir ikke kjønn.
 // Listene er vanlige fornavn i Norge. Navn som ikke står her, eller brukes av begge kjønn, regnes som ukjent.
@@ -2320,6 +2391,8 @@ async function company(id) {
     // «Andre» blant de endelige eierne: Vis åpner resten av eierne under
     const an = e.target.closest('[data-andre]');
     if (an) { const l = $('#own-andre'); if (l) { l.hidden = !l.hidden; $('span', an).textContent = l.hidden ? 'Vis' : 'Skjul'; an.setAttribute('aria-expanded', !l.hidden); } }
+    const oa = e.target.closest('[data-own-alle]');
+    if (oa) { const l = $('#own-alle'); if (l) { l.hidden = !l.hidden; $('span', oa).textContent = l.hidden ? 'Vis alle aksjonærer' : 'Skjul aksjonærene'; oa.setAttribute('aria-expanded', !l.hidden); oa.classList.toggle('open', !l.hidden); } }
     const mw = e.target.closest('[data-more-own]');
     if (mw) { const tb = mw.previousElementSibling?.querySelector('.more-own'); if (tb) { tb.hidden = !tb.hidden; mw.textContent = tb.hidden ? mw.dataset.label : 'Vis færre'; } }
     const mo = e.target.closest('[data-more]');
@@ -2359,7 +2432,8 @@ async function company(id) {
   // 3. Eiere, konsernkartet og roller
   const own = await ownP;
   if (sig.aborted) return;
-  $('#eiere').innerHTML = ownershipBlock(own, name);
+  $('#eiere').innerHTML = ownershipBlock(own, name, { form: ent?.organisasjonsform?.beskrivelse, sted: nice(ent?.forretningsadresse?.kommune || '') });
+  eierkart($('#ek'));
   // Konsernkart når Brønnøysund har konsernstruktur for selskapet. Ellers eierkart når selskapet eier aksjer i andre
   // selskaper: det samme kartet over alt selskapet eier, fra Aksjonærregisteret, uten selskapene over.
   const KM = konsernModell(await ksP, id);

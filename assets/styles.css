@@ -2729,3 +2729,85 @@ html:has(.vl[open]){overflow:hidden}
 .pn-mork .pk-in,.pn-mork .pk-h h2,.pn-mork .pk-pris .num,.pn-mork ul,.pn-mork li{color:#fff}
 .pn-mork .pk-t,.pn-mork .pk-fot{color:rgba(255,255,255,.82)}
 .pk.pn-mork .pk-in{background:linear-gradient(180deg,rgba(20,8,2,.1),rgba(20,8,2,.36))}
+
+/* ---------- Eierkartet på selskapssiden (som i prototypen) ---------- */
+.eier-g{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.eier-g.uten-kart{grid-template-columns:minmax(0,520px)}
+.ek{position:relative;display:flex;flex-direction:column;gap:88px;padding:44px 28px;border-radius:22px;background-color:var(--paper-2);
+  background-image:radial-gradient(circle,#D2CDC7 1px,transparent 1.4px);background-size:22px 22px;background-position:11px 11px;box-shadow:inset 0 0 0 1px var(--hair)}
+.ek-l{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ek-l path.e{fill:none;stroke:#A39D96;stroke-width:1.4}
+.ek-l path.e.blek{stroke:#CFCAC4;stroke-dasharray:3 4}
+.ek-l marker path{fill:none;stroke:#A39D96;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ek-rad{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.ek-midt{grid-template-columns:minmax(0,380px);justify-content:center}
+.nd{display:block;background:#fff;border-radius:16px;padding:5px;color:var(--ink);box-shadow:0 0 0 1px rgba(15,13,11,.07),0 1px 2px rgba(15,13,11,.04),0 12px 26px -14px rgba(15,13,11,.16);transition:transform .4s var(--spring),box-shadow .4s}
+a.nd:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(15,13,11,.1),0 2px 4px rgba(15,13,11,.05),0 18px 34px -16px rgba(15,13,11,.22)}
+.nd-h{display:flex;align-items:center;gap:8px;min-height:48px;padding:9px 10px;font-size:14px;font-weight:500;letter-spacing:-.01em}
+.nd-h>svg.i{width:16px;height:16px;flex:none;color:var(--mut)}
+.nd-h>span:not(.ek-flis){flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+.nd-pct{display:none;flex:none;align-items:center;height:24px;padding:0 9px;border-radius:99px;font-size:12.5px;font-weight:500;color:#fff;background:#5E5852}
+.nd-p{padding:11px 12px;border-radius:12px;font-size:12.5px;line-height:1.5;color:var(--mut);text-align:center;box-shadow:inset 0 0 0 1px rgba(15,13,11,.07)}
+.nd.blek{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(15,13,11,.05)}
+.nd.blek .nd-h,.nd.blek .nd-p{opacity:.45}
+.nd-c{position:relative;isolation:isolate;overflow:hidden;padding:6px;border-radius:20px;color:#fff;background:var(--m-base);box-shadow:0 24px 50px -22px rgba(60,25,5,.6)}
+.nd-c:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f);transform:rotate(180deg)}
+.nd-c:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
+.nd-c .shade{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(20,8,2,.18),rgba(20,8,2,.5))}
+.nd-c .nd-h{gap:10px;min-height:0;padding:8px 10px 12px;font-size:16px;color:#fff}
+.ek-flis{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;flex:none;background:linear-gradient(115deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 8px 20px -10px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.ek-flis svg{width:15px;height:15px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.2))}
+.nd-c .nd-p{border-radius:14px;font-size:13px;color:#fff;background:linear-gradient(115deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.ek .pill-d{position:absolute;z-index:2;transform:translate(-50%,-50%);display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:#5E5852;color:#fff;font-size:13px;font-weight:500;letter-spacing:-.005em;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);pointer-events:none}
+.ek .pill-d.blek{background:#BDB7B0}
+@media(prefers-reduced-motion:no-preference){.nd-c:before{animation:rav-drift 26s ease-in-out infinite alternate}}
+@media(max-width:760px){
+  .ek{gap:0;padding:20px 16px}
+  .ek-l,.ek .pill-d{display:none}
+  .ek-rad{grid-template-columns:1fr;gap:8px;padding-left:18px}
+  .ek-rad:before{content:'';position:absolute;left:4px;top:-4px;bottom:-4px;width:1.5px;border-radius:2px;background:#C9C3BC}
+  .ek-midt{padding-left:0;margin:20px 0}
+  .ek-midt:before{display:none}
+  .nd-pct{display:inline-flex}
+  .nd-p{text-align:left}
+  .ek-eiere,.ek-datter{margin-top:30px}
+  .ek-eiere:after{content:'Eiere';position:absolute;top:-30px;left:0;font-size:12.5px;color:var(--mut)}
+  .ek-datter:after{content:'Eier selv';position:absolute;top:-30px;left:0;font-size:12.5px;color:var(--mut)}
+  .ek-eiere:first-child{margin-top:30px}
+}
+.ee{padding:22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
+.ee-h{margin-bottom:12px;font-size:16px;font-weight:500;letter-spacing:-.01em}
+.ee-l{list-style:none;margin:0 0 14px;padding:0}
+.ee-l li{display:grid;grid-template-columns:minmax(0,1fr) 56px 46px;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hair)}
+.ee-n{display:flex;flex-direction:column;min-width:0;font-size:14px;font-weight:450;color:var(--ink)}
+a.ee-n:hover{color:var(--acc-ink)}
+.ee-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;color:var(--mut)}
+.ee-b{height:6px;border-radius:9px;background:var(--paper-3);overflow:hidden}
+.ee-b i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--m1),var(--m3))}
+.ee-x .ee-n{color:var(--mut)}
+.ee-x .ee-b i{background:var(--mut-3)}
+.ee-l b{text-align:right;font-size:14px;font-weight:500}
+.ee-x b{color:var(--mut)}
+.ee .src{font-size:12.5px;color:var(--mut-2)}
+@media(max-width:1100px){.eier-g{grid-template-columns:1fr}}
+.own-mer{display:flex;justify-content:center;margin-top:24px}
+.own-mer .btn svg.i{transition:transform .3s var(--ease)}
+.own-mer .btn.open svg.i{transform:rotate(180deg)}
+.own-alle{margin-top:20px}
+
+/* ---------- Jobbkortene på forsiden: spørsmålene står på samme linje i alle kortene ---------- */
+@supports (grid-template-rows:subgrid){
+  @media(min-width:1101px){
+    .ag-ev{row-gap:0}
+    .ag-ev .cl-e{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;align-content:start}
+    .ag-ev .cl-e q{margin-top:0;align-items:center}
+    .ag-ev .cl-e q:before{padding-top:0}
+  }
+}
+/* Færre enn fire selskaper i en rad: de står midt over og under selskapet, like brede som når raden er full */
+@media(min-width:761px){
+  .ek-eiere,.ek-datter{display:flex;justify-content:center;gap:14px}
+  .ek-eiere>.nd,.ek-datter>.nd{flex:0 1 calc((100% - 42px) / 4);min-width:0}
+}
