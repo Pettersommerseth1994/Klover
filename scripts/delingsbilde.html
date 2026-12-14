@@ -1,10 +1,14 @@
 <!doctype html>
-<!-- Kilde til delingsbildet assets/og.png (1200 × 630). Lag det på nytt med:
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=6000 --screenshot=assets/og.png scripts/delingsbilde.html
+<!-- Kilde til delingsbildet assets/og.jpg (1200 × 630). Lag det på nytt med:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=6000 --screenshot=/tmp/og.png scripts/delingsbilde.html
+  sips -s format jpeg -s formatOptions 86 /tmp/og.png --out assets/og.jpg
+  (PNG blir over 1 MB på grunn av kornet, så bildet lagres som JPEG.)
 
   Slack og noen andre apper viser bildet som et lite kvadrat og klipper bort sidene. Alt som må synes (logoen, navnet,
   setningen og adressen) står derfor i det midterste kvadratet, x 285–915. Kortene på sidene er pynt for Facebook og
-  LinkedIn, som viser hele bildet. Tallene i kortene er fra registrene (regnskapsåret 2025 og Aksjonærregisteret 2025).
+  LinkedIn, som viser hele bildet. Tallene i kortene er fra registrene (regnskapsåret 2025 og Aksjonærregisteret 2025),
+  de samme som i karusellen på forsiden (AG_KAR i app.js).
+  Bakgrunnen er Rav-meshen fra styles.css: myke fargefelt i rav og glo, med filmkorn.
 -->
 <html lang="nb">
 <head>
@@ -13,62 +17,69 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{width:1200px;height:630px;overflow:hidden}
-  body{font-family:'Inter Tight',system-ui,sans-serif;color:#111;background:#FEFDFA;position:relative;-webkit-font-smoothing:antialiased}
-  /* Stjernefelt som på forsiden: små kryss, borte i midten og tydeligst ut mot sidene */
-  .field{position:absolute;inset:0;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M11 8.5v5M8.5 11h5' stroke='%23c9c8c2' stroke-width='1'/%3E%3C/svg%3E");
-    -webkit-mask-image:radial-gradient(ellipse 34% 62% at 50% 50%,transparent 0%,transparent 70%,rgba(0,0,0,.6) 92%,#000 100%);
-    mask-image:radial-gradient(ellipse 34% 62% at 50% 50%,transparent 0%,transparent 70%,rgba(0,0,0,.6) 92%,#000 100%)}
-  .glow{position:absolute;left:50%;top:50%;width:760px;height:760px;margin:-380px 0 0 -380px;border-radius:50%;background:radial-gradient(circle,rgba(235,236,160,.42) 0%,rgba(235,236,160,0) 62%)}
+  body{font-family:'Inter Tight',system-ui,sans-serif;color:#fff;background:#22130B;position:relative;isolation:isolate;-webkit-font-smoothing:antialiased}
+  .mesh{position:absolute;inset:-12%;z-index:-3;
+    background:
+      radial-gradient(30% 40% at 14% 12%,#FFCB6B 0%,transparent 70%),
+      radial-gradient(42% 52% at 22% 40%,#F3A62B 0%,transparent 72%),
+      radial-gradient(46% 50% at 46% 58%,#EC800B 0%,transparent 70%),
+      radial-gradient(40% 46% at 82% 14%,#46443A 0%,transparent 72%),
+      radial-gradient(32% 44% at 94% 62%,#D45C10 0%,transparent 70%),
+      radial-gradient(28% 34% at 66% 42%,#D45C10 0%,transparent 70%),
+      radial-gradient(64% 46% at 46% 104%,#4A2A1C 0%,transparent 76%)}
+  /* Dempet i midten, så den hvite teksten alltid kan leses */
+  .dim{position:absolute;inset:0;z-index:-2;background:radial-gradient(34% 56% at 50% 52%,rgba(20,9,2,.34),rgba(20,9,2,0) 100%),linear-gradient(180deg,rgba(20,9,2,0),rgba(12,6,2,.3))}
+  .korn{position:absolute;inset:0;z-index:-1;mix-blend-mode:overlay;opacity:.55;background-size:260px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='260' height='260' filter='url(%23n)'/></svg>")}
 
   /* Midten: det som skal synes også når bildet klippes til et kvadrat */
   .midt{position:absolute;left:285px;top:0;width:630px;height:630px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-  .flis{width:132px;height:132px;border-radius:34px;background:#EBECA0;display:grid;place-items:center;box-shadow:0 18px 40px rgba(140,142,46,.22),inset 0 0 0 1px rgba(0,0,0,.04)}
-  .flis svg{width:78px;height:78px}
-  .navn{margin-top:26px;font-size:76px;font-weight:600;letter-spacing:-.045em;line-height:1}
-  .linje{margin-top:18px;font-size:30px;font-weight:500;letter-spacing:-.025em;line-height:1.2;color:#111}
-  .linje span{color:#6b6f76}
-  .url{margin-top:30px;display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 22px;border-radius:999px;background:#111;color:#FEFDFA;font-size:21px;font-weight:500;letter-spacing:-.01em}
-  .url i{width:8px;height:8px;border-radius:50%;background:#EBECA0}
+  .flis{position:relative;width:118px;height:118px;border-radius:32px;display:grid;place-items:center;background:linear-gradient(115deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 60%);backdrop-filter:blur(18px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.5),0 22px 50px -18px rgba(0,0,0,.45)}
+  .flis svg{width:66px;height:66px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
+  .navn{margin-top:24px;font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1;opacity:.92}
+  .linje{margin-top:16px;font-size:58px;font-weight:400;letter-spacing:-.05em;line-height:1.02}
+  .linje span{color:rgba(255,255,255,.7)}
+  .url{margin-top:30px;display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 22px;border-radius:999px;background:#fff;color:#0F0D0B;font-size:21px;font-weight:500;letter-spacing:-.01em;box-shadow:0 14px 34px -14px rgba(0,0,0,.5)}
+  .url i{width:8px;height:8px;border-radius:50%;background:#EA750D;box-shadow:0 0 0 4px #FDF0E2}
 
   /* Kortene på sidene (bare pynt, klippes bort i kvadratet) */
-  .kort{position:absolute;top:150px;width:230px;padding:18px 18px 12px;border-radius:12px;background:rgba(255,255,255,.86);border:1px solid rgba(0,0,0,.06);box-shadow:0 12px 32px rgba(10,20,30,.08)}
-  .kort.v{left:30px;transform:rotate(-3deg)}
-  .kort.h{right:30px;top:170px;transform:rotate(3deg)}
-  .k{font-size:12px;color:#6b6f76}
-  .kort h2{font-size:18px;font-weight:600;letter-spacing:-.02em;margin-top:2px}
-  .rad{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:9px 0;border-top:1px solid #ecebe5;margin-top:8px}
-  .rad b{font-size:14px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rad em{font-style:normal;font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
-  .rad + .rad{margin-top:0}
-  .bar{height:4px;border-radius:2px;background:#ebe9e3;margin:-3px 0 2px}
-  .bar i{display:block;height:100%;border-radius:2px;background:#C8C95E}
+  .kort{position:absolute;top:168px;width:226px;padding:18px 18px 14px;border-radius:20px;background:rgba(255,255,255,.9);color:#0F0D0B;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 24px 50px -20px rgba(0,0,0,.5)}
+  .kort.v{left:34px;transform:rotate(-3deg)}
+  .kort.h{right:34px;top:184px;transform:rotate(3deg)}
+  .k{font-size:12px;color:#6F6963}
+  .kort h2{font-size:17px;font-weight:600;letter-spacing:-.02em;margin-top:3px;line-height:1.2}
+  .rad{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #ECEAE6;margin-top:8px;font-size:13.5px}
+  .rad+.rad{margin-top:0}
+  .rad b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rad em{font-style:normal;font-weight:600;white-space:nowrap}
+  .hk{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#FDF0E2}
+  .hk svg{width:10px;height:10px;fill:none;stroke:#A94F06;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .kort.h .rad{grid-template-columns:minmax(0,1fr) auto}
 </style>
 </head>
 <body>
-  <div class="field"></div>
-  <div class="glow"></div>
+  <div class="mesh"></div><div class="dim"></div><div class="korn"></div>
 
   <div class="kort v">
-    <div class="k">Topplister · 2025</div>
-    <h2>Størst omsetning</h2>
-    <div class="rad"><b>Equinor ASA</b><em>706,1 mrd.</em></div><div class="bar"><i style="width:100%"></i></div>
-    <div class="rad"><b>Equinor Energy</b><em>386,8 mrd.</em></div><div class="bar"><i style="width:55%"></i></div>
-    <div class="rad"><b>Aker BP ASA</b><em>113,7 mrd.</em></div><div class="bar"><i style="width:16%"></i></div>
+    <div class="k">Kundekontroll</div>
+    <h2>Tandbergs Elektriske AS</h2>
+    <div class="rad"><span class="hk"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><b>Aktiv, MVA-registrert</b><em></em></div>
+    <div class="rad"><span class="hk"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><b>Eier over 25 %</b><em>60 %</em></div>
+    <div class="rad"><span class="hk"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><b>Årsregnskap 2025</b><em>Levert</em></div>
   </div>
 
   <div class="kort h">
-    <div class="k">Eierskap · 2025</div>
-    <h2>Hvem eier Equinor?</h2>
-    <div class="rad"><b>Nærings- og fiskeri­dep.</b><em>67 %</em></div>
-    <div class="rad"><b>Folketrygdfondet</b><em>3,1 %</em></div>
-    <div class="rad"><b>JPMorgan Chase Bank</b><em>2,8 %</em></div>
+    <div class="k">Regnskap · 2025</div>
+    <h2>Solabakeren AS</h2>
+    <div class="rad"><b>Driftsinntekter</b><em>5,8 mill. kr</em></div>
+    <div class="rad"><b>Årsresultat</b><em>114 373 kr</em></div>
+    <div class="rad"><b>Egenkapitalandel</b><em>45,1 %</em></div>
   </div>
 
   <div class="midt">
-    <div class="flis"><svg viewBox="0 0 32 32" fill="#111" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg></div>
+    <div class="flis"><svg viewBox="0 0 32 32" fill="#fff" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg></div>
     <div class="navn">Kløver</div>
-    <div class="linje">Alt om norsk næringsliv.<br><span>Rett fra registrene.</span></div>
+    <div class="linje">Din agent for<br><span>kundekontroll.</span></div>
     <div class="url"><i></i>kloverdata.no</div>
   </div>
 </body>

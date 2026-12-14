@@ -76,7 +76,7 @@
   // ---------- Siden ----------
   const W = 595.28, H = 841.89, V = 48, CW = W - 2 * V, TOPP = 56, BUNN = 62;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-  const C = { ink: rgb('#111111'), mut: rgb('#6b6f76'), ln: rgb('#e3e3e3'), bg: rgb('#f7f6f1'), ac: rgb('#ebeca0'), opp: rgb('#1e8e4e'), ned: rgb('#d23f31'), hvit: [1, 1, 1] };
+  const C = { ink: rgb('#111111'), mut: rgb('#6b6f76'), ln: rgb('#e3e3e3'), bg: rgb('#f7f6f1'), ac: rgb('#EA750D'), opp: rgb('#1e8e4e'), ned: rgb('#d23f31'), hvit: [1, 1, 1] };
   const n = v => (Math.round(v * 100) / 100).toString();
   const farge = f => f.map(x => n(x)).join(' ');
 
@@ -247,7 +247,7 @@
     // Side 1: merket, tittelen og selskapet
     if (merke === 'klover') {
       L.rund(V, H - 52, 24, 24, 6, C.ac);
-      L.klover(V + 5.5, H - 46.5, 13);
+      L.klover(V + 5.5, H - 46.5, 13, C.hvit);
       L.tekst(V + 32, H - 44.5, 'Kløver', { str: 14, fet: true });
     } else if (merke === 'egen') {
       const [b, h] = pass(180, 30);

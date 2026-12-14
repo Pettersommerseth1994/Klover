@@ -1042,6 +1042,7 @@ async function visOversikt(mitt) {
   const vis = $('#vis');
   vis.innerHTML = `<div class="stabel stor-gap">
     <section class="velkommen">
+      <div class="velk-bg mesh drift" aria-hidden="true"><div class="shade"></div></div>
       <p class="hilsen">${hilsen}</p>
       <h1>Hva vil du finne ut i dag?</h1>
       <div class="sokvegg">
@@ -1550,7 +1551,7 @@ function ansatteSVG(s, cw = 600) {
   const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
   const pts = s.map((p, i) => [X(i), Y(p.ansatte)]), linje = glattLinje(pts), bunn = H - B;
   let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Antall ansatte hver måned fra ${esc(mndNavn(s[0].maaned, true))} til ${esc(mndNavn(s.at(-1).maaned, true))}">
-    <defs><linearGradient id="ans-fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8C95E" stop-opacity=".5"/><stop offset="1" stop-color="#EBECA0" stop-opacity=".06"/></linearGradient></defs>`;
+    <defs><linearGradient id="ans-fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EA750D" stop-opacity=".28"/><stop offset="1" stop-color="#F3A62B" stop-opacity=".03"/></linearGradient></defs>`;
   T.forEach(t => { g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${nf.format(t)}</text>`; });
   g += `<path d="${linje} L${pts.at(-1)[0]} ${bunn} L${pts[0][0]} ${bunn} Z" fill="url(#ans-fyll)"/><path class="linje" d="${linje}"/>`;
   // Månedene under: første og siste, og hver tredje (hver sjette på smale skjermer) imellom
@@ -1938,7 +1939,7 @@ function revisorModal(navn, aar) {
 // regnet ut. Treet kommer fra eierkart (mcp/src/eierskap.js), med de samme reglene som eierskap i Claude.
 // CSP-en tillater ingen style="…", så farger, kolonner og høyder står i data-attributter og settes fra skriptet (ekStil),
 // og strekene får fargen som SVG-attributter.
-const EK_FARGER = ['#C8C95E', '#111111', '#E2E393', '#6b6f76', '#b9bcc0'];
+const EK_FARGER = ['#EA750D', '#0F0D0B', '#F6C796', '#6F6963', '#C9C4BE'];
 const EK_MIN = 1;
 const pcp = v => (v == null ? '–' : v < .01 ? '< 0,01 %' : `${(+v).toLocaleString('nb-NO', { maximumFractionDigits: v < 1 ? 2 : 1 })} %`);
 const ekIni = n => String(n || '').replace(/\b(AS|ASA|A\/S)\b/gi, '').trim().split(/\s+/).filter(w => /^[\p{L}\d]/u.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase();
