@@ -1935,9 +1935,101 @@ const EI = {
       <button type="button" class="knapp gul" data-eierkart aria-haspopup="dialog">Åpne eierkartet${IKON.pil}</button>`) : '';
   },
 };
+// Eierkartet øverst i fanen, likt det på kloverdata.no: de største eierne øverst, selskapet på meshen i midten og selskapene
+// det eier direkte nederst, med prosenten på pilene. De fem største endelige eierne står i panelet til høyre.
+// CSP-en tillater ingen style="…": stolpene er <progress>, og pilene og pillene tegnes av ekrKart når kartet er på plass.
+function eierkartKort(ei, ek, s) {
+  if (!ei || ei.feil) return '';
+  const navn = s?.navn || ei.navn || '';
+  const aksj = [...(ei.aksjonaerer || [])].sort((a, b) => (b.andel_prosent || 0) - (a.andel_prosent || 0));
+  const egne = aksj.find(a => a.type === 'Egne aksjer'), eiere = aksj.filter(a => a.type !== 'Egne aksjer');
+  const tre = [...(ek?.tre || [])].sort((a, b) => (b.a || 0) - (a.a || 0));
+  if (!eiere.length && !egne && !tre.length) return '';
+  const aksjer = a => (a.aksjer != null ? `<br>${nf.format(a.aksjer)} aksjer` : '');
+  const tekst = a => (a.type === 'Selskap' ? `Org.nr ${orgnrTekst(a.orgnr)}`
+    : a.type === 'Person' ? [a.fodselsaar && `Født ${a.fodselsaar}`, a.sted && esc(a.sted)].filter(Boolean).join(' · ') || 'Person'
+    : a.type === 'Utenlandsk eier' ? `Utenlandsk${a.land ? ` · ${esc(a.land)}` : ''}`
+    : a.type === 'Egne aksjer' ? 'Selskapets egne aksjer' : a.type === 'Skjult person' ? 'Har bedt om å ikke bli vist' : esc(a.type || ''));
+  const lenke = a => (a.orgnr ? `#/selskap/${esc(a.orgnr)}` : a.person_id ? `#/person/${esc(a.person_id)}` : '');
+  const node = ({ href, ikon, tittel, under, pct, blek }) => { const t = href ? 'a' : 'div';
+    return `<${t} class="ekn${blek ? ' blek' : ''}"${href ? ` href="${href}"` : ''}${pct ? ` data-pct="${esc(pct)}"` : ''}><div class="ekn-h">${ikon}<span>${esc(tittel)}</span>${pct ? `<b class="ekn-pct">${esc(pct)}</b>` : ''}</div><div class="ekn-p">${under}</div></${t}>`; };
+  const plass = egne ? 3 : eiere.length > 4 ? 3 : 4;
+  const ovre = eiere.slice(0, plass).map(a => node({ href: lenke(a), ikon: a.type === 'Person' || a.type === 'Skjult person' ? IKON.person : IKON.bygg, tittel: a.navn, under: tekst(a) + aksjer(a), pct: pst(a.andel_prosent) }));
+  const andreN = Math.max(0, (ei.antall_aksjonaerer || aksj.length) - ovre.length - (egne ? 1 : 0));
+  const andreP = Math.max(0, 100 - eiere.slice(0, plass).reduce((x, a) => x + (a.andel_prosent || 0), 0) - (egne?.andel_prosent || 0));
+  if (egne) ovre.push(node({ ikon: IKON.bygg, tittel: 'Egne aksjer', under: tekst(egne) + aksjer(egne), pct: pst(egne.andel_prosent), blek: true }));
+  else if (andreN > 0) ovre.push(node({ ikon: IKON.regnskapsforere, tittel: `${nf.format(andreN)} andre aksjonærer`, under: 'Til sammen', pct: pst(andreP), blek: true }));
+  const holdN = tre.length;
+  const nedre = tre.slice(0, holdN > 4 ? 3 : 4).map(x => node({ href: `#/selskap/${esc(x.o)}`, ikon: IKON.bygg, tittel: x.n, under: `Org.nr ${orgnrTekst(x.o)}`, pct: pst(x.a) }));
+  if (holdN > 4) nedre.push(node({ ikon: IKON.pluss, tittel: `${nf.format(holdN - 3)} selskaper til`, under: `${esc(navn)} eier ${nf.format(holdN)} selskaper direkte`, blek: true }));
+  const form = s?.organisasjonsform?.replace(/ \(.*\)$/, ''), kommune = s?.kommune?.replace(/ \(\d+\)$/, '');
+  const antall = ei.antall_aksjonaerer || aksj.length;
+  const midtTekst = [form && `${esc(form)}${kommune ? ` i ${esc(kommune)}` : ''}`,
+    holdN ? `Eier ${nf.format(holdN)} ${holdN === 1 ? 'selskap' : 'selskaper'} direkte` : antall ? `${nf.format(antall)} ${antall === 1 ? 'aksjonær' : 'aksjonærer'}` : ''].filter(Boolean).join('<br>');
+  const midt = `<div class="ekn ekn-c mesh drift v3"><span class="shade"></span><div class="ekn-h"><span class="ekr-flis">${LOGO}</span><span>${esc(navn)}</span></div>${midtTekst ? `<div class="ekn-p">${midtTekst}</div>` : ''}</div>`;
+  // Panelet: de fem største endelige eierne, og resten samlet nederst
+  const alle = ei.endelige_eiere || [], rest = alle.find(x => x.type === 'Andre aksjonærer');
+  const EU = alle.filter(x => x.type !== 'Egne aksjer' && x.type !== 'Andre aksjonærer'), topp = EU.slice(0, 5);
+  const resten = 100 - topp.reduce((x, u) => x + (u.andel_prosent || 0), 0);
+  const via = u => { const v = u.eier_gjennom?.[0] || [...(u.veier || [])].sort((a, b) => b.andel_prosent - a.andel_prosent)[0]?.via?.[0];
+    return u.type === 'Utenlandsk eier' ? 'Utenlandsk eier' : u.type === 'Skjult person' ? 'Har bedt om å ikke bli vist' : v ? `Via ${esc(v)}` : 'Direkte'; };
+  const rad = (u, x) => { const h = !x && lenke(u), t = h ? 'a' : 'span';
+    return `<li${x ? ' class="eep-x"' : ''}><${t} class="eep-n"${h ? ` href="${h}"` : ''}>${esc(u.navn)}${x ? '' : `<small>${via(u)}</small>`}</${t}><progress class="eep-b" max="100" value="${Math.max(0, Math.min(100, +u.andel_prosent || 0))}">${esc(pst(u.andel_prosent))}</progress><b>${esc(pst(u.andel_prosent))}</b></li>`; };
+  // API-et gir de 30 største endelige eierne. Er lista kuttet, er de små aksjonærene (andre_aksjonaerer) ikke med i den.
+  const smaa = rest ? null : ei.andre_aksjonaerer;
+  const restNavn = rest ? `${rest.navn}${EU.length > 5 || egne ? ' og flere' : ''}` : smaa?.antall ? `${nf.format(smaa.antall)} andre aksjonærer og flere`
+    : alle.length >= 30 ? 'Andre eiere' : `${nf.format(EU.length - 5)} andre eiere`;
+  const panel = topp.length ? `<aside class="eep"><h3 class="eep-h">Endelige eiere</h3><ul class="eep-l">${topp.map(u => rad(u)).join('')}${resten > .05 ? rad({ navn: restNavn, andel_prosent: resten }, true) : ''}</ul><p class="kilde">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
+  const kart = `<div class="ekr"><svg class="ekr-l" aria-hidden="true"><defs><marker id="ekr-pil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
+    ${ovre.length ? `<div class="ekr-rad ekr-eiere">${ovre.join('')}</div>` : ''}<div class="ekr-rad ekr-midt">${midt}</div>${nedre.length ? `<div class="ekr-rad ekr-datter">${nedre.join('')}</div>` : ''}</div>`;
+  return `<section class="ekr-seksjon" aria-label="Eierkart for ${esc(navn)}"><div class="ekr-topp"><h2>Hvem eier ${esc(navn)}?</h2>${ei.aar ? `<span class="ekr-chip">Aksjonærregisteret ${esc(ei.aar)}</span>` : ''}</div>
+    <div class="ekr-g${panel ? '' : ' uten-panel'}">${kart}${panel}</div></section>`;
+}
+// Pilene fra hver eier ned til selskapet og fra selskapet ned til det det eier, med prosenten i en mørk pille.
+// Tegnes på nytt når kartet endrer størrelse. Når kartet er en liste (smal flate), er pilene skjult i CSS og tegnes ikke.
+function ekrKart(rot) {
+  const ek = rot && $('.ekr', rot);
+  if (!ek) return;
+  const svg = $('.ekr-l', ek), midt = $('.ekn-c', ek);
+  let ro;
+  const tegn = () => {
+    if (!ek.isConnected) { ro?.disconnect(); return; }
+    $$('.e', svg).forEach(p => p.remove());
+    $$('.ekr-pille', ek).forEach(p => p.remove());
+    if (getComputedStyle(svg).display === 'none') return;
+    const o = ek.getBoundingClientRect(), c = midt.getBoundingClientRect();
+    const linje = (x1, y1, x2, y2, pct, blek) => {
+      const k = (y2 - y1) * .55;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2 - 3}`);
+      p.setAttribute('class', `e${blek ? ' blek' : ''}`);
+      p.setAttribute('marker-end', 'url(#ekr-pil)');
+      svg.appendChild(p);
+      if (!pct) return;
+      const sp = document.createElement('span');
+      sp.className = `ekr-pille${blek ? ' blek' : ''}`;
+      sp.setAttribute('aria-hidden', 'true');
+      sp.textContent = pct;
+      sp.style.left = `${(x1 + x2) / 2}px`;
+      sp.style.top = `${(y1 + y2) / 2}px`;
+      ek.appendChild(sp);
+    };
+    const ov = $$('.ekr-eiere .ekn', ek);
+    ov.forEach((n, i) => { const r = n.getBoundingClientRect(); linje(r.left - o.left + r.width / 2, r.bottom - o.top, c.left - o.left + c.width * (i + 1) / (ov.length + 1), c.top - o.top, n.dataset.pct, n.classList.contains('blek')); });
+    const ne = $$('.ekr-datter .ekn', ek);
+    ne.forEach((n, i) => { const r = n.getBoundingClientRect(); linje(c.left - o.left + c.width * (i + 1) / (ne.length + 1), c.bottom - o.top, r.left - o.left + r.width / 2, r.top - o.top, n.dataset.pct, n.classList.contains('blek')); });
+  };
+  if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => requestAnimationFrame(tegn)); ro.observe(ek); } else tegn();
+  document.fonts?.ready.then(tegn);
+}
 // Mens eierne hentes: aksjonærene som tabell (liste på mobil), endelige eiere og konsernet, med skjelett der navnene og andelene kommer
 const skEierListe = n => `<div class="eierliste" aria-busy="true">${Array.from({ length: n }, () => `<div class="eier"><div class="eier-sk"><span class="eier-navn">${sk('sk-navn')}</span>${sk('sk-pst')}</div></div>`).join('')}</div>`;
+// Skjelettet til eierkartet mens eierne hentes
+const SK_EIERKART = `<section class="ekr-seksjon" aria-busy="true"><div class="ekr-topp"><h2>${sk('sk-linje')}</h2>${sk('sk-chip')}</div>
+  <div class="ekr-g"><div class="ekr ekr-sk"><div class="ekr-rad">${'<div class="ekn ekn-sk"></div>'.repeat(4)}</div><div class="ekr-rad ekr-midt"><div class="ekn ekn-sk ekn-c-sk"></div></div></div>
+  <aside class="eep"><h3 class="eep-h">Endelige eiere</h3>${skEierListe(5)}</aside></div></section>`;
 const SK_EIERE_FANE = `<div class="stabel">
+  <div data-del="kart">${SK_EIERKART}</div>
   <div data-del="aksj"><section class="kort"><h2>Aksjonærer ${sk('sk-aar')}</h2><p class="mut eier-sum">${sk('sk-linje')}</p><div class="eier-tabell">${skTabell(['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer'], 5)}</div>${skEierListe(5)}</section></div>
   <div data-del="endelige"><section class="kort"><h2>Endelige eiere</h2><div class="eier-tabell">${skTabell(['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom'], 3)}</div>${skEierListe(3)}</section></div>
   <div data-del="ek"></div>
@@ -2340,6 +2432,7 @@ const FANE_ETTER = {
   eiere(orgnr, s, boks) {
     const k = FANE_KALL.eiere(orgnr);
     k.ei.then(ei => { fyllDel(boks, 'aksj', EI.aksj(ei)); fyllDel(boks, 'endelige', EI.endelige(ei)); });
+    Promise.all([k.ei, k.ek]).then(([ei, ek]) => ekrKart(fyllDel(boks, 'kart', eierkartKort(ei, ek, s))));
     // Eierkartet åpnes i en modal. Svaret er allerede hentet (api husker det), så det åpnes med en gang.
     k.ek.then(ek => {
       const b = fyllDel(boks, 'ek', EI.ek(ek))?.querySelector('[data-eierkart]');

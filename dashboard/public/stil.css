@@ -1204,3 +1204,81 @@ form.rad-skjema:not(.kort){display:flex;gap:12px}
   .snarvei,.knapp,.ek-n,.meny .logo svg{transition:none}
   .snarvei:hover,.ek-n:hover{transform:none}
 }
+
+/* ---------- Eierkartet øverst i fanen Eiere og konsern (likt kloverdata.no) ----------
+   Flaten bestemmer oppsettet (container query), siden menyen til venstre tar plass: under 980 px står panelet under
+   kartet, og under 620 px blir kartet en liste uten piler. Pilene og pillene tegnes av ekrKart i app.js. */
+.ekr-seksjon{container:ekr/inline-size}
+.ekr-topp{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.ekr-topp h2{font-size:22px;font-weight:500;letter-spacing:-.025em;line-height:1.2}
+.ekr-chip{display:inline-flex;align-items:center;flex:none;height:30px;padding:0 13px;border-radius:999px;background:#fff;box-shadow:var(--sh-hair);font-size:13px;color:var(--ink-2);white-space:nowrap}
+.ekr-g{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.ekr-g.uten-panel{grid-template-columns:minmax(0,1fr)}
+.ekr{position:relative;display:flex;flex-direction:column;gap:88px;padding:44px 28px;border-radius:22px;background-color:var(--paper-2);
+  background-image:radial-gradient(circle,#D2CDC7 1px,transparent 1.4px);background-size:22px 22px;background-position:11px 11px;box-shadow:inset 0 0 0 1px var(--hair)}
+.ekr-l{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ekr-l path.e{fill:none;stroke:#A39D96;stroke-width:1.4}
+.ekr-l path.e.blek{stroke:#CFCAC4;stroke-dasharray:3 4}
+.ekr-l marker path{fill:none;stroke:#A39D96;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ekr-rad{position:relative;z-index:1;display:flex;justify-content:center;gap:14px}
+.ekr-rad>.ekn{flex:0 1 calc((100% - 42px) / 4);min-width:0}
+.ekr-midt>.ekn{flex:0 1 380px}
+.ekn{display:block;background:#fff;border-radius:16px;padding:5px;color:var(--ink);text-decoration:none;box-shadow:0 0 0 1px rgba(15,13,11,.07),0 1px 2px rgba(15,13,11,.04),0 12px 26px -14px rgba(15,13,11,.16);transition:transform .4s var(--spring),box-shadow .4s}
+a.ekn:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(15,13,11,.1),0 2px 4px rgba(15,13,11,.05),0 18px 34px -16px rgba(15,13,11,.22)}
+a.ekn:focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
+.ekn-h{display:flex;align-items:center;gap:8px;min-height:48px;padding:9px 10px;font-size:14px;font-weight:500;letter-spacing:-.01em}
+.ekn-h>svg.i{width:16px;height:16px;flex:none;color:var(--mut)}
+.ekn-h>span:not(.ekr-flis){flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+.ekn-pct{display:none;flex:none;align-items:center;height:24px;padding:0 9px;border-radius:99px;font-size:12.5px;font-weight:500;color:#fff;background:#5E5852}
+.ekn-p{padding:11px 12px;border-radius:12px;font-size:12.5px;line-height:1.5;color:var(--mut);text-align:center;box-shadow:inset 0 0 0 1px rgba(15,13,11,.07)}
+.ekn.blek{background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(15,13,11,.05)}
+.ekn.blek .ekn-h,.ekn.blek .ekn-p{opacity:.45}
+.ekn-c{padding:6px;border-radius:20px;background:var(--m-base);color:#fff;box-shadow:0 24px 50px -22px rgba(60,25,5,.6)}
+.ekn-c .shade{background:linear-gradient(180deg,rgba(20,8,2,.18),rgba(20,8,2,.5))}
+.ekn-c .ekn-h{gap:10px;min-height:0;padding:8px 10px 12px;font-size:16px;color:#fff}
+.ekr-flis{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;flex:none;background:linear-gradient(115deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 8px 20px -10px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.ekr-flis svg{width:15px;height:15px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.2))}
+.ekn-c .ekn-p{border-radius:14px;font-size:13px;color:#fff;background:linear-gradient(115deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.ekr-pille{position:absolute;z-index:2;transform:translate(-50%,-50%);display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:#5E5852;color:#fff;font-size:13px;font-weight:500;letter-spacing:-.005em;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12);pointer-events:none}
+.ekr-pille.blek{background:#BDB7B0}
+/* Skjelettet */
+.ekr-sk .ekn-sk{height:116px;background:linear-gradient(90deg,#fff 0%,var(--paper-3) 50%,#fff 100%);background-size:200% 100%;animation:sk 1.4s linear infinite}
+.ekr-sk .ekn-c-sk{height:110px;background:var(--paper-4)}
+.eep .eierliste{display:block}
+/* Panelet med endelige eiere */
+.eep{padding:22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
+.eep-h{margin-bottom:12px;font-size:16px;font-weight:500;letter-spacing:-.01em}
+.eep-l{list-style:none;margin:0 0 14px;padding:0}
+.eep-l li{display:grid;grid-template-columns:minmax(0,1fr) 56px 46px;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hair)}
+.eep-n{display:flex;flex-direction:column;min-width:0;font-size:14px;font-weight:450;color:var(--ink);text-decoration:none}
+a.eep-n:hover{color:var(--acc-ink)}
+.eep-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;color:var(--mut)}
+.eep-b{appearance:none;-webkit-appearance:none;width:100%;height:6px;border:0;border-radius:9px;background:var(--paper-3);overflow:hidden}
+.eep-b::-webkit-progress-bar{background:var(--paper-3);border-radius:9px}
+.eep-b::-webkit-progress-value{background:linear-gradient(90deg,var(--m1),var(--m3));border-radius:9px}
+.eep-b::-moz-progress-bar{background:linear-gradient(90deg,var(--m1),var(--m3));border-radius:9px}
+.eep-x .eep-b::-webkit-progress-value{background:var(--mut-3)}
+.eep-x .eep-b::-moz-progress-bar{background:var(--mut-3)}
+.eep-l b{text-align:right;font-size:14px;font-weight:500}
+.eep-x .eep-n,.eep-x b{color:var(--mut)}
+.eep .kilde{margin:0}
+@container ekr (max-width:980px){.ekr-g{grid-template-columns:minmax(0,1fr)}}
+@container ekr (max-width:620px){
+  .ekr{gap:0;padding:20px 16px}
+  .ekr-l,.ekr-pille{display:none}
+  .ekr-rad{flex-direction:column;gap:8px;padding-left:18px}
+  .ekr-rad>.ekn,.ekr-midt>.ekn{flex:none}
+  .ekr-rad:before{content:'';position:absolute;left:4px;top:-4px;bottom:-4px;width:1.5px;border-radius:2px;background:#C9C3BC}
+  .ekr-midt{padding-left:0;margin:20px 0}
+  .ekr-midt:before{display:none}
+  .ekn-pct{display:inline-flex}
+  .ekn-p{text-align:left}
+  .ekr-eiere,.ekr-datter{margin-top:30px}
+  .ekr-eiere:after{content:'Eiere';position:absolute;top:-30px;left:0;font-size:12.5px;color:var(--mut)}
+  .ekr-datter:after{content:'Eier selv';position:absolute;top:-30px;left:0;font-size:12.5px;color:var(--mut)}
+  .ekr-sk .ekr-rad>.ekn-sk:nth-child(n+3){display:none}
+  .ekr-topp{flex-direction:column;align-items:flex-start}
+}
+.ekr-topp h2 .sk{display:block;width:min(300px,70vw);height:22px}
