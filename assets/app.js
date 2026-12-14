@@ -109,7 +109,11 @@ async function api(p) {
 
 // ---------- Ikoner og illustrasjoner ----------
 const P = {
-  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', left: '<path d="m15 18-6-6 6-6"/>',
+  // Fra rebrand-prototypen: skjold med hake, søyler, bjelle, gangetegn og stjerne
+  skjold: '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>', graf: '<path d="M4 20h16M7 16v-4M11.5 16V7M16 16v-6"/>',
+  bjelle: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.5 20a1.8 1.8 0 0 0 3 0"/>', gange: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M18 6 6 18"/>',
+  stjerne: '<path d="M12 3.5c.4 4.6 3.9 8.1 8.5 8.5-4.6.4-8.1 3.9-8.5 8.5-.4-4.6-3.9-8.1-8.5-8.5 4.6-.4 8.1-3.9 8.5-8.5z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', pluss: '<path d="M12 5v14M5 12h14"/>', left: '<path d="m15 18-6-6 6-6"/>',
   ext: '<path d="M7 17 17 7M8 7h9v9"/>', dok: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2C10.7 20 4 13.3 4 5a2 2 0 0 1 2-2"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
   filter: '<path d="M3 5h18M6 12h12M10 19h4"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<path d="m5 12 5 5L20 7"/>',
@@ -939,18 +943,13 @@ function pnStart() {
   });
 }
 
-// Tegningen på holdingkortet: personen øverst og selskapene under.
-// Når musa er over kortet, lyser selskapene opp ett etter ett.
-const HL_TEGN = `<svg class="hl-tegn" viewBox="0 0 72 72" aria-hidden="true">
-  <path class="hl-tegn-l" d="M36 33v9M14 51v-9h44v9M36 42v9"/>
-  <circle class="hl-tegn-p" cx="36" cy="21" r="12"/>
-  <circle cx="36" cy="18.5" r="3.9" fill="#2e2f28"/><path d="M28.8 29.4a7.2 6.2 0 0 1 14.4 0z" fill="#2e2f28"/>
-  <rect class="hl-tegn-d" x="6" y="51" width="16" height="13" rx="3"/><rect class="hl-tegn-d" x="28" y="51" width="16" height="13" rx="3"/><rect class="hl-tegn-d" x="50" y="51" width="16" height="13" rx="3"/>
-</svg>`;
+// Tegningen på holdingkortet: en kube i tynne streker, som de andre strekikonene på forsiden.
+const HL_TEGN = `<svg class="iso hl-tegn" viewBox="0 0 96 96" aria-hidden="true"><path d="M48 16 76 32 48 48 20 32Z"/><path d="M20 32v32l28 16 28-16V32M48 48v32"/><path class="f" d="M48 37.5 59 44 48 50.5 37 44Z M37 44v12l11 6.5 11-6.5V44M48 50.5v12"/></svg>`;
 
-// Eiersøk på forsiden: mørkt panel med søket i midten, kjente navn å prøve og det Kløver gjør under
+// Eiersøk på forsiden: lyst panel med blek glød, søket og kjente navn å prøve til venstre, og det Kløver gjør til høyre
 const ES3_EX = [['#/person/p1a29bde700e0', 'Kjell Inge Røkke', 1], ['#/person/p415692fb019b', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
 const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
+  <div class="es3-glo" aria-hidden="true"><i class="halo es-glo1"></i><i class="halo es-glo2"></i></div>
   <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
     <h2 class="h2">Hvem eier hva?</h2>
     <p class="lead" id="es-sub">Søk blant alle personer og selskaper i Aksjonærregisteret. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.</p>
@@ -958,9 +957,9 @@ const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"
     <div class="es3-ex"><span>Prøv</span>${ES3_EX.map(([h, t, pe]) => `<a class="es3-c" href="${h}"><span class="av${pe ? ' pe' : ''}">${esc(ini(t))}</span>${esc(t)}</a>`).join('')}</div>
   </div>
   <ul class="es3-f">
-    <li>${ic('users')}<div><b>Reell andel</b><span>Andelene ganges gjennom hvert ledd og legges sammen når det finnes flere veier.</span></div></li>
-    <li>${ic('tree')}<div><b>Eierkart</b><span>Se alle veiene fra en person til selskapene de eier.</span></div></li>
-    <li>${ic('spark')}<div><b>Endelige eiere</b><span>Se hvem som står bak et selskap, helt til topps.</span></div></li>
+    <li><span class="tile-m">${ic('gange')}</span><div><b>Reell andel</b><span>Andelene ganges gjennom hvert ledd og legges sammen når det finnes flere veier.</span></div></li>
+    <li><span class="tile-m v3">${ic('tree')}</span><div><b>Eierkart</b><span>Se alle veiene fra en person til selskapene de eier.</span></div></li>
+    <li><span class="tile-m v4">${ic('stjerne')}</span><div><b>Endelige eiere</b><span>Se hvem som står bak et selskap, helt til topps.</span></div></li>
   </ul>
 </div></div></section>`;
 
@@ -968,33 +967,37 @@ const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"
 async function home(q) {
   document.title = 'Kløver – din agent for kundekontroll i Claude';
   V.innerHTML = `
-  <section class="ph ag-hero" aria-labelledby="h-hero"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">${agTopp()}</div></section>
+  <section class="ph ag-hero" aria-labelledby="h-hero"><div class="ag-felt" aria-hidden="true"><i class="halo ag-glo1"></i><i class="halo ag-glo2"></i><i class="halo ag-glo3"></i></div><div class="wrap">${agTopp()}</div></section>
   <section class="sec" id="jobber"><div class="wrap">
     <div class="lab">Det agenten gjør</div>
-    <h2 class="h2 rv" style="margin-bottom:40px">Du spør.<br><span style="color:var(--mut)">Claude gjør jobben.</span></h2>
+    <h2 class="h2 rv" style="margin-bottom:40px">Du spør.<br><span class="mut2">Claude gjør jobben.</span></h2>
     <div class="cl-ev ag-ev">${AG_JOBB.map(([i, t, d, q]) => `<div class="cl-e glass rv">${ic(i)}<h3>${t}</h3><p>${d}</p><q>${q}</q></div>`).join('')}</div>
     ${agKar()}
   </div></section>
-  <section class="sec alt" id="arkivet"><div class="wrap"><div class="fsg">
+  <section class="sec" id="arkivet"><div class="wrap"><div class="fsg arkiv-g">
     <div class="fsg-t rv">
       <div class="lab in">Kløver Dashboard</div>
-      <h2 class="h2">Alt lagres<br><span style="color:var(--mut)">og dokumenteres.</span></h2>
+      <h2 class="h2">Alt lagres<br><span class="mut2">og dokumenteres.</span></h2>
       <p>Kundekontrollene du lagrer fra Claude, havner i Kløver Dashboard med vurderingen din, risikonivået, hvem som lagret og når. De tas vare på i fem år. Der ser du også overvåkingen, og kollegaer som ikke bruker Claude, kan gjøre kundekontrollen selv.</p>
-      <a class="btn" href="#/dashboard">Om Kløver Dashboard ${ic('arrow')}</a>
+      <a class="btn lg" href="#/dashboard">Om Kløver Dashboard ${ic('arrow')}</a>
     </div>
-    <div class="ag-rap glass rv"><div class="ag-rap-h"><span>Rapport</span><b>Kundekontroll</b></div>
-      <ul>${AG_RAPPORT.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul>
-      <p class="cl-fine">Lagres etter <a class="pv-lenke" href="#/databehandleravtale">databehandleravtalen</a>.</p></div>
+    <div class="arkiv-scene rv"><div class="shade"></div>
+      <div class="ag-rap"><div class="ag-rap-h"><span class="tile-kl">${KLOVER_SVG}</span><span><small>Rapport</small><b>Kundekontroll</b></span></div>
+        <ul>${AG_RAPPORT.map(x => `<li><span class="hk">${ic('check')}</span><span>${x}</span></li>`).join('')}</ul>
+        <p class="cl-fine">Lagres etter <a class="pv-lenke" href="#/databehandleravtale">databehandleravtalen</a>.</p></div>
+    </div>
   </div></div></section>
   <section class="sec" id="med"><div class="wrap">${clFunksjoner()}</div></section>
-  <section class="hero hp hp-fri" aria-labelledby="h-fri">
-    <div class="wrap">
-      <h2 class="h1" id="h-fri">Slå opp et selskap.</h2>
-      <p class="lead"><span class="ld1">Regnskap, eiere, roller og topplister for alle norske selskaper.</span> Gratis, rett fra registrene.</p>
+  <section class="sec fri-sec" id="sla-opp" aria-labelledby="h-fri"><div class="wrap"><div class="fri">
+    <div class="shade"></div><div class="shade-t"></div>
+    <div class="fri-in">
+      <h2 class="h1 fri-h" id="h-fri">Slå opp et selskap.</h2>
+      <p class="fri-lead">Regnskap, eiere, roller og topplister for alle norske selskaper. Gratis, rett fra registrene.</p>
       <div id="hs"></div>
-      ${pnPanels()}
+      <div class="fri-chips"><a class="chip-d" href="#/selskap/819731322">Norgesgruppen ASA</a><a class="chip-d" href="#/selskap/975959171?til=eiere">Hvem eier Kiwi?</a><a class="chip-d" href="#/topplister">Topplister 2025</a></div>
     </div>
-  </section>
+    ${pnPanels()}
+  </div></div></section>
   <section class="sec" id="tl-prev"><div class="wrap">
     <div class="lab">Topplister</div>
     <div class="block-h"><h2 class="h2 rv">Hvem tjener mest<br>der du bor?</h2>
@@ -1002,39 +1005,40 @@ async function home(q) {
     <div class="grid3 tl-prev" id="tlp">${skelCard(5).repeat(3)}</div>
     <div class="hl-inng rv">${HL_TEGN}
       <div class="hl-inng-t"><span class="hl-inng-lab">Toppliste</span><a class="hl-inng-a" href="#/topplister/holding"><b>Hvem har mest i holdingselskapet?</b></a><span class="hl-inng-tx" id="hl-p">Holdingselskapene der én person eier minst halvparten, rangert etter egne tall i regnskapet.</span></div>
-      <span class="hl-inng-k" aria-hidden="true">Se hele lista${ic('arrow')}</span></div>
+      <span class="btn solid hl-inng-k" aria-hidden="true">Se hele lista${ic('arrow')}</span></div>
   </div></section>
   <section class="sec alt" id="pg-sec"><div class="wrap">
-    <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span style="color:var(--mut)">år for år?</span></h2>
+    <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span class="mut2">år for år?</span></h2>
       <p>De ti største konsulentselskapene i Oslo, innen IT og rådgivning, og plassen deres på topplista de tre siste regnskapsårene.</p></div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv"><div class="seg" id="pg-valg" data-thumb role="tablist" aria-label="Toppliste"><button type="button" role="tab" class="on" aria-selected="true" data-pg="oms">Omsetning</button><button type="button" role="tab" aria-selected="false" data-pg="tjente">Resultat</button><button type="button" role="tab" aria-selected="false" data-pg="ek">Egenkapital</button></div>
-        <a class="btn" id="pg-cta" href="${pgLenke('oms')}">Lag din egen graf ${ic('arrow')}</a></div></div>
-    <div class="pg-kort glass" id="pg-f">${pgSkjelett(10)}</div>
+        <a class="btn solid" id="pg-cta" href="${pgLenke('oms')}">Lag din egen graf ${ic('arrow')}</a></div></div>
+    <div class="pg-kort" id="pg-f">${pgSkjelett(10)}</div>
   </div></section>
   ${esSection()}
-  <section class="sec alt"><div class="wrap">
+  <section class="sec sec-tall"><div class="wrap">
     <div class="lab">I tall</div>
     <div class="kpis">
-      <div class="kpi-big glass"><div class="n num"><span data-n="1182031" id="n-tot">0</span></div><div class="bar"><i></i></div><p>Virksomheter i Enhetsregisteret akkurat nå</p></div>
-      <div class="kpi-big glass"><div class="n num"><span data-n="397000" id="n-topp">0</span></div><div class="bar"><i></i></div><p>Selskaper med regnskap i topplistene</p></div>
-      <div class="kpi-big glass"><div class="n num"><span data-n="15">0</span><small>fylker</small></div><div class="bar"><i></i></div><p>Sammenlign helt ned på kommunenivå</p></div>
+      <div class="kpi-big"><div class="n num"><span data-n="1182031" id="n-tot">0</span></div><div class="bar"><i></i></div><p>Virksomheter i Enhetsregisteret akkurat nå</p></div>
+      <div class="kpi-big"><div class="n num"><span data-n="397000" id="n-topp">0</span></div><div class="bar"><i></i></div><p>Selskaper med regnskap i topplistene</p></div>
+      <div class="kpi-big"><div class="n num"><span data-n="15">0</span><small>fylker</small></div><div class="bar"><i></i></div><p>Sammenlign helt ned på kommunenivå</p></div>
     </div>
+    <p class="src kpi-src">Kilder: Enhetsregisteret og Regnskapsregisteret.</p>
   </div></section>
-  <section class="sec"><div class="wrap">
+  <section class="sec alt"><div class="wrap">
     <div class="lab in">Segmenter</div>
     <div class="fsg">
       <div class="fsg-t rv">
-        <h2 class="h2">Finn selskapene<br><span style="color:var(--mut)">som passer deg.</span></h2>
+        <h2 class="h2">Finn selskapene<br><span class="mut2">som passer deg.</span></h2>
         <p>Velg bransje, område, selskapsform, antall ansatte, omsetning, driftsresultat og om de har telefon, e-post eller nettside. Kløver går gjennom hele Enhetsregisteret og regnskapene, og viser antall treff med en gang.</p>
-        <a class="btn solid fs-cta" href="#/segmenter">Åpne Segmenter ${ic('arrow')}</a>
+        <a class="btn solid lg fs-cta" href="#/segmenter">Åpne Segmenter ${ic('arrow')}</a>
       </div>
       <div class="sgd glass rv" id="sgd" aria-label="Eksempler fra Segmenter"></div>
     </div>
   </div></section>
-  <section class="sec alt"><div class="wrap">
+  <section class="sec kontakt"><div class="wrap">
     <div class="lab in">Kontakt oss</div>
     <div class="fs">
-      <h2 class="h2 rv">Spørsmål eller innspill?<br><span style="color:var(--mut)">Skriv til oss.</span></h2>
+      <h2 class="h2 rv">Spørsmål eller innspill?<br><span class="mut2">Skriv til oss.</span></h2>
       <div class="fs-t rv">
         <p>Om abonnementet, Kløver MCP for Claude, Kløver Dashboard eller noe du savner. Ser du et tall som ikke stemmer, si fra, så sjekker vi det.</p>
         <div class="fk-epost"><span class="fk-adr">${ic('mail')}<span>kontakt@kloverdata.no</span></span><button class="fk-kopi" type="button" data-kopier="kontakt@kloverdata.no" aria-label="Kopier e-postadressen">${ic('copy')}<span data-t="Kopier">Kopier</span></button></div>
@@ -1042,7 +1046,6 @@ async function home(q) {
     </div>
   </div></section>
 `;
-  starField($('.ag-hero .field'), { mode: 'breathe', sp: 12, mouse: false });
   pnStart();
   karStart();
   segDemo();
@@ -2123,7 +2126,7 @@ async function segDemo() {
 // til slutt. Overskriftene og etikettene står fra start, og skjelettet står bare der navnene og tallene kommer.
 const skI = (b, h = '.8em') => `<span class="skel ski" style="width:${b};height:${h}"></span>`;
 const CO_FAKTA = ['Selskapsform', 'Stiftet', 'Ansatte', 'Kommune', 'Revisjon'];
-const CO_NOKKEL = ['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Sum egenkapital', 'Driftsmargin', 'Egenkapitalandel'];
+const CO_NOKKEL = ['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Sum egenkapital', 'Driftsmargin', 'Egenkapitalandel', 'Egenkapitalrentabilitet'];
 const coFaner = (demo, byraa) => (demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])]);
 const coMeny = (tabs, aar = '') => `<nav class="subnav glass-hi" aria-label="Seksjoner"><button class="sn-cur" type="button" data-sncur aria-expanded="false" aria-controls="sn-tabs"><span id="sn-cur-t">${tabs[0][1]}</span>${ic('down')}</button>
       <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>${aar}</nav>`;
@@ -2132,12 +2135,12 @@ const rollerSkjelett = () => `<div class="block-h"><div><h2 class="h2">Hvem lede
 // Siden før Enhetsregisteret har svart: organisasjonsnummeret er kjent, resten er skjelett
 const coSkjelett = id => `<div class="co-page">
   <section class="ph"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
-    <div class="crumb"><a href="#/">Kløver</a><span>/</span><span id="co-bransje">${skI('180px', '11px')}</span></div>
-    <div class="co-top" id="co-top"><div><h1>${skI('min(560px,85%)')}</h1></div>
-      <aside class="facts glass card" aria-label="Nøkkelinformasjon"><dl><dt>Org.nr</dt><dd>${fmtOrg(id)}</dd>${CO_FAKTA.map((k, i) => `<dt>${k}</dt><dd>${skI(`${[96, 72, 40, 64, 70][i]}px`, '12px')}</dd>`).join('')}</dl></aside></div></div></section>
+    <nav class="crumb" aria-label="Brødsmuler"><a href="#/">Kløver</a><span>/</span><span id="co-bransje">${skI('180px', '11px')}</span></nav>
+    <div class="co-top" id="co-top"><div class="co-id"><h1 class="co-h">${skI('min(560px,85%)')}</h1></div>
+      <aside class="co-fk" aria-label="Nøkkelinformasjon"><dl class="co-fakta"><div><dt>Org.nr</dt><dd>${fmtOrg(id)}</dd></div>${CO_FAKTA.map((k, i) => `<div><dt>${k}</dt><dd>${skI(`${[96, 72, 40, 64, 70][i]}px`, '12px')}</dd></div>`).join('')}</dl></aside></div></div></section>
   <div class="wrap" style="padding-bottom:40px" id="co-kropp">${coMeny(coFaner(false))}
     <section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2">Nøkkeltall</h2><p>${skI('min(360px,70%)', '12px')}</p></div></div>
-      <div class="kgrid kb k6">${CO_NOKKEL.map(t => `<div class="kc glass"><div class="k">${t}</div><div class="v num">${skI('64%')}</div><div class="d">${skI('44%', '11px')}</div></div>`).join('')}</div></section>
+      <div class="kpi"><div class="spot"><span class="skel"></span></div><div class="kpi-g">${CO_NOKKEL.slice(1).map(t => `<div class="nk"><p class="nk-k">${t}</p><p class="nk-v num">${skI('64%')}</p></div>`).join('')}</div></div></section>
     <section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2></div></div><div class="chart-card glass sk-graf"><span class="skel"></span></div></section>
     <section class="block" id="eiere">${eiereSkjelett()}</section>
     <section class="block" id="roller">${rollerSkjelett()}</section>
@@ -2154,7 +2157,6 @@ async function company(id) {
   const linkP = demo ? Promise.resolve(new Map()) : roP.then(roleLinksFor).catch(() => new Map());
   if (demo) { await ownLast; if (!E(id)) { location.hash = '#/'; return; } }
   V.innerHTML = coSkjelett(id);
-  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   thumb($('#sn-tabs'));
 
   // 1. Toppen: navn, bransje, kontakt og fakta. Revisjon kommer med regnskapet.
@@ -2172,11 +2174,16 @@ async function company(id) {
     ['Ansatte', ent.harRegistrertAntallAnsatte && Number.isFinite(ent.antallAnsatte) ? nf.format(ent.antallAnsatte) : 'Ikke registrert'], ['Kommune', esc(nice(ent.forretningsadresse?.kommune || '–'))],
     ['Revisjon', `<span id="co-revisjon">${skI('70px', '12px')}</span>`],
   ];
-  $('#co-bransje').textContent = demo ? 'Eksempelselskap' : ent.naeringskode1?.beskrivelse || 'Selskap';
-  $('#co-top').innerHTML = `<div><h1>${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
-        <div class="chips" style="margin-top:18px">${demo ? '<span class="demo">Eksempeldata</span>' : ''}${ent?.konkurs || ent?.underAvvikling || ent?.underTvangsavviklingEllerTvangsopplosning ? '<span class="chip ex">Konkurs eller avvikling</span>' : ''}${kontaktKnapper(ent)}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
-        ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}</div>
-      <aside class="facts glass card" aria-label="Nøkkelinformasjon"><dl>${dl.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></aside>`;
+  const bransje = demo ? 'Eksempelselskap' : ent.naeringskode1?.beskrivelse || '';
+  const borte = ent?.konkurs || ent?.underAvvikling || ent?.underTvangsavviklingEllerTvangsopplosning;
+  $('#co-bransje').closest('.crumb').innerHTML = `<a href="#/">Kløver</a><span>/</span><span aria-current="page">${esc(name)}</span>`;
+  $('#co-top').innerHTML = `<div class="co-id">
+        <div class="co-st chips">${demo ? '<span class="demo">Eksempeldata</span>' : borte ? '<span class="status ex"><i class="dot"></i>Konkurs eller avvikling</span>' : ent?.slettedato ? '<span class="status ex"><i class="dot"></i>Slettet</span>' : '<span class="status"><i class="dot"></i>Aktiv</span>'}${kontaktKnapper(ent)}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
+        <h1 class="co-h">${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
+        ${bransje ? `<p class="co-n">${esc(bransje)}</p>` : ''}
+        ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}
+        ${demo ? '' : `<div class="co-btns"><a class="btn solid" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('pluss')}<span>Følg selskapet</span></a><a class="btn" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('dok')}<span>Firmarapport</span></a><a class="btn soft" href="https://dashboard.kloverdata.no/#/selskap/${id}">Åpne i Dashboard</a></div>`}</div>
+      <aside class="co-fk" aria-label="Nøkkelinformasjon"><dl class="co-fakta">${dl.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></aside>`;
 
   // 2. Nøkkeltall og regnskap
   const rs = await rsP;
@@ -2201,7 +2208,7 @@ async function company(id) {
   // Konsernkartet eller eierkartet: knappen kommer når konsernstrukturen og eierne er hentet (trinn 3)
   let KMp = null, ekart = false;
   $('#co-kropp').innerHTML = `${coMeny(tabs, ys.length ? `<div class="yearnav" role="group" aria-label="Velg regnskapsår"><span class="lbl">Regnskapsår</span><button class="rbtn" data-y="-1" aria-label="Forrige år">${ic('left')}</button><b class="num" aria-live="polite" id="yr"></b><button class="rbtn" data-y="1" aria-label="Neste år">${ic('right')}</button></div>` : '')}
-    ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${typeBryter()}</div></div><div class="kgrid" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
+    ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${typeBryter()}</div></div><div class="kpi" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
     ${!demo ? `<section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2><p>Klikk på et år for å bla tilbake i tid. Trykk på <span class="info info-inline">i</span> for å se hva en post betyr. <span data-rtekst>${typeTekst()}</span></p></div>${typeBryter()}</div>
       ${ys.length ? `        <div class="chart-card glass" id="chartbox" style="margin-bottom:28px"></div>
         <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${rs?.lagret ? ' (lagret kopi: registeret svarer ikke akkurat nå)' : ''}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
@@ -2222,18 +2229,24 @@ async function company(id) {
     if ($('#kpis')) {
       $('#ov-h').textContent = `Nøkkeltall ${L.y}`;
       $('#ov-p').textContent = `${Pv ? `Sammenlignet med ${Pv.y}. Bla mellom årene øverst til høyre.` : ys.length === 1 ? 'Første regnskapsår vi har tall for.' : 'Det eldste året vi har tall for.'} ${typeTekst()}`.trim();
-      const K = [['rev', 'Driftsinntekter'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Sum egenkapital'], ['r_margin', 'Driftsmargin'], ['r_ek', 'Egenkapitalandel'], ...(ansNå && type === 'selskap' ? [['ope', 'Omsetning per ansatt']] : [])];
-      const kin = ([k, t]) => {
-        const v = L[k], p = Pv?.[k], pct = k.startsWith('r_');
-        const vals = ys.map(y => y[k] ?? 0), mx = Math.max(...vals.map(Math.abs), 1);
-        const d = pct ? (v != null && p != null ? `<span class="${v - p >= 0 ? 'up' : 'dn'}">${trend(v - p >= 0)}${dec(Math.abs(v - p), 1)} poeng</span>` : '') : arrow(chg(v, p));
-        return `<div class="k">${t}${info(k === 'eq' ? 'eq' : k, t)}</div><div class="v num">${pct ? pc(v, 0) : kr(v)}</div>
-          <div class="d"><span>${d ? `${d} <span class="muted">fra ${Pv.y}</span>` : ''}</span>${ys.length > 1 ? `<span class="spark" aria-hidden="true">${vals.map((x, i) => `<i class="${i === si ? 'on' : ''}" style="height:${Math.max(8, Math.abs(x) / mx * 100)}%"></i>`).join('')}</span>` : ''}</div>`;
+      const K = [['rev', 'Driftsinntekter'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Sum egenkapital'], ['r_margin', 'Driftsmargin'], ['r_ek', 'Egenkapitalandel'], ansNå && type === 'selskap' ? ['ope', 'Omsetning per ansatt'] : ['r_ekr', 'Egenkapitalrentabilitet']];
+      const endr = (k, v, p) => {
+        if (v == null || p == null) return '';
+        const pct = k.startsWith('r_'), d = pct ? v - p : chg(v, p);
+        if (d == null || !Number.isFinite(d)) return '';
+        return `<span class="delta ${d >= 0 ? 'opp' : 'ned'}">${trend(d >= 0)}${dec(Math.abs(d), 1)}${pct ? ' poeng' : ' %'}</span>`;
       };
+      const spot = ([k, t]) => {
+        const a = Math.max(0, Math.min(si - 2, ys.length - 5)), vin = ys.slice(a, a + 5);
+        const mx = Math.max(...vin.map(y => Math.abs(y[k] ?? 0)), 1);
+        return `<article class="spot"><div class="shade"></div><span class="spot-k">${t} ${L.y}${info(k, t)}</span><div class="spot-b"><p class="spot-v num">${kr(L[k])}</p>${Pv && endr(k, L[k], Pv[k]) ? `<p class="spot-d">${endr(k, L[k], Pv[k])} fra ${Pv.y}</p>` : ''}
+          ${ys.length > 1 ? `<div class="spot-bars">${vin.map((y, i) => `<button type="button" data-si="${a + i}" class="${a + i === si ? 'on' : ''}" aria-pressed="${a + i === si}" aria-label="Vis ${y.y}"><i style="height:${Math.max(6, Math.abs(y[k] ?? 0) / mx * 100)}%"></i><span>${y.y}</span></button>`).join('')}</div>` : ''}</div></article>`;
+      };
+      const nk = ([k, t]) => `<div class="nk"><p class="nk-k">${t}${info(k === 'eq' ? 'eq' : k, t)}</p><p class="nk-v num">${k.startsWith('r_') ? pc(L[k], 0) : kr(L[k])}</p>${Pv ? endr(k, L[k], Pv[k]) : ''}</div>`;
       // Radene fylles alltid, så ingen kort blir stående alene nederst: sju kort blir fire og tre, seks blir tre og tre
       const box = $('#kpis');
-      box.className = `kgrid kb k${K.length}`;
-      box.innerHTML = K.map(c => `<div class="kc glass">${kin(c)}</div>`).join('');
+      box.className = 'kpi';
+      box.innerHTML = `${spot(K[0])}<div class="kpi-g">${K.slice(1).map(nk).join('')}</div>`;
     }
     if ($('#chartbox')) {
       renderChart();
@@ -2276,6 +2289,7 @@ async function company(id) {
   onV('click', e => {
     const y = e.target.closest('[data-y]'); if (y) setYear(si + +y.dataset.y);
     const b = e.target.closest('#chartbox [data-i]'); if (b) setYear(+b.dataset.i);
+    const sb = e.target.closest('.spot-bars [data-si]'); if (sb) setYear(+sb.dataset.si);
     const ms = e.target.closest('[data-mscroll]');
     if (ms) { const sc = $('.cv-mwrap .cv-menu'); sc?.scrollBy({ left: +ms.dataset.mscroll * sc.clientWidth * .7, behavior: 'smooth' }); }
     const th = e.target.closest('th[data-yi]'); if (th) setYear(+th.dataset.yi);
@@ -3320,14 +3334,14 @@ const CL_EKS = [
       <li><b>Ingen treff</b> på sanksjonslistene til EU, Storbritannia og USA (15 navn sjekket)</li></ul>`,
     k: 'Kilder: Enhetsregisteret, Regnskapsregisteret, Aksjonærregisteret og sanksjonslistene.' },
 ];
-const clChat = (eks = CL_EKS) => `<div class="pn pn-lys cl-ramme" role="region" aria-roledescription="karusell" aria-label="Eksempler på spørsmål til Claude med Kløver">
+const clChat = (eks = CL_EKS, faner) => `<div class="pn pn-lys cl-ramme" role="region" aria-roledescription="karusell" aria-label="Eksempler på spørsmål til Claude med Kløver">
   <div class="cl-chat">${eks.map((e, i) => `<div class="cl-eks${i ? '' : ' on'}"${i ? ' aria-hidden="true"' : ''}>
     <div class="cl-q">${e.q}</div>
     <div class="cl-a"><div class="cl-av">${CLAUDE_LOGO}</div><div>
       <div class="cl-tool">${ic('check')}Brukte Kløver: ${e.v}</div>
       ${e.a}
       <p class="cl-src">${e.k}</p>
-    </div></div></div>`).join('')}</div></div>`;
+    </div></div></div>`).join('')}</div>${faner ? `<div class="seg seg-d ag-seg" role="group" aria-label="Velg eksempel">${faner.map((t, i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${t}</button>`).join('')}</div>` : ''}</div>`;
 // Bytter eksempel hvert 7. sekund (PN_TID, som heroen). Alle eksemplene ligger i samme rute, så høyden står stille.
 function clVeksle() {
   $$('.cl-chat').forEach(chat => {
@@ -3341,8 +3355,20 @@ function clVeksle() {
       if (!chat.isConnected || !eks[cur]) return;
       const kant = kantAv(chat);
       chat.style.height = `${eks[cur].offsetHeight + kant}px`;
-      if (hg && ramme) hg.style.setProperty('--cl-maks', `${Math.max(...eks.map(e => e.offsetHeight)) + kant + kantAv(ramme)}px`);
+      // Fanene under kortet tar også plass i rammen
+      const fane = seg ? seg.offsetHeight + (parseFloat(getComputedStyle(ramme).rowGap) || 0) : 0;
+      if (hg && ramme) hg.style.setProperty('--cl-maks', `${Math.max(...eks.map(e => e.offsetHeight)) + kant + kantAv(ramme) + fane}px`);
     };
+    const seg = ramme && $('.ag-seg', ramme), knapper = seg ? $$('button', seg) : [];
+    let valgt = 0;
+    const vis = n => {
+      eks[cur].classList.remove('on'); eks[cur].setAttribute('aria-hidden', 'true');
+      cur = n;
+      eks[cur].classList.add('on'); eks[cur].removeAttribute('aria-hidden');
+      knapper.forEach((b, i) => { b.classList.toggle('on', i === cur); b.setAttribute('aria-pressed', i === cur); });
+      tilpass();
+    };
+    knapper.forEach((b, i) => b.addEventListener('click', () => { valgt = Date.now(); if (i !== cur) vis(i); }, { signal: pageAC.signal }));
     tilpass();
     document.fonts?.ready.then(tilpass);
     if (window.ResizeObserver) {
@@ -3353,11 +3379,8 @@ function clVeksle() {
     }
     if (eks.length < 2) return;
     every(() => {
-      if (!chat.isConnected) return;
-      eks[cur].classList.remove('on'); eks[cur].setAttribute('aria-hidden', 'true');
-      cur = (cur + 1) % eks.length;
-      eks[cur].classList.add('on'); eks[cur].removeAttribute('aria-hidden');
-      tilpass();
+      if (!chat.isConnected || Date.now() - valgt < PN_TID * 2) return;
+      vis((cur + 1) % eks.length);
     }, PN_TID);
   });
 }
@@ -3425,10 +3448,16 @@ const CL_FUNK = [
   ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU (med FNs sanksjoner), Storbritannia og USA (OFAC)', 'Norske statseide foretak', 'Overvåking av endringer i selskaper']],
   ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
 ];
+// Strekikonene over kolonnene: register, to ringer, en klode og en radar (som i prototypen)
+const CL_ISO = [
+  '<ellipse cx="48" cy="54" rx="22" ry="8"/><path d="M26 54v20c0 4.4 9.8 8 22 8s22-3.6 22-8V54"/><path class="f" d="M26 64c0 4.4 9.8 8 22 8s22-3.6 22-8"/><path class="a" d="M48 54V14M41.5 20.5 48 14l6.5 6.5"/>',
+  '<circle cx="40" cy="56" r="21"/><circle cx="57" cy="40" r="21"/><circle class="f" cx="48.5" cy="48" r="6"/><circle class="a" cx="48.5" cy="48" r="1.6"/>',
+  '<circle cx="48" cy="48" r="29"/><ellipse class="f" cx="48" cy="48" rx="29" ry="11" transform="rotate(-28 48 48)"/><ellipse class="f" cx="48" cy="48" rx="11" ry="29" transform="rotate(-28 48 48)"/><path class="a" d="m48 41 6 3.5v7L48 55l-6-3.5v-7z"/>',
+  '<circle cx="50" cy="48" r="30"/><circle class="f" cx="44" cy="48" r="20"/><circle class="a" cx="36" cy="48" r="9"/>',
+];
 const clFunksjoner = () => `<div class="cl-fu">
-  <div class="lab">Alt som er med</div>
-  <div class="cl-fu-g">${CL_FUNK.map(([t, l]) => `<div class="cl-fu-k rv"><h3>${t}</h3><ul>${l.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
-  <p class="cl-fine">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret, rollene og kundelistene oppdateres hver natt.</p>
+  <div class="sec-h split"><h2 class="h2 rv">Alt som er med</h2><p class="lead rv">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret, rollene og kundelistene oppdateres hver natt.</p></div>
+  <div class="cl-fu-g">${CL_FUNK.map(([t, l], i) => `<div class="cl-fu-k rv"><svg class="iso" viewBox="0 0 96 96" aria-hidden="true">${CL_ISO[i] || ''}</svg><h3>${t}</h3><ul>${l.map(x => `<li><span class="hk">${ic('check')}</span><span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
 </div>`;
 
 // Eksempel på et dashboard Claude kan lage, med ekte tall fra Enhetsregisteret (verktøyet storste_regnskapsforere,
@@ -3473,28 +3502,30 @@ const agTopp = () => `<div class="ag-top">
     <div class="cl-cta ag-cta">${proevKnapp()}<button class="btn ghost lg" type="button" data-scroll="#jobber">Se hva agenten gjør</button></div>
     <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
   </div>
-  <div class="cl-hg ag-demo">${clChat(AG_EKS)}</div>`;
+  <div class="cl-hg ag-demo">${clChat(AG_EKS, ['Kundekontroll', 'Eierskap', 'Anbud', 'Utbytte'])}</div>`;
 // De tre jobbene agenten gjør, med et eksempel på hva du kan be om
 const AG_JOBB = [
-  ['check', 'Kundekontroll', 'Roller, signatur, endelige eiere gjennom holdingselskapene og sjekk mot sanksjonslistene, samlet til ett grunnlag. Med Pro får du også PEP-sjekk, og rapporten lagres i fem år.', 'Gjør en kundekontroll av Fiken AS.'],
-  ['chart', 'Due diligence', 'Regnskapet år for år, årsregnskapet med noter, konsern, eiere, styre og verv. Klart før møtet, kjøpet eller lånet.', 'Gå gjennom Norwegian før møtet: regnskap, eiere og styre.'],
-  ['filter', 'Overvåking', 'Følg kundene dine, så ser Kløver hva som har endret seg i registrene: roller, adresse, konkurs og nytt årsregnskap. Med Pro får du endringene på e-post.', 'Hva har endret seg hos kundene mine siden forrige uke?'],
+  ['skjold', 'Kundekontroll', 'Roller, signatur, endelige eiere gjennom holdingselskapene og sjekk mot sanksjonslistene, samlet til ett grunnlag. Med Pro får du også PEP-sjekk, og rapporten lagres i fem år.', 'Gjør en kundekontroll av Fiken AS.'],
+  ['graf', 'Due diligence', 'Regnskapet år for år, årsregnskapet med noter, konsern, eiere, styre og verv. Klart før møtet, kjøpet eller lånet.', 'Gå gjennom Norwegian før møtet: regnskap, eiere og styre.'],
+  ['bjelle', 'Overvåking', 'Følg kundene dine, så ser Kløver hva som har endret seg i registrene: roller, adresse, konkurs og nytt årsregnskap. Med Pro får du endringene på e-post.', 'Hva har endret seg hos kundene mine siden forrige uke?'],
 ];
+// Firkløveret som hvitt symbol på mesh-flisene (rapportkortet på forsiden)
+const KLOVER_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';
 const AG_RAPPORT = ['Roller og signatur', 'Endelige eiere', 'PEP og sanksjoner', 'Din vurdering og risikonivå', 'Hvem som lagret, og når', 'Lagret i fem år'];
 // Karusellen under de tre jobbene: fire spørsmål en regnskapsfører kan stille om små kunder, med svar fra registrene.
 // Tallene er hentet fra Brønnøysundregistrene (regnskapsåret 2025 og endringene i 2026) og Aksjonærregisteret 2025,
 // sjekket 14. desember 2026. Personnavn er utelatt med vilje: svarene sier hvor mye, ikke hvem.
 const AG_KAR = [
-  { k: 'kk', f: 'kundekontroll', t: 'Kundekontroll', i: 'check', l: 'Se selskapet', h: '#/selskap/916636946',
+  { k: 'kk', f: 'kundekontroll', t: 'Kundekontroll', i: 'skjold', l: 'Se selskapet', h: '#/selskap/916636946',
     q: 'Gjør en kundekontroll av Tandbergs Elektriske AS.',
     a: 'Selskapet er aktivt og registrert i Merverdiavgiftsregisteret, uten konkurs eller avvikling. Én person eier 60 % og er den eneste over 25 %. Revisor er Unic Revisjon AS, og årsregnskapet for 2025 er levert.' },
   { k: 'eie', f: 'eierskap', t: 'Eierskap', i: 'users', l: 'Se eierkartet', h: '#/selskap/970990437',
     q: 'Hvem står egentlig bak Romsøe Produksjon AS?',
     a: 'Én person eier 62,5 %: 50 % direkte og 12,5 % gjennom et holdingselskap. Tre andre eier 12,5 % hver gjennom det samme holdingselskapet.' },
-  { k: 'rs', f: 'regnskap', t: 'Regnskap', i: 'chart', l: 'Se regnskapet', h: '#/selskap/976115279',
+  { k: 'rs', f: 'regnskap', t: 'Regnskap', i: 'graf', l: 'Se regnskapet', h: '#/selskap/976115279',
     q: 'Hvordan gikk det for Solabakeren AS i 2025?',
     a: 'Driftsinntektene økte 11,4 % til 5,8 mill. kr, og resultatet snudde fra et underskudd på 167 411 kr til et overskudd på 114 373 kr. Egenkapitalandelen er 45,1 %.' },
-  { k: 'fm', f: 'folg', t: 'Følg med', i: 'clock', l: 'Om overvåking', h: '#/dashboard',
+  { k: 'fm', f: 'folg', t: 'Følg med', i: 'bjelle', l: 'Om overvåking', h: '#/dashboard',
     q: 'Har det skjedd noe i Sørumsand Rør AS i år?',
     a: 'Ja. Daglig leder og styret ble endret 28. oktober. Årsregnskapet for 2025 kom 16. juni, og resultatet snudde fra −1,7 til 1,2 mill. kr.' },
 ];
@@ -3608,7 +3639,7 @@ const pkOversikt = ({ alt, under, lead }) => `
   <section class="sec${alt ? ' alt' : ''}" id="pris"><div class="wrap">
     <div class="po-top">
       <div class="po-txt"><div class="lab">Pris</div>
-        <h2 class="h2 rv">Tre pakker.<br><span style="color:var(--mut)">${under}</span></h2>
+        <h2 class="h2 rv">Tre pakker.<br><span class="mut2">${under}</span></h2>
         <p class="lead rv" style="margin-top:20px">${lead}</p></div>
       ${aboBryter()}
     </div>
@@ -3792,14 +3823,14 @@ function claudePage(q) {
 
   <section class="sec alt" id="eksempler"><div class="wrap">
     <div class="lab">Dette kan du spørre om</div>
-    <h2 class="h2 rv" style="margin-bottom:40px">Alt Kløver vet,<br><span style="color:var(--mut)">i samtalen din.</span></h2>
+    <h2 class="h2 rv" style="margin-bottom:40px">Alt Kløver vet,<br><span class="mut2">i samtalen din.</span></h2>
     <div class="cl-ev">${CL_EVNER.map(([i, t, d, q]) => `<div class="cl-e glass rv">${ic(i)}<h3>${t}</h3><p>${d}</p><q>${q}</q></div>`).join('')}</div>
   </div></section>
 
   <section class="sec" id="artefakter"><div class="wrap cl-pg cl-ar">
     <div>
       <div class="lab">Dashboards og artefakter</div>
-      <h2 class="h2 rv">Lag dine egne dashboards.<br><span style="color:var(--mut)">Med tallene fra Kløver.</span></h2>
+      <h2 class="h2 rv">Lag dine egne dashboards.<br><span class="mut2">Med tallene fra Kløver.</span></h2>
       <p class="lead rv" style="margin-top:20px">Claude kan gjøre svarene om til artefakter: dashboards, grafer, tabeller og rapporter. Be Claude hente tallene fra Kløver og bygge det for deg, og bruk det videre i arbeidet.</p>
       <ul class="cl-ar-l rv">
         <li>${ic('check')}Dashboards og grafer du kan klikke i</li>
@@ -3817,12 +3848,12 @@ function claudePage(q) {
   <section class="sec alt" id="oppsett"><div class="wrap">
     ${etterKjop ? `<div class="cl-takk">${ic('check')}<div><b>Takk for kjøpet!</b> Nå kobler du Kløver til Claude. Abonnementet er klart, så vi starter på steg 2.</div></div>` : ''}
     <div class="lab">Kom i gang</div>
-    <h2 class="h2 rv" style="margin-bottom:40px">Fire steg,<br><span style="color:var(--mut)">så er du i gang med Claude.</span></h2>
+    <h2 class="h2 rv" style="margin-bottom:40px">Fire steg,<br><span class="mut2">så er du i gang med Claude.</span></h2>
     ${ksOppsett()}
   </div></section>
 
   <section class="sec" id="faq"><div class="wrap cl-fg">
-    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
+    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span class="mut2">på noe?</span></h2></div>
     <div class="cl-faq">${CL_FAQ.map(([q, a]) => `<details class="rv"><summary>${q}${ic('down')}</summary><p>${a}</p></details>`).join('')}</div>
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
@@ -3923,7 +3954,7 @@ function dashboardPage(q) {
 
   <section class="sec" id="innhold" style="padding-top:60px"><div class="wrap">
     <div class="kdp-sel">
-      <div><div class="lab">Selskapssiden</div><h2 class="h2 rv">Alt om et selskap.<br><span style="color:var(--mut)">På én side.</span></h2></div>
+      <div><div class="lab">Selskapssiden</div><h2 class="h2 rv">Alt om et selskap.<br><span class="mut2">På én side.</span></h2></div>
       <div class="rv"><p class="lead">Søk opp et selskap eller en person, og få alt fra registrene samlet i faner. Regnskapet vises med grafer over flere år.</p>
         <ul class="kdp-faner">${KDP_FANER.map(t => `<li>${t}</li>`).join('')}</ul></div>
     </div>
@@ -3933,14 +3964,14 @@ function dashboardPage(q) {
 
   <section class="sec alt" id="for"><div class="wrap">
     <div class="lab">Hvem det er for</div>
-    <h2 class="h2 rv" style="margin-bottom:40px">For deg som jobber<br><span style="color:var(--mut)">med norske selskaper.</span></h2>
+    <h2 class="h2 rv" style="margin-bottom:40px">For deg som jobber<br><span class="mut2">med norske selskaper.</span></h2>
     <div class="kdp-fg">${KDP_FOR.map(([k, t, l]) => `<div class="kdp-f rv"><span class="kdp-vi">${kdpIk(k)}</span><h3>${t}</h3><ul>${l.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
   </div></section>
 
   <section class="sec" id="claude"><div class="wrap cl-pg">
     <div>
       <div class="lab">Med i abonnementet</div>
-      <h2 class="h2 rv">Dashboardet og Claude.<br><span style="color:var(--mut)">Samme tall, to måter.</span></h2>
+      <h2 class="h2 rv">Dashboardet og Claude.<br><span class="mut2">Samme tall, to måter.</span></h2>
       <p class="lead rv" style="margin-top:20px">Abonnementet gir deg både Kløver Dashboard og Kløver MCP for Claude. Selskapene du følger, er de samme begge steder.</p>
     </div>
     <div class="kdp-to rv">
@@ -3952,7 +3983,7 @@ function dashboardPage(q) {
   ${pkOversikt({ alt: true, under: 'Begge produktene i alle.', lead: 'Alle pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. Nettsiden kloverdata.no er fortsatt gratis for alle.' })}
 
   <section class="sec" id="faq"><div class="wrap cl-fg">
-    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
+    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span class="mut2">på noe?</span></h2></div>
     <div class="cl-faq">${KDP_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
   </div></section>`;
   starField($('.ph .field'), { mode: 'breathe', sp: 11 });
@@ -4092,21 +4123,21 @@ function priserPage(q) {
       knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
   ];
   V.innerHTML = `
-  <section class="ph pk-hero" id="start"><canvas class="field" aria-hidden="true"></canvas><div class="wrap">
+  <section class="ph pk-hero" id="start"><div class="wrap">
     <div class="lab nl">Priser</div>
-    <h1 class="h1 pk-h1">Velg pakken<br><span style="color:var(--mut)">som passer deg.</span></h1>
-    <p class="lead" style="margin-top:22px">Alle pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. Prøv gratis i ${PROEVE_DAGER} dager. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
+    <h1 class="h1 pk-h1">Velg pakken<br>som passer deg.</h1>
+    <p class="lead">Alle pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. Prøv gratis i ${PROEVE_DAGER} dager. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
+    <div class="pk-bryter">${aboBryter()}</div>
   </div></section>
 
   <section class="sec pk-sec"><div class="wrap">
-    <div class="pk-bryter">${aboBryter()}</div>
     <div class="pk-g">${kort.join('')}</div>
     <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i selskapet bruke Kløver? Skriv til ${epost()}.</p>
   </div></section>
 
   <section class="sec alt" id="sammenlign"><div class="wrap">
     <div class="lab">Sammenlign pakkene</div>
-    <h2 class="h2 rv">Hva som er med<br><span style="color:var(--mut)">i hver pakke.</span></h2>
+    <h2 class="h2 rv">Hva som er med<br><span class="mut2">i hver pakke.</span></h2>
     <div class="pk-tab-w rv"><table class="pk-tab">
       <thead><tr><th scope="col"><span class="sr">Funksjon</span></th>
         <th scope="col">Basis<small>${aboTekst('tall')} ${aboTekst('enhet')}</small></th>
@@ -4117,11 +4148,10 @@ function priserPage(q) {
   </div></section>
 
   <section class="sec" id="faq"><div class="wrap cl-fg">
-    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span style="color:var(--mut)">på noe?</span></h2></div>
+    <div><div class="lab">Spørsmål og svar</div><h2 class="h2 rv">Lurer du<br><span class="mut2">på noe?</span></h2></div>
     <div class="cl-faq">${PK_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
   </div></section>
   <dialog class="vl" id="vl" aria-labelledby="vl-t"></dialog>`;
-  starField($('.ph .field'), { mode: 'breathe', sp: 11 });
   requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
   if (q?.get('til')) rullTil(q.get('til'), false);
   const dlg = $('#vl', V);

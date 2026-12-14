@@ -72,26 +72,38 @@ new MutationObserver(ms => {
 }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
 document.querySelectorAll('.bryter').forEach(glid);
 const IKON = {
-  oversikt: ikon('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>'),
-  overvaking: ikon('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
-  kundekontroll: ikon('<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>'),
-  sanksjonssjekk: ikon('<path d="M5.5 21V4"/><path d="M5.5 4.5h12l-2.2 4 2.2 4h-12"/>'),
-  rapporter: ikon('<rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/>'),
-  segmentering: ikon('<path d="M3.5 5h17l-6.5 7.8V19l-4 1.5v-7.7z"/>'),
-  regnskapsforere: ikon('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>'),
-  nyetableringer: ikon('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
-  bransjetall: ikon('<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16V9"/>'),
-  holding: ikon('<rect x="9" y="3" width="6" height="5" rx="1.2"/><rect x="3" y="16" width="6" height="5" rx="1.2"/><rect x="15" y="16" width="6" height="5" rx="1.2"/><path d="M12 8v4M6 16v-4h12v4"/>'),
-  nettside: ikon('<path d="M14 4h6v6"/><path d="M20 4l-9.5 9.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>'),
+  // De samme strekikonene som i prototypen (hus, øye, skjold, flagg, dokument, trakt, personer, lag, spire og søyler)
+  oversikt: ikon('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>'),
+  overvaking: ikon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  kundekontroll: ikon('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'),
+  sanksjonssjekk: ikon('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  rapporter: ikon('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
+  segmentering: ikon('<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>'),
+  regnskapsforere: ikon('<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M15.5 5.8a3 3 0 0 1 0 5.4M17.5 14.6c1.6.6 2.7 2 3 4.4"/>'),
+  nyetableringer: ikon('<path d="M12 21v-9M12 12c0-4 3-6.5 7-6.5 0 4-3 6.5-7 6.5zM12 14c0-3-2.3-5-5.5-5 0 3 2.3 5 5.5 5z"/>'),
+  bransjetall: ikon('<path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/>'),
+  holding: ikon('<path d="M12 3 3 7.5 12 12l9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>'),
+  nettside: ikon('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),
   ut: ikon('<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M10 16.5 14.5 12 10 7.5"/><path d="M14.5 12H4"/>'),
-  kopi: ikon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>'),
+  kopi: ikon('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  // Kontokortet øverst i menyen, faktaene og dokumentene på selskapssiden
+  velg: ikon('<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>'),
+  mappe: ikon('<path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
+  klode: ikon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5s1.2-6.1 3.5-8.5z"/>'),
+  liste: ikon('<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>'),
+  person: ikon('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>'),
+  bygg: ikon('<path d="M4 20V6.5L12 3l8 3.5V20"/><path d="M9 20v-5h6v5M8 9.5h.01M12 9.5h.01M16 9.5h.01"/>'),
+  kalender: ikon('<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  stjerne: '<svg class="i stjerne" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c.4 4.6 3.9 8.1 8.5 8.5-4.6.4-8.1 3.9-8.5 8.5-.4-4.6-3.9-8.1-8.5-8.5 4.6-.4 8.1-3.9 8.5-8.5z"/></svg>',
+  pluss: ikon('<path d="M12 5v14M5 12h14"/>'),
+  hake: ikon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   konto: ikon('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5"/>'),
   kort: ikon('<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>'),
   claude: ikon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>'),
   hjelp: ikon('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17h.01"/>'),
   meny: ikon('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   lukk: ikon('<path d="M6 6l12 12M18 6 6 18"/>'),
-  dok: ikon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h4"/>'),
+  dok: ikon('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'),
   revisor: ikon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="m9.8 14.2 2 2 3.6-4"/>'),
   pil: ikon('<path d="m9 6 6 6-6 6"/>'),
   opp: ikon('<path d="m7 14 5-5 5 5"/>'),
@@ -264,6 +276,8 @@ function kr(n) {
   return `${nf.format(Math.round(n))} kr`;
 }
 const endring = (na, for_) => (na == null || !for_ ? null : ((na - for_) / Math.abs(for_)) * 100);
+// Endringen fra året før som et lite merke med pil, som i prototypen: «↑ 6,2 %». Året står for skjermlesere og i tipset.
+const deltaMerke = (e, aar) => (e == null ? '' : `<span class="delta ${e >= 0 ? 'opp' : 'ned'}" title="Endring fra ${esc(aar)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${e >= 0 ? 'M6 10V2.5M2.5 6 6 2.5 9.5 6' : 'M6 2v7.5M2.5 6 6 9.5 9.5 6'}"/></svg><span class="sr">${e >= 0 ? 'Opp' : 'Ned'} </span>${nf1.format(Math.abs(e))} %<span class="sr"> fra ${esc(aar)}</span></span>`);
 const endringTekst = (e, aar) => (e == null ? '' : `<span class="${e >= 0 ? 'opp' : 'ned'}">${e >= 0 ? '+' : '−'}${nf1.format(Math.abs(e))} % fra ${esc(aar)}</span>`);
 const lenkeSelskap = (orgnr, navn) => (orgnr ? `<a href="#/selskap/${esc(orgnr)}">${esc(navn || orgnrTekst(orgnr))}</a>` : esc(navn));
 const lenkePerson = (id, navn) => (id ? `<a href="#/person/${esc(id)}">${esc(navn)}</a>` : esc(navn));
@@ -571,8 +585,24 @@ function visProfilNavn(p) {
   if (!k) return;
   const epost = $('.t b', k).title;
   $('.t b', k).textContent = p?.navn || epost || 'Innlogget';
-  $('.t > span', k).textContent = p?.firma || 'Konto og abonnement';
   $('.av', k).textContent = p?.navn ? p.navn.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() : epostInitialer(epost || '?');
+  // Kortet øverst i menyen: firmaet, eller navnet eller e-posten når firmaet ikke er fylt ut
+  const f = $('#firma b');
+  if (f) f.textContent = p?.firma || p?.navn || epost || 'Kontoen';
+}
+// Pakken under firmanavnet øverst i menyen. Antallet brukere står bare der kontoen faktisk har tallet: Pro, og når du eier
+// kontoen (/api/konto/brukere gir da de andre brukerne). Ellers står bare pakkenavnet.
+function visFirma() {
+  const t = $('#firma small');
+  if (!t) return;
+  const pakke = PAKKE[minPakke] || 'Basis';
+  t.textContent = pakke;
+  if (!harPro() || !minEier) return;
+  brukerApi().then(d => {
+    if (!d?.eier || !Array.isArray(d.brukere) || !$('#firma small')) return;
+    const n = 1 + d.brukere.filter(b => b.med).length;
+    $('#firma small').textContent = `${pakke} · ${n} ${n === 1 ? 'bruker' : 'brukere'}`;
+  }).catch(() => {});
 }
 function profilModal(p = {}) {
   const d = document.createElement('dialog');
@@ -824,11 +854,11 @@ function visRamme(meg) {
   app.innerHTML = `<div class="ramme">
     <aside class="meny" id="meny">
       <div class="meny-topp">
-        <a class="logo" href="#/">${LOGO}Kløver <span class="merke">Dashboard</span></a>
-        <button type="button" class="ikonknapp" id="sok-mob" aria-label="Søk">${SOK}</button>
+        <a class="logo" href="#/" aria-label="Kløver Dashboard – oversikt"><span class="tile mesh drift">${LOGO}</span>Kløver <span class="merke">Dashboard</span></a>
         <button type="button" class="ikonknapp" id="meny-knapp" aria-expanded="false" aria-controls="meny-innhold" aria-label="Åpne menyen">${IKON.meny}</button>
       </div>
       <div class="meny-innhold" id="meny-innhold">
+        <a class="firma" id="firma" href="#/konto" title="Konto og abonnement"><span class="orb mesh v2" aria-hidden="true"></span><span class="firma-t"><b>${esc(meg.epost || 'Kontoen')}</b><small>${esc(PAKKE[minPakke] || 'Basis')}</small></span>${IKON.velg}</a>
         <button type="button" class="meny-sok" id="sok-knapp">${SOK}<span>Søk</span><kbd>${SOKTAST}</kbd></button>
         <nav aria-label="Dashboard">
           ${menyPunkt('', 'oversikt', 'Oversikt')}
@@ -862,7 +892,10 @@ function visRamme(meg) {
         </div>
       </div>
     </aside>
-    <main class="innhold"><div id="vis"></div></main>
+    <main class="innhold">
+      <header class="topp" id="topp"><nav class="smuler" id="smuler" aria-label="Brødsmuler"></nav><div class="topp-r" id="topp-r"></div></header>
+      <div id="vis"></div>
+    </main>
     <div class="sokpanel" id="sokpanel" hidden>
       <div class="sokpanel-boks" role="dialog" aria-modal="true" aria-label="Søk">
         <label class="sok">${SOK}<span class="sr">Søk</span><input id="sok" type="search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"><kbd>Esc</kbd></label>
@@ -872,13 +905,13 @@ function visRamme(meg) {
     </div>
   </div>`;
   oppdaterTeller();
+  visFirma();
   $('#ut').addEventListener('click', loggUt);
   // Menyen på mobil
   $('#meny-knapp').addEventListener('click', () => settMeny(!$('#meny').classList.contains('apen')));
   // Søkepanelet
   koblSok($('#sok'), $('#sokliste'), { panel: true, lukk: lukkSok });
   $('#sok-knapp').addEventListener('click', apneSok);
-  $('#sok-mob').addEventListener('click', apneSok);
   $('#sokpanel').addEventListener('mousedown', e => { if (e.target.id === 'sokpanel') lukkSok(); });
   // Profilen
   $('#profil').addEventListener('click', () => settProfil($('#profilmeny').hidden));
@@ -1007,6 +1040,24 @@ function huskNylig(href, navn, sub, type) {
 }
 const nylig = () => { try { return JSON.parse(localStorage.getItem('kd-nylig') || '[]'); } catch { return []; } };
 
+// ---------- Topplinjen ----------
+// Øverst i innholdet, som i prototypen: brødsmulene eller sidetittelen til venstre og knappene til høyre.
+// smuler: [[tekst, href], …, [tekst]]. Den siste er siden man står på.
+function settTopp(smuler, knapper = toppKnapper()) {
+  const n = $('#smuler'), k = $('#topp-r');
+  if (!n || !k) return;
+  n.innerHTML = smuler.map(([t, h], i) => (i === smuler.length - 1 ? `<span aria-current="page" id="smule-sist">${t}</span>` : `<a href="${esc(h)}">${esc(t)}</a><span class="sl" aria-hidden="true">/</span>`)).join('');
+  k.innerHTML = knapper;
+}
+// Knappene på oversikten og verktøysidene: Claude-koblingen på kontosiden, det siste selskapet eller personen du så
+// (nylig sett, i denne nettleseren), og en ny kundekontroll
+function toppKnapper() {
+  const sist = nylig()[0];
+  return `<a class="topp-lenke" href="#/konto/claude">Koble til Claude</a>${sist?.href ? `<a class="knapp liten skjul-mob" href="${esc(sist.href)}" title="${esc(sist.navn || '')}">Sist sett</a>` : ''}<a class="knapp liten svart" href="#/kundekontroll">${PLUSS}Ny kundekontroll</a>`;
+}
+const SIDETITTEL = { overvaking: 'Overvåking', konto: 'Konto og abonnement', segmentering: 'Segmentering', kundekontroll: 'Kundekontroll', rapporter: 'Rapporter',
+  sanksjonssjekk: 'Sanksjonssjekk', regnskapsforere: 'Regnskapsførere', holding: 'Holdingselskaper', nyetableringer: 'Nyetableringer', bransjetall: 'Bransjetall' };
+
 // ---------- Adressene ----------
 let ruteNr = 0;
 async function rute() {
@@ -1015,6 +1066,14 @@ async function rute() {
   const meny = !deler.length ? 'oversikt' : VERKTOY[deler[0]] || deler[0] === 'overvaking' ? deler[0] : '';
   document.querySelectorAll('[data-meny]').forEach(a => (a.dataset.meny === meny ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   settMeny(false); settProfil(false); lukkSok();
+  // Selskapssiden går helt ut til kantene (fanene og panelet til høyre). De andre sidene har luft rundt seg.
+  const sel = deler[0] === 'selskap' && /^\d{9}$/.test(deler[1] || '');
+  $('#vis')?.classList.toggle('vis-selskap', sel);
+  // Selskapssiden setter topplinjen selv (visSelskap), og lar den stå når man bytter fane
+  if (sel) { /* visSelskap */ } else if (deler[0] === 'person' && deler[1]) settTopp([['Personer', '#/'], [sk('sk-navn')]]);
+  else if (deler[0] === 'konto' && deler[1] === 'pakke') settTopp([['Konto og abonnement', '#/konto'], ['Bytt pakke']]);
+  else if (deler[0] === 'rapporter' && deler[1]) settTopp([['Rapporter', '#/rapporter'], ['Rapport']]);
+  else settTopp([[esc(SIDETITTEL[deler[0]] || 'Oversikt')]]);
   window.scrollTo(0, 0);
   if (deler[0] === 'selskap' && /^\d{9}$/.test(deler[1] || '')) await visSelskap(deler[1], deler[2] || 'oversikt', mitt);
   else if (deler[0] === 'person' && deler[1]) await visPerson(deler[1], mitt);
@@ -1046,15 +1105,15 @@ async function visOversikt(mitt) {
       <p class="hilsen">${hilsen}</p>
       <h1>Hva vil du finne ut i dag?</h1>
       <div class="sokvegg">
-        <label class="sok stor">${SOK}<span class="sr">Søk</span><input id="ov-sok" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ov-sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"></label>
+        <label class="sok stor">${SOK}<span class="sr">Søk</span><input id="ov-sok" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ov-sokliste" placeholder="Søk etter selskap, person eller organisasjonsnummer"><kbd>${SOKTAST}</kbd></label>
         <div id="ov-sokliste" class="sokliste" role="listbox" hidden></div>
       </div>
     </section>
-    <section class="stabel liten-gap">
+    <section class="stabel blokk">
       <h2 class="seksjon-h">Verktøy</h2>
       <div class="snarveier">${SNARVEIER.map(([k, t, d]) => `<a class="snarvei" href="#/${k}"><span class="ik">${IKON[k]}</span><span><b>${esc(t)}</b><span>${esc(d)}</span></span></a>`).join('')}</div>
     </section>
-    <div class="rutenett to"><div id="ov-folger">${laster()}</div><div id="ov-hoyre">${laster()}</div></div>
+    <div class="ov-to"><div id="ov-folger">${laster()}</div><div id="ov-hoyre" class="stabel">${laster()}</div></div>
   </div>`;
   koblSok($('#ov-sok'), $('#ov-sokliste'));
   const ov = await api('overvaking', {}).catch(e => ({ feil: e.message }));
@@ -1064,33 +1123,56 @@ async function visOversikt(mitt) {
   if (!ov.selskaper?.length) { $('#ov-hoyre').innerHTML = nyligKort() || tipsKort(); return; }
   const e = await api('endringer', {}).catch(x => ({ feil: x.message }));
   if (!gjeldende(mitt)) return;
-  $('#ov-hoyre').innerHTML = endringKort('Endringer siste 7 dager', e) + (nyligKort() ? `<div class="mellomrom"></div>${nyligKort()}` : '');
+  $('#ov-hoyre').innerHTML = hendelserKort('Endringer siste 7 dager', e) + nyligKort();
 }
+// Listekort som i prototypen: overskrift med en knapp eller kilde til høyre, og rader med hårstrek mellom
+const listeKort = (tittel, hoyre, rader) => `<section class="kort liste-kort"><div class="kort-h"><h2>${esc(tittel)}</h2>${hoyre}</div>${rader}</section>`;
+const lkRad = (href, av, navn, sub, hoyre = '', person = false) => `<li><a href="${esc(href)}"><span class="av rund${person ? ' pe' : ''}">${esc(av)}</span><span class="rad-t"><b>${esc(navn)}</b><small>${esc(sub)}</small></span>${hoyre ? `<span class="rad-m">${hoyre}</span>` : ''}</a></li>`;
 function folgerKort(ov) {
   if (ov.feil) return feilKort(ov.feil);
-  const rader = (ov.selskaper || []).slice(0, 8).map(s => `<a class="rad" href="#/selskap/${esc(s.orgnr)}"><span class="av">${esc(initialer(s.navn))}</span><span class="t"><b>${esc(s.navn)}</b><span class="s">${[orgnrTekst(s.orgnr), s.kommune].filter(Boolean).map(esc).join(' · ')}</span></span></a>`).join('');
-  return kort('Selskapene du følger', rader ? `<div class="rader">${rader}</div><a class="mer" href="#/overvaking">Se alle og endringene →</a>`
-    : `<div class="tomt"><span class="ik">${IKON.overvaking}</span><p><b>Følg selskapene du jobber med</b>Åpne et selskap og trykk «Følg selskapet». Da ser du her og under Overvåking hva som endrer seg: roller, adresse, regnskap, konkurs og mer. Listen er den samme som i Claude.</p></div>`);
+  const sel = (ov.selskaper || []).slice(0, 8);
+  if (!sel.length) return kort('Selskaper du følger', `<div class="tomt"><span class="ik">${IKON.overvaking}</span><p><b>Følg selskapene du jobber med</b>Åpne et selskap og trykk «Følg selskapet». Da ser du her og under Overvåking hva som endrer seg: roller, adresse, regnskap, konkurs og mer. Listen er den samme som i Claude.</p></div>`);
+  // Til høyre: hvem selskapet er kunde av, eller når du begynte å følge det
+  const hoyre = s => (s.kunde_av?.length ? kundeAv(s.kunde_av.slice(0, 1)) : s.lagt_til ? `Fulgt fra ${esc(dato(s.lagt_til))}` : '');
+  return listeKort('Selskaper du følger', '<a class="knapp liten" href="#/overvaking">Se alle</a>',
+    `<ul class="lk-rader">${sel.map(s => lkRad(`#/selskap/${s.orgnr}`, initialer(s.navn), s.navn, [orgnrTekst(s.orgnr), s.kommune].filter(Boolean).join(' · '), hoyre(s))).join('')}</ul>`);
 }
 function nyligKort() {
   const l = nylig();
   if (!l.length) return '';
-  return kort('Nylig sett', `<div class="rader">${l.slice(0, 6).map(x => `<a class="rad" href="${esc(x.href)}"><span class="av${x.type === 'person' ? ' pe' : ''}">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${esc(x.sub || '')}</span></span></a>`).join('')}</div>`);
+  return listeKort('Nylig sett', '', `<ul class="lk-rader">${l.slice(0, 6).map(x => lkRad(x.href, initialer(x.navn), x.navn, x.sub || '', '', x.type === 'person')).join('')}</ul>`);
 }
 const tipsKort = () => kort('Kom i gang', `<ul class="tips">
   <li><span class="nr">1</span><span><b>Søk etter et selskap eller en person</b>Trykk ${SOKTAST} hvor som helst, eller bruk feltet over.</span></li>
   <li><span class="nr">2</span><span><b>Følg selskapene du jobber med</b>Du får endringene samlet her og under Overvåking.</span></li>
   <li><span class="nr">3</span><span><b>Bruk de samme tallene i Claude</b>Abonnementet gir også Kløver MCP for Claude. <a href="${NETTSIDE}/#/claude?til=oppsett" target="_blank" rel="noopener">Slik kobler du til</a></span></li>
 </ul>`);
+// Dato som «4. aug.», med året når det ikke er i år: «25. juni 2025»
+function datoKort(v, medAar = false) {
+  const d = /^\d{4}-\d{2}-\d{2}/.test(v || '') ? new Date(`${v.slice(0, 10)}T12:00:00`) : null;
+  if (!d || Number.isNaN(+d)) return esc(v || '');
+  return d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', ...(!medAar && d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+}
+// Ikonet for en endring etter hvor den kommer fra
+const hendIkon = k => (k === 'Roller' ? IKON.regnskapsforere : k === 'Enhetsregisteret' ? IKON.bygg : IKON.dok);
+// Endringene i selskapene du følger, som én liste med ikonfliser: hva, hvilket selskap og datoen. Raden åpner fanen
+// Endringer for selskapet, der «Åpne» går videre til kunngjøringen.
+function hendelserKort(tittel, e) {
+  if (e.feil) return feilKort(e.feil);
+  const alle = (e.selskaper || []).flatMap(s => (s.endringer || []).map(x => ({ ...x, s }))).sort((a, b) => String(b.dato).localeCompare(String(a.dato)));
+  const rader = alle.slice(0, 8).map(x => `<li><a href="#/selskap/${esc(x.s.orgnr)}/endringer"><span class="ik">${hendIkon(x.kilde)}</span><span class="rad-t"><b>${esc(x.hva)}</b><small>${esc(x.s.navn || orgnrTekst(x.s.orgnr))}${x.s.status ? ` · ${esc(x.s.status)}` : ''}</small></span><span class="d">${datoKort(x.dato)}</span></a></li>`).join('');
+  return listeKort(tittel, e.kilde ? `<span class="kilde">${esc(e.kilde)}</span>` : '',
+    rader ? `<ul class="lk-hend">${rader}</ul>${alle.length > 8 ? '<a class="lk-mer" href="#/overvaking">Se alle endringene</a>' : ''}` : '<p class="tom lk-tom">Ingen endringer i perioden.</p>');
+}
 // Hvem et selskap er kunde av, når du følger kundene til et selskap (Overvåking)
 const kundeAv = av => (av || []).map(n => `<span class="kunde-av">Kunde av ${esc(n)}</span>`).join('');
 // Knappen «Åpne» på én endring: /api/kilde i MCP-en (kildelenke.js) sender videre til kunngjøringen, tildelingen i
 // Støtteregisteret eller selskapets side hos Brønnøysundregistrene. Bare teksten før kolon sendes med, så navn på
 // personer ikke havner i adressen.
+const kildeUrl = (orgnr, x) => `/api/kilde?${new URLSearchParams({ orgnr, dato: String(x.dato || '').slice(0, 10), kilde: x.kilde || '', hva: String(x.hva || '').split(':')[0].replace(/\s*\(.*$/, '') })}`;
 function kildeKnapp(orgnr, x) {
-  const q = new URLSearchParams({ orgnr, dato: String(x.dato || '').slice(0, 10), kilde: x.kilde || '', hva: String(x.hva || '').split(':')[0].replace(/\s*\(.*$/, '') });
   const hvor = x.kilde === 'Støtteregisteret' ? 'Støtteregisteret' : 'Brønnøysundregistrene';
-  return `<a class="endr-kilde" href="/api/kilde?${esc(q.toString())}" target="_blank" rel="noopener" title="Åpne endringen hos ${hvor}">Åpne${IKON.nettside}<span class="sr"> hos ${hvor}</span></a>`;
+  return `<a class="endr-kilde" href="${esc(kildeUrl(orgnr, x))}" target="_blank" rel="noopener" title="Åpne endringen hos ${hvor}">Åpne${IKON.nettside}<span class="sr"> hos ${hvor}</span></a>`;
 }
 // Rolleendringene på fanen Endringer: uten selskap og organisasjonsnummer (det er selskapet du står på), og med «Åpne».
 // «registrert» er når rollene ble endret i registeret, og treffer kunngjøringen bedre enn natten Kløver så endringen.
@@ -1319,39 +1401,56 @@ const FANER = [['oversikt', 'Oversikt'], ['regnskap', 'Regnskap'], ['aarsregnska
 // Regnskapsførere og revisorer (næringskode 69.2) har kundelister
 const erByraa = s => [].concat(s.naering || []).some(n => /^69\.2/.test(n));
 
-// Toppen av selskapet som på kløver.com: status, navn og næring som tekst til venstre (ingen bokser rundt lange tekster),
-// og faktaene i et kort til høyre. På mobil ligger kortet under knappene.
-const selskapKnapper = orgnr => `<div class="knapper"><button type="button" class="knapp lys" data-firmarapport="${esc(orgnr)}" data-pro="firmarapport">${IKON.dok}<span>Firmarapport</span>${harPro() ? '' : '<span class="merke">Pro</span>'}</button>
-            <a class="knapp lys" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">Åpne på kloverdata.no${IKON.nettside}</a></div>`;
-const orgnrFakta = orgnr => `<span>${esc(orgnrTekst(orgnr))}</span><button type="button" class="kopier-nr" id="kopier-nr" aria-label="Kopier organisasjonsnummeret" title="Kopier">${IKON.kopi}</button>`;
+// Selskapssiden som i prototypen: brødsmulene og knappene i topplinjen, fanene under, og så navnet, nøkkeltallene og
+// fanen til venstre og faktaene, de største eierne og Claude i et panel til høyre. På smale skjermer ligger panelet under.
+const selskapKnapper = orgnr => `<button type="button" class="topp-lenke" id="kopier-nr" aria-label="Kopier organisasjonsnummeret">${IKON.kopi}<span>Kopier org.nr</span></button>
+  <button type="button" class="knapp liten kun-ikon-mob" data-firmarapport="${esc(orgnr)}" data-pro="firmarapport">${IKON.dok}<span>Firmarapport</span>${harPro() ? '' : '<span class="merke">Pro</span>'}</button>
+  <button type="button" class="knapp liten svart" id="folg" disabled>${PLUSS}<span>Følg selskapet</span></button>`;
 const faneMeny = (orgnr, faner) => `<nav class="faner" aria-label="Om selskapet">${faner.map(([k, t]) => `<a href="#/selskap/${esc(orgnr)}/${k}" data-fane="${k}">${esc(t)}</a>`).join('')}</nav>`;
+// Navnet med flisen, og status, selskapsform, kommune og ansatte på linjen under
 function selskapTopp(orgnr, s) {
-  const n = [].concat(s.naering || [])[0];
   const form = s.organisasjonsform?.replace(/ \(.*\)$/, ''), kommune = s.kommune?.replace(/ \(\d+\)$/, '');
   const tidligere = (s.tidligere_navn || []).map(h => h.navn).filter(Boolean);
-  const fakta = [
-    ['Org.nr', orgnrFakta(orgnr)],
-    form && ['Selskapsform', esc(form)],
-    kommune && ['Kommune', esc(kommune)],
-    typeof s.ansatte === 'number' && ['Ansatte', nf.format(s.ansatte)],
-    s.stiftet && ['Stiftet', esc(dato(s.stiftet))],
-  ].filter(Boolean);
-  return `<div class="selskap-topp">
-        <div class="st-hoved">
-          <div class="st-linje">${s.status ? `<span class="st-status ${s.status === 'Aktiv' ? 'aktiv' : 'stopp'}"><i></i>${esc(s.status)}</span>` : ''}<button type="button" class="folg-lenke" id="folg" disabled>${PLUSS}<span>Følg selskapet</span></button></div>
-          <h1>${esc(s.navn)}</h1>
-          ${tidligere.length ? `<p class="st-tidl">Tidligere navn: ${tidligere.map(esc).join(', ')}</p>` : ''}
-          ${n ? `<p class="st-naering">${esc(n)}</p>` : ''}
-          ${selskapKnapper(orgnr)}
-        </div>
-        <dl class="kort st-fakta">${fakta.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+  const meta = [
+    s.status && `<span class="st${s.status === 'Aktiv' ? '' : ' stopp'}"><i class="dot"></i>${esc(s.status)}</span>`,
+    form && `<span>${esc(form)}</span>`, kommune && `<span>${esc(kommune)}</span>`,
+    typeof s.ansatte === 'number' && `<span>${nf.format(s.ansatte)} ${s.ansatte === 1 ? 'ansatt' : 'ansatte'}</span>`,
+  ].filter(Boolean).join('');
+  return `<div class="sel-id">
+        <span class="tile lg mesh drift v3" aria-hidden="true">${LOGO}</span>
+        <div class="sel-id-t"><h1 class="sel-n">${esc(s.navn)}</h1>${meta ? `<p class="sel-c">${meta}</p>` : ''}${tidligere.length ? `<p class="sel-tidl">Tidligere navn: ${tidligere.map(esc).join(', ')}</p>` : ''}</div>
       </div>`;
 }
-// Mens selskapet hentes: organisasjonsnummeret, knappene, etikettene og fanene står, og skjelett der navnet og faktaene kommer
-const selskapToppSk = orgnr => `<div class="selskap-topp" aria-busy="true">
-        <div class="st-hoved"><div class="st-linje">${sk('sk-status')}</div><h1>${sk('sk-h1')}</h1><p class="st-naering">${sk('sk-naering')}</p>${selskapKnapper(orgnr)}</div>
-        <dl class="kort st-fakta"><div><dt>Org.nr</dt><dd>${orgnrFakta(orgnr)}</dd></div>${['Selskapsform', 'Kommune', 'Ansatte', 'Stiftet'].map(k => `<div><dt>${k}</dt><dd>${sk('sk-fakta')}</dd></div>`).join('')}</dl>
-      </div>`;
+// Mens selskapet hentes: flisen står, og skjelett der navnet og linjen under kommer
+const selskapToppSk = () => `<div class="sel-id" aria-busy="true"><span class="tile lg mesh drift v3" aria-hidden="true">${LOGO}</span><div class="sel-id-t"><h1 class="sel-n">${sk('sk-h1')}</h1><p class="sel-c">${sk('sk-naering')}</p></div></div>`;
+
+// Panelet til høyre: fakta (fra selskapet og rollene), de største eierne og kortet om Claude
+const fakta = (ik, etikett_, verdi) => `<li>${ik}<span><small>${etikett_}</small>${verdi}</span></li>`;
+function panelFakta(orgnr, s, ro) {
+  const finn = navn => (ro?.grupper || []).flatMap(g => g.roller).find(x => x.rolle === navn);
+  const hvem = x => (x.person_id ? lenkePerson(x.person_id, x.navn) : x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : esc(x.navn));
+  const n = [].concat(s?.naering || [])[0];
+  const rader = [fakta(IKON.bygg, 'Org.nr', esc(orgnrTekst(orgnr)))];
+  if (!s) rader.push(fakta(IKON.kalender, 'Stiftet', sk('sk-fakta')));
+  else {
+    if (s.stiftet) rader.push(fakta(IKON.kalender, 'Stiftet', esc(dato(s.stiftet))));
+    if (n) rader.push(fakta(IKON.liste, 'Næring', esc(n)));
+  }
+  const roller = [['Daglig leder', IKON.person], ['Styrets leder', IKON.regnskapsforere], ['Revisor', IKON.kundekontroll], ['Regnskapsfører', IKON.dok]];
+  if (ro === undefined) roller.slice(0, 2).forEach(([r, ik]) => rader.push(fakta(ik, r, sk('sk-navn'))));
+  else roller.forEach(([r, ik]) => { const x = finn(r); if (x) rader.push(fakta(ik, r, hvem(x))); });
+  return `<ul class="fakta">${rader.join('')}</ul>`;
+}
+const panelEiere = ei => (ei?.aksjonaerer?.length ? `<p class="panel-h panel-h2">${IKON.holding}Største eiere</p>
+  <ul class="eiere">${ei.aksjonaerer.slice(0, 5).map(a => `<li><span class="ee-n">${a.orgnr ? lenkeSelskap(a.orgnr, a.navn) : a.person_id ? lenkePerson(a.person_id, a.navn) : esc(a.navn)}</span><progress max="100" value="${Math.max(0, Math.min(100, +a.andel_prosent || 0))}">${esc(pst(a.andel_prosent))}</progress><b>${esc(pst(a.andel_prosent))}</b></li>`).join('')}</ul>
+  ${ei.kilde ? `<p class="kilde">${esc(ei.kilde)}</p>` : ''}` : '');
+const selskapPanel = orgnr => `<aside class="panel" aria-label="Fakta om selskapet">
+    <p class="panel-h">${IKON.liste}Fakta</p>
+    <div data-panel="fakta">${panelFakta(orgnr, null, undefined)}</div>
+    <div data-panel="eiere"></div>
+    <a class="claude-kort mesh drift v4" href="#/konto/claude"><span class="shade" aria-hidden="true"></span>${IKON.stjerne}<span><b>Spør Claude om selskapet</b><small>Kløver MCP for Claude</small></span></a>
+    <a class="panel-lenke" href="${NETTSIDE}/#/selskap/${esc(orgnr)}" target="_blank" rel="noopener">${IKON.nettside}<span>Åpne på kloverdata.no</span></a>
+  </aside>`;
 
 async function visSelskap(orgnr, fane, mitt) {
   const vis = $('#vis');
@@ -1360,19 +1459,30 @@ async function visSelskap(orgnr, fane, mitt) {
   // de trenger næringen). api husker svarene, så fanen får de samme kallene når den fylles.
   if (fane === 'oversikt') oversiktKall(orgnr, false); else FANE_KALL[fane]?.(orgnr);
   // Siden tegnes med en gang og fylles ovenfra: toppen når selskapet er hentet, så fanen. Til da står skjelettet bare
-  // der navnet, faktaene og tallene kommer.
+  // der navnet, faktaene og tallene kommer. Topplinjen og panelet blir stående når man bytter fane.
   let ramme = vis.querySelector(`[data-selskap="${orgnr}"]`);
   if (!ramme) {
-    vis.innerHTML = `<div class="stabel" data-selskap="${esc(orgnr)}">
-      <nav class="sti" aria-label="Brødsmuler"><a href="#/">Oversikt</a> / <span id="sti-navn">${sk('sk-navn')}</span></nav>
-      ${selskapToppSk(orgnr)}
+    settTopp([['Selskaper', '#/'], [sk('sk-navn')]], selskapKnapper(orgnr));
+    vis.innerHTML = `<div data-selskap="${esc(orgnr)}">
       ${faneMeny(orgnr, FANER.filter(([k]) => k !== 'kunder'))}
-      <div id="fane"></div>
+      <div class="sel-g"><div class="sel-h">${selskapToppSk()}<div id="fane"></div></div>${selskapPanel(orgnr)}</div>
     </div>`;
     ramme = vis.firstElementChild;
+    $('#kopier-nr')?.addEventListener('click', async e => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(orgnr); } catch (er) { return; }
+      b.classList.add('ok'); b.innerHTML = `${IKON.hake}<span>Kopiert</span>`;
+      setTimeout(() => { b.classList.remove('ok'); b.innerHTML = `${IKON.kopi}<span>Kopier org.nr</span>`; }, 1600);
+    });
+    // Panelet: rollene og eierne er de samme kallene som oversikten bruker
+    const panel = $('.panel', ramme);
+    api('roller', { orgnr }).catch(() => null).then(ro => { if (panel.isConnected) { panel.dataset.ro = '1'; panelRoller.set(orgnr, ro); fyllFakta(orgnr, panel); } });
+    api('eiere', { orgnr }).catch(() => null).then(ei => { const el = panel.isConnected && $('[data-panel="eiere"]', panel); if (el) el.innerHTML = panelEiere(ei); });
   }
   const merkFane = () => {
     ramme.querySelectorAll('[data-fane]').forEach(a => (a.dataset.fane === fane ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    // Panelet står ved oversikten. De andre fanene har brede tabeller og kart, og får hele bredden.
+    $('.sel-g', ramme)?.classList.toggle('uten-panel', fane !== 'oversikt');
     // På mobil kan fanene sveipes: vis fanen man står på
     const fr = ramme.querySelector('.faner'), valgt = fr?.querySelector('[aria-current]');
     if (valgt && fr.scrollWidth > fr.clientWidth) fr.scrollLeft += valgt.getBoundingClientRect().left - fr.getBoundingClientRect().left - 16;
@@ -1390,16 +1500,12 @@ async function visSelskap(orgnr, fane, mitt) {
   huskNylig(`#/selskap/${orgnr}`, s.navn, [orgnrTekst(orgnr), s.kommune?.replace(/ \(\d+\)$/, '')].filter(Boolean).join(' · '), 'selskap');
   if (!ramme.dataset.klar) {
     ramme.dataset.klar = '1';
-    $('#sti-navn', ramme).textContent = s.navn;
-    $('.selskap-topp', ramme).outerHTML = selskapTopp(orgnr, s);
+    if ($('#smule-sist')) $('#smule-sist').textContent = s.navn;
+    $('.sel-id', ramme).outerHTML = selskapTopp(orgnr, s);
     $('.faner', ramme).outerHTML = faneMeny(orgnr, faner);
+    panelSelskap.set(orgnr, s);
+    fyllFakta(orgnr, $('.panel', ramme));
     oppdaterFolg(orgnr);
-    $('#kopier-nr')?.addEventListener('click', async e => {
-      const b = e.currentTarget;
-      try { await navigator.clipboard.writeText(orgnr); } catch (er) { return; }
-      b.classList.add('ok'); b.innerHTML = HAKE; b.title = 'Kopiert';
-      setTimeout(() => { b.classList.remove('ok'); b.innerHTML = IKON.kopi; b.title = 'Kopier'; }, 1600);
-    });
   }
   merkFane();
   // Så fanen. Oversikten tegnes på nytt med grunndataene og ansatte fra selskapet. De andre fanene står allerede med
@@ -1415,16 +1521,22 @@ async function visSelskap(orgnr, fane, mitt) {
     if (gjeldende(mitt)) boks.innerHTML = feilKort(e);
   }
 }
+// Faktaene i panelet fylles når selskapet og rollene er hentet, i den rekkefølgen svarene kommer
+const panelSelskap = new Map(), panelRoller = new Map();
+function fyllFakta(orgnr, panel) {
+  const el = panel?.isConnected && $('[data-panel="fakta"]', panel);
+  if (el) el.innerHTML = panelFakta(orgnr, panelSelskap.get(orgnr), panel.dataset.ro ? panelRoller.get(orgnr) : undefined);
+}
 
 async function oppdaterFolg(orgnr) {
   const b = $('#folg');
   const ov = await api('overvaking', {}).catch(() => null);
   if (!b || !ov) return;
-  // Lenken ved statusen: «Følg selskapet», eller «Følger» med hake. Trykk på «Følger» for å slutte å følge. Kunder av
-  // selskapene du følger kundene til, kan også fjernes, og kommer da ikke tilbake med kundelisten.
+  // Knappen i topplinjen: «Følg selskapet» (svart), eller «Følger» med hake (hvit). Trykk på «Følger» for å slutte å
+  // følge. Kunder av selskapene du følger kundene til, kan også fjernes, og kommer da ikke tilbake med kundelisten.
   const rad = (ov.selskaper || []).find(x => x.orgnr === orgnr), folger = !!rad;
-  b.disabled = false; b.classList.toggle('folger', folger);
-  b.innerHTML = folger ? `${HAKE}<span>Følger</span>` : `${PLUSS}<span>Følg selskapet</span>`;
+  b.disabled = false; b.classList.toggle('svart', !folger);
+  b.innerHTML = folger ? `${IKON.hake}<span>Følger</span>` : `${PLUSS}<span>Følg selskapet</span>`;
   b.title = folger ? `${rad.kunde_av?.length ? `Kunde av ${rad.kunde_av.join(' og ')}. ` : ''}Trykk for å slutte å følge.` : '';
   b.onclick = async () => {
     b.disabled = true;
@@ -1621,11 +1733,9 @@ const oversiktKall = (orgnr, byraa) => ({
 // Skjelett: grå, glidende felt der tallene og navnene kommer. Overskriftene og etikettene står fra start.
 const sk = (b = '') => `<span class="sk ${b}" aria-hidden="true"></span>`;
 const skKort = (tittel, linjer = 3) => kort(tittel, `<div class="sk-linjer" aria-busy="true">${Array.from({ length: linjer }, (_, i) => sk(i % 3 === 2 ? 'sk-kort' : 'sk-lang')).join('')}</div>`);
-const SK_NOKKELTALL = `<div class="kort-topp"><h2>Nøkkeltall ${sk('sk-aar')}</h2></div><div class="rutenett fire" aria-busy="true">${['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Egenkapital']
-  .map(n => `<div class="kort tall"><span class="mut">${n}</span><b>${sk('sk-tall')}</b>${sk('sk-kort')}</div>`).join('')}</div>`;
+const SK_NOKKELTALL = `<div class="rutenett fire" aria-busy="true">${['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Egenkapital']
+  .map(n => `<div class="kort tall"><span class="mut">${n}</span><b>${sk('sk-tall')}</b>${sk('sk-kort')}</div>`).join('')}</div><p class="kilde stats-src">${sk('sk-linje')}</p>`;
 const SK_GRAF = `<section class="kort sk-graf" aria-busy="true"><b class="mut">Tallene år for år</b>${sk('sk-flate')}</section>`;
-const SK_ROLLER = kort('Roller', `<div class="rader" aria-busy="true">${['Daglig leder', 'Styrets leder', 'Revisor', 'Regnskapsfører'].map(n => `<div class="rad enkel"><span class="mut">${n}</span>${sk('sk-navn')}</div>`).join('')}</div>`);
-const SK_EIERE = skKort('Største aksjonærer', 3);
 const OV = {
   regnskap(orgnr, r) {
     const aar = [...(r?.aar || [])].sort((a, b) => (a.aar > b.aar ? 1 : -1));
@@ -1633,27 +1743,15 @@ const OV = {
     // Regnskap i annen valuta (Equinor fører i USD): beløpene får valutakoden, ikke «kr»
     const v = siste?.valuta && siste.valuta !== 'NOK' ? siste.valuta : null;
     const belop = n => (v && n != null && n !== '' ? kr(n).replace(/ kr$/, ` ${v}`) : kr(n));
-    const tall = (navn, fn) => `<div class="kort tall"><span class="mut">${navn}</span><b>${belop(fn(siste))}</b>${forrige ? endringTekst(endring(fn(siste), fn(forrige)), forrige.aar) : ''}</div>`;
-    const nokkeltall = siste ? `<div class="kort-topp"><h2>Nøkkeltall ${esc(siste.aar)}</h2><span class="mut liten">${r.type === 'konsern' ? 'Konsernregnskap' : 'Selskapsregnskap'}${siste.valuta && siste.valuta !== 'NOK' ? `, ${esc(siste.valuta)}` : ''}</span></div>
-      <div class="rutenett fire">${tall('Driftsinntekter', a => a.resultat?.sum_driftsinntekter)}${tall('Driftsresultat', a => a.resultat?.driftsresultat)}${tall('Årsresultat', a => a.resultat?.aarsresultat)}${tall('Egenkapital', a => a.balanse?.egenkapital)}</div>`
+    const tall = (navn, fn) => `<div class="kort tall"><span class="mut">${navn}</span><b>${belop(fn(siste))}</b>${forrige ? deltaMerke(endring(fn(siste), fn(forrige)), forrige.aar) : ''}</div>`;
+    const nokkeltall = siste ? `<div class="rutenett fire">${tall(`Driftsinntekter ${esc(siste.aar)}`, a => a.resultat?.sum_driftsinntekter)}${tall('Driftsresultat', a => a.resultat?.driftsresultat)}${tall('Årsresultat', a => a.resultat?.aarsresultat)}${tall('Egenkapital', a => a.balanse?.egenkapital)}</div>
+      <p class="kilde stats-src">${r.type === 'konsern' ? 'Konsern' : 'Selskap'}${siste.valuta && siste.valuta !== 'NOK' ? `, beløp i ${esc(siste.valuta)}` : ''}${r.kilde ? `. Kilde: ${esc(r.kilde)}` : ''}</p>`
       : '<div class="kort"><p class="tom">Regnskapsregisteret har ingen regnskap for dette selskapet.</p></div>';
     GRAF.set(orgnr, { aar, v });
     const utvikling = aar.length > 1 ? `<section class="kort gk" data-gk-kort><div class="gk-meny" role="tablist" aria-label="Velg nøkkeltall"></div>
       <div class="gk-plot"><div class="gk-topp"><b data-gk-navn></b><span class="mut liten">${esc(aar[0].aar)}–${esc(aar.at(-1).aar)}${v ? `, beløp i ${esc(v)}` : ''}</span></div>
         <div class="gk-graf" data-gk-graf tabindex="0" aria-label="Graf. Bruk piltastene for å bytte år."></div>${kilde(r.kilde)}</div></section>` : '';
     return { nokkeltall, utvikling };
-  },
-  roller(orgnr, ro) {
-    const finn = navn => (ro?.grupper || []).flatMap(g => g.roller).find(x => x.rolle === navn);
-    const rolleRad = (navn, x) => (x ? `<div class="rad enkel"><span class="mut">${esc(navn)}</span>${x.person_id ? lenkePerson(x.person_id, x.navn) : x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : esc(x.navn)}</div>` : '');
-    const roller = ro ? kort('Roller', `<div class="rader">${rolleRad('Daglig leder', finn('Daglig leder'))}${rolleRad('Styrets leder', finn('Styrets leder'))}${rolleRad('Revisor', finn('Revisor'))}${rolleRad('Regnskapsfører', finn('Regnskapsfører'))}</div>
-      <a class="mer" href="#/selskap/${esc(orgnr)}/roller">Signatur og prokura →</a>`) : '';
-    return roller;
-  },
-  eiere(orgnr, ei) {
-    const eiere = ei?.aksjonaerer?.length ? kort('Største aksjonærer', `${ei.aksjonaerer.slice(0, 5).map(a => stolpe(a.orgnr ? lenkeSelskap(a.orgnr, a.navn) : lenkePerson(a.person_id, a.navn), pst(a.andel_prosent), a.andel_prosent)).join('')}
-      <a class="mer" href="#/selskap/${esc(orgnr)}/eiere">Endelige eiere og konsern →</a>`, { kilde: ei.kilde }) : '';
-    return eiere;
   },
   kunder(orgnr, ku) {
     const pkb = ku?.byraa?.omsetning_per_kunde;
@@ -1687,6 +1785,8 @@ const OV = {
 // selskapet, og fanen kaller dem på nytt når den fylles: api husker svarene. Feil blir til { feil } eller null, så hver
 // del av fanen viser sin egen feil.
 const feilSvar = e => ({ feil: e.message });
+// Endringene det siste året for ett selskap (fanen Endringer og kunngjøringene på oversikten)
+const endrArgs = o => ({ orgnr: [o], fra_dato: new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10) });
 const FANE_KALL = {
   regnskap: o => ({ r: api('regnskap', { orgnr: o, type: 'selskap' }).catch(feilSvar) }),
   aarsregnskap: o => ({ d: api('aarsregnskap_pdf', { orgnr: o }).catch(feilSvar) }),
@@ -1697,7 +1797,7 @@ const FANE_KALL = {
   kundekontroll: o => ({ d: api('kundekontroll', { orgnr: o }).catch(feilSvar) }),
   sanksjoner: o => ({ d: api('sanksjonssjekk', { orgnr: o }).catch(feilSvar) }),
   stotte: o => ({ st: api('offentlig_stotte', { orgnr: o }).catch(feilSvar), an: api('anbud', { orgnr: o, antall: 20 }).catch(feilSvar), fo: api('forskningsmidler', { orgnr: o }).catch(() => null) }),
-  endringer: o => ({ e: api('endringer', { orgnr: [o], fra_dato: new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10) }).catch(feilSvar),
+  endringer: o => ({ e: api('endringer', endrArgs(o)).catch(feilSvar),
     re: api('rolleendringer', { orgnr: o }).catch(() => null) }),
 };
 // Fyller en del av fanen når svaret kommer, så lenge fanen fortsatt vises. Tomme deler skjules (CSS: [data-del]:empty).
@@ -1710,8 +1810,52 @@ const fyllDel = (boks, navn, html) => {
 // Tabell der kolonneoverskriftene står og cellene er grå
 const skTabell = (kolonner, rader = 5) => `<div class="tabellboks" aria-busy="true"><table><thead><tr>${kolonner.map(k => `<th scope="col">${esc(etikett(k))}</th>`).join('')}</tr></thead>
   <tbody>${Array.from({ length: rader }, () => `<tr>${kolonner.map((k, j) => `<td>${sk(j ? 'sk-celle' : 'sk-navn')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+// «Dokumenter og kunngjøringer» på oversikten, som i prototypen: en bryter mellom de to listene og et filter over dem.
+// Dokumentene er årsregnskapene som PDF, fanene med roller og eiere og nettsiden. Kunngjøringene er endringene det siste
+// året, og hver åpner kunngjøringen hos Brønnøysundregistrene (kildeUrl).
+const dlHode = (filter = true) => `<div class="liste-h"><h2 class="seksjon-h">Dokumenter og kunngjøringer</h2>
+  <div class="bryter" role="group" aria-label="Dokumenter eller kunngjøringer"><button type="button" data-dl="dok" aria-pressed="true">Dokumenter</button><button type="button" data-dl="kun" aria-pressed="false">Kunngjøringer</button></div></div>
+  <label class="sokfelt">${SOK}<span class="sr">Søk i listen</span><input type="search" autocomplete="off" placeholder="Søk i dokumentene …" data-dl-filter${filter ? '' : ' disabled'}></label>`;
+const SK_DOK = `${dlHode(false)}<ul class="dokliste" aria-busy="true">${Array.from({ length: 4 }, () => `<li><span class="dl-rad">${sk('sk-av')}${sk('sk-navn')}${sk('sk-celle')}</span></li>`).join('')}</ul>`;
+const dlRad = (ik, tekst, d, href, ut = false) => `<li><a href="${esc(href)}"${ut ? ' target="_blank" rel="noopener"' : ''}>${ik}<span class="dl-t">${esc(tekst)}</span><span class="d">${d}</span></a></li>`;
+function dokSeksjon(orgnr, s, ar, e, ei) {
+  const aar = (ar?.aar_med_kopi || []).map(Number).filter(Boolean).sort((a, b) => b - a);
+  const nett = s.kontakt?.nettside;
+  const dok = [
+    aar.length && dlRad(IKON.mappe, 'Årsregnskap og noter', esc(aar.length > 1 ? `${aar.at(-1)}–${aar[0]}` : aar[0]), `#/selskap/${orgnr}/aarsregnskap`),
+    ...aar.slice(0, 3).map(a => dlRad(IKON.dok, `Årsregnskap ${a}.pdf`, 'Regnskapsregisteret', `${PDF}/${orgnr}/${a}`, true)),
+    dlRad(IKON.mappe, 'Roller og signatur', 'Enhetsregisteret', `#/selskap/${orgnr}/roller`),
+    dlRad(IKON.mappe, 'Eiere og konsern', esc(ei?.kilde || 'Aksjonærregisteret'), `#/selskap/${orgnr}/eiere`),
+    nett && dlRad(IKON.klode, nett.replace(/^https?:\/\//, ''), 'Nettside', /^https?:\/\//.test(nett) ? nett : `https://${nett}`, true),
+  ].filter(Boolean).join('');
+  const endr = [...(e?.selskaper?.[0]?.endringer || [])].sort((a, b) => String(b.dato).localeCompare(String(a.dato)));
+  const kun = endr.length ? endr.map(x => dlRad(hendIkon(x.kilde), x.hva, datoKort(x.dato, true), kildeUrl(orgnr, x), true)).join('')
+    : `<li class="dl-tom">${e?.feil ? esc(e.feil) : 'Ingen kunngjøringer det siste året.'}</li>`;
+  return `${dlHode()}<ul class="dokliste" data-dl-liste="dok">${dok}</ul><ul class="dokliste" data-dl-liste="kun" hidden>${kun}</ul>
+    <p class="dl-ingen tom" hidden>Ingen treff i listen.</p>`;
+}
+function koblDok(el) {
+  const inp = $('[data-dl-filter]', el), ingen = $('.dl-ingen', el);
+  let valgt = 'dok';
+  const filtrer = () => {
+    const q = inp.value.trim().toLowerCase();
+    let synlige = 0;
+    $$('[data-dl-liste] li', el).forEach(li => { li.hidden = !!q && !li.textContent.toLowerCase().includes(q); if (!li.hidden && li.closest('[data-dl-liste]').dataset.dlListe === valgt) synlige++; });
+    ingen.hidden = !q || synlige > 0;
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-dl]');
+    if (!b) return;
+    valgt = b.dataset.dl;
+    $$('[data-dl]', el).forEach(x => x.setAttribute('aria-pressed', x === b));
+    $$('[data-dl-liste]', el).forEach(l => { l.hidden = l.dataset.dlListe !== valgt; });
+    inp.placeholder = valgt === 'dok' ? 'Søk i dokumentene …' : 'Søk i kunngjøringene …';
+    filtrer();
+  });
+  inp.addEventListener('input', filtrer);
+}
 // Oversikten før selskapet er hentet: de samme delene som FANE.oversikt tegner, uten grunndataene og ansatte
-const SK_OVERSIKT = `<div class="stabel"><div>${SK_NOKKELTALL}</div><div class="rutenett tre lik"><div class="spenn2">${SK_GRAF}</div><div>${SK_ROLLER}</div><div>${SK_EIERE}</div></div>${skKort('Grunndata', 5)}</div>`;
+const SK_OVERSIKT = `<div class="stabel ov-stabel"><div>${SK_NOKKELTALL}</div><section class="dl">${SK_DOK}</section>${SK_GRAF}${skKort('Grunndata', 5)}</div>`;
 // Regnskapet mens det hentes: linjene står, og tallene for fem år er grå. valg: bryteren mellom selskap og konsern.
 const skRegnskap = (valg = '') => `<div class="kort-topp"><span class="mut liten sk-topplinje">${sk('sk-linje')}</span>${valg}</div>
   ${REGNSKAP.map(([tittel, , linjer]) => kort(tittel, `<div class="tabellboks"><table class="tall" aria-busy="true"><thead><tr><th scope="col"></th>${Array.from({ length: 5 }, () => `<th scope="col">${sk('sk-aar')}</th>`).join('')}</tr></thead>
@@ -1863,9 +2007,10 @@ const FANE = {
     const grunn = kort('Grunndata', liste({ organisasjonsform: s.organisasjonsform, naering: [].concat(s.naering || []), forretningsadresse: s.forretningsadresse, postadresse: s.postadresse,
       epost: k.epost, telefon: k.telefon || k.mobil, nettside: k.nettside, mva_registrert: s.mva_registrert, kapital: s.kapital, stiftet: s.stiftet, sektor: s.sektor,
       i_konsern: s.i_konsern, siste_aarsregnskap: s.siste_aarsregnskap }), { kilde: s.kilde });
-    return `<div class="stabel"><div data-ov="nokkeltall">${SK_NOKKELTALL}</div>
-      <div class="rutenett tre lik"><div class="spenn2" data-ov="utvikling">${SK_GRAF}</div><div data-ov="roller">${SK_ROLLER}</div>${ansatte ? `<div class="spenn2">${ansatte}</div>` : ''}
-        <div data-ov="eiere">${SK_EIERE}</div>${byraa ? `<div class="spenn2" data-ov="kunder">${skKort('Kunder og omsetning per kunde', 4)}</div>` : ''}<div data-ov="godkj"></div><div class="spenn2" data-ov="smil"></div></div>
+    return `<div class="stabel ov-stabel"><div data-ov="nokkeltall">${SK_NOKKELTALL}</div>
+      <section class="dl" data-ov="dok">${SK_DOK}</section>
+      <div data-ov="utvikling">${SK_GRAF}</div>${ansatte ? `<div>${ansatte}</div>` : ''}
+      ${byraa ? `<div data-ov="kunder">${skKort('Kunder og omsetning per kunde', 4)}</div>` : ''}<div data-ov="godkj"></div><div data-ov="smil"></div>
       ${grunn}</div>`;
   },
 
@@ -2285,8 +2430,12 @@ const FANE_ETTER = {
       return el;
     };
     k.r.then(r => { const d = OV.regnskap(orgnr, r); fyll('nokkeltall', d.nokkeltall); if (fyll('utvikling', d.utvikling)) startGraf(); });
-    k.ro.then(ro => fyll('roller', OV.roller(orgnr, ro)));
-    k.ei.then(ei => fyll('eiere', OV.eiere(orgnr, ei)));
+    // Dokumenter og kunngjøringer: årsregnskapene, fanene med roller og eiere, nettsiden og endringene det siste året.
+    // Kallene er de samme som fanene Årsregnskap og noter og Endringer bruker, så de hentes ikke på nytt der.
+    Promise.all([FANE_KALL.aarsregnskap(orgnr).d, api('endringer', endrArgs(orgnr)).catch(feilSvar), k.ei]).then(([ar, e, ei]) => {
+      const el = fyll('dok', dokSeksjon(orgnr, s, ar, e, ei));
+      if (el) koblDok(el);
+    });
     k.ku.then(ku => { const el = fyll('kunder', OV.kunder(orgnr, ku)); if (el) sammStil(el); });
     k.gk.then(gk => fyll('godkj', OV.godkj(orgnr, gk)));
     k.sm.then(sm => fyll('smil', OV.smil(orgnr, sm)));
@@ -2558,6 +2707,7 @@ async function visRapport(mitt, id) {
   }
   if (!gjeldende(mitt)) return;
   document.title = `Kundekontroll av ${r.navn} – Kløver Dashboard`;
+  if ($('#smule-sist')) $('#smule-sist').textContent = r.navn || 'Rapport';
   vis.innerHTML = `<div class="stabel rapport">
     <div class="kort-topp ikke-utskrift"><a class="mer" href="#/rapporter">← Alle rapportene</a>
       <div class="knapper"><button type="button" class="knapp liten" data-skriv-ut>Skriv ut eller lagre som PDF</button><button type="button" class="knapp liten" data-slett-rapport>Slett</button></div></div>
@@ -2591,7 +2741,10 @@ function utenAbonnement(meg, melding) {
         <header class="arkiv-topp ikke-utskrift"><a class="logo" href="#/rapporter">${LOGO}Kløver <span class="merke">Dashboard</span></a>
           <div class="knapper"><a class="knapp liten svart" href="#/abonnement">Velg abonnement</a><button type="button" class="knapp liten" id="arkiv-ut">Logg ut</button></div></header>
         <p class="varsel ikke-utskrift">Abonnementet ditt er ikke aktivt. Du kan fortsatt lese, skrive ut og slette kundekontrollrapportene dine. De tas vare på i ${RAPPORT_AAR} år fra de ble lagret.</p>
-        <main class="innhold"><div id="vis"></div></main></div>`;
+        <main class="innhold">
+      <header class="topp" id="topp"><nav class="smuler" id="smuler" aria-label="Brødsmuler"></nav><div class="topp-r" id="topp-r"></div></header>
+      <div id="vis"></div>
+    </main></div>`;
       $('#arkiv-ut').addEventListener('click', loggUt);
     }
     window.scrollTo(0, 0);
@@ -2997,7 +3150,7 @@ async function visPakkebytte(mitt, onsket) {
   if (!minEier) { location.replace('#/konto'); return; }
   document.title = 'Bytt pakke – Kløver Dashboard';
   const vis = $('#vis');
-  vis.innerHTML = `<div class="stabel"><nav class="sti" aria-label="Brødsmuler"><a href="#/konto">Konto og abonnement</a> / <span>Bytt pakke</span></nav>
+  vis.innerHTML = `<div class="stabel">
     ${sidehode('Bytt pakke', 'Velg pakken og hvordan du vil betale. Byttet gjelder med en gang, i det samme abonnementet.')}
     <div id="pk">${laster()}</div></div>`;
   let d;
@@ -3093,6 +3246,7 @@ async function visKonto(mitt) {
   try { d = await kontoData(); } catch (e) { if (gjeldende(mitt)) vis.querySelector('#k-abo').innerHTML = feilKort(e); return; }
   if (!gjeldende(mitt)) return;
   tegnKonto(d, mitt);
+  if (/^#\/konto\/claude/.test(location.hash)) requestAnimationFrame(() => $('#k-claude')?.scrollIntoView({ block: 'start', behavior: 'instant' }));
 }
 // Profilen på kontosiden: firmanavn, navn og rolle, og logoen til firmaet. Hvilken logo som står øverst på
 // firmarapporten, velges når rapporten lages (rapportValg). Logoen gjøres mindre i nettleseren (høyst 600 × 240 punkter)
@@ -3386,7 +3540,6 @@ async function visPerson(id, mitt) {
   // Siden tegnes med en gang og fylles ovenfra: navnet og eierskapet, så vervene. Til da står skjelettet bare der navnet,
   // selskapene og vervene kommer.
   vis.innerHTML = `<div class="stabel">
-    <nav class="sti" aria-label="Brødsmuler"><a href="#/">Oversikt</a> / <span>${sk('sk-navn')}</span></nav>
     <h1>${sk('sk-h1')}</h1>
     <div class="sk-chips" aria-hidden="true">${sk('sk-chip')}${sk('sk-chip')}${sk('sk-chip')}</div>
     <div class="rutenett to"><section class="kort"><h2>Eierskap ${sk('sk-aar')}</h2>${skRaderAv(5)}</section>${kort('Verv', skRaderAv(5))}</div>
@@ -3396,10 +3549,10 @@ async function visPerson(id, mitt) {
   if (!gjeldende(mitt)) return;
   const p = d.eier || {};
   document.title = `${p.navn} – Kløver Dashboard`;
+  if ($('#smule-sist')) $('#smule-sist').textContent = p.navn || 'Person';
   huskNylig(`#/person/${id}`, p.navn, [p.fodselsaar && `Født ${p.fodselsaar}`, p.sted].filter(Boolean).join(' · '), 'person');
   const eierskap = (d.selskaper || []).slice(0, 50).map(x => `<a class="rad" href="#/selskap/${esc(x.orgnr)}"><span class="av">${esc(initialer(x.navn))}</span><span class="t"><b>${esc(x.navn)}</b><span class="s">${esc(x.eierform)}</span></span><b>${pst(x.reell_andel_prosent)}</b></a>`).join('');
   vis.innerHTML = `<div class="stabel">
-    <nav class="sti" aria-label="Brødsmuler"><a href="#/">Oversikt</a> / <span>${esc(p.navn)}</span></nav>
     <h1>${esc(p.navn)}</h1>
     <div class="chips">${p.fodselsaar ? `<span>Født ${esc(p.fodselsaar)}</span>` : ''}${p.sted ? `<span>${esc(p.sted)}</span>` : ''}${p.land ? `<span>${esc(p.land)}</span>` : ''}<span>Eier i ${nf.format(d.antall_selskaper_totalt || 0)} selskaper</span></div>
     <div class="rutenett to">${kort(`Eierskap ${d.aar || ''}`, eierskap ? `<div class="rader">${eierskap}</div>${d.flere ? `<p class="kilde">${esc(d.flere)}</p>` : ''}` : '<p class="tom">Ingen eierskap.</p>', { merknad: d.regel, kilde: d.kilde })}

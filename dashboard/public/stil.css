@@ -55,14 +55,20 @@ a{color:inherit;text-decoration:none}
   50%{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.06)}
   100%{transform:translate3d(3%,-2%,0) rotate(-3deg) scale(1.02)}
 }
+.mesh.v2:before{transform:scaleX(-1)}
+.mesh.v3:before{transform:rotate(180deg)}
+.mesh.v4:before{transform:scaleY(-1) translateX(-6%)}
+@media (prefers-reduced-motion:no-preference){.mesh.drift.v2:before{animation-name:drift-v}}
 @keyframes drift-v{0%{transform:scaleX(-1)}100%{transform:scaleX(-1) translate3d(3%,-2%,0) rotate(-4deg) scale(1.05)}}
 
 /* Logo: hvitt firkløver på en liten flis i Rav, og «Dashboard» i grått */
 .logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:18px;letter-spacing:-.035em;line-height:1}
 .logo svg{width:20px;height:20px;fill:currentColor}
 .meny .logo,.inn-logo{gap:0;font-size:17px}
-.meny .logo svg,.inn-logo svg{width:30px;height:30px;margin-right:10px;padding:7px;border-radius:9px;fill:#fff;background:var(--flis);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(60,25,4,.18);transition:transform .8s var(--spring)}
-.meny .logo:hover svg{transform:rotate(90deg)}
+.inn-logo svg{width:30px;height:30px;margin-right:10px;padding:7px;border-radius:9px;fill:#fff;background:var(--flis);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(60,25,4,.18)}
+.meny .logo .tile{width:30px;height:30px;border-radius:9px;margin-right:10px}
+.meny .logo .tile svg{width:15px;height:15px;transition:transform .8s var(--spring)}
+.meny .logo:hover .tile svg{transform:rotate(90deg)}
 .meny .logo .merke,.inn-logo .merke{margin-left:.26em;padding:0;border-radius:0;background:none;font-size:inherit;font-weight:400;letter-spacing:inherit;color:var(--mut)}
 /* Logoen folder seg ut første gang den vises i et besøk (klassen kl-ut settes i app.js, og står fast på
    innloggingssiden): bladene kommer fram fra midten, ett og ett med klokka. Hvert blad vokser fra hjørnet mot midten. */
@@ -150,7 +156,7 @@ a{color:inherit;text-decoration:none}
 
 /* ---------- Dashboardet: hvit meny til venstre med gruppeoverskrifter, og innholdet til høyre ---------- */
 .ramme{display:flex;flex-wrap:wrap;min-height:100vh}
-.meny{flex:0 0 264px;max-width:100%;align-self:flex-start;position:sticky;top:0;height:100vh;padding:16px 12px 12px;background:#fff;border-right:1px solid var(--hair);display:flex;flex-direction:column}
+.meny{flex:0 0 272px;max-width:100%;align-self:flex-start;position:sticky;top:0;height:100vh;padding:16px 12px 12px;background:#fff;border-right:1px solid var(--hair);display:flex;flex-direction:column}
 .meny-topp{display:flex;align-items:center;gap:4px;padding:2px 6px 6px}
 .meny .logo{margin-right:auto}
 .ikonknapp{display:none;place-items:center;width:38px;height:38px;border-radius:11px;border:0;background:transparent;cursor:pointer;color:var(--ink-2);transition:background .2s,color .2s}
@@ -169,7 +175,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;font:inherit;font-size
 .meny nav a:hover,.meny-lenke:hover{background:var(--paper-2);color:var(--ink)}
 .meny nav a[aria-current]{background:var(--paper-3);color:var(--ink);font-weight:500}
 .meny nav a[aria-current] .i{color:var(--ink)}
-.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .meny-h{padding:16px 10px 6px;font-size:12.5px;font-weight:400;color:var(--mut-2)}
 .teller{display:grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--acc-soft);color:var(--acc-ink);font-size:11.5px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
 .teller[hidden]{display:none}
@@ -196,8 +202,10 @@ kbd{display:inline-grid;place-items:center;min-width:22px;font:inherit;font-size
 .profilmeny [role=menuitem]:hover{background:var(--paper-3);color:var(--ink)}
 .profilmeny .i{width:16px;height:16px;color:var(--mut)}
 .profilmeny hr{border:0;border-top:1px solid var(--hair);margin:4px 0}
-.innhold{flex:999 1 560px;min-width:0;padding:24px 32px 64px;display:flex;flex-direction:column;gap:18px}
-.innhold>#vis{width:100%;max-width:1280px}
+.innhold{flex:999 1 560px;min-width:0}
+.innhold>#vis{width:100%;max-width:1240px;padding:8px 32px 72px}
+/* Selskapssiden går ut til kantene: fanene, navnet og panelet til høyre har egen luft */
+.innhold>#vis.vis-selskap{max-width:none;padding:0}
 .innhold h1{font-size:clamp(26px,2.4vw,32px);font-weight:400;letter-spacing:-.04em;line-height:1.1}
 .sok{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;border-radius:999px;background:#fff;box-shadow:var(--sh-hair);transition:box-shadow .2s}
 .sok svg{width:17px;height:17px;fill:none;stroke:var(--mut);stroke-width:1.8;flex:none}
@@ -234,7 +242,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;font:inherit;font-size
 .tom{color:var(--mut);padding:8px 0}
 /* På mobil kommer innloggingen først, og meshen under */
 .inn-logo{display:none}
-@media (max-width:700px){.innhold{padding:16px 16px 48px}.innhold h1{font-size:26px}.felt{grid-template-columns:minmax(0,1fr)}.inn-side{padding:32px 24px}.inn-hoved{order:-1;padding:28px 20px}.inn-logo{display:flex}.kort{padding:18px}}
+@media (max-width:700px){.innhold>#vis{padding:4px 16px 64px}.innhold>#vis.vis-selskap{padding:0}.innhold h1{font-size:26px}.felt{grid-template-columns:minmax(0,1fr)}.inn-side{padding:32px 24px}.inn-hoved{order:-1;padding:28px 20px}.inn-logo{display:flex}.kort{padding:18px}}
 
 /* ---------- Søkelisten, selskapssiden og overvåkingen ---------- */
 .sokvegg{position:relative;z-index:20}
@@ -293,9 +301,9 @@ kbd{display:inline-grid;place-items:center;min-width:22px;font:inherit;font-size
 .knapp:disabled{opacity:.55;cursor:default;transform:none}
 /* Fanene: kan sveipes sidelengs, men uten rullefelt. Grunnlinjen er en skygge, så den aktive streken ikke stikker
    utenfor og gir loddrett rulling. Streken ligger under ordet. */
-.faner{display:flex;gap:26px;font-size:15px;letter-spacing:-.01em;box-shadow:inset 0 -1px 0 var(--hair);overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.faner{position:sticky;top:64px;z-index:19;display:flex;gap:26px;padding:0 32px;font-size:15px;letter-spacing:-.01em;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 -1px 0 var(--hair);overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .faner::-webkit-scrollbar{display:none}
-.faner a{padding:12px 0 11px;color:var(--mut);border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.faner a{flex:none;padding:12px 0 11px;color:var(--mut);border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
 .faner a:hover{color:var(--ink)}
 .faner a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .rutenett{display:grid;gap:16px;align-items:start}
@@ -459,7 +467,6 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   /* Uten backdrop-filter når menyen er åpen: ellers plasseres panelet (position:fixed) etter toppstripen, ikke vinduet */
   .meny.apen{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
   .meny.apen .meny-innhold{display:flex;position:fixed;left:0;right:0;top:59px;bottom:0;z-index:50;margin:0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--hair);background:#fff}
-  .meny-sok{display:none}
   /* Menyen krymper ikke på lave skjermer: hele menyen ruller, i stedet for at punktene renner over bunnen */
   .meny nav,.meny-bunn{flex:none}
   .meny nav{overflow:visible;font-size:15.5px}
@@ -473,7 +480,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
   body.meny-apen{overflow:hidden}
 }
 @media (max-width:1100px){.rutenett.tre{grid-template-columns:repeat(2,minmax(0,1fr))}.rutenett.fire{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .rutenett.fire>.kort.tall:nth-child(3){border-left:0}.rutenett.fire>.kort.tall:nth-child(n+3){border-top:1px solid var(--hair)}}
+  .rutenett.fire>.kort.tall+.kort.tall:nth-child(3){border-left:0}.rutenett.fire>.kort.tall:nth-child(n+3){border-top:1px solid var(--hair)}}
 @media (max-width:760px){.rutenett.to,.rutenett.tre{grid-template-columns:minmax(0,1fr)}.spenn2{grid-column:auto}.kort.tall{padding:14px 16px}.kort.tall b{font-size:21px}}
 
 /* Søkepanelet (⌘K): over hele siden, med treffene under feltet */
@@ -490,7 +497,7 @@ body.sok-apen{overflow:hidden}
 @media (max-width:860px){.sokpanel{padding:10px}.sokpanel-boks{max-height:calc(100vh - 20px)}.sokpanel-hint{display:none}}
 
 /* ---------- Oversikten ---------- */
-.stor-gap{gap:36px}
+.stor-gap{gap:40px}
 .mellomrom{height:16px}
 /* Hilsenen: meshen ligger i et eget lag (.velk-bg) som klippes i hjørnene, så søkeforslagene kan gå ned over neste del */
 .velkommen{position:relative;z-index:3;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;min-height:300px;padding:44px 40px 40px;border-radius:var(--r-lg);color:#fff;background:var(--m-base)}
@@ -507,7 +514,7 @@ body.sok-apen{overflow:hidden}
 .forslag a{padding:5px 12px;border-radius:999px;background:#fff;box-shadow:var(--sh-hair);color:var(--ink);transition:box-shadow .2s}
 .forslag a:hover{box-shadow:var(--sh-hair-h)}
 .forslag .liten{margin-left:6px}
-.seksjon-h{font-size:19px;font-weight:500;letter-spacing:-.025em;color:var(--ink)}
+.seksjon-h{font-size:19px;font-weight:450;letter-spacing:-.02em;color:var(--ink)}
 .snarveier{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .snarvei{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:var(--r);background:#fff;box-shadow:var(--sh-card);transition:transform .4s var(--spring),box-shadow .4s}
 .snarvei:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(15,13,11,.07),0 18px 36px -18px rgba(15,13,11,.2)}
@@ -526,7 +533,8 @@ body.sok-apen{overflow:hidden}
 .tips .nr{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:500;flex:none}
 @media (max-width:1100px){.snarveier{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.velkommen{min-height:0;padding:32px 20px 22px}.stor-gap{gap:28px}}
-@media (max-width:560px){.snarveier{gap:8px}.snarvei{padding:12px;gap:10px;align-items:center}.snarvei>span{min-width:0}.snarvei .ik{width:32px;height:32px;border-radius:10px}.snarvei b{font-size:13.5px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.snarvei span span{display:none}.velkommen h1{font-size:30px}.sok.stor{height:52px}.skjul-mob{display:none}}
+@media (max-width:640px){.snarveier{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.velkommen h1{font-size:30px}.sok.stor{height:52px}.skjul-mob{display:none}}
 
 /* Regnskapsselskapet ditt (Overvåking) og «Følg alle kundene» på fanen Kunder */
 .ok-tekst{background:var(--up-bg);color:var(--up);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px}
@@ -561,6 +569,7 @@ body.sok-apen{overflow:hidden}
 .kode code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace}
 .kilde a{text-decoration:underline;text-underline-offset:3px}
 /* Claude-kortet på kontosiden: meshen, hvit tekst og adressen i glass */
+#k-claude{scroll-margin-top:88px}
 #k-claude>.kort{box-shadow:0 18px 40px -22px rgba(60,25,4,.5)}
 #k-claude>.kort .mut,#k-claude>.kort .kilde{color:rgba(255,255,255,.84)}
 #k-claude>.kort .mer{color:#fff}
@@ -1017,16 +1026,173 @@ form.rad-skjema:not(.kort){display:flex;gap:12px}
 @keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
 
+/* ---------- Rammen som i prototypen: kontokortet øverst i menyen, topplinjen over innholdet ---------- */
+/* Flisen og kula med meshen (logoen, selskapet og kontoen) */
+.tile{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;flex:none}
+.tile svg{width:17px;height:17px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.2))}
+.orb{width:28px;height:28px;border-radius:50%;flex:none}
+.orb:after{opacity:.4}
+/* Kontoen: firmaet og pakken, og kontosiden bak */
+.firma{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:12px;background:#fff;box-shadow:var(--sh-hair);text-align:left;transition:box-shadow .25s}
+.firma:hover{box-shadow:var(--sh-hair-h)}
+.firma .orb{width:26px;height:26px}
+.firma-t{flex:1;min-width:0;line-height:1.4}
+.firma b{display:block;font-size:14px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.firma small{display:block;font-size:12px;color:var(--mut)}
+.firma .i{width:16px;height:16px;color:var(--mut)}
+/* Topplinjen: brødsmulene eller sidetittelen til venstre og knappene til høyre. Står fast øverst med glass bak. */
+.topp{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:10px 32px;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6)}
+.smuler{display:flex;align-items:center;gap:10px;min-width:0;font-size:15.5px;letter-spacing:-.01em;color:var(--mut)}
+.smuler a{flex:none;color:var(--mut);transition:color .2s}
+.smuler a:hover{color:var(--ink)}
+.smuler [aria-current]{min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smuler .sl{flex:none;color:var(--mut-3)}
+.topp-r{display:flex;align-items:center;gap:8px;flex:none}
+.topp-r:empty{display:none}
+.topp-r .knapp svg{width:15px;height:15px}
+.topp-lenke{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 10px;border:0;border-radius:999px;background:none;font:inherit;font-size:14.5px;letter-spacing:-.01em;color:var(--ink-2);white-space:nowrap;cursor:pointer;transition:background .2s}
+.topp-lenke:hover{background:var(--paper-2)}
+.topp-lenke .i{width:15px;height:15px;color:var(--mut)}
+.topp-lenke.ok .i{color:var(--up)}
+
+/* ---------- Oversikten: søket med ⌘K, verktøyene, selskapene du følger og endringene ---------- */
+.velkommen .sok kbd{flex:none}
+.ov-to{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:16px;align-items:start}
+#ov-hoyre{gap:16px}
+/* Listekortene: overskriften med en knapp eller kilden til høyre, og rader med hårstrek mellom */
+.kort.liste-kort{padding:0;gap:0;overflow:hidden}
+.kort-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px;padding:16px 20px}
+.kort .kort-h h2{font-size:19px;font-weight:450;letter-spacing:-.02em}
+.kort-h .kilde{text-align:right}
+.lk-rader,.lk-hend{list-style:none}
+.lk-rader a,.lk-hend a{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--hair);transition:background .2s}
+.lk-rader a:hover,.lk-hend a:hover{background:var(--paper-2)}
+.rad-t{min-width:0;line-height:1.4}
+.rad-t b{display:block;font-size:14.5px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rad-t small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rad-m{font-size:13px;color:var(--mut);white-space:nowrap}
+.av.rund{border-radius:50%}
+.lk-hend .ik{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--paper-3);color:var(--ink-2)}
+.lk-hend .ik .i{width:16px;height:16px;color:inherit}
+.lk-hend .rad-t b{font-size:14px;white-space:normal}
+.lk-hend .d{font-size:13px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lk-mer{display:block;padding:12px 20px;border-top:1px solid var(--hair);font-size:14px;font-weight:500}
+.lk-mer:hover{background:var(--paper-2)}
+.lk-tom{padding:14px 20px 18px;border-top:1px solid var(--hair)}
+
+/* ---------- Selskapet: navnet og fanen til venstre, panelet med faktaene til høyre ---------- */
+.sel-g{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:calc(100vh - 112px)}
+.sel-g.uten-panel{grid-template-columns:minmax(0,1fr)}
+.sel-g.uten-panel>.panel{display:none}
+.sel-h{min-width:0;padding:32px 32px 72px}
+.uten-panel>.sel-h{max-width:1240px}
+.sel-id{display:flex;align-items:center;gap:16px;margin-bottom:28px}
+.sel-id .tile.lg{width:56px;height:56px;border-radius:16px}
+.sel-id .tile.lg svg{width:26px;height:26px}
+.sel-id-t{min-width:0}
+.innhold h1.sel-n{font-size:clamp(26px,2.6vw,34px);font-weight:400;letter-spacing:-.04em;line-height:1.1;overflow-wrap:anywhere}
+.sel-c{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:6px;font-size:14px;color:var(--mut)}
+.sel-c .st{display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
+.dot{width:6px;height:6px;border-radius:50%;background:#2E9E5B;box-shadow:0 0 0 3px #DDF1E4;flex:none}
+.st.stopp .dot{background:var(--down);box-shadow:0 0 0 3px var(--down-bg)}
+.sel-tidl{margin-top:4px;font-size:13px;color:var(--mut)}
+/* Nøkkeltallene: endringen fra året før i et merke med pil, og kilden under kortet */
+.delta{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:99px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.delta.opp{color:var(--up);background:var(--up-bg)}
+.delta.ned{color:var(--down);background:var(--down-bg)}
+.delta svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stats-src{margin:10px 2px 0}
+.ov-stabel>.dl{margin:24px 0 16px}
+/* Dokumenter og kunngjøringer: bryteren, filteret og listen med ikon, navn og kilde eller dato */
+.liste-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.sokfelt{display:flex;align-items:center;gap:10px;height:46px;margin-bottom:6px;padding:0 14px;border-radius:13px;box-shadow:inset 0 0 0 1px var(--hair-2);color:var(--mut);transition:box-shadow .2s}
+.sokfelt:focus-within{box-shadow:inset 0 0 0 1px var(--ink-2),0 0 0 4px var(--acc-soft)}
+.sokfelt svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
+.sokfelt input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font-size:15px;color:var(--ink)}
+.sokfelt input:focus-visible{outline:none}
+.sokfelt input::placeholder{color:var(--mut)}
+.sokfelt input::-webkit-search-cancel-button{display:none}
+.dokliste{list-style:none}
+.dokliste a,.dl-rad{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:14px;padding:15px 8px;border-bottom:1px solid var(--hair);font-size:15.5px;letter-spacing:-.01em;transition:background .2s}
+.dokliste a:hover{background:var(--paper-2)}
+.dokliste a .i{width:19px;height:19px;color:var(--ink-2)}
+.dl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dokliste .d{font-size:14px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dokliste[hidden],.dokliste li[hidden],.dl-ingen[hidden]{display:none}
+.dl-tom{padding:15px 8px;border-bottom:1px solid var(--hair);color:var(--mut)}
+.dl-ingen{padding:12px 8px}
+/* Panelet: fakta, de største eierne og Claude */
+.panel{min-width:0;padding:28px 24px 72px;border-left:1px solid var(--hair)}
+.panel-h{display:flex;align-items:center;gap:10px;margin-bottom:6px;padding-bottom:14px;border-bottom:1px solid var(--hair);font-size:15px;color:var(--mut)}
+.panel-h .i{width:17px;height:17px}
+.panel-h2{margin-top:28px}
+.fakta,.eiere{list-style:none}
+.fakta li{display:flex;align-items:flex-start;gap:12px;padding:9px 2px;font-size:14.5px;letter-spacing:-.01em;line-height:1.45}
+.fakta li>.i{width:17px;height:17px;margin-top:9px;color:var(--mut)}
+.fakta li>span{min-width:0;overflow-wrap:anywhere}
+.fakta small{display:block;font-size:12px;color:var(--mut)}
+.fakta a:hover,.eiere a:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.eiere li{display:grid;grid-template-columns:minmax(0,1fr) 48px 50px;align-items:center;gap:10px;padding:10px 2px;font-size:14px}
+.ee-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eiere b{text-align:right;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.eiere progress{appearance:none;-webkit-appearance:none;width:100%;height:6px;border:0;border-radius:9px;background:var(--paper-3);overflow:hidden}
+.eiere progress::-webkit-progress-bar{background:var(--paper-3);border-radius:9px}
+.eiere progress::-webkit-progress-value{background:linear-gradient(90deg,var(--m1),var(--m3));border-radius:9px}
+.eiere progress::-moz-progress-bar{background:linear-gradient(90deg,var(--m1),var(--m3));border-radius:9px}
+.panel .kilde{margin:6px 2px 0}
+.claude-kort{display:flex;align-items:center;gap:12px;margin-top:28px;padding:16px 18px;border-radius:18px;transition:transform .4s var(--spring)}
+.claude-kort:hover{transform:translateY(-2px)}
+.claude-kort .stjerne{width:18px;height:18px;fill:#fff;stroke:none}
+.claude-kort b{display:block;font-size:14.5px;font-weight:500;letter-spacing:-.01em}
+.claude-kort small{display:block;font-size:12.5px;color:rgba(255,255,255,.8)}
+.claude-kort:focus-visible{outline-color:var(--ink)}
+.panel-lenke{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 4px;border-radius:10px;font-size:14px;color:var(--mut);transition:color .2s}
+.panel-lenke:hover{color:var(--ink)}
+.panel-lenke .i{width:16px;height:16px}
+
+@media (max-width:1180px){.sel-g{grid-template-columns:minmax(0,1fr)}.panel{padding:28px 32px 72px;border-left:0;border-top:1px solid var(--hair)}}
+@media (max-width:1100px){.ov-to{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){
+  .topp{position:static;min-height:56px;padding:12px 16px}
+  .faner{top:59px;padding:0 16px}
+  .innhold>#vis{padding:4px 16px 64px}
+  .sel-h{padding:24px 16px 48px}
+  .panel{padding:24px 16px 72px}
+  .meny-innhold .firma,.meny-sok{flex:none}
+}
+@media (max-width:640px){
+  .topp-r .skjul-mob,.topp-r .topp-lenke:not(#kopier-nr){display:none}
+  .topp-r #kopier-nr{width:34px;padding:0;justify-content:center}
+  .topp-r #kopier-nr span,.topp-r .kun-ikon-mob>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .topp-r .kun-ikon-mob{width:38px;padding:0}
+  .smuler{font-size:15px}
+  .rad-m{display:none}
+  .lk-rader a{grid-template-columns:34px minmax(0,1fr)}
+  .dokliste a{grid-template-columns:22px minmax(0,1fr);row-gap:2px}
+  .dokliste a .d{grid-column:2;font-size:13px}
+  .velkommen .sok kbd{display:none}
+  .sel-id{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){.claude-kort,.firma,.meny .logo .tile svg{transition:none}.claude-kort:hover{transform:none}}
+
 /* Utskrift: hvitt papir, ingen mesh, ingen skygger. Kortene får en tynn strek. */
 @media print{
   body{background:#fff}
   .meny,.ikke-utskrift,.sokpanel,dialog{display:none!important}
   .innhold{padding:0}
   .mesh:before,.mesh:after,.inn-side:before,.inn-side:after,#k-claude>.kort:before,#k-claude>.kort:after{display:none}
+  .velkommen .velk-bg,.mesh .shade{display:none}
   .velkommen,.inn-side,#k-claude>.kort{background:#fff;color:var(--ink)}
   .velkommen h1,.velkommen .hilsen,#k-claude>.kort .mut,#k-claude>.kort .mer{color:var(--ink)}
   .kort,.rutenett.fire:has(>.kort.tall){box-shadow:none;border:1px solid #DDD}
   .rutenett.fire>.kort.tall{border-top:0;border-bottom:0}
+  .topp{position:static;min-height:0;padding:0 0 12px;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .topp-r,.faner,.claude-kort,.panel-lenke,.sokfelt,.liste-h .bryter,.sel-id .tile{display:none!important}
+  .innhold>#vis,.innhold>#vis.vis-selskap,.sel-h{padding:0}
+  .sel-g{display:block;min-height:0}
+  .panel{padding:16px 0 0;border:0}
+  .kort.liste-kort,.dokliste a{break-inside:avoid}
+  .delta{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .kort h2{break-after:avoid}
   tr,.rad{break-inside:avoid}
   a{color:inherit;text-decoration:none}
