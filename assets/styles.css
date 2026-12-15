@@ -2182,7 +2182,8 @@ html:has(.vl[open]){overflow:hidden}
 .ag-ordi{background:linear-gradient(100deg,var(--m5) 0%,var(--m3) 34%,var(--m2) 62%,var(--m1) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 /* Ordet som bytter: begge ligger i samme rute mens det gamle går ut og det nye kommer inn */
 .ag-ord{display:inline-grid;justify-items:center;vertical-align:top}
-.ag-ord>.ag-ordi{grid-area:1/1;padding-bottom:.06em}
+/* Fargen klippes til teksten innenfor boksen, så boksen må romme halene på g, j og p. Den negative margen holder linja like høy som før. */
+.ag-ord>.ag-ordi{grid-area:1/1;padding:.1em .04em .26em;margin:-.1em -.04em -.2em}
 .ag-ordi.ut{animation:ag-ut .42s var(--ease) both}
 .ag-ordi.inn{animation:ag-inn .62s var(--spring) both}
 @keyframes ag-ut{to{opacity:0;transform:translateY(-.32em);filter:blur(8px)}}
