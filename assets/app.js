@@ -184,6 +184,15 @@ function starField(cv, { mode = 'follow', sp = 12, mouse = true } = {}) {
 addEventListener('resize', () => FIELDS.forEach(f => f.size()));
 if (!RM) (function loop(ms) { const t = ms / 1000; FIELDS = FIELDS.filter(f => f.cv.isConnected); FIELDS.forEach(f => f.vis && f.draw(t)); requestAnimationFrame(loop); })(0);
 
+// Tall som skal stå på én linje (nøkkeltallene på selskapssiden). Skriften i hele gruppen krympes like mye, til det
+// lengste tallet får plass, så kortene ser like ut. Kjøres igjen når vinduet endrer størrelse.
+function enLinje(els) {
+  if (!els.length) return;
+  els.forEach(el => { el.style.fontSize = ''; });
+  const f = Math.max(...els.map(el => el.scrollWidth / Math.max(1, el.clientWidth)));
+  if (f > 1) { const px = parseFloat(getComputedStyle(els[0]).fontSize) / f * .98; els.forEach(el => { el.style.fontSize = `${px.toFixed(1)}px`; }); }
+}
+
 // ---------- Avsløring ved scroll og tellere ----------
 let io;
 function reveal(root = document) {
@@ -1041,7 +1050,6 @@ async function home(q) {
   </div></section>
   ${esSection()}
   <section class="sec sec-tall"><div class="wrap">
-    <div class="lab">I tall</div>
     <h2 class="h2 rv tl-h">Hele næringslivet,<br><span class="mut2">rett fra registrene.</span></h2>
     <div class="tl">
       <article class="kpi-big tl-stor">
@@ -2298,7 +2306,7 @@ async function company(id) {
         <h1 class="co-h">${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
         ${bransje ? `<p class="co-n">${esc(bransje)}</p>` : ''}
         ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}
-        ${demo ? '' : `<div class="co-btns"><a class="btn solid" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('pluss')}<span>Følg selskapet</span></a><a class="btn" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('dok')}<span>Firmarapport</span></a><a class="btn soft" href="https://dashboard.kloverdata.no/#/selskap/${id}">Åpne i Dashboard</a></div>`}</div>
+        ${demo ? '' : `<div class="co-btns"><a class="btn solid" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('pluss')}<span>Følg selskapet</span></a><a class="btn" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('dok')}<span>Firmarapport</span></a><a class="btn soft" href="https://dashboard.kloverdata.no/#/selskap/${id}" target="_blank" rel="noopener">Åpne i Dashboard</a></div>`}</div>
       <aside class="co-fk" aria-label="Nøkkelinformasjon"><dl class="co-fakta">${dl.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></aside>`;
 
   // 2. Nøkkeltall og regnskap
@@ -2363,6 +2371,7 @@ async function company(id) {
       const box = $('#kpis');
       box.className = 'kpi';
       box.innerHTML = `${spot(K[0])}<div class="kpi-g">${K.slice(1).map(nk).join('')}</div>`;
+      enLinje($$('.nk-v', box)); document.fonts?.ready?.then(() => enLinje($$('.nk-v', box)));
     }
     if ($('#chartbox')) {
       renderChart();
@@ -2464,7 +2473,7 @@ async function company(id) {
   };
   addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(spy); }, { passive: true, signal: pageAC.signal });
   spy();
-  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 150); }, { signal: pageAC.signal });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { draw(); enLinje($$('#kpis .nk-v')); }, 150); }, { signal: pageAC.signal });
   draw();
   pageAC.signal.addEventListener('abort', () => finRO?.disconnect());
   if (!demo) {
@@ -3796,7 +3805,11 @@ function karStart() {
   w.addEventListener('focusin', () => hold('fokus', true));
   w.addEventListener('focusout', e => { if (!w.contains(e.relatedTarget)) hold('fokus', false); });
   if (window.IntersectionObserver) {
-    const io = new IntersectionObserver(([e]) => hold('ute', !e.isIntersecting), { threshold: .35 });
+    // isIntersecting er sann så snart én piksel er synlig. Da løp tiden mens karusellen ennå lå nederst på skjermen.
+    const io = new IntersectionObserver(([e]) => {
+      const synlig = e.intersectionRect.height / Math.max(1, Math.min(e.boundingClientRect.height, innerHeight));
+      hold('ute', !e.isIntersecting || synlig < .6);
+    }, { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] });
     io.observe(kar);
     pageAC.signal.addEventListener('abort', () => io.disconnect());
   }
@@ -3834,27 +3847,6 @@ function kjopKlikk(e) {
 // Basis eller Pro før kassen. Prissiden har egne knapper per pakke og trenger det ikke. Vinduet ligger i body, utenfor V,
 // så det lages én gang og lukkes når man bytter side.
 const proevKnapp = () => `<button class="btn solid lg" type="button" data-velg-pakke>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</button>`;
-// Pakkene i kortform, i pakkevalget (Basis og Pro) og i prisdelen på produktsidene (alle tre, pkOversikt). Punktene er de
-// samme som i sammenligningen på prissiden (PK_SAML). pris er en funksjon, fordi beløpet følger Månedlig / Årlig når kortet tegnes.
-// Max og (til den er klar) Pro har en e-post til ventelisten i stedet for kassen.
-const VP_PAKKER = {
-  basis: { k: '', ramme: 'pn-lys', navn: 'Basis', ik: KD_IKON, tekst: 'Slå opp, følg med og finn nye kunder.', pris: () => aboTekst('tall'),
-    liste: ['Regnskap, roller, eiere og konsern', 'Sanksjonssjekk', 'Følg opptil 200 selskaper', '1 bruker'] },
-  pro: { k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'Kundekontroll etter hvitvaskingsloven.', pris: () => pkTekst('pro'),
-    liste: ['Alt i Basis', 'Kundekontrollrapport som lagres i 5 år, også fra Claude', 'PEP-sjekk', 'Følg opptil 2 000 selskaper', '3 brukere'] },
-  max: { k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', plan: true, tekst: 'Kreditt, pant og selskaper i Norden.', pris: () => pkTekst('max'),
-    liste: ['Alt i Pro', 'Kredittvurdering og betalingsanmerkninger', 'Pant og heftelser fra Løsøreregisteret', 'Selskaper i Sverige, Danmark og Finland'] },
-};
-const vpKnapp = ({ k, navn }) => (k === 'max' || (k === 'pro' && !PRO_KLAR)
-  ? `<a class="btn lg" href="${vlMailto(k)}">${k === 'max' ? 'Sett meg på ventelisten' : 'Få beskjed når Pro er klar'}</a>`
-  : `<a class="btn solid lg" href="${kjopUrl(aboValg, k)}" data-kjop data-pakke="${k}">Prøv ${navn} gratis ${ic('arrow')}</a>`);
-const vpKort = x => `<div class="pk vp-k${x.k ? ` pk-${x.k}` : ''} ${x.ramme}"><div class="pk-in">
-  <div class="pk-h"><span class="pk-ik">${x.ik}</span><h3>${x.navn}</h3>${x.merke ? `<span class="pk-merke">${x.merke}</span>` : ''}</div>
-  <p class="vp-t">${x.tekst}</p>
-  <div class="vp-pris"><span class="num">${x.pris()}</span>${aboTekst('enhet')}${x.plan ? '<span class="vp-plan">Planlagt pris</span>' : ''}</div>
-  <ul>${x.liste.map(pkPunkt).join('')}</ul>
-  ${vpKnapp(x)}
-</div></div>`;
 // Prisdelen på produktsidene: de tre pakkene i kortform, og en lenke til sammenligningen på prissiden
 const pkOversikt = ({ alt, under, lead }) => `
   <section class="sec${alt ? ' alt' : ''}" id="pris"><div class="wrap">
@@ -3864,7 +3856,7 @@ const pkOversikt = ({ alt, under, lead }) => `
         <p class="lead rv" style="margin-top:20px">${lead}</p></div>
       ${aboBryter()}
     </div>
-    <div class="po-g">${Object.values(VP_PAKKER).map(vpKort).join('')}</div>
+    <div class="pk-g po-pk">${Object.values(pkKortene()).join('')}</div>
     <p class="po-fot"><span>Prisene er uten mva. Prøv gratis i ${PROEVE_DAGER} dager, og ingenting trekkes før prøveperioden er over.</span>
       <a class="lnk" href="#/priser?til=sammenlign">Sammenlign pakkene ${ic('arrow')}</a></p>
   </div></section>`;
@@ -3890,12 +3882,10 @@ function velgPakke() {
         : `Basis kan du prøve gratis i ${PROEVE_DAGER} dager nå. Pro kommer snart.`}</p>
       ${aboBryter()}
     </div>
-    <div class="vp-g">
-      ${vpKort(VP_PAKKER.basis)}
-      ${vpKort(VP_PAKKER.pro)}
-    </div>
+    <div class="vp-g">${(k => k.basis + k.pro)(pkKortene())}</div>
     <p class="vp-fot">Prisene er uten mva. Max, med kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a></p>
   </div>`;
+  $$('.rv', dlg).forEach(el => el.classList.add('in'));
   dlg.showModal();
   thumb($('.abo-seg', dlg));
   $('#vp-t', dlg).focus();
@@ -4256,6 +4246,16 @@ const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, lab, list
   <ul>${liste.map(pkPunkt).join('')}</ul>
   <p class="pk-fot">${fot}</p>
 </div></article>`;
+// Pakkekortene på prissiden. De samme kortene står i pakkevalget (Basis og Pro) og i prisdelen på produktsidene.
+const pkKortene = () => ({
+  basis: pkKort({ k: 'basis', ramme: 'pn-lys', navn: 'Basis', ik: PK_IK_BASIS, tekst: 'For deg som vil slå opp selskaper, følge med og finne nye kunder.', over: '', pris: aboTekst('tall'),
+      knapp: `<a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>`, lab: 'Dette får du:', liste: PK_BASIS, fot: `${aboTekst('binding')}.` }),
+  pro: pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
+      knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
+      lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
+  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For deg som gir kreditt og vil se hele bildet før du sier ja.', over: 'Planlagt pris', pris: pkTekst('max'),
+      knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
+});
 const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
   : v?.kommer ? `${v.t ? `${v.t} ` : ''}${KOMMER_MERKE}` : v);
 // Pakkene på mobil og nettbrett (.pk-g og .po-g, se route): kortene ligger ved siden av hverandre og blas sidelengs, som
@@ -4334,15 +4334,7 @@ function vlTakk(pk, adr) {
 }
 function priserPage(q) {
   document.title = 'Priser – Kløver';
-  const kort = [
-    pkKort({ k: 'basis', ramme: 'pn-lys', navn: 'Basis', ik: PK_IK_BASIS, tekst: 'For deg som vil slå opp selskaper, følge med og finne nye kunder.', over: '', pris: aboTekst('tall'),
-      knapp: `<a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>`, lab: 'Dette får du:', liste: PK_BASIS, fot: `${aboTekst('binding')}.` }),
-    pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
-      knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
-      lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
-    pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For deg som gir kreditt og vil se hele bildet før du sier ja.', over: 'Planlagt pris', pris: pkTekst('max'),
-      knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
-  ];
+  const kort = Object.values(pkKortene());
   V.innerHTML = `
   <section class="ph pk-hero" id="start"><div class="wrap">
     <div class="lab nl">Priser</div>

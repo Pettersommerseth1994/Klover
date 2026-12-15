@@ -2246,7 +2246,7 @@ html:has(.vl[open]){overflow:hidden}
 .kar-pg .tr{display:block;height:6px;border-radius:99px;background:#ECEAE6;overflow:hidden;transition:background .2s}
 .kar-pg button:hover .tr{background:#C9C4BE}
 .kar-pg i{display:block;height:100%;border-radius:inherit;background:var(--ink);transform:scaleX(0);transform-origin:left}
-.kar-pg .on i{animation:kar-fyll 8s linear both}
+.kar-pg .on i{animation:kar-fyll 10s linear both}
 .kar-w.stopp .kar-pg .on i,.kar-w.hold .kar-pg .on i{animation-play-state:paused}
 .kar-w.stopp .kar-pg .on i{transform:scaleX(1);animation:none}
 @keyframes kar-fyll{to{transform:scaleX(1)}}
@@ -2318,7 +2318,6 @@ html:has(.vl[open]){overflow:hidden}
 
 /* ---------- Felles: etiketter, overskrifter, seksjoner, knapper og brytere ---------- */
 .lab{gap:10px;font-size:13.5px;letter-spacing:-.005em;margin-bottom:22px}
-.lab:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px var(--acc-soft);flex:none;margin-left:4px}
 .lab:after{display:none}
 .cl-lab:before{display:none}
 .sec{padding:clamp(80px,9.5vw,132px) 0}
@@ -2760,7 +2759,7 @@ html:has(.vl[open]){overflow:hidden}
 .kpi-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .nk{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;min-height:188px;padding:22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
 .nk-k{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
-.nk-v{margin-top:auto;font-size:clamp(26px,2.5vw,34px);font-weight:400;letter-spacing:-.04em;line-height:1.05}
+.nk-v{align-self:stretch;margin-top:auto;font-size:clamp(26px,2.5vw,34px);font-weight:400;letter-spacing:-.04em;line-height:1.05;white-space:nowrap}
 .nk .skel{display:block}
 @media(max-width:1060px){.kpi{grid-template-columns:1fr}.spot{min-height:340px}}
 @media(max-width:640px){.kpi-g{grid-template-columns:1fr 1fr;gap:10px}.nk{min-height:150px;padding:16px}.nk-k{font-size:13px}.nk-v{font-size:24px}.spot{min-height:300px;padding:20px}}
