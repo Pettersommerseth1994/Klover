@@ -1990,7 +1990,17 @@ function eierkartKort(ei, ek, s) {
   const smaa = rest ? null : ei.andre_aksjonaerer;
   const restNavn = rest ? `${rest.navn}${EU.length > 5 || egne ? ' og flere' : ''}` : smaa?.antall ? `${nf.format(smaa.antall)} andre aksjonærer og flere`
     : alle.length >= 30 ? 'Andre eiere' : `${nf.format(EU.length - 5)} andre eiere`;
-  const panel = topp.length ? `<aside class="eep"><h3 class="eep-h">Endelige eiere</h3><ul class="eep-l">${topp.map(u => rad(u)).join('')}${resten > .05 ? rad({ navn: restNavn, andel_prosent: resten }, true) : ''}</ul><p class="kilde">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
+  // Er det flere eiere enn de fem, åpner restraden en liste med dem rett under
+  const egneE = alle.find(x => x.type === 'Egne aksjer');
+  const andre = [...EU.slice(5).map(u => rad(u)), egneE ? rad(egneE, true) : '',
+    rest ? rad(rest, true) : smaa?.antall ? rad({ navn: `${nf.format(smaa.antall)} andre aksjonærer`, andel_prosent: smaa.andel_prosent }, true) : ''].filter(Boolean);
+  const kuttet = !rest && !smaa?.antall && alle.length >= 30;
+  const apnes = resten > .05 && andre.length > (rest ? 1 : 0);
+  const restRad = resten <= .05 ? '' : apnes
+    ? `<li class="eep-x eep-ap"><button class="eep-knapp" type="button" data-eep-mer aria-expanded="false" aria-controls="eep-mer"><span class="eep-n">${esc(restNavn)}${ikon('<path d="m7 10 5 5 5-5"/>')}</span><progress class="eep-b" max="100" value="${Math.max(0, Math.min(100, resten))}">${esc(pst(resten))}</progress><b>${esc(pst(resten))}</b></button></li>`
+    : rad({ navn: restNavn, andel_prosent: resten }, true);
+  const merListe = apnes ? `<div class="eep-mer" id="eep-mer"><div><ul class="eep-l">${andre.join('')}</ul>${kuttet ? '<p class="eep-merk">Viser de 30 største eierne</p>' : ''}</div></div>` : '';
+  const panel = topp.length ? `<aside class="eep"><h3 class="eep-h">Endelige eiere</h3><ul class="eep-l${apnes ? ' eep-l-m' : ''}">${topp.map(u => rad(u)).join('')}${restRad}</ul>${merListe}<p class="kilde">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
   const kart = `<div class="ekr"><svg class="ekr-l" aria-hidden="true"><defs><marker id="ekr-pil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
     ${ovre.length ? `<div class="ekr-rad ekr-eiere">${ovre.join('')}</div>` : ''}<div class="ekr-rad ekr-midt">${midt}</div>${nedre.length ? `<div class="ekr-rad ekr-datter">${nedre.join('')}</div>` : ''}</div>`;
   return `<section class="ekr-seksjon" aria-label="Eierkart for ${esc(navn)}"><div class="ekr-topp"><h2>Hvem eier ${esc(navn)}?</h2>${ei.aar ? `<span class="ekr-chip">Aksjonærregisteret ${esc(ei.aar)}</span>` : ''}</div>
@@ -1998,6 +2008,14 @@ function eierkartKort(ei, ek, s) {
 }
 // Pilene fra hver eier ned til selskapet og fra selskapet ned til det det eier, med prosenten i en mørk pille.
 // Tegnes på nytt når kartet endrer størrelse. Når kartet er en liste (smal flate), er pilene skjult i CSS og tegnes ikke.
+// «Andre eiere» i panelet med de endelige eierne: åpner og lukker resten av eierne under
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-eep-mer]'), m = k?.closest('.eep')?.querySelector('.eep-mer');
+  if (!m) return;
+  const apen = !m.classList.contains('apen');
+  m.classList.toggle('apen', apen);
+  k.setAttribute('aria-expanded', apen);
+});
 function ekrKart(rot) {
   const ek = rot && $('.ekr', rot);
   if (!ek) return;

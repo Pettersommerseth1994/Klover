@@ -1263,6 +1263,22 @@ a.eep-n:hover{color:var(--acc-ink)}
 .eep-l b{text-align:right;font-size:14px;font-weight:500}
 .eep-x .eep-n,.eep-x b{color:var(--mut)}
 .eep .kilde{margin:0}
+/* «Andre eiere» kan åpnes: resten av eierne folder seg ut under raden */
+.eep-l li.eep-ap{display:block;padding:0}
+.eep-knapp{display:grid;grid-template-columns:minmax(0,1fr) 56px 46px;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.eep-knapp .eep-n{flex-direction:row;align-items:center;gap:6px;transition:color .2s}
+.eep-knapp .eep-n svg.i{flex:none;width:15px;height:15px;transition:transform .35s var(--spring)}
+.eep-knapp:hover .eep-n,.eep-knapp[aria-expanded="true"] .eep-n{color:var(--ink)}
+.eep-knapp[aria-expanded="true"] .eep-n svg.i{transform:rotate(180deg)}
+.eep-knapp:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:8px}
+.eep-l-m{margin-bottom:0}
+.eep-mer{display:grid;grid-template-rows:0fr;margin-bottom:14px;transition:grid-template-rows .4s var(--spring)}
+.eep-mer.apen{grid-template-rows:1fr}
+.eep-mer>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
+.eep-mer.apen>div{visibility:visible;transition:none}
+.eep-mer .eep-l{max-height:min(440px,60vh);margin:0;overflow-y:auto;overscroll-behavior:contain}
+.eep-merk{margin:8px 0 0;font-size:12px;color:var(--mut-2)}
+@media(prefers-reduced-motion:reduce){.eep-mer,.eep-mer>div,.eep-knapp .eep-n svg.i{transition:none}}
 @container ekr (max-width:980px){.ekr-g{grid-template-columns:minmax(0,1fr)}}
 @container ekr (max-width:620px){
   .ekr{gap:0;padding:20px 16px}

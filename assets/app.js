@@ -1947,7 +1947,15 @@ function ownershipBlock(own, name, info = {}) {
     return `<li${x ? ' class="ee-x"' : ''}><${t} class="ee-n"${t === 'a' ? ` href="${u.href}"` : ''}>${esc(u.name)}${x ? '' : `<small>${viaTekst(u)}</small>`}</${t}><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, u.pct))}%"></i></span><b class="num">${pcp(u.pct)}</b></li>`; };
   const kart = (ovre.length || nedre.length) ? `<div class="ek" id="ek"><svg class="ek-l" aria-hidden="true"><defs><marker id="pilhode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
       ${ovre.length ? `<div class="ek-rad ek-eiere">${ovre.join('')}</div>` : ''}<div class="ek-rad ek-midt">${midt}</div>${nedre.length ? `<div class="ek-rad ek-datter">${nedre.join('')}</div>` : ''}</div>` : '';
-  const panel = EU.length ? `<aside class="ee"><h3 class="ee-h">Endelige eiere</h3><ul class="ee-l">${topp.map(u => eeRad(u)).join('')}${resten > .05 ? eeRad({ name: rest ? `${rest.name}${EU.length > 5 || egne ? ' og flere' : ''}` : `${EU.length - 5} andre eiere`, pct: resten }, true) : ''}</ul><p class="src">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
+  // Resten samlet nederst. Er det flere eiere enn de fem, åpner raden en liste med dem rett under.
+  const egneU = U.find(u => u.type === 'self');
+  const andre = [...EU.slice(5).map(u => eeRad(u)), egneU ? eeRad({ name: 'Egne aksjer', pct: egneU.pct }, true) : '', rest ? eeRad(rest, true) : ''].filter(Boolean);
+  const restNavn = rest ? `${rest.name}${EU.length > 5 || egne ? ' og flere' : ''}` : `${EU.length - 5} andre eiere`;
+  const restRad = resten <= .05 ? '' : andre.length > (rest ? 1 : 0)
+    ? `<li class="ee-x ee-ap"><button class="ee-knapp" type="button" data-ee-mer aria-expanded="false" aria-controls="ee-mer"><span class="ee-n">${esc(restNavn)}${ic('down')}</span><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, resten))}%"></i></span><b class="num">${pcp(resten)}</b></button></li>`
+    : eeRad({ name: restNavn, pct: resten }, true);
+  const merListe = restRad.includes('data-ee-mer') ? `<div class="ee-mer" id="ee-mer"><div><ul class="ee-l">${andre.join('')}</ul></div></div>` : '';
+  const panel = EU.length ? `<aside class="ee"><h3 class="ee-h">Endelige eiere</h3><ul class="ee-l${merListe ? ' ee-l-m' : ''}">${topp.map(u => eeRad(u)).join('')}${restRad}</ul>${merListe}<p class="src">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
   return head + `${kart || panel ? `<div class="eier-g${kart ? '' : ' uten-kart'}">${kart}${panel}</div>` : ''}
     <div class="own-mer"><button class="btn" type="button" data-own-alle aria-expanded="false" aria-controls="own-alle"><span>Vis alle aksjonærer</span>${ic('down')}</button></div>
     <div class="own-alle" id="own-alle" hidden><div class="own">
@@ -2447,6 +2455,9 @@ async function company(id) {
     // «Andre» blant de endelige eierne: Vis åpner resten av eierne under
     const an = e.target.closest('[data-andre]');
     if (an) { const l = $('#own-andre'); if (l) { l.hidden = !l.hidden; $('span', an).textContent = l.hidden ? 'Vis' : 'Skjul'; an.setAttribute('aria-expanded', !l.hidden); } }
+    // «Andre eiere» i panelet med de endelige eierne: åpner og lukker resten av eierne under
+    const em = e.target.closest('[data-ee-mer]');
+    if (em) { const m = $('#ee-mer'); if (m) { const o = !m.classList.contains('apen'); m.classList.toggle('apen', o); em.setAttribute('aria-expanded', o); } }
     const oa = e.target.closest('[data-own-alle]');
     if (oa) { const l = $('#own-alle'); if (l) { l.hidden = !l.hidden; $('span', oa).textContent = l.hidden ? 'Vis alle aksjonærer' : 'Skjul aksjonærene'; oa.setAttribute('aria-expanded', !l.hidden); oa.classList.toggle('open', !l.hidden); } }
     const mw = e.target.closest('[data-more-own]');
