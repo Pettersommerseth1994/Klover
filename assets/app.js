@@ -916,10 +916,9 @@ async function pnSnapshot() {
   return `const PN_SNAP = ${JSON.stringify(out)};`;
 }
 // Kundelisten med sladdede navn (kortet om Sanna Regnskap): et grått felt i stedet for navnet, i ulike lengder
-const pnKunder = rows => `<ol class="pc-l pc-sladd">${rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b><span class="sladd s${(i % 5) + 1}" aria-hidden="true"></span><span class="sr">Navnet er skjult</span></b><small>${esc(r.sub)}</small></span><span class="pc-v">${esc(r.val)}</span></li>`).join('')}</ol>
-  <p class="pc-note">Navnene er skjult, og tallene er eksempler</p>`;
+const pnKunder = rows => `<ol class="pc-l pc-sladd">${rows.map((r, i) => `<li><span class="pc-n">${i + 1}</span><span class="pc-x"><b><span class="sladd s${(i % 5) + 1}" aria-hidden="true"></span><span class="sr">Navnet er skjult</span></b><small>${esc(r.sub)}</small></span><span class="pc-v">${esc(r.val)}</span></li>`).join('')}</ol>`;
 // rows: undefined = skjelett mens listen hentes, null = kunne ikke hentes
-const pnCard = (it, rows, n) => `<div class="pc"><div class="pc-h"><span class="pc-k">${esc(it.kick)}</span></div><b class="pc-t">${esc(it.title)}</b>
+const pnCard = (it, rows, n) => `<div class="pc"><div class="pc-h"><span class="pc-k">${esc(it.kick)}</span>${it.kunder ? '<span class="pc-eks">Eksempeltall</span>' : ''}</div><b class="pc-t">${esc(it.title)}</b>
   ${it.kunder ? pnKunder(rows || []) : it.table && rows ? `<table class="pc-tab"><thead><tr><th scope="col"><span class="sr">Post</span></th>${rows.map(y => `<th scope="col">${y.y}</th>`).join('')}</tr></thead>
     <tbody>${PN_TAB.map(([t, k, pct]) => `<tr><th scope="row">${t}</th>${rows.map(y => `<td class="${y[k] < 0 ? 'neg' : ''}">${y[k] == null ? '–' : pct ? pc(y[k], 0) : tabKr(y[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
     ${rows.some(y => y.fx) ? `<p class="pc-note">Regnet om fra ${esc(rows.find(y => y.fx).cur)} til kroner</p>` : '<p class="pc-note">Beløp i kroner</p>'}`
@@ -980,10 +979,9 @@ function pnStart() {
 // Tegningen på holdingkortet: en kube i tynne streker, som de andre strekikonene på forsiden.
 const HL_TEGN = `<svg class="iso hl-tegn" viewBox="0 0 96 96" aria-hidden="true"><path d="M48 16 76 32 48 48 20 32Z"/><path d="M20 32v32l28 16 28-16V32M48 48v32"/><path class="f" d="M48 37.5 59 44 48 50.5 37 44Z M37 44v12l11 6.5 11-6.5V44M48 50.5v12"/></svg>`;
 
-// Eiersøk på forsiden: lyst panel med blek glød, søket og kjente navn å prøve til venstre, og det Kløver gjør til høyre
+// Eiersøk på forsiden: mørk mesh, søket og kjente navn å prøve til venstre, og det Kløver gjør til høyre
 const ES3_EX = [['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA'], ['#/selskap/819731322', 'NorgesGruppen ASA']];
 const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
-  <div class="es3-glo" aria-hidden="true"><i class="halo es-glo1"></i><i class="halo es-glo2"></i></div>
   <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
     <h2 class="h2">Hvem eier hva?</h2>
     <p class="lead" id="es-sub">Søk blant alle personer og selskaper i Aksjonærregisteret. Vi følger eierskapet gjennom alle holdingselskapene og regner ut den reelle andelen.</p>
@@ -991,9 +989,9 @@ const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"
     <div class="es3-ex"><span>Prøv</span>${ES3_EX.map(([h, t, pe]) => `<a class="es3-c" href="${h}"><span class="av${pe ? ' pe' : ''}">${esc(ini(t))}</span>${esc(t)}</a>`).join('')}</div>
   </div>
   <ul class="es3-f">
-    <li><span class="tile-m">${ic('gange')}</span><div><b>Reell andel</b><span>Andelene ganges gjennom hvert ledd og legges sammen når det finnes flere veier.</span></div></li>
-    <li><span class="tile-m v3">${ic('tree')}</span><div><b>Eierkart</b><span>Se alle veiene fra en person til selskapene de eier.</span></div></li>
-    <li><span class="tile-m v4">${ic('stjerne')}</span><div><b>Endelige eiere</b><span>Se hvem som står bak et selskap, helt til topps.</span></div></li>
+    <li>${ic('gange')}<div><b>Reell andel</b><span>Andelene ganges gjennom hvert ledd og legges sammen når det finnes flere veier.</span></div></li>
+    <li>${ic('tree')}<div><b>Eierkart</b><span>Se alle veiene fra en person til selskapene de eier.</span></div></li>
+    <li>${ic('stjerne')}<div><b>Endelige eiere</b><span>Se hvem som står bak et selskap, helt til topps.</span></div></li>
   </ul>
 </div></div></section>`;
 
@@ -2147,7 +2145,6 @@ function utfyllendeKD(id, name, ys, ent) {
   const laast = byraa ? ['Signatur', 'Kundelisten', 'Sanksjonssjekk'] : ['Signatur', 'Endelige eiere', 'Sanksjonssjekk'];
   return `<section class="block ukd" id="kd" aria-labelledby="ukd-h"><div class="ukd-p">
     <div class="ukd-v">
-      <div class="ukd-lab"><i></i>Utfyllende informasjon</div>
       <h2 class="h2 ukd-tittel" id="ukd-h"><span class="l1">Alt om ${esc(name)},</span><span class="l2">på én side.</span></h2>
       <p>I Kløver Dashboard får du det samme som i Kløver MCP for Claude: regnskap for flere år, signatur og prokura, endelige eiere, kundekontroll og sanksjonssjekk.</p>
       <ul>${punkter.map(t => `<li>${ic('check')}${t}</li>`).join('')}</ul>
@@ -2313,10 +2310,10 @@ async function company(id) {
   $('#co-bransje').closest('.crumb').innerHTML = `<a href="#/">Kløver</a><span>/</span><span aria-current="page">${esc(name)}</span>`;
   $('#co-top').innerHTML = `<div class="co-id">
         <div class="co-st chips">${demo ? '<span class="demo">Eksempeldata</span>' : borte ? '<span class="status ex"><i class="dot"></i>Konkurs eller avvikling</span>' : ent?.slettedato ? '<span class="status ex"><i class="dot"></i>Slettet</span>' : '<span class="status"><i class="dot"></i>Aktiv</span>'}${kontaktKnapper(ent)}${ent?.hjemmeside ? `<a class="chip" href="https://${esc(ent.hjemmeside.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener">${esc(ent.hjemmeside)} ${ic('ext')}</a>` : ''}</div>
-        <h1 class="co-h">${esc(name)}</h1>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
+        <div class="co-hr"><h1 class="co-h">${esc(name)}</h1>${demo ? '' : `<a class="co-folg" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('pluss')}<span>Følg</span></a>`}</div>${hn.length ? `<p class="was">Tidligere navn: ${hn.map(esc).join(', ')}</p>` : ''}
         ${bransje ? `<p class="co-n">${esc(bransje)}</p>` : ''}
         ${ent?.aktivitet?.length ? `<p class="desc" id="desc">${esc(ent.aktivitet.join(' ').replace(/\s+/g, ' ').trim())}</p>${ent.aktivitet.join(' ').length > 150 ? '<button class="lnk" type="button" data-more style="font-size:13px;margin-top:6px">Vis mer</button>' : ''}` : ''}
-        ${demo ? '' : `<div class="co-btns"><a class="btn solid" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('pluss')}<span>Følg selskapet</span></a><a class="btn" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('dok')}<span>Firmarapport</span></a><a class="btn soft" href="https://dashboard.kloverdata.no/#/selskap/${id}" target="_blank" rel="noopener">Åpne i Dashboard</a></div>`}</div>
+        ${demo ? '' : `<div class="co-btns"><a class="btn" href="https://dashboard.kloverdata.no/#/selskap/${id}">${ic('dok')}<span>Firmarapport</span></a><a class="btn soft" href="https://dashboard.kloverdata.no/#/selskap/${id}" target="_blank" rel="noopener">Åpne i Dashboard</a></div>`}</div>
       <aside class="co-fk" aria-label="Nøkkelinformasjon"><dl class="co-fakta">${dl.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></aside>`;
 
   // 2. Nøkkeltall og regnskap

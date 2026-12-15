@@ -841,7 +841,7 @@ table.own-t tbody[hidden]{display:none}
   .tl-page .lists .chip{min-height:38px;padding:6px 13px;font-size:13px}
   .sel select,.tl-page .sel select{height:42px;font-size:15px}
   .btn,.tl-page .tb .btn{min-height:42px}
-  button.lnk,a.lnk{min-height:40px;display:inline-flex;align-items:center}
+  button.lnk,a.lnk{min-height:40px;display:inline-flex;align-items:center;padding-bottom:0;border-bottom:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
   .rbtn,.co-page .rbtn{width:38px;height:38px}
   .subnav .tabs a,.co-page .subnav .tabs a{padding:10px 14px}
   .seg button,.co-page .seg button{padding:10px 14px;font-size:13px}
@@ -963,6 +963,7 @@ table.own-t tbody[hidden]{display:none}
 .pn .pc{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:14px;box-shadow:0 12px 32px rgba(10,20,30,.12),0 2px 6px rgba(10,20,30,.05);padding:14px 16px 10px;color:var(--ink)}
 .pc-h{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);min-width:0}
 .pc-k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-eks{flex:none;margin-left:auto;padding:2px 8px;border-radius:999px;background:var(--paper-3);font-size:10.5px;color:var(--mut)}
 .pc-t{display:block;font-size:16px;font-weight:500;letter-spacing:-.02em;margin:9px 0 6px}
 .pc-l{list-style:none;margin:0;padding:0}
 .pc-l li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eeede8}
@@ -1683,7 +1684,7 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 @media(max-width:900px){.hd-inn{display:none}}
 
 /* ---------- «Utfyllende informasjon» nederst på selskapssiden (som eiersøket på forsiden) ---------- */
-.ukd-p{position:relative;isolation:isolate;display:flex;flex-wrap:wrap;gap:56px;align-items:center;padding:56px;border-radius:30px;color:#F4F1EA;background:var(--mesh-dim),var(--mesh-f),var(--m-base)}
+.ukd-p{position:relative;isolation:isolate;display:flex;flex-wrap:wrap;gap:56px;align-items:center;padding:56px;border-radius:30px;color:#F4F1EA;background:var(--mesh-dim),var(--mesh-f),var(--m-base);background-size:max(100%,1100px) 100%;background-position:30% 0;background-repeat:no-repeat}
 .ukd-p:before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.5;pointer-events:none}
 .ukd-v,.ukd-h{position:relative;min-width:0}
 .ukd-v{flex:1 1 420px;display:flex;flex-direction:column;gap:20px}
@@ -2419,32 +2420,30 @@ html:has(.vl[open]){overflow:hidden}
 .pg-kort{padding:26px 28px 20px;border:0;border-radius:30px;background:#fff;box-shadow:var(--sh-card)}
 @media(max-width:640px){.pg-kort{padding:18px 14px 14px}}
 
-/* ---------- Forsiden 6c: eiersøk i et lyst panel ---------- */
-.es3-p{display:grid;grid-template-columns:1.35fr .65fr;gap:56px;align-items:center;padding:clamp(28px,5vw,64px);border-radius:40px;color:var(--ink);background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--hair)}
-.es3-p:before{display:none}
-.es3-glo{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
-.es-glo1{width:520px;height:420px;right:-180px;top:-160px;opacity:.28}
-.es-glo2{width:420px;height:360px;left:-200px;bottom:-220px;opacity:.2}
+/* ---------- Forsiden 6c: eiersøk på den mørke meshen ---------- */
+.es3-p{display:grid;grid-template-columns:1.35fr .65fr;gap:56px;align-items:center;padding:clamp(28px,5vw,64px);border-radius:40px;color:#F4F1EA;
+  background:var(--mesh-dim),var(--mesh-f),var(--m-base);background-size:max(100%,1100px) 100%;background-position:30% 0;background-repeat:no-repeat;box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
+.es3-p:before{display:block}
 .es3-in{max-width:none;margin:0;text-align:left}
-.es3-p .es3-lab{justify-content:flex-start;color:var(--mut)}
-.es3-p .es3-lab:before{display:block}
-.es3-p .h2{color:var(--ink)}
-.es3-p .lead{color:var(--mut);margin:20px 0 0}
+.es3-p .es3-lab{justify-content:flex-start;color:rgba(244,241,234,.75)}
+.es3-p .es3-lab:before{display:none}
+.es3-p .h2{color:#fff}
+.es3-p .lead{color:rgba(244,241,234,.85);margin:20px 0 0}
 .es3-s{max-width:none;margin:30px 0 0}
-.es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.56));-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 1px rgba(15,13,11,.06),0 18px 44px -20px rgba(40,20,6,.28);font-size:16px}
+.es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.76));-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);
+  box-shadow:inset 0 1px 0 #fff,0 18px 44px -20px rgba(10,5,2,.5);font-size:16px}
 .es3-s .sbox .go{height:46px}
 .es3-ex{justify-content:flex-start;margin-top:18px}
-.es3-ex>span{color:var(--mut);font-size:13.5px}
+.es3-ex>span{color:rgba(244,241,234,.75);font-size:13.5px}
 .es3-c{height:30px;gap:6px;padding:0 12px 0 6px;border:0;border-radius:999px;background:#fff;box-shadow:var(--sh-hair);color:var(--ink-2);font-size:13.5px}
 .es3-c:hover{background:#fff;box-shadow:var(--sh-hair-h)}
 .es3-c .av{width:20px;height:20px;font-size:9px;font-weight:600;background:var(--paper-4);color:var(--ink-2)}
 .es3-c .av.pe{background:var(--acc-soft);color:var(--acc-ink)}
 .es3-f{grid-template-columns:1fr;gap:24px;margin:0;padding:0;border:0}
 .es3-f li{gap:14px}
-.es3-f b{font-size:16px;color:var(--ink);margin-bottom:2px}
-.es3-f span{font-size:14.5px;line-height:1.5;color:var(--mut);margin-top:0}
-.es3-f .tile-m svg.i{width:17px;height:17px;margin:0;color:#fff}
+.es3-f b{font-size:16px;color:#fff;margin-bottom:2px}
+.es3-f span{font-size:14.5px;line-height:1.5;color:rgba(244,241,234,.75);margin-top:0}
+.es3-f li>svg.i{flex:none;width:22px;height:22px;margin-top:1px;color:#fff;stroke-width:1.6}
 @media(max-width:960px){.es3-p{grid-template-columns:1fr;gap:36px}}
 @media(max-width:640px){.es3-p{border-radius:28px}.es3-s .sbox{height:54px;padding-left:16px}.es3-s .sbox .go{height:42px;padding:0 16px}}
 
@@ -2471,8 +2470,8 @@ html:has(.vl[open]){overflow:hidden}
   -webkit-mask-image:linear-gradient(170deg,rgba(0,0,0,.25) 8%,#000 46%);mask-image:linear-gradient(170deg,rgba(0,0,0,.25) 8%,#000 46%)}
 .tl-sok{position:absolute;left:41%;top:36%;width:min(440px,50%);min-height:184px;padding:20px 22px 22px;border-radius:22px;color:var(--ink);background:#fff;
   box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 34px 70px -34px rgba(40,15,0,.55),0 0 0 1px rgba(255,255,255,.5)}
-.tl-sted{display:inline-flex;align-items:center;gap:9px;height:40px;padding:0 16px 0 8px;border-radius:999px;font-size:15.5px;color:var(--ink-2);background:var(--paper-3)}
-.tl-sted svg.i{width:26px;height:26px;padding:5px;border-radius:50%;color:#fff;stroke-width:2;background:var(--mesh-f),var(--m-base)}
+.tl-sted{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 13px;border-radius:999px;font-size:15.5px;color:var(--ink-2);background:var(--paper-3)}
+.tl-sted svg.i{width:18px;height:18px;color:var(--ink-2);stroke-width:1.8}
 @media(prefers-reduced-motion:no-preference){.tl-sted.ny{animation:tl-ny .45s var(--spring)}}
 @keyframes tl-ny{from{opacity:0;transform:translateY(5px)}}
 .tl-skriv{display:flex;align-items:center;min-height:1.35em;margin-top:18px;font-size:clamp(22px,2.1vw,29px);letter-spacing:-.03em;line-height:1.2}
@@ -2504,7 +2503,7 @@ html:has(.vl[open]){overflow:hidden}
 .tl-r.on{background:var(--paper-3)}
 .tl-av{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--mut);background:#ECE8E3;transition:color .45s}
 .tl-av svg.i{width:14px;height:14px;stroke-width:2}
-.tl-r.on .tl-av{color:#fff;background:var(--mesh-f),var(--m-base)}
+.tl-r.on .tl-av{color:var(--ink);background:#fff}
 .tl-kn{font-size:15px;color:var(--mut);transition:color .45s}
 .tl-b{height:12px}
 .tl-b i{display:block;height:100%;width:calc(var(--w,0) * 100%);min-width:12px;border-radius:999px;background:#E6E1DB;transition:width 1.4s var(--spring),background .45s}
@@ -2987,6 +2986,11 @@ html:has(.vl[open]){overflow:hidden}
 .co-page .co-n{max-width:46ch;font-size:17px;letter-spacing:-.01em;color:var(--mut)}
 .co-page .co-top .desc{max-width:60ch;margin-top:10px;font-size:14.5px;color:var(--mut)}
 .co-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px}
+.co-hr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:14px}
+.co-page .co-top .co-hr .co-h{margin-bottom:0}
+.co-folg{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 15px 0 11px;border-radius:999px;background:var(--ink);color:#fff;font-size:14px;font-weight:500;letter-spacing:-.01em;transition:background .25s}
+.co-folg:hover{background:#2C2824;color:#fff}
+.co-folg svg.i{width:16px;height:16px}
 .co-fk{border-radius:22px;padding:6px 24px;background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.5));-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 .5px rgba(15,13,11,.08),0 18px 44px -20px rgba(40,20,6,.22)}
 .co-fakta{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
@@ -3061,7 +3065,7 @@ html:has(.vl[open]){overflow:hidden}
 .pk-hero .lab{margin-bottom:0}
 .pk-hero .pk-h1{margin:22px 0 26px;font-size:clamp(44px,7.4vw,108px);font-weight:400;letter-spacing:-.055em;line-height:.96;text-wrap:balance}
 .pk-hero .lead{max-width:640px;margin:0 auto 36px;text-align:center;font-size:clamp(17px,1.4vw,20px);line-height:1.45;color:var(--mut)}
-.pk-hero:before{width:1000px;height:560px;left:50%;right:auto;top:330px;margin-left:-500px;opacity:.32}
+.pk-hero:before{display:none}
 .pk-hero:after{display:none}
 .pk-bryter{margin:0}
 .abo-spar{display:inline-flex;align-items:center;height:22px;margin-left:6px;padding:0 8px;border-radius:999px;background:var(--acc-soft);color:var(--acc-ink);font-size:12.5px;font-weight:500}
@@ -3213,8 +3217,6 @@ a.ee-n:hover{color:var(--acc-ink)}
   .ek-eiere>.nd,.ek-datter>.nd{flex:0 1 calc((100% - 42px) / 4);min-width:0}
 }
 
-/* Flisene i Eiersøk er span-elementer: regelen for tekstene i lista (.es3-f span) skal ikke gjøre dem til blokker */
-.es3-f span.tile-m{display:grid;place-items:center;margin:0;line-height:0}
 
 /* ---------- Eierkartene i Eiersøk, eierkart-modalen og konsernkartet: samme uttrykk som eierkartet på selskapssiden ----------
    Prikkete flate, hvite bokser med tallene i en indre boks, tynne grå piler med andelen i en mørk pille, og personen
@@ -3322,5 +3324,19 @@ a.ee-n:hover{color:var(--acc-ink)}
    En maske på boksen gjør at hjørnene alltid blir runde. */
 .kar-k{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
 @supports (-webkit-touch-callout:none){
-  .fri,.pn,.pk.pn-mork,.spot,.nd-c,.arkiv-scene{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
+  .fri,.pn,.pk.pn-mork,.spot,.nd-c,.arkiv-scene,.tl-stor,.sit-stor,.dm,.pd-stor,.pd-tk-m,.pd-ramme,.ag-demo .cl-ramme,
+  .flow .fn.pe:not(.blek),.flow .fn.rot,.flow .fn.midt{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
+}
+/* Eierkartene i topplistekortene på mobil: lave noder med navnet på én linje, så kartkortet ikke blir høyere enn listene */
+@media(max-width:700px){
+  .pc-map{padding:0 0 4px}
+  .pc-map .flow{gap:10px}
+  .pc-map .fcol{gap:6px}
+  .pc-map .fn-hd{flex-wrap:nowrap}
+  .pc-map .fn-hd>span,.pc-map .fn-hd>b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pc-map .flow .fn{padding:3px}
+  .pc-map .flow .fn:not(.pe) .fn-hd{padding:5px 4px;font-size:11px;letter-spacing:-.01em}
+  .pc-map .flow .fn:not(.pe) .fn-hd>svg.i{display:none}
+  .pc-map .flow .fn-s{padding:4px 6px}
+  .pc-map .flow .fn.pe .fn-hd{padding:4px 8px 6px}
 }

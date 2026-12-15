@@ -50,6 +50,11 @@ a{color:inherit;text-decoration:none}
   .mesh.drift:before,.inn-side:before{animation:drift 26s ease-in-out infinite alternate}
   #k-claude>.kort:before{animation:drift-v 26s ease-in-out infinite alternate}
 }
+/* Safari på iPhone klipper ikke runde hjørner når meshen inni driver, så hjørnene ble firkantede der meshen er lys.
+   En maske på boksen gjør at hjørnene alltid blir runde (masken skjuler skyggen utenfor boksen, derfor bare der). */
+@supports (-webkit-touch-callout:none){
+  .mesh.drift,.inn-side,#k-claude>.kort{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
+}
 @keyframes drift{
   0%{transform:translate3d(0,0,0) rotate(0) scale(1)}
   50%{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.06)}
