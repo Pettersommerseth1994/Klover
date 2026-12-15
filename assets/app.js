@@ -126,9 +126,18 @@ const P = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-1.5-5-4-5.7"/>', down: '<path d="m6 9 6 6 6-6"/>',
   kunder: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/>',
   kort: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>', plugg: '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>',
+  sted: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>',
   las: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', prat: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.4A8 8 0 1 1 21 12z"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+
+// Tallene på forsiden: postene som ruller forbi i regnskapskortet, kommunene som sammenlignes og selskapene søkefeltet skriver.
+// Antallene og stedene hentes fra Enhetsregisteret når siden åpnes. Navnene her vises bare om registeret ikke svarer.
+const TL_POSTER = ['Driftsinntekter · Varekostnad · Lønnskostnader · Avskrivninger · Driftsresultat · Finansinntekter · ',
+  'Årsresultat · Utbytte · Egenkapital · Sum eiendeler · Kortsiktig gjeld · Langsiktig gjeld · ',
+  'Bankinnskudd · Kundefordringer · Varelager · Skattekostnad · Revisors beretning · Noter · '];
+const TL_KOMMUNER = [['0301', 'Oslo'], ['4601', 'Bergen'], ['5001', 'Trondheim']];
+const TL_EKS = [['923609016', 'Equinor ASA'], ['964118191', 'Mowi ASA'], ['947942638', 'Tine SA'], ['943753709', 'Kongsberg Gruppen ASA'], ['937901003', 'Sparebank 1 SMN'], ['982463718', 'Telenor ASA']];
 const STAR = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 37 32 32 60 27 32Z"/><path d="M32 4 37 32 32 60 27 32Z" transform="rotate(90 32 32)"/></svg>';
 const twinkles = pts => pts.map(([x, y, s, d]) => `<span class="tw" style="left:${x}%;top:${y}%;--s:${s}px;animation-delay:${d}s" aria-hidden="true">${STAR}</span>`).join('');
 
@@ -1033,10 +1042,37 @@ async function home(q) {
   ${esSection()}
   <section class="sec sec-tall"><div class="wrap">
     <div class="lab">I tall</div>
-    <div class="kpis">
-      <div class="kpi-big"><div class="n num"><span data-n="1182031" id="n-tot">0</span></div><div class="bar"><i></i></div><p>Virksomheter i Enhetsregisteret akkurat nå</p></div>
-      <div class="kpi-big"><div class="n num"><span data-n="397000" id="n-topp">0</span></div><div class="bar"><i></i></div><p>Selskaper med regnskap i topplistene</p></div>
-      <div class="kpi-big"><div class="n num"><span data-n="15">0</span><small>fylker</small></div><div class="bar"><i></i></div><p>Sammenlign helt ned på kommunenivå</p></div>
+    <h2 class="h2 rv tl-h">Hele næringslivet,<br><span class="mut2">rett fra registrene.</span></h2>
+    <div class="tl">
+      <article class="kpi-big tl-stor">
+        <div class="n num"><span data-n="1182031" id="n-tot">0</span></div>
+        <p class="tl-p">Virksomheter i Enhetsregisteret akkurat nå</p>
+        <div class="tl-prikk" aria-hidden="true"></div>
+        <div class="tl-sok" aria-hidden="true">
+          <span class="tl-sted">${ic('sted')}<span id="tl-sted">Enhetsregisteret</span></span>
+          <div class="tl-skriv"><span id="tl-navn"></span><i class="tl-mark"></i></div>
+          <div class="tl-org" id="tl-org"></div>
+        </div>
+        <p class="tl-fot">Slå opp et hvilket som helst selskap, og se regnskapet, eierne og rollene.</p>
+      </article>
+      <article class="kpi-big tl-kort">
+        <div class="n num"><span data-n="397000" id="n-topp">0</span></div>
+        <p class="tl-p">Selskaper med regnskap i topplistene</p>
+        <div class="tl-les" aria-hidden="true">
+          <div class="tl-linje"><span>${TL_POSTER[0]}</span><span>${TL_POSTER[0]}</span></div>
+          <div class="tl-linje"><span>${TL_POSTER[1]}</span><span>${TL_POSTER[1]}</span></div>
+          <div class="tl-linje"><span>${TL_POSTER[2]}</span><span>${TL_POSTER[2]}</span></div>
+          <span class="tl-pille"><i></i>Leser regnskapene</span>
+        </div>
+      </article>
+      <article class="kpi-big tl-kort">
+        <div class="n num"><span data-n="15">0</span><small>fylker</small></div>
+        <p class="tl-p">Sammenlign helt ned på kommunenivå</p>
+        <div class="tl-kom" id="tl-kom">
+          <div class="tl-kh">Virksomheter per kommune</div>
+          ${TL_KOMMUNER.map(([nr, navn]) => `<div class="tl-r" data-kn="${nr}"><span class="tl-av">${ic('sted')}</span><span class="tl-kn">${navn}</span><span class="tl-b"><i></i></span><span class="tl-v num"></span></div>`).join('')}
+        </div>
+      </article>
     </div>
     <p class="src kpi-src">Kilder: Enhetsregisteret og Regnskapsregisteret.</p>
   </div></section>
@@ -1065,6 +1101,7 @@ async function home(q) {
   pnStart();
   karStart();
   segDemo();
+  tallStart();
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
   $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
@@ -3636,6 +3673,83 @@ const agKar = () => `<div class="kar-w rv" data-kar>
 </div>`;
 // Bytter kort når fremdriften i pillen er fylt (åtte sekunder). Står stille når musa er over, når fokus er inni, når
 // karusellen er ute av syne og når brukeren trykker pause. Piltaster og sveip på mobil.
+// Tallene på forsiden. Søkefeltet i det store kortet skriver ekte selskaper ett etter ett, og kommunekortet viser
+// antallet virksomheter i Oslo, Bergen og Trondheim rett fra Enhetsregisteret. Alt står stille når seksjonen er utenfor skjermen.
+function tallStart() {
+  const tl = $('.tl'), sok = $('.tl-sok');
+  if (!tl || !sok) return;
+  const sig = pageAC.signal;
+  const kom = $('#tl-kom'), rader = $$('.tl-r', kom);
+  Promise.all(TL_KOMMUNER.map(([nr]) => api(`enhetsregisteret/api/enheter?size=1&kommunenummer=${nr}`).then(d => d?.page?.totalElements || 0))).then(ns => {
+    if (sig.aborted) return;
+    const max = Math.max(...ns);
+    if (!max) { kom.hidden = true; return; }
+    rader.forEach((r, i) => {
+      if (!ns[i]) { r.hidden = true; return; }
+      $('.tl-v', r).textContent = nf.format(ns[i]);
+      $('.tl-b i', r).style.setProperty('--w', (ns[i] / max).toFixed(3));
+      r.classList.add('ok');
+    });
+  });
+  const eks = TL_EKS.map(([org, navn]) => ({ org, navn, sted: '', form: '' }));
+  const hent = eks.map(e => api(`enhetsregisteret/api/enheter/${e.org}`).then(d => {
+    if (!d?.navn) return;
+    e.navn = nice(d.navn); e.sted = nice(d.forretningsadresse?.kommune || ''); e.form = d.organisasjonsform?.beskrivelse || '';
+  }));
+  const navnEl = $('#tl-navn'), stedEl = $('#tl-sted'), orgEl = $('#tl-org'), chip = stedEl.parentNode;
+  const vis = e => {
+    stedEl.textContent = e.sted || 'Enhetsregisteret';
+    chip.classList.remove('ny'); void chip.offsetWidth; chip.classList.add('ny');
+  };
+  const orgTekst = e => `Org.nr ${fmtOrg(e.org)}${e.form ? ` · ${e.form}` : ''}`;
+  if (RM) {
+    const e = eks[0], fyll = () => { vis(e); navnEl.textContent = e.navn; orgEl.textContent = orgTekst(e); };
+    fyll(); sok.classList.add('ferdig');
+    hent[0].then(() => { if (!sig.aborted) fyll(); });
+    return;
+  }
+  let synlig = false, venter = [];
+  const vent = ms => sleep(ms).then(() => (synlig ? 0 : new Promise(res => venter.push(res))));
+  if (window.IntersectionObserver) {
+    const io = new IntersectionObserver(([x]) => {
+      synlig = x.isIntersecting;
+      tl.classList.toggle('stopp', !synlig);
+      if (synlig) { venter.forEach(f => f()); venter = []; }
+    }, { threshold: .15 });
+    io.observe(tl);
+    sig.addEventListener('abort', () => io.disconnect());
+  } else synlig = true;
+  (async () => {
+    for (let i = 0; ; i = (i + 1) % eks.length) {
+      const e = eks[i];
+      await Promise.race([hent[i], sleep(1500)]);
+      vis(e);
+      await vent(650);
+      for (let k = 1; k <= e.navn.length; k++) {
+        if (sig.aborted) return;
+        navnEl.textContent = e.navn.slice(0, k);
+        await vent(55 + Math.random() * 70);
+      }
+      orgEl.textContent = orgTekst(e); sok.classList.add('ferdig');
+      await vent(2800);
+      sok.classList.remove('ferdig');
+      for (let k = e.navn.length - 1; k >= 0; k--) {
+        if (sig.aborted) return;
+        navnEl.textContent = e.navn.slice(0, k);
+        await vent(24);
+      }
+      await vent(250);
+    }
+  })();
+  (async () => {
+    for (let r = 0; ; r = (r + 1) % rader.length) {
+      if (sig.aborted) return;
+      rader.forEach((x, j) => x.classList.toggle('on', j === r));
+      await vent(2600);
+    }
+  })();
+}
+
 function karStart() {
   const w = $('[data-kar]');
   if (!w) return;

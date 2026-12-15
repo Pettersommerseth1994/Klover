@@ -2526,15 +2526,105 @@ html:has(.vl[open]){overflow:hidden}
 @media(max-width:640px){.es3-p{border-radius:28px}.es3-s .sbox{height:54px;padding-left:16px}.es3-s .sbox .go{height:42px;padding:0 16px}}
 
 /* ---------- Forsiden 6d: i tall ---------- */
-.kpis{gap:24px;margin-top:30px}
-.kpi-big{position:relative;padding:24px 0 0;border:0;border-top:1px solid var(--hair-2);border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.kpi-big .n{font-size:clamp(48px,6.2vw,92px);font-weight:400;letter-spacing:-.055em}
-.kpi-big .bar{position:absolute;top:-1px;left:0;width:42%;height:2px;margin:0;border-radius:0;background:none}
-.kpi-big .bar i{background:linear-gradient(90deg,var(--m3),var(--m1))}
-.kpi-big p{max-width:24ch;margin-top:14px;font-size:15px}
-.kpi-src{margin-top:30px;font-size:12.5px;color:var(--mut-2)}
-.sec-tall .lab{margin-bottom:0}
-@media(max-width:860px){.kpis{grid-template-columns:1fr;gap:34px}}
+/* Ett stort kort på Rav-meshen med søkefeltet, og to lyse kort ved siden av: regnskapene og kommunene */
+.tl-h{margin-top:0}
+.tl{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:16px;margin-top:44px}
+.tl .kpi-big{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;min-height:318px;padding:30px 32px;border:0;border-radius:26px;
+  background:#F7F6F4;box-shadow:inset 0 0 0 1px var(--hair);-webkit-backdrop-filter:none;backdrop-filter:none}
+.tl .kpi-big .n{font-size:clamp(44px,4.6vw,66px);font-weight:400;letter-spacing:-.05em;line-height:1}
+.tl .kpi-big .n small{margin-left:8px;font-size:.42em;letter-spacing:-.02em;color:var(--mut)}
+.tl .tl-p{max-width:24ch;margin-top:12px;font-size:clamp(17px,1.45vw,20px);line-height:1.3;letter-spacing:-.012em;color:var(--mut)}
+/* Det store kortet */
+.tl .tl-stor{grid-row:span 2;min-height:652px;color:#fff;background:var(--m-base);box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
+.tl-stor:before{content:'';position:absolute;inset:-22%;z-index:-3;pointer-events:none;background:var(--mesh-f2)}
+.tl-stor:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
+@media(prefers-reduced-motion:no-preference){.tl-stor:before{animation:rav-drift 26s ease-in-out infinite alternate}}
+.tl .tl-stor .n{font-size:clamp(60px,8vw,116px);letter-spacing:-.055em}
+.tl .tl-stor .tl-p{max-width:20ch;font-size:clamp(20px,2vw,28px);color:rgba(255,255,255,.92)}
+/* Prikkete kule bak søkefeltet, som en jordklode av punkter */
+.tl-prikk{position:absolute;z-index:-2;left:12%;top:26%;width:104%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.78) 1.05px,transparent 1.65px) 0 0/9px 9px,radial-gradient(circle at 38% 22%,rgba(255,255,255,.34),rgba(255,255,255,.12) 42%,rgba(255,255,255,.05) 68%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 18px 26px 70px -20px rgba(255,255,255,.32);
+  -webkit-mask-image:linear-gradient(170deg,rgba(0,0,0,.25) 8%,#000 46%);mask-image:linear-gradient(170deg,rgba(0,0,0,.25) 8%,#000 46%)}
+.tl-sok{position:absolute;left:41%;top:36%;width:min(440px,50%);min-height:184px;padding:20px 22px 22px;border-radius:22px;color:var(--ink);background:#fff;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 34px 70px -34px rgba(40,15,0,.55),0 0 0 1px rgba(255,255,255,.5)}
+.tl-sted{display:inline-flex;align-items:center;gap:9px;height:40px;padding:0 16px 0 8px;border-radius:999px;font-size:15.5px;color:var(--ink-2);background:var(--paper-3)}
+.tl-sted svg.i{width:26px;height:26px;padding:5px;border-radius:50%;color:#fff;stroke-width:2;background:var(--mesh-f),var(--m-base)}
+@media(prefers-reduced-motion:no-preference){.tl-sted.ny{animation:tl-ny .45s var(--spring)}}
+@keyframes tl-ny{from{opacity:0;transform:translateY(5px)}}
+.tl-skriv{display:flex;align-items:center;min-height:1.35em;margin-top:18px;font-size:clamp(22px,2.1vw,29px);letter-spacing:-.03em;line-height:1.2}
+.tl-mark{flex:none;width:2px;height:1.05em;margin-left:2px;border-radius:1px;background:var(--acc);animation:tl-blink 1.05s steps(1) infinite}
+@keyframes tl-blink{50%{opacity:0}}
+.tl-org{margin-top:10px;font-size:14px;color:var(--mut);opacity:0;transform:translateY(4px);transition:opacity .35s,transform .45s var(--spring)}
+.tl-sok.ferdig .tl-org{opacity:1;transform:none}
+.tl .tl-fot{position:absolute;left:0;right:0;bottom:0;max-width:none;margin:0;padding:90px 32px 28px;font-size:clamp(15px,1.3vw,18px);line-height:1.4;color:rgba(255,255,255,.94);
+  background:linear-gradient(180deg,rgba(20,9,3,0),rgba(20,9,3,.34));-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 58%);mask-image:linear-gradient(180deg,transparent,#000 58%)}
+/* Regnskapskortet: postene ruller forbi bak en mørk pille */
+.tl-les{position:relative;display:grid;gap:14px;margin:auto -32px 18px;padding:6px 0;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.tl-linje{display:flex;width:max-content;white-space:nowrap;font-size:19px;letter-spacing:-.012em;color:#B9B2AB;animation:tl-rull 44s linear infinite}
+.tl-linje:nth-child(2){animation-duration:56s;animation-direction:reverse;color:#A39B93}
+.tl-linje:nth-child(3){animation-duration:50s}
+.tl-linje span{white-space:pre}
+@keyframes tl-rull{to{transform:translateX(-50%)}}
+.tl-pille{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 20px 0 14px;border-radius:999px;
+  font-size:16px;white-space:nowrap;color:#fff;background:var(--ink);box-shadow:0 14px 30px -12px rgba(15,13,11,.55)}
+.tl-pille i{position:relative;width:22px;height:22px;border-radius:50%;border:1.6px dashed rgba(255,255,255,.75);animation:sp 3.2s linear infinite}
+.tl-pille i:after{content:'';position:absolute;inset:6px;border-radius:50%;background:#fff}
+/* Kommunekortet: ekte antall virksomheter, og den markerte raden bytter av seg selv */
+.tl-kom{display:grid;gap:2px;margin-top:auto;padding:8px;border-radius:20px;background:#fff;box-shadow:var(--sh-card)}
+.tl-kom[hidden]{display:none}
+.tl-kh{padding:6px 10px 6px;font-size:12.5px;color:var(--mut-2)}
+.tl-r{display:grid;grid-template-columns:26px minmax(74px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;height:44px;padding:0 12px 0 8px;border-radius:14px;transition:background .45s}
+.tl-r[hidden]{display:none}
+.tl-r.on{background:var(--paper-3)}
+.tl-av{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;color:var(--mut);background:#ECE8E3;transition:color .45s}
+.tl-av svg.i{width:14px;height:14px;stroke-width:2}
+.tl-r.on .tl-av{color:#fff;background:var(--mesh-f),var(--m-base)}
+.tl-kn{font-size:15px;color:var(--mut);transition:color .45s}
+.tl-b{height:12px}
+.tl-b i{display:block;height:100%;width:calc(var(--w,0) * 100%);min-width:12px;border-radius:999px;background:#E6E1DB;transition:width 1.4s var(--spring),background .45s}
+.tl-r:not(.ok) .tl-b i{min-width:0}
+.tl-r.on .tl-b i{background:linear-gradient(90deg,var(--m1),var(--m3))}
+.tl-v{min-width:56px;text-align:right;font-size:13.5px;color:var(--mut);transition:color .45s}
+.tl-r.on .tl-kn,.tl-r.on .tl-v{color:var(--ink)}
+.tl.stopp .tl-linje,.tl.stopp .tl-pille i,.tl.stopp .tl-mark,.tl.stopp .tl-stor:before{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.tl-linje,.tl-pille i,.tl-mark{animation:none}}
+.kpi-src{margin-top:26px;font-size:12.5px;color:var(--mut-2)}
+.sec-tall .lab{margin-bottom:18px}
+@media(min-width:701px) and (max-width:1180px){
+  .tl .kpi-big:not(.tl-stor){padding:26px 24px}
+  .tl-les{margin-left:-24px;margin-right:-24px}
+  .tl-r{gap:8px;padding:0 10px 0 6px}
+}
+@media(min-width:901px) and (max-width:1180px){
+  .tl{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+  .tl-sok{left:26%;width:min(420px,66%)}
+  .tl-prikk{left:4%}
+}
+/* Nettbrett: det store kortet over, de to små side om side */
+@media(min-width:701px) and (max-width:900px){.tl.tl{grid-template-columns:1fr 1fr}.tl .tl-stor{grid-column:1/-1}}
+@media(max-width:900px){
+  .tl{grid-template-columns:1fr;margin-top:32px}
+  .tl .tl-stor{grid-row:auto;min-height:600px}
+  .tl-sok{left:32px;right:32px;top:auto;bottom:112px;width:auto}
+  .tl-prikk{left:-18%;top:34%;width:150%}
+  .tl .kpi-big:not(.tl-stor){min-height:300px}
+}
+@media(max-width:560px){
+  .tl .kpi-big{padding:24px;border-radius:22px}
+  .tl .tl-stor{min-height:540px}
+  .tl .tl-stor .n{font-size:54px}
+  .tl .kpi-big .n{font-size:46px}
+  .tl-sok{left:16px;right:16px;bottom:104px;min-height:164px;padding:16px 18px 18px;border-radius:18px}
+  .tl-skriv{font-size:22px}
+  .tl .tl-fot{padding:70px 24px 24px;font-size:15px}
+  .tl-les{margin:28px -24px 12px}
+  .tl-linje{font-size:17px}
+  .tl-kom{margin:24px -8px -8px}
+  .tl-r{grid-template-columns:26px minmax(68px,auto) minmax(0,1fr) auto;gap:8px;padding:0 10px 0 6px}
+}
 
 /* ---------- Forsiden 6e og 6f: segmenter og kontakt ---------- */
 .sec .fsg-t p,.fs-t p{font-size:clamp(17px,1.4vw,20px);line-height:1.45;color:var(--mut)}
