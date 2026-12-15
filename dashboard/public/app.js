@@ -53,7 +53,10 @@ function tommel(el) {
   const on = el.querySelector(':scope > [aria-pressed="true"]');
   if (!on || !on.offsetWidth) { th.style.opacity = '0'; return; }
   const navn = el.getAttribute('aria-label'), key = navn ? `${location.hash.split('/').slice(0, 3).join('/')}|${navn}` : null;
-  const pos = { w: on.offsetWidth, h: on.offsetHeight, x: on.offsetLeft, y: on.offsetTop };
+  // Målt med desimaler (offsetWidth og offsetLeft rundes til hele piksler, og i Safari ble tommelen da litt for bred og
+  // stakk ut på høyre side). k tar høyde for at bryteren kan være skalert, for eksempel mens et vindu åpnes.
+  const er = el.getBoundingClientRect(), r = on.getBoundingClientRect(), k = el.offsetWidth ? er.width / el.offsetWidth : 1;
+  const pos = { w: r.width / k, h: r.height / k, x: (r.left - er.left) / k - el.clientLeft, y: (r.top - er.top) / k - el.clientTop };
   const sett = q => Object.assign(th.style, { opacity: '1', width: `${q.w}px`, height: `${q.h}px`, transform: `translate(${q.x}px,${q.y}px)` });
   if (ny) {
     const fra = key && tommelSist.get(key);

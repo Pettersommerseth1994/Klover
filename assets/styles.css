@@ -2727,7 +2727,7 @@ html:has(.vl[open]){overflow:hidden}
 .pk-tab .pk-gr th{background:var(--paper-2);border-top:1px solid var(--hair)}
 .pk-tab td:nth-child(3),.pk-tab thead th:nth-child(3){background:color-mix(in srgb,var(--acc) 6%,#fff)}
 .pk-tab td svg.i{color:var(--acc-ink)}
-.pn-mork .pk-in,.pn-mork .pk-h h2,.pn-mork .pk-pris .num,.pn-mork ul,.pn-mork li{color:#fff}
+.pn-mork .pk-in,.pn-mork .pk-h h2,.pn-mork .pk-pris .num,.pk.pn-mork ul,.pk.pn-mork li{color:#fff}
 .pn-mork .pk-t,.pn-mork .pk-fot{color:rgba(255,255,255,.82)}
 .pk.pn-mork .pk-in{background:linear-gradient(180deg,rgba(20,8,2,.1),rgba(20,8,2,.36))}
 
@@ -2903,3 +2903,29 @@ a.ee-n:hover{color:var(--acc-ink)}
 .pc-map .flow .fn.pe .fn-s{border-radius:11px;font-size:11px}
 .pc-map .fn-fl{width:24px;height:24px;border-radius:7px;font-size:10px}
 .pc-map .lk-b{stroke-width:1.2px}
+
+/* ---------- Mobilgjennomgang 14.12.2026 ----------
+   Reglene fra prototypen over overstyrer flere av de eldre mobilreglene. Her settes de riktige verdiene tilbake. */
+@media(max-width:900px){
+  /* Søkeknappen i toppen: et rundt ikon, midt i sirkelen */
+  .sbtn{width:40px;height:40px;padding:0;justify-content:center}
+  /* Bryteren «Eiertre | Samlet oversikt»: knappene deler bredden likt */
+  .tv-bar .seg{display:flex;flex:1}
+  .tv-bar .seg button{flex:1 1 0;min-width:0;padding:0 10px}
+  /* Segmenter: mellomrommet før antallet tar ikke plass, så «Alle selskapsformer» får plass ved siden av «Flere filtre» */
+  .sg-page .tb .sp{display:none}
+  /* Kortene i «Slå opp et selskap» blas sidelengs, ett kort om gangen, og det neste stikker fram til høyre */
+  .fri .pn-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(calc(100% - 22px),420px);gap:10px;
+    margin:44px calc(-1 * clamp(16px,3.4vw,48px)) 0;padding:0 clamp(16px,3.4vw,48px) 4px;scroll-padding:0 clamp(16px,3.4vw,48px)}
+}
+/* Punktene under toppen på Dashboard-siden er for lange til én linje på mobil: de brytes, med en prikk foran hvert */
+@media(max-width:560px){
+  .kdp-hero .cl-ok{flex-wrap:wrap;gap:6px 16px;white-space:normal;font-size:13px}
+  .kdp-hero .cl-ok li:before,.kdp-hero .cl-ok li+li:before{content:'';flex:none;width:5px;height:5px;margin:0 8px 0 0;border-radius:50%;background:var(--acc)}
+}
+/* Safari på iPhone klipper ikke runde hjørner når noe inni beveger seg (meshen som driver, bildene i karusellen).
+   En maske på boksen gjør at hjørnene alltid blir runde. */
+.kar-k{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
+@supports (-webkit-touch-callout:none){
+  .fri,.pn,.pk.pn-mork,.spot,.nd-c,.arkiv-scene{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
+}

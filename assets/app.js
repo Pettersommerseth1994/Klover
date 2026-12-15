@@ -20,7 +20,10 @@ function thumb(el) {
   const on = el.querySelector(':scope > .on');
   if (!on || !on.offsetWidth) { th.style.opacity = '0'; return; }
   const navn = el.getAttribute('aria-label'), key = navn ? `${location.hash.split('?')[0]}|${navn}` : null;
-  const pos = { w: on.offsetWidth, h: on.offsetHeight, x: on.offsetLeft, y: on.offsetTop };
+  // Målt med desimaler (offsetWidth og offsetLeft rundes til hele piksler, og i Safari ble tommelen da litt for bred og
+  // stakk ut på høyre side). k tar høyde for at bryteren kan være skalert, for eksempel mens et vindu åpnes.
+  const er = el.getBoundingClientRect(), r = on.getBoundingClientRect(), k = el.offsetWidth ? er.width / el.offsetWidth : 1;
+  const pos = { w: r.width / k, h: r.height / k, x: (r.left - er.left) / k - el.clientLeft, y: (r.top - er.top) / k - el.clientTop };
   const sett = q => Object.assign(th.style, { opacity: '1', width: `${q.w}px`, height: `${q.h}px`, transform: `translate(${q.x}px,${q.y}px)` });
   if (fresh) {
     const fra = key && glidSist.get(key);
@@ -960,7 +963,7 @@ function pnStart() {
 const HL_TEGN = `<svg class="iso hl-tegn" viewBox="0 0 96 96" aria-hidden="true"><path d="M48 16 76 32 48 48 20 32Z"/><path d="M20 32v32l28 16 28-16V32M48 48v32"/><path class="f" d="M48 37.5 59 44 48 50.5 37 44Z M37 44v12l11 6.5 11-6.5V44M48 50.5v12"/></svg>`;
 
 // Eiersøk på forsiden: lyst panel med blek glød, søket og kjente navn å prøve til venstre, og det Kløver gjør til høyre
-const ES3_EX = [['#/person/p1a29bde700e0', 'Kjell Inge Røkke', 1], ['#/person/p415692fb019b', 'Petter Stordalen', 1], ['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
+const ES3_EX = [['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA'], ['#/selskap/819731322', 'NorgesGruppen ASA']];
 const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
   <div class="es3-glo" aria-hidden="true"><i class="halo es-glo1"></i><i class="halo es-glo2"></i></div>
   <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
@@ -3574,7 +3577,6 @@ const AG_EKS = [3, 2, 0, 1].map(i => CL_EKS[i]);
 // Midtstilt: teksten øverst og samtalen under. Samtalen ligger i en .cl-hg, så clVeksle holder av plass til det
 // høyeste eksemplet og innholdet under ikke flytter seg når eksemplene bytter.
 const agTopp = () => `<div class="ag-top">
-    <a class="ag-pille" href="#/claude">${CLAUDE_LOGO}<span>Kløver MCP for Claude</span><span class="ag-pille-l">Les mer${ic('arrow')}</span></a>
     <h1 class="h1 ag-h" id="h-hero"><span>Din agent for</span><br><span>kundekontroll.</span></h1>
     <p class="lead ag-lead">Be Claude om en kundekontroll eller en due diligence. Kløver henter roller, endelige eiere, regnskap, PEP og sanksjoner fra registrene, og Claude setter det sammen for deg.</p>
     <ul class="cl-ok ag-ok"><li>Ingen binding</li><li>Alle Claude-planer</li><li>Kilde på hvert tall</li></ul>
