@@ -2179,7 +2179,14 @@ html:has(.vl[open]){overflow:hidden}
 
 /* ---------- Rebrand: Rav-meshen på forsiden ---------- */
 /* Andre linje i overskriften øverst: fargen glir fra glo til rav */
-.ag-h span:last-child{background:linear-gradient(100deg,var(--m5) 0%,var(--m3) 34%,var(--m2) 62%,var(--m1) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ag-ordi{background:linear-gradient(100deg,var(--m5) 0%,var(--m3) 34%,var(--m2) 62%,var(--m1) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* Ordet som bytter: begge ligger i samme rute mens det gamle går ut og det nye kommer inn */
+.ag-ord{display:inline-grid;justify-items:center;vertical-align:top}
+.ag-ord>.ag-ordi{grid-area:1/1;padding-bottom:.06em}
+.ag-ordi.ut{animation:ag-ut .42s var(--ease) both}
+.ag-ordi.inn{animation:ag-inn .62s var(--spring) both}
+@keyframes ag-ut{to{opacity:0;transform:translateY(-.32em);filter:blur(8px)}}
+@keyframes ag-inn{from{opacity:0;transform:translateY(.38em);filter:blur(8px)}}
 /* De tre jobbene: ikonet i en liten flis med mesh */
 .ag-ev .cl-e>svg.i{width:46px;height:46px;padding:12px;margin-bottom:6px;border-radius:14px;background:var(--mesh-f),var(--m-base);color:#fff;stroke-width:1.6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 18px -8px rgba(60,24,4,.5)}
 .ag-ev .cl-e:nth-child(2)>svg.i{background:var(--mesh-f2),var(--m-base)}
@@ -2355,13 +2362,12 @@ html:has(.vl[open]){overflow:hidden}
 
 /* ---------- Forsiden 1: toppen med prikkfelt og blek glød ---------- */
 .ag-hero{isolation:isolate;overflow:hidden}
+/* Ren hvit bakgrunn øverst på forsiden: uten gløden undersidene har (.ph:before og .ph:after) */
+.ph.ag-hero:before,.ph.ag-hero:after{display:none}
 .ag-felt{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .ag-felt:before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,rgba(15,13,11,.17) 1px,transparent 1.6px);background-size:24px 24px;
   -webkit-mask-image:radial-gradient(ellipse 62% 70% at 50% 30%,transparent 46%,#000 100%),linear-gradient(#000 40%,transparent 78%);-webkit-mask-composite:source-in;
   mask-image:radial-gradient(ellipse 62% 70% at 50% 30%,transparent 46%,#000 100%),linear-gradient(#000 40%,transparent 78%);mask-composite:intersect}
-.ag-glo1{width:620px;height:520px;left:-260px;top:40px;opacity:.3}
-.ag-glo2{width:560px;height:520px;right:-240px;top:-60px;opacity:.26}
-.ag-glo3{width:900px;height:420px;left:50%;top:640px;transform:translateX(-50%);opacity:.22}
 .ag-pille{height:38px;gap:9px;padding:0 5px 0 12px;border:0;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);
   box-shadow:0 0 0 .5px rgba(15,13,11,.15),0 1px 2px rgba(15,13,11,.04),0 12px 28px -14px rgba(15,13,11,.22)}
 .ag-pille:hover{transform:none;box-shadow:0 0 0 .5px rgba(15,13,11,.22),0 1px 2px rgba(15,13,11,.05),0 16px 32px -14px rgba(15,13,11,.28)}

@@ -992,7 +992,7 @@ const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"
 async function home(q) {
   document.title = 'Kløver – din agent for kundekontroll i Claude';
   V.innerHTML = `
-  <section class="ph ag-hero" aria-labelledby="h-hero"><div class="ag-felt" aria-hidden="true"><i class="halo ag-glo1"></i><i class="halo ag-glo2"></i><i class="halo ag-glo3"></i></div><div class="wrap">${agTopp()}</div></section>
+  <section class="ph ag-hero" aria-labelledby="h-hero"><div class="ag-felt" aria-hidden="true"></div><div class="wrap">${agTopp()}</div></section>
   <section class="sec" id="jobber"><div class="wrap">
     <div class="lab">Det agenten gjør</div>
     <h2 class="h2 rv" style="margin-bottom:40px">Du spør.<br><span class="mut2">Claude gjør jobben.</span></h2>
@@ -1102,6 +1102,7 @@ async function home(q) {
   karStart();
   segDemo();
   tallStart();
+  ordStart();
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
   $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
@@ -3609,13 +3610,15 @@ function clTopp(side) {
     ${clChat()}
   </div>`;
 }
+// Siste ord i overskriften øverst på forsiden bytter hvert tredje sekund. Skjermlesere får hele lista på én gang.
+const AG_ORD = ['kundekontroll', 'due diligence', 'regnskap', 'eierstruktur', 'anbud', 'overvåking', 'PEP-sjekk'];
 // Toppen av forsiden: agenten i Claude først, med kundekontrollen som første eksempel i samtalen.
 const AG_EKS = [3, 2, 0, 1].map(i => CL_EKS[i]);
 // Midtstilt: teksten øverst og samtalen under. Samtalen ligger i en .cl-hg, så clVeksle holder av plass til det
 // høyeste eksemplet og innholdet under ikke flytter seg når eksemplene bytter.
 const agTopp = () => `<div class="ag-top">
-    <h1 class="h1 ag-h" id="h-hero"><span>Din agent for</span><br><span>kundekontroll.</span></h1>
-    <p class="lead ag-lead">Be Claude om en kundekontroll eller en due diligence. Kløver henter roller, endelige eiere, regnskap, PEP og sanksjoner fra registrene, og Claude setter det sammen for deg.</p>
+    <h1 class="h1 ag-h" id="h-hero"><span>Din agent for</span><br><span class="ag-ord" aria-hidden="true"><span class="ag-ordi">${AG_ORD[0]}.</span></span><span class="sr">${AG_ORD.slice(0, -1).join(', ')} og ${AG_ORD.at(-1)}.</span></h1>
+    <p class="lead ag-lead">Kløver henter roller, endelige eiere, regnskap, PEP og sanksjoner fra registrene, og Claude setter det sammen for deg.</p>
     <ul class="cl-ok ag-ok"><li>Ingen binding</li><li>Alle Claude-planer</li><li>Kilde på hvert tall</li></ul>
     <div class="cl-cta ag-cta">${proevKnapp()}<button class="btn ghost lg" type="button" data-scroll="#jobber">Se hva agenten gjør</button></div>
     <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
@@ -3673,6 +3676,29 @@ const agKar = () => `<div class="kar-w rv" data-kar>
 </div>`;
 // Bytter kort når fremdriften i pillen er fylt (åtte sekunder). Står stille når musa er over, når fokus er inni, når
 // karusellen er ute av syne og når brukeren trykker pause. Piltaster og sveip på mobil.
+// Siste ord i overskriften: det gamle glir opp og ut, det nye kommer nedenfra. Står stille for dem som har slått av bevegelse.
+function ordStart() {
+  const ord = $('.ag-ord'); if (!ord || RM) return;
+  const sig = pageAC.signal;
+  let i = 0;
+  const bytt = () => {
+    if (sig.aborted || !ord.isConnected) return;
+    if (!document.hidden) {
+      i = (i + 1) % AG_ORD.length;
+      const gml = $('.ag-ordi:not(.ut)', ord), fjern = () => gml.remove();
+      gml.classList.remove('inn'); gml.classList.add('ut');
+      gml.addEventListener('animationend', fjern, { once: true });
+      setTimeout(fjern, 800);
+      const ny = document.createElement('span');
+      ny.className = 'ag-ordi inn';
+      ny.textContent = AG_ORD[i] + '.';
+      ord.append(ny);
+    }
+    setTimeout(bytt, 3000);
+  };
+  setTimeout(bytt, 3000);
+}
+
 // Tallene på forsiden. Søkefeltet i det store kortet skriver ekte selskaper ett etter ett, og kommunekortet viser
 // antallet virksomheter i Oslo, Bergen og Trondheim rett fra Enhetsregisteret. Alt står stille når seksjonen er utenfor skjermen.
 function tallStart() {
