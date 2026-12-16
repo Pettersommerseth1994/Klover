@@ -3340,3 +3340,17 @@ a.ee-n:hover{color:var(--acc-ink)}
   .pc-map .flow .fn-s{padding:4px 6px}
   .pc-map .flow .fn.pe .fn-hd{padding:4px 8px 6px}
 }
+
+/* Max: regnskap i Claude. Punktene kan foldes ut (pkPunkt med apne) */
+.pk li.pk-fold{display:block}
+.pk-fold summary{display:flex;gap:10px;align-items:flex-start;cursor:pointer;list-style:none;border-radius:8px}
+.pk-fold summary::-webkit-details-marker{display:none}
+.pk-fold summary>span{flex:1;text-decoration:underline;text-decoration-color:var(--mut-3);text-underline-offset:3px}
+.pk-fold summary svg.i:last-child{width:15px;height:15px;margin-top:3px;color:var(--mut);transition:transform .25s var(--ease)}
+.pk-fold details[open] summary svg.i:last-child{transform:rotate(180deg)}
+.pk-fold-in{margin:8px 0 2px 27px;font-size:13px;line-height:1.45;color:var(--mut)}
+.pk-fold-in p{margin:0}
+.rk-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px !important;font-size:13px !important}
+.rk-l li{display:block !important}
+.rk-l b{font-weight:500;color:var(--ink-2)}
+@media(prefers-reduced-motion:reduce){.pk-fold summary svg.i:last-child{transition:none}}

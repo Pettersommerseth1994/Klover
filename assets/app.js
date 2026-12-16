@@ -3390,7 +3390,7 @@ let aboValg = 'maaned';
 // NB: Sett den til true først når kassen i Kløver Dashboard kjenner pakke=pro, ellers starter kunden Basis.
 const PRO_KLAR = true;
 // Årsprisene er rundt 21 % lavere enn 12 måneder, så «Spar 20 %» stemmer for alle pakkene
-const PAKKE_PRIS = { maaned: { pro: '349', max: '790' }, aar: { pro: '3 290', max: '7 490' } };
+const PAKKE_PRIS = { maaned: { pro: '349', max: '990' }, aar: { pro: '3 290', max: '9 490' } };
 const pkTekst = felt => `<span data-pk-t="${felt}">${PAKKE_PRIS[aboValg][felt]}</span>`;
 // Det som er lovet i en pakke, men ikke er klart, merkes «Kommer».
 // Et punkt er enten en tekst (med i dag) eller KOMMER(tekst). pkPunkt tegner punktet i listene, pkCelle i sammenligningen.
@@ -3398,6 +3398,7 @@ const KOMMER = t => ({ t, kommer: true });
 const KOMMER_MERKE = '<span class="pk-kommer">Kommer</span>';
 const pkPunkt = x => (typeof x === 'string'
   ? `<li>${ic('check')}<span>${x}</span></li>`
+  : x.apne ? `<li class="pk-fold"><details><summary>${ic('check')}<span>${x.t}</span>${ic('down')}</summary><div class="pk-fold-in">${x.apne}</div></details></li>`
   : `<li class="pk-snart">${ic('clock')}<span>${x.t} ${KOMMER_MERKE}</span></li>`);
 const PK_IK_PRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
 // Max: tre lag, alt i Pro og mer til
@@ -3969,7 +3970,7 @@ function velgPakke() {
       ${aboBryter()}
     </div>
     <div class="vp-g">${(k => k.basis + k.pro)(pkKortene())}</div>
-    <p class="vp-fot">Prisene er uten mva. Max, med kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a></p>
+    <p class="vp-fot">Prisene er uten mva. Max, med regnskap i Claude, kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a></p>
   </div>`;
   $$('.rv', dlg).forEach(el => el.classList.add('in'));
   dlg.showModal();
@@ -4512,13 +4513,35 @@ const VENTELISTE_API = '';
 const PK_IK_BASIS = KD_IKON;
 const PK_BASIS = ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle norske selskaper', 'Segmentering og topplister', 'Sanksjonssjekk og grunnlag for kundekontroll', 'Kundelistene til alle regnskapsførere', 'Følg opptil 200 selskaper', '1 bruker'];
 const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', 'Alle norske anbud fra Doffin', '3 brukere'];
-const PK_MAX = ['Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
+// Regnskap i Claude (Max): Kløver Regnskap, et eget regnskapsprogram som Claude jobber i. Punktet kan foldes ut, så
+// Max ikke blir høyere enn de andre kortene. At Kløver virker sammen med Tripletex, PowerOffice og Visma sine egne
+// koblinger til Claude, gjelder alle pakkene og står i spørsmål og svar.
+const RK_MODULER = [
+  ['Kjøp og kvitteringer', 'ta bilde, så fyller Claude ut leverandør, beløp, mva. og konto'],
+  ['Faktura og tilbud', 'EHF og e-post med KID og purring, og tilbud kunden kan godta'],
+  ['Bank', 'avstemming mot kontoutskriften'],
+  ['Mva. og skattemelding', 'ferdig utfylt og sendt rett til Skatteetaten'],
+  ['Årsoppgjør', 'årsregnskap og skattemelding med en sjekkliste'],
+  ['Lønn og a-melding', 'skattetrekk, feriepenger og arbeidsgiveravgift regnet ut'],
+  ['Kjørebok', 'kilometerne regnet ut fra kartet'],
+  ['Timeføring', 'stoppeklokke og timelister som blir faktura'],
+  ['Prosjekter', 'inntekter, kostnader og timer per oppdrag'],
+  ['Varelager', 'varer og lagerverdi'],
+  ['Avskrivninger', 'driftsmidler avskrevet riktig hvert år'],
+  ['Verdipapirer', 'aksjer og fond med fritaksmetoden'],
+  ['Rapporter', 'resultat, saldobalanse og hovedbok'],
+];
+const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `<p>Alt klientene trenger i ett program, for enkeltpersonforetak og AS. Claude gjør jobben, og dere godkjenner før noe blir bokført.</p>
+  <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>` };
+const PK_MAX = [RK_EGEN, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
   ['Oppslag og data', [['Regnskap, roller, eiere og konsern', 1, 1, 1], ['Segmentering og topplister', 1, 1, 1], ['Kundelistene til alle regnskapsførere', 1, 1, 1], ['Kløver MCP for Claude', 1, 1, 1]]],
   ['Kundekontroll', [['Sanksjonssjekk (EU, FN, Storbritannia, USA)', 1, 1, 1], ['Sjekk av politisk eksponerte personer (PEP)', 0, 1, 1], ['Kundekontrollrapport som lagres i 5 år', 0, 1, 1]]],
   ['Følge med', [['Selskaper du kan følge', '200', '2 000', '10 000'], ['Alle kundene til regnskapsselskaper og revisorer følges automatisk', 0, 1, 1], ['E-post med endringer', 0, 'Hver uke', 'Hver dag']]],
   ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Offentlige anbud over EØS-terskelverdiene', 1, 1, 1], ['Alle norske anbud fra Doffin', 0, 1, 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
+  ['Regnskap i Claude', [['Kløver Regnskap: eget regnskapsprogram i Claude', 0, 0, 1], ['Kvitteringer, faktura, bank, mva., årsoppgjør og lønn', 0, 0, 1],
+    ['Dere godkjenner før noe blir bokført', 0, 0, 1]]],
   ['Kreditt', [['Kredittvurdering og anbefalt kredittramme', 0, 0, 1], ['Betalingsanmerkninger', 0, 0, 1], ['Pant og heftelser fra Løsøreregisteret', 0, 0, 1]]],
   ['Norden', [['Selskaper i Sverige, Danmark og Finland', 0, 0, 1]]],
   ['Konto', [['Brukere', '1', '3', '10'], ['Fast kontaktperson', 0, 0, 1]]],
@@ -4526,14 +4549,16 @@ const PK_SAML = [
 const PK_FAQ = [
   ['Kan jeg bytte pakke senere?', 'Ja. Du kan bytte pakke når du vil på kontosiden i Kløver Dashboard.'],
   ['Hva skjer når prøveperioden er over?', `Da starter abonnementet, og du betaler for pakken du valgte. Sier du opp før de ${PROEVE_DAGER} dagene er over, trekkes ingenting.`],
-  ['Hvorfor er ikke Max klar?', 'Kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
+  ['Hvorfor er ikke Max klar?', 'Regnskap i Claude krever avtaler med regnskapsprogrammene, og kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
+  ['Virker Kløver sammen med regnskapsprogrammet vårt?', 'Ja, i alle pakkene. Tripletex, PowerOffice Go og Visma Business NXT har egne koblinger til Claude, og Fiken lager sin. Kobler dere til både regnskapsprogrammet og Kløver i Claude, gjør Claude jobben i regnskapsprogrammet, og Kløver legger til eiere, roller, regnskap for alle selskaper og kundekontroll. Vil dere ha alt i ett program, har Max sitt eget: Kløver Regnskap.'],
+  ['Hvem har ansvaret når Claude fører regnskapet?', 'Det har dere, som i dag. Claude foreslår føringer, avstemminger og fakturaer, og ingenting blir bokført før dere har godkjent det. Den som fører regnskapet, har det samme ansvaret etter regnskapsførerloven og bokføringsloven som før.'],
   ['Hva koster det med mva.?', 'Prisene er uten mva. Mva. på 25 % kommer i tillegg, og du ser hele beløpet før du betaler.'],
   ['Skal flere i selskapet bruke Kløver?', 'Pro har tre brukere: du og to kolleger. Du inviterer dem med e-postadressen under Konto og abonnement i Kløver Dashboard. Dere deler overvåkingslisten, kundekontrollrapportene og de lagrede segmentene. Trenger dere flere, skriv til kontakt@kloverdata.no.'],
   DBA_FAQ,
 ];
 // Ventelisten: samme vindu for Max og (til den er klar) Pro
 const VL = {
-  max: { navn: 'Max', ik: PK_IK_MAX, t: 'Max kommer i 2027', p: 'Vi jobber med avtalene om kredittdata og pant. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.', behov: ['Kredittvurdering', 'Betalingsanmerkninger', 'Pant og heftelser', 'Selskaper i Norden'] },
+  max: { navn: 'Max', ik: PK_IK_MAX, t: 'Max kommer i 2027', p: 'Vi jobber med avtalene om regnskapsprogram, kredittdata og pant. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.', behov: ['Regnskap i Claude', 'Kredittvurdering', 'Betalingsanmerkninger', 'Pant og heftelser', 'Selskaper i Norden'] },
   pro: { navn: 'Pro', ik: PK_IK_PRO, t: 'Pro kommer snart', p: 'Vi bygger PEP-sjekk, kundekontrollrapport og overvåking av alle kundene til regnskapsselskaper og revisorer. Står du på ventelisten, sier vi fra når Pro er klar, og du får 30 dager gratis.', behov: ['PEP-sjekk', 'Kundekontrollrapport', 'Overvåking av alle kundene', 'Eksport'] },
 };
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
@@ -4553,7 +4578,7 @@ const pkKortene = () => ({
   pro: pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
       knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
       lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
-  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For deg som gir kreditt og vil se hele bildet før du sier ja.', over: 'Planlagt pris', pris: pkTekst('max'),
+  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For regnskapsselskaper og revisorer som gjør jobben i Claude.', over: 'Planlagt pris', pris: pkTekst('max'),
       knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
 });
 const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
