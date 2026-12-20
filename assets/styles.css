@@ -2435,15 +2435,24 @@ html:has(.vl[open]){overflow:hidden}
 .es3-p .h2{color:#fff}
 .es3-p .lead{color:rgba(244,241,234,.85);margin:20px 0 0}
 .es3-s{max-width:none;margin:30px 0 0}
-.es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.76));-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);
-  box-shadow:inset 0 1px 0 #fff,0 18px 44px -20px rgba(10,5,2,.5);font-size:16px}
-.es3-s .sbox .go{height:46px}
+/* Søkefeltet er gjennomsiktig med en tynn grå strek, så meshen synes gjennom. Teksten er lys, knappen hvit. */
+.es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;background:rgba(255,255,255,.05);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);font-size:16px;transition:background .3s,box-shadow .3s}
+.es3-s .sbox:hover{box-shadow:inset 0 0 0 1px rgba(236,231,224,.5)}
+.es3-s .sbox:focus-within{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 0 0 5px rgba(255,255,255,.08)}
+.es3-s .sbox input{color:#fff;caret-color:var(--m6)}
+.es3-s .sbox input::placeholder{color:rgba(244,241,234,.6)}
+.es3-s .sbox input::-webkit-search-cancel-button{filter:invert(1) opacity(.6)}
+.es3-s .sbox svg.i{color:rgba(244,241,234,.72)}
+.es3-s .sbox .go{height:46px;background:#fff;color:var(--ink);transition:background .25s}
+.es3-s .sbox .go:hover{background:#EFEBE4}
 .es3-ex{justify-content:flex-start;margin-top:18px}
 .es3-ex>span{color:rgba(244,241,234,.75);font-size:13.5px}
-.es3-c{height:30px;gap:6px;padding:0 12px 0 6px;border:0;border-radius:999px;background:#fff;box-shadow:var(--sh-hair);color:var(--ink-2);font-size:13.5px}
-.es3-c:hover{background:#fff;box-shadow:var(--sh-hair-h)}
-.es3-c .av{width:20px;height:20px;font-size:9px;font-weight:600;background:var(--paper-4);color:var(--ink-2)}
-.es3-c .av.pe{background:var(--acc-soft);color:var(--acc-ink)}
+/* Taggene har samme grå strek som søkefeltet, og bokstaven står i en ring */
+.es3-c{height:30px;gap:6px;padding:0 12px 0 6px;border:0;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);color:rgba(255,255,255,.92);font-size:13.5px;transition:background .25s,box-shadow .25s}
+.es3-c:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(236,231,224,.62)}
+.es3-c .av{width:20px;height:20px;font-size:9px;font-weight:600;background:transparent;box-shadow:inset 0 0 0 1px rgba(236,231,224,.4);color:rgba(255,255,255,.88)}
+.es3-c .av.pe{box-shadow:inset 0 0 0 1px rgba(255,203,107,.6);color:var(--m6)}
 .es3-f{grid-template-columns:1fr;gap:24px;margin:0;padding:0;border:0}
 .es3-f li{gap:14px}
 .es3-f b{font-size:16px;color:#fff;margin-bottom:2px}
