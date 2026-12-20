@@ -115,10 +115,11 @@ body.menu .mnav{opacity:1;transform:none;visibility:visible;pointer-events:auto;
 .btn.ghost{background:transparent;box-shadow:inset 0 0 0 1px rgba(15,13,11,.13)}
 .btn.ghost:hover{background:rgba(15,13,11,.035);box-shadow:inset 0 0 0 1px rgba(15,13,11,.24)}
 .btn.sm{padding:7px 13px;font-size:13.5px}
-.lnk{font-weight:500;border-bottom:1px solid var(--ink);padding-bottom:2px;transition:color .25s,border-color .25s;display:inline-flex;align-items:center;gap:6px}
-.lnk:hover{color:var(--mut);border-color:var(--mut)}
-/* Lenker i løpende tekst: vanlig understrek rett under ordet, også på mobil (der .lnk ellers er 40 px høy) */
-p a.lnk,p button.lnk{display:inline;min-height:0;padding:0;border-bottom:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:currentColor}
+/* Tekstlenker: vanlig understrek 3 px under ordet overalt, ikke en kantlinje nederst i boksen */
+.lnk{font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:currentColor;transition:color .25s;display:inline-flex;align-items:center;gap:6px}
+.lnk:hover{color:var(--mut)}
+/* Lenker i løpende tekst: inline, også på mobil (der .lnk ellers er 40 px høy) */
+p a.lnk,p button.lnk{display:inline;min-height:0;padding:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:99px;padding:5px 12px;font-size:13.5px;color:#2B2723;background:#fff;box-shadow:var(--sh-hair);transition:box-shadow .25s,background .25s,color .25s;white-space:nowrap}
 a.chip:hover,button.chip:hover{box-shadow:var(--sh-hair-h)}
@@ -842,7 +843,7 @@ table.own-t tbody[hidden]{display:none}
   .tl-page .lists .chip{min-height:38px;padding:6px 13px;font-size:13px}
   .sel select,.tl-page .sel select{height:42px;font-size:15px}
   .btn,.tl-page .tb .btn{min-height:42px}
-  button.lnk,a.lnk{min-height:40px;display:inline-flex;align-items:center;padding-bottom:0;border-bottom:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+  button.lnk,a.lnk{min-height:40px}
   .rbtn,.co-page .rbtn{width:38px;height:38px}
   .subnav .tabs a,.co-page .subnav .tabs a{padding:10px 14px}
   .seg button,.co-page .seg button{padding:10px 14px;font-size:13px}
@@ -1082,7 +1083,7 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 .hsp-sk2{width:48%;height:11px;margin-top:5px}
 .hsp-sk3{width:86px;height:15px}
 .hsp-tom{font-size:14px;color:rgba(244,241,234,.7)}
-.hsp-tom .lnk{color:var(--ac);border-color:var(--ac)}
+.hsp-tom .lnk{color:var(--ac)}
 /* Øverst på listene: nummer én på seks av listene */
 .tl-rek{margin:0 0 72px}
 .tl-rek h2{font-size:24px;font-weight:500;letter-spacing:-.03em}
@@ -1497,9 +1498,9 @@ p.pc-e{padding:14px 0;font-size:13px;color:var(--mut)}
 @media(max-width:1100px){.cl-fu-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){
   .cl-fu-g{grid-template-columns:1fr;gap:24px}
-  /* Side om side også på mobil: like brede knapper, teksten brytes bare hvis skjermen er veldig smal */
-  .cl-plan{width:100%;grid-auto-columns:minmax(0,1fr)}
-  .seg.cl-plan button{padding:10px 6px;font-size:12.5px;white-space:normal;text-wrap:balance}
+  /* Privat / Team side om side: to like brede halvdeler over hele bredden, teksten midt i hver */
+  .seg.cl-plan{display:flex;width:100%}
+  .seg.cl-plan button{flex:1 1 0;min-width:0;height:38px;padding:0 8px;font-size:13px;white-space:nowrap;text-align:center}
   .ft .legal-r{margin-left:0}
 }
 /* Verv og nærmeste forbindelser nederst på personsiden */
@@ -2316,7 +2317,8 @@ html:has(.vl[open]){overflow:hidden}
 .cl-chat .cl-a ul+p{margin-top:10px}
 .cl-src{margin-top:14px;padding-top:10px;border-top:1px solid var(--hair);font-size:12.5px}
 @media(max-width:640px){
-  .ag-demo .cl-ramme{padding:12px 10px 16px;gap:16px}
+  /* Like stor avstand over og på sidene av chatten, og hjørnene følger hverandre (18 + 10 = 28) */
+  .ag-demo .cl-ramme{padding:10px 10px 16px;gap:16px;border-radius:28px}
   .ag-demo .cl-chat{border-radius:18px}
   .cl-q{max-width:92%;font-size:14.5px}.cl-chat .cl-a>div{font-size:14.5px}
   .ag-seg button{padding:0 10px;font-size:13px}
@@ -2363,6 +2365,8 @@ html:has(.vl[open]){overflow:hidden}
   .arkiv-scene.in .ag-rap li:nth-child(5){transition-delay:.32s}.arkiv-scene.in .ag-rap li:nth-child(6){transition-delay:.4s}
 }
 @media(max-width:960px){.arkiv-g{grid-template-columns:1fr;gap:36px}.arkiv-scene{min-height:0;padding:28px 16px}}
+/* Mobil: kortet fyller rammen med like stor avstand rundt, og hjørnene følger hverandre (16 + 14 = 30) */
+@media(max-width:480px){.arkiv-scene{padding:14px;border-radius:30px}.arkiv-scene .ag-rap{width:100%;border-radius:16px}}
 
 /* ---------- Forsiden 4: alt som er med ---------- */
 .cl-fu{margin-top:0}
@@ -2789,7 +2793,7 @@ html:has(.vl[open]){overflow:hidden}
 .dm.smal .dm-filt{flex-wrap:wrap}
 .dm.smal .dm-liste li{grid-template-columns:minmax(0,1fr) 64px 54px;gap:10px;font-size:13px}
 @media(max-width:1180px){.dm{padding:36px 32px 0;border-radius:30px}}
-@media(max-width:700px){.dm{margin-top:44px;padding:16px 12px 0;border-radius:24px}.dm-vindu{border-radius:14px 14px 0 0}.dm-bar{height:30px;font-size:11px}.dm-bar i{width:8px;height:8px}}
+@media(max-width:700px){.dm{margin-top:44px;padding:12px 12px 0;border-radius:26px}.dm-vindu{border-radius:14px 14px 0 0}.dm-bar{height:30px;font-size:11px}.dm-bar i{width:8px;height:8px}}
 /* Kortene under toppen, bygget som tallene og sitatene på forsiden */
 .pd-ik{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;color:#fff;background:var(--mesh-f),var(--m-base);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 18px -8px rgba(60,24,4,.5)}
@@ -2912,7 +2916,7 @@ html:has(.vl[open]){overflow:hidden}
   .pd-v h3{margin-top:0;font-size:17px}
   .pd-v p{margin-top:4px;font-size:14px}
   .pd-sg{grid-template-columns:1fr}
-  .pd-ramme{padding:14px 10px;border-radius:24px}
+  .pd-ramme{padding:10px;border-radius:30px} /* lik avstand rundt kortet, hjørnene følger hverandre (20 + 10) */
   .pd-tk{min-height:0;padding:26px}
 }
 @media(max-width:560px){
