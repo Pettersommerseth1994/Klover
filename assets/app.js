@@ -8,6 +8,39 @@ const PROXY = 'https://klover-proxy.klover.workers.dev';
 // ---------- Hjelpere ----------
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Squircle-hjørner (som hos Apple) der nettleseren kan tegne dem: Chrome og Edge i dag, Safari når Apple slipper det.
+// Lager et ekstra stilark med en kopi av hver regel som har border-radius: 1,6 × radiusen og corner-shape superellipse(1.8).
+// Da er hjørnet like dypt som før, men overgangen mot sidene blir glattere. Piller (90 px og mer), sirkler (%) og
+// små radiuser (under 6 px) forblir runde. Nettlesere uten corner-shape beholder de vanlige runde hjørnene.
+(function squircle() {
+  if (!window.CSS?.supports?.('corner-shape', 'superellipse(1.8)') || !('adoptedStyleSheets' in document)) return;
+  const HJ = ['top-left', 'top-right', 'bottom-right', 'bottom-left'], rot = getComputedStyle(document.documentElement);
+  // Omtrentlig størrelse i px, bare for å skille piller og små radiuser fra resten
+  const px = t => {
+    const m = /^(-?[\d.]+)(px|r?em)?$/.exec(t.replace(/var\((--[\w-]+)\)/g, (_, n) => rot.getPropertyValue(n).trim()));
+    return m ? +m[1] * (m[2] && m[2] !== 'px' ? 16 : 1) : NaN;
+  };
+  const hjorner = st => HJ.map(h => {
+    const p = `border-${h}-radius`, f = `corner-${h}-shape`, v = st.getPropertyValue(p).trim();
+    if (!v) return '';
+    const imp = st.getPropertyPriority(p) ? '!important' : '', d = v.split(/\s+/), n = d.map(px);
+    if (v === 'inherit') return `${f}:inherit${imp};`;
+    if (d.some(t => t.includes('%')) || n.some(x => x >= 90) || !n.some(x => x >= 6)) return `${f}:round${imp};`;
+    return `${p}:${d.map(t => `calc(${t} * 1.6)`).join(' ')}${imp};${f}:superellipse(1.8)${imp};`;
+  }).join('');
+  const kopi = regler => [...regler].map(r => {
+    if (r instanceof CSSStyleRule) { const d = hjorner(r.style); return d ? `${r.selectorText}{${d}}` : ''; }
+    if (!r.cssRules || r instanceof CSSKeyframesRule) return '';
+    const inn = kopi(r.cssRules);
+    return inn ? `${r.cssText.slice(0, r.cssText.indexOf('{'))}{${inn}}` : '';
+  }).join('');
+  const ark = new CSSStyleSheet();
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, ark];
+  const lag = () => ark.replaceSync([...document.styleSheets].map(s => { try { return kopi(s.cssRules); } catch (e) { return ''; } }).join(''));
+  lag();
+  // Et stilark som ikke er ferdig lastet ennå, tas med når det kommer
+  document.querySelectorAll('link[rel="stylesheet"]').forEach(l => l.sheet || l.addEventListener('load', lag, { once: true }));
+})();
 // Glidende markering (som i Claude): en «tommel» bak knappene flytter seg til den valgte (.on).
 // Brukes av brytere (.seg) og seksjonsmenyen. Beholderen må ha data-thumb.
 // Brytere som tegnes på nytt (samme side og samme aria-label), glir fra der tommelen var sist.
