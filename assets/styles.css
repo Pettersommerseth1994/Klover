@@ -3433,3 +3433,91 @@ a.ee-n:hover{color:var(--acc-ink)}
 .rk-l li{display:block !important}
 .rk-l b{font-weight:500;color:var(--ink-2)}
 @media(prefers-reduced-motion:reduce){.pk-fold summary svg.i:last-child{transition:none}}
+
+/* ---------- Kløver Regnskap: lenken og seksjonen på forsiden, siden #/regnskap og Produkter-menyen ---------- */
+.rk-lm{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;color:#fff;background:var(--mesh-f),var(--m-base);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 4px 10px -4px rgba(60,24,4,.5)}
+.rk-lm svg{width:60%;height:60%;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pd-merke .rk-lm{width:27px;height:27px;border-radius:8px}
+.rk-kommer{display:inline-flex;align-items:center;height:22px;margin-left:2px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;color:var(--acc-ink);background:var(--acc-soft);box-shadow:inset 0 0 0 1px rgba(234,117,13,.18)}
+/* Lenken over overskriften øverst på forsiden */
+.rk-nytt{display:inline-flex;align-items:center;gap:10px;max-width:100%;height:36px;padding:0 14px 0 4px;border-radius:999px;font-size:14px;color:var(--ink);background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:0 0 0 .5px rgba(15,13,11,.16),0 10px 24px -14px rgba(15,13,11,.25);transition:box-shadow .3s;animation:up .9s var(--ease) both}
+.rk-nytt-m{display:inline-flex;align-items:center;flex:none;height:28px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:500;color:#fff;background:var(--mesh-f),var(--m-base)}
+.rk-nytt-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-nytt svg.i{width:15px;height:15px;flex:none;transition:transform .3s var(--ease)}
+.rk-nytt:hover{box-shadow:0 0 0 .5px rgba(15,13,11,.26),0 14px 28px -14px rgba(15,13,11,.3)}
+.rk-nytt:hover svg.i{transform:translateX(2px)}
+.rk-nytt .kort{display:none}
+@media(max-width:600px){.rk-nytt .lang{display:none}.rk-nytt .kort{display:inline}}
+/* Seksjonen på forsiden og Max-boksen på siden om Kløver Regnskap */
+.rk-p{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center;padding:clamp(28px,5vw,64px);border-radius:40px;color:#F4F1EA;background:var(--mesh-dim),var(--mesh-f),var(--m-base);background-size:max(100%,1100px) 100%;background-position:30% 0;background-repeat:no-repeat;box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
+.rk-p:before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.5;pointer-events:none}
+.rk-t{display:flex;flex-direction:column;align-items:flex-start;gap:22px;min-width:0}
+.rk-merke{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:#fff}
+.rk-p .h2{color:#fff}
+.rk-p .h2 .l2{color:rgba(244,241,234,.62)}
+.rk-t>p{max-width:46ch;font-size:17px;line-height:1.55;color:rgba(244,241,234,.86)}
+.rk-t ul{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;width:100%;font-size:14.5px;color:rgba(244,241,234,.94)}
+.rk-t li{display:flex;gap:9px;align-items:flex-start}
+.rk-t li svg.i{width:16px;height:16px;flex:none;margin-top:2px;stroke-width:2.2;color:var(--ac)}
+.rk-k{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:4px}
+.rk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px 0 22px;border:0;border-radius:999px;font:inherit;font-size:15px;font-weight:500;color:var(--ink);background:#fff;cursor:pointer;transition:box-shadow .3s}
+.rk-btn svg.i{width:16px;height:16px;transition:transform .3s var(--ease)}
+.rk-btn:hover{box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.rk-btn:hover svg.i{transform:translateX(2px)}
+.rk-inn{color:#fff;font-size:15px;font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.rk-t>p.rk-f{font-size:13px;color:rgba(244,241,234,.68)}
+.rk-h{display:flex;justify-content:center;min-width:0}
+/* Eksempelet: kvitteringen, svaret fra Claude og forslaget til bilag */
+.rk-demo{display:flex;flex-direction:column;gap:12px;width:min(100%,440px)}
+.rk-demo .kb{max-width:86%}
+.rk-du{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.rk-fil{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:14px;background:#F4F2EF;font-size:13px;line-height:1.25}
+.rk-fil b{display:block;font-weight:500}
+.rk-fil small{display:block;font-size:12px;color:var(--mut)}
+.rk-kv{display:flex;flex-direction:column;justify-content:center;gap:4px;width:32px;height:40px;padding:0 7px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px var(--hair),0 2px 6px rgba(15,13,11,.08)}
+.rk-kv i{display:block;height:2px;border-radius:2px;background:#D9D4CE}
+.rk-kv i:nth-child(2){width:70%}
+.rk-kv i:nth-child(3){width:45%;background:var(--ac-d)}
+.rk-bilag{align-self:flex-end;width:min(100%,370px);padding:18px 18px 16px;border-radius:24px;color:var(--ink);background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 30px 60px -30px rgba(20,8,2,.6)}
+.rk-bh{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--hair)}
+.rk-bh small{display:block;font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--mut-2)}
+.rk-bh b{display:block;font-size:17px;font-weight:500;letter-spacing:-.02em}
+.rk-rader{display:grid;padding:4px 0 8px}
+.rk-r{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;font-size:14.5px;border-bottom:1px solid var(--hair)}
+.rk-r:last-child{border-bottom:0}
+.rk-konto{color:var(--mut)}
+.rk-bk{display:flex;gap:8px}
+.rk-ok{display:inline-grid;flex:1;height:40px;border-radius:999px;font-size:14.5px;font-weight:500;transition:transform .2s}
+.rk-ok>span{grid-area:1/1;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:inherit;transition:opacity .3s,transform .45s var(--spring)}
+.rk-ok .a{color:#fff;background:var(--ink)}
+.rk-ok .b{color:var(--ink);background:#fff;box-shadow:inset 0 0 0 1px var(--hair-2);opacity:0;transform:scale(.92)}
+.rk-ok .b svg.i{width:15px;height:15px;stroke-width:2.3;color:var(--acc-ink)}
+.rk-endre{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:999px;font-size:14.5px;font-weight:500;background:#fff;box-shadow:inset 0 0 0 1px var(--hair-2);transition:opacity .3s}
+.rk-demo.trykk .rk-ok{transform:scale(.96)}
+.rk-demo.ok .rk-ok .a{opacity:0;transform:scale(.92)}
+.rk-demo.ok .rk-ok .b{opacity:1;transform:none}
+.rk-demo.ok .rk-endre{opacity:.35}
+/* Siden om Kløver Regnskap */
+.rk-scene{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;max-width:1180px;margin:72px auto 0;padding:64px 32px;border-radius:36px;background:var(--m-base);box-shadow:0 40px 90px -50px rgba(40,18,4,.55);animation:up 1s .32s var(--ease) both}
+.rk-scene:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f2)}
+.rk-scene:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
+.rk-steg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:44px}
+.rk-nr{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;font-size:17px;font-weight:500;color:#fff;background:var(--mesh-f),var(--m-base);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 18px -8px rgba(60,24,4,.5)}
+.pd-fg.rk-fg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rk-fg li b{display:block;font-weight:500;color:var(--ink)}
+.rk-fg li small{display:block;margin-top:2px;font-size:13.5px;line-height:1.45;color:var(--mut)}
+.rk-max{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr)}
+.rk-max-ik{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
+.rk-max-ik svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.rk-pris{justify-self:end;display:flex;flex-direction:column;gap:8px;min-width:280px;padding:30px 32px;border-radius:26px;color:var(--ink);background:rgba(255,255,255,.93)}
+.rk-pris>span{font-size:13.5px;color:var(--mut)}
+.rk-pris>div{font-size:15px;color:var(--mut)}
+.rk-pris .num{font-size:64px;font-weight:400;letter-spacing:-.045em;line-height:1;color:var(--ink)}
+.rk-pris small{font-size:12.5px;color:var(--mut)}
+/* Produkter-menyen med tre produkter */
+.dd-mega.tre{width:min(980px,calc(100vw - 48px));grid-template-columns:repeat(3,minmax(0,1fr))}
+.pm-ikon.rk{background:var(--mesh-f),var(--m-base)}
+.pm-ikon.rk svg{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pm-kommer{display:inline-flex;align-items:center;height:19px;margin-left:7px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:500;vertical-align:1px;color:var(--acc-ink);background:var(--acc-soft)}
+@media(max-width:960px){.rk-p,.rk-max{grid-template-columns:1fr;gap:40px}.rk-pris{justify-self:stretch;min-width:0}.rk-steg,.pd-fg.rk-fg{grid-template-columns:1fr}}
+@media(max-width:700px){.rk-p{padding:32px 20px 20px;border-radius:30px}.rk-t ul{grid-template-columns:1fr}.rk-scene{margin-top:48px;padding:28px 12px;border-radius:28px}.rk-k{flex-direction:column;align-items:stretch;width:100%}.rk-inn{text-align:center}.rk-demo .kb{max-width:92%}.rk-bilag{padding:16px 14px 14px;border-radius:20px}.rk-pris{padding:24px;border-radius:18px}.rk-pris .num{font-size:52px}}

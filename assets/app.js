@@ -659,6 +659,7 @@ async function route() {
   else if (seg[0] === 'claude') claudePage(q);
   else if (seg[0] === 'dashboard') dashboardPage(q);
   else if (seg[0] === 'priser') priserPage(q);
+  else if (seg[0] === 'regnskap') regnskapPage(q);
   else if (seg[0] === 'vilkar') vilkar();
   else if (seg[0] === 'angrerett') angrerett();
   else if (seg[0] === 'databehandleravtale') databehandleravtale();
@@ -1054,6 +1055,7 @@ async function home(q) {
         <p class="cl-fine">Lagres etter <a class="pv-lenke" href="#/databehandleravtale">databehandleravtalen</a>.</p></div>
     </div>
   </div></div></section>
+  ${rkSeksjon()}
   <section class="sec" id="med"><div class="wrap">${clFunksjoner()}</div></section>
   <section class="sec fri-sec" id="sla-opp" aria-labelledby="h-fri"><div class="wrap"><div class="fri">
     <div class="shade"></div><div class="shade-t"></div>
@@ -1145,6 +1147,8 @@ async function home(q) {
   tallStart();
   ordStart();
   sitStart();
+  vlKoble();
+  rkLoop($('.rk-demo', V));
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
   $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
@@ -3594,12 +3598,13 @@ const KD_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" w
 function mobilMeny(nav) {
   const lenke = (t, h) => `<a class="mv-l" href="${h}">${t}</a>`;
   // Produktene står i ett samlet kort: ikon, navn og en setning om hva man får
-  const kort = (h, ikon, mork, t, tekst) => `<a class="mv-rad" href="${h}"><span class="pm-ikon${mork ? ' mork' : ''}">${ikon}</span><span class="mv-tk"><b>${t}</b><small>${tekst}</small></span>${ic('right')}</a>`;
+  const kort = (h, ikon, mork, t, tekst) => `<a class="mv-rad" href="${h}"><span class="pm-ikon${mork ? ` ${mork === true ? 'mork' : mork}` : ''}">${ikon}</span><span class="mv-tk"><b>${t}</b><small>${tekst}</small></span>${ic('right')}</a>`;
   nav.innerHTML = `${[['Forside', '#/'], ['Topplister', '#/topplister'], ['Segmenter', '#/segmenter'], ['Eiersøk', '#/?til=eiersok']].map(([t, h]) => lenke(t, h)).join('')}
     <button type="button" class="mv-l mv-pr" aria-expanded="false" aria-controls="mv-pr">Produkter${ic('down')}</button>
     <div class="mv-fold" id="mv-pr" inert><div><div class="mv-fold-inn">
       ${kort('#/claude', CLAUDE_LOGO, false, 'Kløver MCP for Claude', 'Spør Claude om alle norske selskaper og få kilde på hvert tall.')}
       ${kort('#/dashboard', KD_IKON, true, 'Kløver Dashboard', 'Regnskap, roller, eiere og kunder, samlet i nettleseren.')}
+      ${kort('#/regnskap', RK_IKON, 'rk', 'Kløver Regnskap', 'Eget regnskapsprogram i Claude. Kommer i 2027.')}
     </div></div></div>
     ${lenke('Priser', '#/priser')}
     ${lenke('Om dataene', '#/om')}
@@ -3671,6 +3676,7 @@ const AG_EKS = [3, 2, 0, 1].map(i => CL_EKS[i]);
 // Midtstilt: teksten øverst og samtalen under. Samtalen ligger i en .cl-hg, så clVeksle holder av plass til det
 // høyeste eksemplet og innholdet under ikke flytter seg når eksemplene bytter.
 const agTopp = () => `<div class="ag-top">
+    ${rkNytt()}
     <h1 class="h1 ag-h" id="h-hero"><span>Din agent for</span><br><span class="ag-ord" aria-hidden="true"><span class="ag-ordi">${AG_ORD[0]}.</span></span><span class="sr">${AG_ORD.slice(0, -1).join(', ')} og ${AG_ORD.at(-1)}.</span></h1>
     <p class="lead ag-lead">Kløver henter roller, endelige eiere, regnskap, PEP og sanksjoner fra registrene, og Claude setter det sammen for deg.</p>
     <ul class="cl-ok ag-ok"><li>Ingen binding</li><li>Alle Claude-planer</li><li>Kilde på hvert tall</li></ul>
@@ -4568,7 +4574,7 @@ const RK_MODULER = [
   ['Verdipapirer', 'aksjer og fond med fritaksmetoden'],
   ['Rapporter', 'resultat, saldobalanse og hovedbok'],
 ];
-const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `<p>Alt klientene trenger i ett program, for enkeltpersonforetak og AS. Claude gjør jobben, og dere godkjenner før noe blir bokført.</p>
+const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `<p>Alt kundene trenger i ett program, for enkeltpersonforetak og AS. Claude gjør jobben, og dere godkjenner før noe blir bokført.</p>
   <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>` };
 const PK_MAX = [RK_EGEN, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
@@ -4599,6 +4605,108 @@ const VL = {
   max: { navn: 'Max', ik: PK_IK_MAX, t: 'Max kommer i 2027', p: 'Vi jobber med avtalene om regnskapsprogram, kredittdata og pant. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.', behov: ['Regnskap i Claude', 'Kredittvurdering', 'Betalingsanmerkninger', 'Pant og heftelser', 'Selskaper i Norden'] },
   pro: { navn: 'Pro', ik: PK_IK_PRO, t: 'Pro kommer snart', p: 'Vi bygger PEP-sjekk, kundekontrollrapport og overvåking av alle kundene til regnskapsselskaper og revisorer. Står du på ventelisten, sier vi fra når Pro er klar, og du får 30 dager gratis.', behov: ['PEP-sjekk', 'Kundekontrollrapport', 'Overvåking av alle kundene', 'Eksport'] },
 };
+// ---------- Kløver Regnskap: eget regnskapsprogram i Claude, kommer i 2027 og blir med i Max ----------
+// Ikonet: en kvittering, hvit strek på Rav-meshen
+const RK_IKON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-2.4-1.5-2.4 1.5-2.4-1.5-2.4 1.5L6 20.5z"/><path d="M9.5 8.5h5M9.5 12h5M9.5 15.5h3"/></svg>';
+const rkLogo = () => `<span class="rk-lm">${RK_IKON}</span>`;
+// Eksempelet: en kvittering blir et forslag til bilag, og knappen går fra «Godkjenn» til «Bokført».
+// Kontoene er fra norsk standard kontoplan (NS 4102). Beløpet er bare et eksempel. Bare et bilde: skjermlesere hopper over det.
+const RK_BILAG = [['6800', 'Kontorrekvisita', '1 000,00'], ['2710', 'Inngående mva. 25 %', '250,00'], ['1920', 'Bankinnskudd', '−1 250,00']];
+const rkDemo = () => `<div class="rk-demo" aria-hidden="true">
+  <div class="kb kb-du rk-du"><span class="rk-fil"><span class="rk-kv"><i></i><i></i><i></i></span><span><b>kvittering.jpg</b><small>Bilde</small></span></span>Bokfør denne.</div>
+  <p class="kb kb-cl"><span class="kb-n">${CLAUDE_LOGO}Claude</span>Kontorrekvisita for 1 250 kr, med 25 % mva. Her er forslaget mitt.</p>
+  <div class="rk-bilag">
+    <div class="rk-bh">${rkLogo()}<span><small>Forslag til bilag</small><b>Kontorrekvisita</b></span></div>
+    <div class="rk-rader">${RK_BILAG.map(([k, n, v]) => `<div class="rk-r"><span class="rk-konto num">${k}</span><span>${n}</span><span class="num">${v}</span></div>`).join('')}</div>
+    <div class="rk-bk"><span class="rk-ok"><span class="a">Godkjenn</span><span class="b">${ic('check')}Bokført</span></span><span class="rk-endre">Endre</span></div>
+  </div>
+</div>`;
+// «Godkjenn» trykkes, blir til «Bokført», og så begynner det på nytt. Står stille utenfor skjermen og for dem som har slått av bevegelse.
+async function rkLoop(demo) {
+  if (!demo) return;
+  if (RM) { demo.classList.add('ok'); return; }
+  const vent = pdVent(demo);
+  for (;;) {
+    await vent(2600); demo.classList.add('trykk');
+    await vent(180); demo.classList.remove('trykk'); demo.classList.add('ok');
+    await vent(3400); demo.classList.remove('ok');
+  }
+}
+// Lenken over overskriften øverst på forsiden. På smale skjermer står bare navnet.
+const rkNytt = () => `<a class="rk-nytt" href="#/regnskap"><span class="rk-nytt-m">Kommer i 2027</span><span class="rk-nytt-t"><span class="lang">Kløver Regnskap: eget regnskapsprogram i Claude</span><span class="kort">Kløver Regnskap</span></span>${ic('arrow')}</a>`;
+// Seksjonen på forsiden, på Rav-meshen. Uten eyebrow over overskriften: navnet og året står i teksten.
+const RK_PUNKT = ['Kvitteringer og faktura', 'Bank og avstemming', 'Mva. og skattemelding', 'Lønn og a-melding', 'Årsoppgjør', 'Timer, prosjekter og kjørebok'];
+const rkSeksjon = () => `<section class="sec rk-sec" id="regnskap"><div class="wrap"><div class="rk-p rv">
+  <div class="rk-t">
+    <h2 class="h2">Claude fører regnskapet.<br><span class="l2">Du godkjenner.</span></h2>
+    <p>Kløver Regnskap kommer i 2027: et helt regnskapsprogram for enkeltpersonforetak og AS, laget for Claude. Ta bilde av kvitteringen, så fyller Claude ut leverandør, beløp, mva. og konto. Ingenting blir bokført før du har godkjent det.</p>
+    <ul>${RK_PUNKT.map(t => `<li>${ic('check')}<span>${t}</span></li>`).join('')}</ul>
+    <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Sett meg på ventelisten ${ic('arrow')}</button><a class="rk-inn" href="#/regnskap">Les mer om Kløver Regnskap</a></div>
+    <p class="rk-f">Med i Max. Står du på ventelisten, får du 30 dager gratis.</p>
+  </div>
+  <div class="rk-h">${rkDemo()}</div>
+</div></div></section>`;
+// Siden om Kløver Regnskap (#/regnskap)
+const RK_STEG = [
+  ['Send bilaget', 'Ta bilde av kvitteringen, eller send fakturaen på e‑post.'],
+  ['Claude fører det', 'Claude fyller ut leverandør, beløp, mva. og konto, og avstemmer mot kontoutskriften.'],
+  ['Du godkjenner', 'Du ser forslaget, endrer det du vil og godkjenner. Først da blir det bokført.'],
+];
+// Modulene i RK_MODULER, i tre grupper
+const RK_GRUPPER = [
+  ['dok', 'Bilag og bank', ['Kjøp og kvitteringer', 'Faktura og tilbud', 'Bank', 'Timeføring', 'Kjørebok']],
+  ['kort', 'Lønn, mva. og skatt', ['Lønn og a-melding', 'Mva. og skattemelding', 'Avskrivninger', 'Verdipapirer']],
+  ['graf', 'Oversikt og årsoppgjør', ['Prosjekter', 'Varelager', 'Rapporter', 'Årsoppgjør']],
+];
+const RK_FAQ = [
+  ['Når kommer Kløver Regnskap?', 'I 2027. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.'],
+  ['Må jeg ha Max?', 'Ja. Kløver Regnskap er med i Max, sammen med alt i Pro, kredittvurdering, pant og selskaper i Norden.'],
+  ['Kan vi fortsette med regnskapsprogrammet vi har?', 'Ja. Kløver virker sammen med regnskapsprogrammet dere har i dag, i alle pakkene. Kløver Regnskap er for dem som vil ha alt i ett program.'],
+  PK_FAQ.find(x => x[0].startsWith('Hvem har ansvaret')),
+];
+function regnskapPage(q) {
+  document.title = 'Kløver Regnskap – kommer i 2027';
+  V.innerHTML = `
+  <section class="ph ag-hero pd-hero rk-hero" id="start" aria-labelledby="h-pd"><div class="ag-felt" aria-hidden="true"></div><div class="wrap">
+    <div class="ag-top">
+      <div class="pd-merke">${rkLogo()}Kløver Regnskap<span class="rk-kommer">Kommer i 2027</span></div>
+      <h1 class="h1 ag-h pd-h" id="h-pd"><span>Claude fører regnskapet.</span><br><span>Du godkjenner.</span></h1>
+      <p class="lead ag-lead">Et helt regnskapsprogram for enkeltpersonforetak og AS, laget for Claude. Kvitteringer, faktura, bank, mva., lønn og årsoppgjør i ett program, og ingenting blir bokført før du har godkjent det.</p>
+      <ul class="cl-ok ag-ok"><li>Med i Max</li><li>ENK og AS</li><li>Du godkjenner alt</li></ul>
+      <div class="cl-cta ag-cta"><button class="btn solid lg" type="button" data-vl="max">Sett meg på ventelisten</button><a class="btn ghost lg" href="#/priser">Se hva Max koster</a></div>
+      <p class="cl-fine cl-samtykke">Står du på ventelisten, får du 30 dager gratis.</p>
+    </div>
+    <div class="rk-scene">${rkDemo()}</div>
+  </div></section>
+
+  <section class="sec" id="slik"><div class="wrap">
+    <h2 class="h2 rv">Fra kvittering til bilag.<br><span class="mut2">I tre steg.</span></h2>
+    <div class="rk-steg">${RK_STEG.map(([t, d], i) => `<div class="pd-v rv"><span class="rk-nr num">${i + 1}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
+  </div></section>
+
+  <section class="sec" id="moduler"><div class="wrap">
+    <h2 class="h2 rv">Alt kundene trenger.<br><span class="mut2">I ett program.</span></h2>
+    <div class="pd-fg rk-fg">${RK_GRUPPER.map(([i, t, l]) => `<div class="pd-f rv"><span class="pd-ik">${ic(i)}</span><h3>${t}</h3><ul>${l.map(n => { const d = RK_MODULER.find(x => x[0] === n)[1]; return `<li><span class="hk">${ic('check')}</span><span><b>${n}</b><small>${d[0].toUpperCase()}${d.slice(1)}.</small></span></li>`; }).join('')}</ul></div>`).join('')}</div>
+  </div></section>
+
+  <section class="sec" id="max"><div class="wrap"><div class="rk-p rk-max rv">
+    <div class="rk-t">
+      <div class="rk-merke"><span class="rk-max-ik">${PK_IK_MAX}</span>Max</div>
+      <h2 class="h2">Med i Max.<br><span class="l2">Sammen med alt i Pro.</span></h2>
+      <p>Max gir deg Kløver Regnskap, kredittvurdering, betalingsanmerkninger, pant og selskaper i Norden, i tillegg til alt i Pro.</p>
+      <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Sett meg på ventelisten ${ic('arrow')}</button><a class="rk-inn" href="#/priser?til=sammenlign">Sammenlign pakkene</a></div>
+    </div>
+    <div class="rk-pris"><span>Planlagt pris</span><div><span class="num">${pkTekst('max')}</span> ${aboTekst('enhet')}</div><small>Eks. mva.</small></div>
+  </div></div></section>
+
+  <section class="sec" id="faq"><div class="wrap cl-fg">
+    <div><h2 class="h2 rv">Lurer du<br><span class="mut2">på noe?</span></h2></div>
+    <div class="cl-faq">${RK_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
+  </div></section>`;
+  vlKoble();
+  rkLoop($('.rk-demo', V));
+  if (q?.get('til')) rullTil(q.get('til'), false);
+}
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
 const pkGave = g => `<div class="pk-gave"><span class="pk-gave-ik">${ic('gave')}</span><p><b>${g.t}</b>${g.p}</p></div>`;
 const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, gave, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
@@ -4719,6 +4827,13 @@ function priserPage(q) {
   <dialog class="vl" id="vl" aria-labelledby="vl-t"></dialog>`;
   requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
   if (q?.get('til')) rullTil(q.get('til'), false);
+  vlKoble();
+}
+
+// Ventelisten: vinduet som knappene med data-vl åpner. Det samme vinduet brukes på prissiden, forsiden og siden om
+// Kløver Regnskap. Ligger det ikke et <dialog id="vl"> på siden fra før, legges det til nederst.
+function vlKoble() {
+  if (!$('#vl', V)) V.insertAdjacentHTML('beforeend', '<dialog class="vl" id="vl" aria-labelledby="vl-t"></dialog>');
   const dlg = $('#vl', V);
   onV('click', e => {
     if (kjopKlikk(e)) return;
@@ -4963,13 +5078,16 @@ async function about() {
 function produktMeny() {
   const panel = $('#dd-produkter');
   if (!panel) return;
-  const prod = (h, ikon, mork, t, tekst, punkter) => `<a class="pm-rad" href="${h}"><span class="pm-ikon${mork ? ' mork' : ''}">${ikon}</span><span class="pm-n"><b>${t}</b><span>${tekst}</span>
+  const prod = (h, ikon, mork, t, tekst, punkter) => `<a class="pm-rad" href="${h}"><span class="pm-ikon${mork ? ` ${mork === true ? 'mork' : mork}` : ''}">${ikon}</span><span class="pm-n"><b>${t}</b><span>${tekst}</span>
       <span class="pm-l">${punkter.map(x => `<span>${ic('check')}${x}</span>`).join('')}</span><span class="pm-mer">Les mer ${ic('arrow')}</span></span></a>`;
   panel.innerHTML = `${prod('#/claude', CLAUDE_LOGO, false, 'Kløver MCP for Claude', 'Spør Claude om alle norske selskaper, og få svar med kilde på hvert tall.',
       ['Regnskap, roller og eiere', 'Kundekontroll og sanksjoner', 'Virker på alle Claude-planer'])}
     ${prod('#/dashboard', KD_IKON, true, 'Kløver Dashboard', 'Slå opp, følg med og finn nye kunder, rett i nettleseren.',
       ['Alt om hvert selskap', 'Følg med på endringer', 'Segmentering og kundelister'])}
+    ${prod('#/regnskap', RK_IKON, 'rk', 'Kløver Regnskap<span class="pm-kommer">2027</span>', 'Eget regnskapsprogram der Claude gjør jobben, og du godkjenner.',
+      ['Kvitteringer, faktura og bank', 'Mva., lønn og årsoppgjør', 'Med i Max'])}
     <a class="pm-inn" href="${DASHBOARD}/">${innTekst('Har du abonnement? Logg inn', 'Åpne dashboardet')}</a>`;
+  panel.classList.add('tre');
   const mob = $('#mnav');
   if (mob) lukkProdukter = mobilMeny(mob);
   panel.addEventListener('keydown', e => {
