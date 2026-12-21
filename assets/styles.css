@@ -2035,12 +2035,20 @@ html:has(.vl[open]){overflow:hidden}
 .vl-knapper .btn{flex:1}
 /* Pakkene i kortform (vpKort i app.js): i pakkevalget før «Prøv gratis» (velgPakke, Basis og Pro side om side) og i
    prisdelen på produktsidene (pkOversikt, alle tre). Samme rammer som på prissiden. */
-.vp{width:min(760px,calc(100% - 32px))}
-.vp-f{position:relative;display:flex;flex-direction:column;gap:22px;padding:32px}
+/* .vl.vp: ventelistevinduet (.vl) er 480 px bredt. Pakkevalget trenger plass til to kort side om side. */
+.vl.vp{width:min(880px,calc(100% - 32px))}
+.vp-f{position:relative;display:flex;flex-direction:column;gap:24px;padding:36px 32px 32px}
+/* Kortene er de samme som på prissiden (pkKortene), bare litt tettere */
+.vp-g .pk-in{padding:26px}
+.vp-g .pk-pris{margin-top:22px}
+.vp-g .pk-pris .num{font-size:56px}
+.vp-g .pk .btn{margin:22px 0}
+.vp-g .pk-gave{margin:-4px 0 22px}
 .vp-top{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .vp h2{margin-bottom:0}
 .vp-top p{max-width:52ch;font-size:15px;line-height:1.5;color:#444}
-.vp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+@media(max-width:720px){.vp-g{grid-template-columns:minmax(0,1fr)}}
 .vp-k{--f:10px}
 .vp-k .pk-in{gap:14px;padding:22px 20px 20px}
 .vp-k .pk-h h3{font-size:17px;font-weight:600}
@@ -2068,7 +2076,9 @@ html:has(.vl[open]){overflow:hidden}
 .vp-fot{font-size:13px;line-height:1.5;color:var(--mut)}
 @media(max-width:640px){
   .vp-g{grid-template-columns:minmax(0,1fr)}
-  .vp-f{gap:18px;padding:28px 16px 20px}
+  .vp-f{gap:18px;padding:30px 14px 18px}
+  .vp-g .pk-in{padding:22px}
+  .vp-g .pk-pris .num{font-size:52px}
   .vp-k .pk-in,.po-g .pk-in{gap:12px;padding:18px 16px 16px}
   .vp-pris .num{font-size:32px}
   .vp-top{padding:0 6px}
@@ -2141,12 +2151,13 @@ html:has(.vl[open]){overflow:hidden}
 .kar-tag:hover small svg.i{transform:translate(2px,-2px)}
 .kar-tag:focus-visible{outline-color:#fff}
 .kar-chat{position:absolute;right:28px;bottom:28px;width:min(440px,46vw);display:flex;flex-direction:column;gap:10px}
+/* Som i en vanlig chat: det du skriver står til høyre, og svaret fra Claude til venstre */
 .kb{margin:0;max-width:calc(100% - 44px);padding:14px 19px;border-radius:22px;font-size:16.5px;line-height:1.45;letter-spacing:-.005em}
-.kb-du{align-self:flex-start;background:#fff;color:var(--ink);box-shadow:0 0 0 .5px rgba(15,13,11,.1),0 16px 36px -14px rgba(20,11,4,.45)}
-.kb-cl{align-self:flex-end;color:#fff;background:linear-gradient(140deg,rgba(236,128,11,.58),rgba(74,42,28,.66));-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.28),0 18px 40px -16px rgba(20,11,4,.55)}
+.kb-du{align-self:flex-end;background:#fff;color:var(--ink);box-shadow:0 0 0 .5px rgba(15,13,11,.1),0 16px 36px -14px rgba(20,11,4,.45)}
+.kb-cl{align-self:flex-start;color:#fff;background:linear-gradient(140deg,rgba(236,128,11,.58),rgba(74,42,28,.66));-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.28),0 18px 40px -16px rgba(20,11,4,.55)}
 .kb-n{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.78)}
 .kb-n .cl-logo{width:13px;height:13px;fill:currentColor}
-.kb-skriv{position:absolute;right:0;bottom:0;margin:0;display:flex;gap:5px;padding:16px 18px;border-radius:999px;background:rgba(74,42,28,.55);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);opacity:0}
+.kb-skriv{position:absolute;left:0;bottom:0;margin:0;display:flex;gap:5px;padding:16px 18px;border-radius:999px;background:rgba(74,42,28,.55);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);opacity:0}
 .kb-skriv i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.5}
 .kar-k .kb,.kar-k .kar-tag{opacity:0}
 .kar-k[data-d="0"] .kar-tag{animation:kar-opp .7s var(--spring) .3s both}
@@ -3486,7 +3497,7 @@ a.ee-n:hover{color:var(--acc-ink)}
 .rk-kv i{display:block;height:2px;border-radius:2px;background:#D9D4CE}
 .rk-kv i:nth-child(2){width:70%}
 .rk-kv i:nth-child(3){width:45%;background:var(--ac-d)}
-.rk-bilag{align-self:flex-end;width:min(100%,370px);padding:18px 18px 16px;border-radius:24px;color:var(--ink);background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 30px 60px -30px rgba(20,8,2,.6)}
+.rk-bilag{align-self:flex-start;width:min(100%,370px);padding:18px 18px 16px;border-radius:24px;color:var(--ink);background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 30px 60px -30px rgba(20,8,2,.6)}
 .rk-bh{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--hair)}
 .rk-bh small{display:block;font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--mut-2)}
 .rk-bh b{display:block;font-size:17px;font-weight:500;letter-spacing:-.02em}
