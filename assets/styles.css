@@ -3132,6 +3132,21 @@ html:has(.vl[open]){overflow:hidden}
 .pn-krem li svg.i{color:var(--mut-2)}
 .pn-krem .btn{background:rgba(15,13,11,.055);box-shadow:none}
 .pk-note{text-align:center;font-size:13.5px}
+/* Velgeren for antall kunder på Max-kortet: grå strek, minus og pluss, og tallet i midten */
+.pk-ku{margin-top:22px;padding:14px 14px 12px;border-radius:18px;background:rgba(255,255,255,.62);box-shadow:inset 0 0 0 1px var(--hair-2)}
+.pk-ku-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px}
+.pk-ku-l{display:flex;flex-direction:column;font-size:14px;font-weight:500;line-height:1.3;color:var(--ink)}
+.pk-ku-l small{font-size:12.5px;font-weight:400;color:var(--mut)}
+.pk-ku-s{display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair-2)}
+.pk-ku-s button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;color:var(--ink);background:var(--paper-3);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .2s,transform .15s,opacity .2s}
+.pk-ku-s button:hover{background:#ECE9E5}
+.pk-ku-s button:active{transform:scale(.9)}
+.pk-ku-s button:disabled{opacity:.35;cursor:default;transform:none;background:var(--paper-3)}
+.pk-ku-s button svg.i{width:16px;height:16px;stroke-width:2.2}
+.pk-ku-s input{width:60px;height:34px;padding:0;border:0;border-radius:10px;font:inherit;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;text-align:center;color:var(--ink);background:none;outline:none}
+.pk-ku-s input:focus-visible{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.pk-ku-f{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--mut)}
+.pk-ku-f .lnk{font-size:inherit}
 /* Tilbudet om Max gratis i 3 måneder for Pro-kundene, under knappen i kortene for Pro og Max */
 .pk-gave{display:flex;align-items:flex-start;gap:12px;margin:-6px 0 26px;padding:14px 16px;border-radius:16px;font-size:13.5px;line-height:1.45}
 .pk-gave p{margin:0}

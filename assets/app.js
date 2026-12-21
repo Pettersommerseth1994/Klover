@@ -149,6 +149,8 @@ const P = {
   skjold: '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>', graf: '<path d="M4 20h16M7 16v-4M11.5 16V7M16 16v-6"/>',
   bjelle: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.5 20a1.8 1.8 0 0 0 3 0"/>', gange: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M18 6 6 18"/>',
   stjerne: '<path d="M12 3.5c.4 4.6 3.9 8.1 8.5 8.5-4.6.4-8.1 3.9-8.5 8.5-.4-4.6-3.9-8.1-8.5-8.5 4.6-.4 8.1-3.9 8.5-8.5z"/>',
+  pluss: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
   gave: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12M12 8v12.5M12 8C10.5 4 7 3.5 7 6s3.5 2 5 2m0 0c1.5-4 5-4.5 5-2s-3.5 2-5 2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', pluss: '<path d="M12 5v14M5 12h14"/>', bygg: '<path d="M4 20V6.5L12 3l8 3.5V20"/><path d="M9 20v-5h6v5M8 9.5h.01M12 9.5h.01M16 9.5h.01"/>', left: '<path d="m15 18-6-6 6-6"/>',
   ext: '<path d="M7 17 17 7M8 7h9v9"/>', dok: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
@@ -3451,6 +3453,7 @@ function settAbo(valg) {
   $$('[data-pk-t]').forEach(el => { el.textContent = PAKKE_PRIS[valg][el.dataset.pkT]; });
   $$('.abo-seg[data-thumb]').forEach(thumb);
   $$('a[data-kjop]').forEach(a => { a.href = kjopUrl(valg, a.dataset.pakke); });
+  maxOppdater(false);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-abo]'); if (b) { e.preventDefault(); settAbo(b.dataset.abo); } });
 const CLAUDE_MCP = 'https://klover-mcp.klover.workers.dev/mcp';
@@ -4578,6 +4581,65 @@ const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `
 // Grensen for antall kunder i Kløver Regnskap: snittet for de godkjente regnskapsforetakene er 168 kunder, medianen 64
 // (rollene i Enhetsregisteret, desember 2026). 100 er med i Max, og hver påbegynte 100 over det koster RK_PER_100 i måneden.
 const RK_KUNDER = '100', RK_PER_100 = '490';
+// Velgeren for antall kunder på Max-kortet: 10 opp eller ned med knappene (hold inne for å telle videre), piltastene i
+// feltet, eller skriv tallet. Prisen er Max med 100 kunder pluss RK_PER_100 for hver påbegynte 100 over det. Med årlig
+// betaling er hver 100 til 12 × 490 kr med samme rabatt som Max (rundt 20 %), så «Spar 20 %» stemmer også med flere kunder.
+const RK_PER_100_AAR = '4 690';
+const KUNDER_MIN = 10, KUNDER_MAKS = 5000;
+let maxKunder = Number(RK_KUNDER);
+const tallAv = t => Number(String(t).replace(/\D/g, ''));
+const maxEkstra = (k = maxKunder) => Math.max(0, Math.ceil((k - Number(RK_KUNDER)) / Number(RK_KUNDER)));
+const maxPer100 = () => (aboValg === 'aar' ? RK_PER_100_AAR : RK_PER_100);
+const maxPris = (k = maxKunder) => nf.format(tallAv(PAKKE_PRIS[aboValg].max) + maxEkstra(k) * tallAv(maxPer100()));
+const maxKunderTekst = (k = maxKunder) => {
+  const n = maxEkstra(k);
+  const t = n ? `Plass til ${nf.format(Number(RK_KUNDER) * (n + 1))} kunder: ${PAKKE_PRIS[aboValg].max} kr + ${n} × ${maxPer100()} kr.` : `${RK_KUNDER} kunder er med i prisen.`;
+  return k >= KUNDER_MAKS ? `${t} Har dere flere, skriv til ${epost()}.` : t;
+};
+const pkKunder = () => `<div class="pk-ku">
+  <div class="pk-ku-r">
+    <span class="pk-ku-l">Antall kunder<small>i Kløver Regnskap</small></span>
+    <div class="pk-ku-s" role="group" aria-label="Antall kunder i Kløver Regnskap">
+      <button type="button" data-kunder="-10" aria-label="10 færre kunder"${maxKunder <= KUNDER_MIN ? ' disabled' : ''}>${ic('minus')}</button>
+      <input type="text" inputmode="numeric" autocomplete="off" value="${nf.format(maxKunder)}" data-kunder-inn aria-label="Antall kunder">
+      <button type="button" data-kunder="10" aria-label="10 flere kunder"${maxKunder >= KUNDER_MAKS ? ' disabled' : ''}>${ic('pluss')}</button>
+    </div>
+  </div>
+  <p class="pk-ku-f" data-kunder-f aria-live="polite">${maxKunderTekst()}</p>
+</div>`;
+// felt: skriv tallet tilbake i feltet (ikke mens kunden skriver i det)
+function maxOppdater(felt = true) {
+  if (felt) $$('[data-kunder-inn]').forEach(i => { i.value = nf.format(maxKunder); });
+  $$('[data-max-pris]').forEach(el => { el.textContent = maxPris(); });
+  $$('[data-kunder-f]').forEach(el => { el.innerHTML = maxKunderTekst(); });
+  $$('[data-kunder]').forEach(b => { b.disabled = Number(b.dataset.kunder) < 0 ? maxKunder <= KUNDER_MIN : maxKunder >= KUNDER_MAKS; });
+}
+function settKunder(k, felt = true) {
+  maxKunder = Math.min(KUNDER_MAKS, Math.max(KUNDER_MIN, Math.round(k) || KUNDER_MIN));
+  maxOppdater(felt);
+}
+// Et steg går til neste tall som kan deles på 10, så 135 blir 140 eller 130
+const kunderSteg = d => settKunder(d > 0 ? Math.floor(maxKunder / 10) * 10 + 10 : Math.ceil(maxKunder / 10) * 10 - 10);
+let kunderHold = null;
+const kunderStopp = () => { clearTimeout(kunderHold); clearInterval(kunderHold); kunderHold = null; };
+// Mus og berøring: ett steg med en gang, og flere så lenge knappen holdes inne. Tastaturet gir et klikk uten detail.
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest?.('[data-kunder]');
+  if (!b || b.disabled || e.button !== 0) return;
+  const d = Number(b.dataset.kunder);
+  kunderStopp(); kunderSteg(d);
+  kunderHold = setTimeout(() => { kunderHold = setInterval(() => { kunderSteg(d); if (b.disabled) kunderStopp(); }, 70); }, 450);
+});
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, kunderStopp));
+window.addEventListener('blur', kunderStopp);
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-kunder]'); if (b && e.detail === 0) kunderSteg(Number(b.dataset.kunder)); });
+document.addEventListener('input', e => { if (e.target.matches?.('[data-kunder-inn]') && tallAv(e.target.value)) settKunder(tallAv(e.target.value), false); });
+document.addEventListener('change', e => { if (e.target.matches?.('[data-kunder-inn]')) settKunder(tallAv(e.target.value) || maxKunder); });
+document.addEventListener('keydown', e => {
+  if (!e.target.matches?.('[data-kunder-inn]')) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); kunderSteg(e.key === 'ArrowUp' ? 10 : -10); }
+  else if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+});
 const PK_MAX = [RK_EGEN, 'Alle kundene i én innlogging, med ett prosjekt per kunde i Claude', `Regnskap for ${RK_KUNDER} kunder, og ${RK_PER_100} kr i måneden per ${RK_KUNDER} til`, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
@@ -4770,10 +4832,11 @@ function regnskapPage(q) {
 }
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
 const pkGave = g => `<div class="pk-gave"><span class="pk-gave-ik">${ic('gave')}</span><p><b>${g.t}</b>${g.p}</p></div>`;
-const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, gave, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
+const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, velger, knapp, gave, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
   <div class="pk-h"><span class="pk-ik">${ik}</span><h2>${navn}</h2>${merke ? `<span class="pk-merke">${merke}</span>` : ''}</div>
   <p class="pk-t">${tekst}</p>
   <div class="pk-pris"><span class="pk-over">${over}</span><div><span class="num">${pris}</span>${aboTekst('enhet')}</div><span class="pk-mva">Eks. mva.</span></div>
+  ${velger || ''}
   ${knapp}
   ${gave ? pkGave(gave) : ''}
   <div class="pk-lab">${lab}</div>
@@ -4787,7 +4850,7 @@ const pkKortene = () => ({
   pro: pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
       knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
       gave: { t: 'Max gratis i 3 måneder', p: MAX_GAVE_TEKST }, lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
-  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For regnskapsselskaper og revisorer som gjør jobben i Claude.', over: 'Planlagt pris', pris: pkTekst('max'),
+  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For regnskapsselskaper og revisorer som gjør jobben i Claude.', over: 'Planlagt pris', pris: `<span data-max-pris>${maxPris()}</span>`, velger: pkKunder(),
       knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', gave: { t: '3 måneder gratis med Pro', p: 'Har du hatt Pro i minst én måned når Max kommer, får du de tre første månedene gratis.' }, lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
 });
 const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
