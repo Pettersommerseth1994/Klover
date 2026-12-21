@@ -3,6 +3,7 @@
 //   /authorize         Samtykket, og videre til innloggingssiden i dashboardet (innlogging.js).
 //   /klover/tilbake    Innloggingssiden sender kunden hit med en engangskode (innlogging.js).
 //   /stripe/webhook    Varsler fra betalingsløsningen om abonnementene (betaling.js).
+//   /venteliste        Ventelisten på prissiden på kloverdata.no (venteliste.js).
 //   /oauth/*           Tokener og registrering av klienter, håndteres av OAuth-pakken.
 // Cron (scheduled): e-posten med endringer til Pro-kundene, hver dag eller hver uke (epostvarsel.js).
 // Klassen Dashboard er API-et til Kløver Dashboard (dashboard.js). Den nås bare gjennom service-bindingen fra
@@ -18,6 +19,7 @@ import { abonnementer, stripeVarsel } from './betaling.js';
 import { brukerGyldig } from './clerk.js';
 import { kontoFor, tilgangI } from './brukere.js';
 import { sendEpostvarsel } from './epostvarsel.js';
+import { venteliste } from './venteliste.js';
 import { ipNokkel, innenfor } from '../../proxy/grenser.js';
 
 // Én ny MCP-server per forespørsel (ingen tilstand mellom kallene)
@@ -70,6 +72,7 @@ export default {
     const sti = new URL(req.url).pathname;
     // Varslene fra Stripe har sin egen sjekk (signaturen) og skal aldri stoppes av grensene
     if (sti === '/stripe/webhook') return stripeVarsel(req);
+    if (sti === '/venteliste') return venteliste(req, ctx);
     if (BEGRENSET.has(sti) && !(await innenfor(env.INNLOGGING_GRENSE, `${sti} ${ipNokkel(req)}`)))
       return new Response(JSON.stringify({ error: 'rate_limited', error_description: 'For mange forsøk. Vent et minutt og prøv igjen.' }),
         { status: 429, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60' } });

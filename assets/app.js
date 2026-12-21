@@ -149,6 +149,7 @@ const P = {
   skjold: '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>', graf: '<path d="M4 20h16M7 16v-4M11.5 16V7M16 16v-6"/>',
   bjelle: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.5 20a1.8 1.8 0 0 0 3 0"/>', gange: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M18 6 6 18"/>',
   stjerne: '<path d="M12 3.5c.4 4.6 3.9 8.1 8.5 8.5-4.6.4-8.1 3.9-8.5 8.5-.4-4.6-3.9-8.1-8.5-8.5 4.6-.4 8.1-3.9 8.5-8.5z"/>',
+  gave: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12M12 8v12.5M12 8C10.5 4 7 3.5 7 6s3.5 2 5 2m0 0c1.5-4 5-4.5 5-2s-3.5 2-5 2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', right: '<path d="m9 18 6-6-6-6"/>', pluss: '<path d="M12 5v14M5 12h14"/>', bygg: '<path d="M4 20V6.5L12 3l8 3.5V20"/><path d="M9 20v-5h6v5M8 9.5h.01M12 9.5h.01M16 9.5h.01"/>', left: '<path d="m15 18-6-6 6-6"/>',
   ext: '<path d="M7 17 17 7M8 7h9v9"/>', dok: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2C10.7 20 4 13.3 4 5a2 2 0 0 1 2-2"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
@@ -4541,8 +4542,11 @@ function dashboardPage(q) {
 // Basis er det Kløver har i dag, til dagens pris. Pro er det vi bygger nå (PEP, kundekontrollrapport, alle kundene til
 // regnskapsselskaper og revisorer, eksport). Max er kreditt, pant og Norden, som krever avtaler, og har venteliste til avtalene er på plass.
 // Pakkekonstantene (PRO_KLAR, PAKKE_PRIS, pkTekst, KOMMER, ikonene) står ved abonnementet lenger opp, fordi pakkevalget (velgPakke) bruker dem.
-// VENTELISTE_API: adressen ventelisten sender { epost, pakke, behov, annet } til. Tom: knappene åpner en e-post til oss i stedet (vlEpost).
-const VENTELISTE_API = '';
+// VENTELISTE_API: adressen ventelisten sender { epost, pakke, behov, annet } til (mcp/src/venteliste.js). Påmeldingen lagres i
+// klover-mcp, og Kløver får en e-post til kontakt@kloverdata.no. Lokalt: klover-mcp med «npm run dev» i mcp/ (port 8788).
+const VENTELISTE_API = LOCAL ? 'http://localhost:8788/venteliste' : 'https://klover-mcp.klover.workers.dev/venteliste';
+// Tilbudet til Pro-kundene, i kortene for Pro og Max, i spørsmål og svar og etter påmeldingen til ventelisten for Max
+const MAX_GAVE_TEKST = 'Har du hatt Pro i minst én måned når Max kommer, får du de tre første månedene av Max gratis.';
 const PK_IK_BASIS = KD_IKON;
 const PK_BASIS = ['Kløver Dashboard og Kløver MCP for Claude', 'Regnskap, roller, eiere og konsern for alle norske selskaper', 'Segmentering og topplister', 'Sanksjonssjekk og grunnlag for kundekontroll', 'Kundelistene til alle regnskapsførere', 'Følg opptil 200 selskaper', '1 bruker'];
 const PK_PRO = ['Kundekontrollrapport som lagres i 5 år, også fra Claude', 'Sjekk av politisk eksponerte personer (PEP)', 'Følg alle kundene til regnskapsselskaper og revisorer automatisk', 'Følg opptil 2 000 selskaper', 'E-post hver dag eller uke med det som har endret seg', 'Eksport til Excel og CSV', 'Firmarapport som PDF', 'Alle norske anbud fra Doffin', '3 brukere'];
@@ -4583,6 +4587,7 @@ const PK_FAQ = [
   ['Kan jeg bytte pakke senere?', 'Ja. Du kan bytte pakke når du vil på kontosiden i Kløver Dashboard.'],
   ['Hva skjer når prøveperioden er over?', `Da starter abonnementet, og du betaler for pakken du valgte. Sier du opp før de ${PROEVE_DAGER} dagene er over, trekkes ingenting.`],
   ['Hvorfor er ikke Max klar?', 'Regnskap i Claude krever avtaler med regnskapsprogrammene, og kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
+  ['Får jeg Max gratis hvis jeg har Pro?', `Ja, i tre måneder. ${MAX_GAVE_TEKST} Etter det kan du fortsette med Max eller bytte tilbake til Pro.`],
   ['Virker Kløver sammen med regnskapsprogrammet vårt?', 'Ja, i alle pakkene. Tripletex, PowerOffice Go og Visma Business NXT har egne koblinger til Claude, og Fiken lager sin. Kobler dere til både regnskapsprogrammet og Kløver i Claude, gjør Claude jobben i regnskapsprogrammet, og Kløver legger til eiere, roller, regnskap for alle selskaper og kundekontroll. Vil dere ha alt i ett program, har Max sitt eget: Kløver Regnskap.'],
   ['Hvem har ansvaret når Claude fører regnskapet?', 'Det har dere, som i dag. Claude foreslår føringer, avstemminger og fakturaer, og ingenting blir bokført før dere har godkjent det. Den som fører regnskapet, har det samme ansvaret etter regnskapsførerloven og bokføringsloven som før.'],
   ['Hva koster det med mva.?', 'Prisene er uten mva. Mva. på 25 % kommer i tillegg, og du ser hele beløpet før du betaler.'],
@@ -4595,11 +4600,13 @@ const VL = {
   pro: { navn: 'Pro', ik: PK_IK_PRO, t: 'Pro kommer snart', p: 'Vi bygger PEP-sjekk, kundekontrollrapport og overvåking av alle kundene til regnskapsselskaper og revisorer. Står du på ventelisten, sier vi fra når Pro er klar, og du får 30 dager gratis.', behov: ['PEP-sjekk', 'Kundekontrollrapport', 'Overvåking av alle kundene', 'Eksport'] },
 };
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
-const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
+const pkGave = g => `<div class="pk-gave"><span class="pk-gave-ik">${ic('gave')}</span><p><b>${g.t}</b>${g.p}</p></div>`;
+const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, gave, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
   <div class="pk-h"><span class="pk-ik">${ik}</span><h2>${navn}</h2>${merke ? `<span class="pk-merke">${merke}</span>` : ''}</div>
   <p class="pk-t">${tekst}</p>
   <div class="pk-pris"><span class="pk-over">${over}</span><div><span class="num">${pris}</span>${aboTekst('enhet')}</div><span class="pk-mva">Eks. mva.</span></div>
   ${knapp}
+  ${gave ? pkGave(gave) : ''}
   <div class="pk-lab">${lab}</div>
   <ul>${liste.map(pkPunkt).join('')}</ul>
   <p class="pk-fot">${fot}</p>
@@ -4610,9 +4617,9 @@ const pkKortene = () => ({
       knapp: `<a class="btn solid lg" href="${kjopUrl()}" data-kjop>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>`, lab: 'Dette får du:', liste: PK_BASIS, fot: `${aboTekst('binding')}.` }),
   pro: pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
       knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
-      lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
+      gave: { t: 'Max gratis i 3 måneder', p: MAX_GAVE_TEKST }, lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
   max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For regnskapsselskaper og revisorer som gjør jobben i Claude.', over: 'Planlagt pris', pris: pkTekst('max'),
-      knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
+      knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', gave: { t: '3 måneder gratis med Pro', p: 'Har du hatt Pro i minst én måned når Max kommer, får du de tre første månedene gratis.' }, lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
 });
 const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
   : v?.kommer ? `${v.t ? `${v.t} ` : ''}${KOMMER_MERKE}` : v);
@@ -4666,19 +4673,6 @@ function vlSkjema(pk) {
     <p class="vl-fine">Vi bruker e-posten bare til å si fra om ${v.navn}, og du kan melde deg av når du vil. <a class="pv-lenke" href="#/personvern">Les om personvern</a></p>
   </form>`;
 }
-// Uten VENTELISTE_API sender kunden en e-post til oss i stedet. Emnet sier hvilken pakke det gjelder.
-const vlMailto = pk => `${PERSONVERN_MAILTO}?subject=${encodeURIComponent(`Venteliste for ${VL[pk].navn}`)}&body=${encodeURIComponent(`Hei!\n\nJeg vil gjerne få beskjed når ${VL[pk].navn} er klar.\n\nDette trenger jeg mest:\n`)}`;
-function vlEpost(pk) {
-  const v = VL[pk];
-  return `<div class="vl-f">
-    <button class="vl-x" type="button" data-vl-lukk aria-label="Lukk">${ic('x')}</button>
-    <span class="pk-ik">${v.ik}</span>
-    <div><h2 id="vl-t" tabindex="-1">${v.t}</h2><p>${v.p}</p></div>
-    <p>Send oss en e-post, så setter vi deg på listen. Skriv gjerne hva du trenger mest.</p>
-    <div class="vl-knapper"><a class="btn solid lg" href="${vlMailto(pk)}">Send e-post ${ic('arrow')}</a><button class="btn lg" type="button" data-vl-lukk>Lukk</button></div>
-    <p class="vl-fine">Adressen er ${epost()}. Vi bruker e-posten din bare til å si fra om ${v.navn}. <a class="pv-lenke" href="#/personvern">Les om personvern</a></p>
-  </div>`;
-}
 function vlTakk(pk, adr) {
   const mellom = PRO_KLAR && pk === 'max' ? 'Pro' : 'Basis';
   const pakke = mellom === 'Pro' ? 'pro' : '';
@@ -4686,7 +4680,7 @@ function vlTakk(pk, adr) {
     <button class="vl-x" type="button" data-vl-lukk aria-label="Lukk">${ic('x')}</button>
     <span class="vl-ok">${ic('check')}</span>
     <div><h2 id="vl-t" tabindex="-1">Du står på listen</h2><p>Vi sender en e-post til <b>${esc(adr)}</b> når ${VL[pk].navn} er klar.</p></div>
-    <p>I mellomtiden kan du prøve ${mellom} gratis i ${PROEVE_DAGER} dager.</p>
+    <p>I mellomtiden kan du prøve ${mellom} gratis i ${PROEVE_DAGER} dager.${mellom === 'Pro' ? ` ${MAX_GAVE_TEKST}` : ''}</p>
     <div class="vl-knapper"><a class="btn solid lg" href="${kjopUrl(aboValg, pakke)}" data-kjop data-pakke="${pakke}">Prøv ${mellom} gratis</a><button class="btn lg" type="button" data-vl-lukk>Lukk</button></div>
   </div>`;
 }
@@ -4730,10 +4724,9 @@ function priserPage(q) {
     if (kjopKlikk(e)) return;
     const b = e.target.closest('[data-vl]');
     if (b) {
-      dlg.innerHTML = VENTELISTE_API ? vlSkjema(b.dataset.vl) : vlEpost(b.dataset.vl);
+      dlg.innerHTML = vlSkjema(b.dataset.vl);
       dlg.showModal();
-      if (!VENTELISTE_API) $('#vl-t', dlg).focus();
-      else if (matchMedia('(pointer: fine)').matches) $('#vl-epost', dlg).focus();
+      if (matchMedia('(pointer: fine)').matches) $('#vl-epost', dlg).focus();
       return;
     }
     // Lukk med krysset, «Lukk» eller et trykk utenfor vinduet (selve dialog-elementet er bare kanten rundt innholdet)
@@ -4759,11 +4752,18 @@ function priserPage(q) {
     inn.removeAttribute('aria-invalid'); feil.textContent = '';
     const behov = [...f.querySelectorAll('[name=behov]:checked')].map(x => x.value);
     const annet = behov.includes('Annet') ? f.elements.annet.value.trim().slice(0, 500) : '';
-    if (VENTELISTE_API) {
-      try {
-        const r = await fetch(VENTELISTE_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ epost: adr, pakke: f.dataset.pakke, behov, annet }) });
-        if (!r.ok) throw new Error(r.status);
-      } catch { feil.textContent = 'Noe gikk galt. Prøv igjen om litt.'; return; }
+    const knapp = f.querySelector('[type=submit]');
+    if (knapp.disabled) return;
+    knapp.disabled = true; knapp.textContent = 'Sender …';
+    // Feilmeldingen fra ventelisten (på norsk) vises som den er; ellers (nettet er nede) en generell melding
+    let melding = '';
+    try {
+      const r = await fetch(VENTELISTE_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ epost: adr, pakke: f.dataset.pakke, behov, annet }) });
+      if (!r.ok) { melding = (await r.json().catch(() => null))?.feil || ''; throw new Error(r.status); }
+    } catch {
+      feil.textContent = melding || `Noe gikk galt. Prøv igjen om litt, eller skriv til ${PERSONVERN_EPOST}.`;
+      knapp.disabled = false; knapp.textContent = 'Sett meg på listen';
+      return;
     }
     dlg.innerHTML = vlTakk(f.dataset.pakke, adr);
     $('#vl-t', dlg).focus();
@@ -4773,7 +4773,7 @@ function priserPage(q) {
 // ---------- Juridiske sider: personvern, vilkår for bruk og angrerett ----------
 // Se dokumenter/interesseavveining.md (lokalt) for vurderingen bak personvernteksten. Tekstene bør gjennomgås av en jurist.
 const PERSONVERN_EPOST = 'kontakt@kloverdata.no', PERSONVERN_MAILTO = 'mailto:kontakt@kloverdata.no';
-const JUR_OPPDATERT = '13. desember 2026';
+const JUR_OPPDATERT = '21. desember 2026';
 const KLOVER_SELSKAP = 'Pesom Holding AS (org.nr 923 729 674)';
 const KLOVER_ADRESSE = 'Agathe Grøndahls gate 46, 0478 Oslo';
 const epost = () => `<a class="lnk" href="${PERSONVERN_MAILTO}">${esc(PERSONVERN_EPOST)}</a>`;
@@ -4821,13 +4821,15 @@ function privacy() {
         <p><b>Grunnlag.</b> Behandlingen er nødvendig for å oppfylle avtalen med deg (artikkel 6 nr. 1 bokstav b) og for å oppfylle regnskapsplikten (bokstav c). Sikkerhetslogger behandles på grunnlag av berettiget interesse (bokstav f).</p>
         <p><b>Claude.</b> Når du bruker Kløver i Claude, sender Claude spørsmål til Kløver og får svarene tilbake. Anthropic, som leverer Claude, behandler samtalene dine etter sine egne vilkår og sin egen personvernerklæring. Kløver ser bare oppslagene Claude gjør hos oss, ikke resten av samtalen.</p>
         <p><b>Opplysninger i svarene.</b> Svarene kan inneholde opplysninger om personer fra offentlige registre. Du er selv ansvarlig for at din videre bruk av dem er lovlig.</p>`),
+      jSec('Når du melder deg på ventelisten', `<p>På prissiden kan du melde deg på ventelisten for en pakke som ikke er klar ennå. Vi lagrer e-postadressen din, hvilken pakke det gjelder, det du har krysset av for at du trenger mest, det du eventuelt skriver selv, og når du meldte deg på, i en database i EU. Vi får en e-post med påmeldingen.</p>
+        <p>Vi bruker opplysningene bare til å si fra når pakken er klar, og til å forstå hva du og andre trenger mest. Grunnlaget er samtykket ditt (artikkel 6 nr. 1 bokstav a). Du kan trekke det når du vil ved å skrive til ${epost()}, så sletter vi deg fra listen.</p>`),
       jSec('Hvem som behandler opplysningene for oss', `<p><b>Cloudflare</b> drifter Kløver og lagrer eieropplysningene, sanksjonslistene, PEP-listen, innloggingene og kundekontrollrapportene for oss, etter Cloudflares databehandleravtale. Databasene ligger i EU. Når opplysningene leveres, kan Cloudflare behandle dem utenfor EØS, og bruker da EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>Stripe</b> (Stripe Payments Europe, Irland) behandler betalingen og kvitteringene for abonnementet. Stripe er selv ansvarlig for noe av behandlingen, som kontroll mot svindel og hvitvasking, etter Stripes egen personvernerklæring. Opplysningene kan overføres til USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>Clerk</b> leverer innloggingen og lagrer e-posten din og opplysninger om innloggingene i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
-        <p><b>Resend</b> sender e-posten med endringer og invitasjonene til flere brukere for oss. Den sendes fra Irland, men Resend lagrer e-postadressen din og innholdet i e-posten i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
+        <p><b>Resend</b> sender e-posten med endringer, invitasjonene til flere brukere og påmeldingene til ventelisten for oss. Den sendes fra Irland, men Resend lagrer e-postadressen din og innholdet i e-posten i USA, med grunnlag i EU-US Data Privacy Framework og EUs standardavtaler.</p>
         <p><b>GitHub</b> driver selve nettsiden, men har ikke eieropplysningene eller kundeopplysningene. Vi selger ikke opplysninger.</p>`),
       jSec('Hvor lenge', `<p>Vi viser de tre siste årene fra aksjonærregisteret. Når et nytt år blir tilgjengelig, i mai, erstatter det det eldste, og opplysninger som ikke lenger er med, slettes.</p>
-        <p>Innloggingen til Kløver MCP for Claude og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kundekontrollrapporter slettes automatisk fem år etter at de ble lagret, også om abonnementet er avsluttet før det. E-postene med endringer slettes hos Resend etter 30 dager. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
+        <p>Innloggingen til Kløver MCP for Claude og Kløver Dashboard slettes når den ikke er brukt på 30 dager, og stopper når abonnementet ikke lenger er aktivt. Kundekontrollrapporter slettes automatisk fem år etter at de ble lagret, også om abonnementet er avsluttet før det. E-postene med endringer slettes hos Resend etter 30 dager. Påmeldingene til ventelisten slettes senest tre måneder etter at vi har sagt fra at pakken er klar. Kjøpsopplysningene oppbevares så lenge bokføringsloven krever, som hovedregel i fem år etter regnskapsåret.</p>`),
       jSec('Dine rettigheter', `<p>Du kan be om innsyn i hva vi har registrert om deg, og om retting hvis noe er feil. Du kan be om sletting, og du kan protestere mot behandling som bygger på berettiget interesse. Har du særlige grunner, for eksempel beskyttet adresse eller trusler, fjerner vi deg fra eieropplysningene. Vi svarer innen 30 dager. Send henvendelsen til ${epost()}.</p>
         <p>Du kan klage til <a class="lnk" href="https://www.datatilsynet.no/" target="_blank" rel="noopener">Datatilsynet</a> hvis du mener vi behandler opplysningene dine i strid med reglene.</p>`),
       jSec('Informasjonskapsler', `<p>Kløver bruker ikke informasjonskapsler til sporing eller annonser. Nettleseren din husker noen valg lokalt, som fylket du valgte i topplistene. Innloggingen til Kløver MCP for Claude og Kløver Dashboard bruker nødvendige informasjonskapsler som bare gjelder selve innloggingen, også fra Clerk, som leverer innloggingen. En av dem forteller kloverdata.no at du er logget inn, så det står «Dashboard» i stedet for «Logg inn». Den inneholder ingen opplysninger om deg. Kassen hos Stripe bruker Stripes egne informasjonskapsler, blant annet for å hindre svindel.</p>`),
