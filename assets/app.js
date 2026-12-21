@@ -3676,7 +3676,6 @@ const AG_EKS = [3, 2, 0, 1].map(i => CL_EKS[i]);
 // Midtstilt: teksten øverst og samtalen under. Samtalen ligger i en .cl-hg, så clVeksle holder av plass til det
 // høyeste eksemplet og innholdet under ikke flytter seg når eksemplene bytter.
 const agTopp = () => `<div class="ag-top">
-    ${rkNytt()}
     <h1 class="h1 ag-h" id="h-hero"><span>Din agent for</span><br><span class="ag-ord" aria-hidden="true"><span class="ag-ordi">${AG_ORD[0]}.</span></span><span class="sr">${AG_ORD.slice(0, -1).join(', ')} og ${AG_ORD.at(-1)}.</span></h1>
     <p class="lead ag-lead">Kløver henter roller, endelige eiere, regnskap, PEP og sanksjoner fra registrene, og Claude setter det sammen for deg.</p>
     <ul class="cl-ok ag-ok"><li>Ingen binding</li><li>Alle Claude-planer</li><li>Kilde på hvert tall</li></ul>
@@ -4632,8 +4631,6 @@ async function rkLoop(demo) {
     await vent(3400); demo.classList.remove('ok');
   }
 }
-// Lenken over overskriften øverst på forsiden. På smale skjermer står bare navnet.
-const rkNytt = () => `<a class="rk-nytt" href="#/regnskap"><span class="rk-nytt-m">Kommer i 2027</span><span class="rk-nytt-t"><span class="lang">Kløver Regnskap: eget regnskapsprogram i Claude</span><span class="kort">Kløver Regnskap</span></span>${ic('arrow')}</a>`;
 // Seksjonen på forsiden, på Rav-meshen. Uten eyebrow over overskriften: navnet og året står i teksten.
 const RK_PUNKT = ['Kvitteringer og faktura', 'Bank og avstemming', 'Mva. og skattemelding', 'Lønn og a-melding', 'Årsoppgjør', 'Timer, prosjekter og kjørebok'];
 const rkSeksjon = () => `<section class="sec rk-sec" id="regnskap"><div class="wrap"><div class="rk-p rv">

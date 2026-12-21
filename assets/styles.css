@@ -3434,20 +3434,11 @@ a.ee-n:hover{color:var(--acc-ink)}
 .rk-l b{font-weight:500;color:var(--ink-2)}
 @media(prefers-reduced-motion:reduce){.pk-fold summary svg.i:last-child{transition:none}}
 
-/* ---------- Kløver Regnskap: lenken og seksjonen på forsiden, siden #/regnskap og Produkter-menyen ---------- */
+/* ---------- Kløver Regnskap: seksjonen på forsiden, siden #/regnskap og Produkter-menyen ---------- */
 .rk-lm{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;color:#fff;background:var(--mesh-f),var(--m-base);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 4px 10px -4px rgba(60,24,4,.5)}
 .rk-lm svg{width:60%;height:60%;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pd-merke .rk-lm{width:27px;height:27px;border-radius:8px}
 .rk-kommer{display:inline-flex;align-items:center;height:22px;margin-left:2px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;color:var(--acc-ink);background:var(--acc-soft);box-shadow:inset 0 0 0 1px rgba(234,117,13,.18)}
-/* Lenken over overskriften øverst på forsiden */
-.rk-nytt{display:inline-flex;align-items:center;gap:10px;max-width:100%;height:36px;padding:0 14px 0 4px;border-radius:999px;font-size:14px;color:var(--ink);background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:0 0 0 .5px rgba(15,13,11,.16),0 10px 24px -14px rgba(15,13,11,.25);transition:box-shadow .3s;animation:up .9s var(--ease) both}
-.rk-nytt-m{display:inline-flex;align-items:center;flex:none;height:28px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:500;color:#fff;background:var(--mesh-f),var(--m-base)}
-.rk-nytt-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rk-nytt svg.i{width:15px;height:15px;flex:none;transition:transform .3s var(--ease)}
-.rk-nytt:hover{box-shadow:0 0 0 .5px rgba(15,13,11,.26),0 14px 28px -14px rgba(15,13,11,.3)}
-.rk-nytt:hover svg.i{transform:translateX(2px)}
-.rk-nytt .kort{display:none}
-@media(max-width:600px){.rk-nytt .lang{display:none}.rk-nytt .kort{display:inline}}
 /* Seksjonen på forsiden og Max-boksen på siden om Kløver Regnskap */
 .rk-p{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center;padding:clamp(28px,5vw,64px);border-radius:40px;color:#F4F1EA;background:var(--mesh-dim),var(--mesh-f),var(--m-base);background-size:max(100%,1100px) 100%;background-position:30% 0;background-repeat:no-repeat;box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
 .rk-p:before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.5;pointer-events:none}
