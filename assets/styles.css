@@ -2392,13 +2392,12 @@ html:has(.vl[open]){overflow:hidden}
 .fri .fri-h{color:#fff;text-wrap:balance}
 .fri-lead{max-width:560px;margin-top:20px;font-size:clamp(17px,1.4vw,20px);line-height:1.45;color:rgba(255,255,255,.84);text-wrap:balance}
 .fri #hs{width:min(100%,700px);margin-top:34px;position:relative;z-index:20;text-align:left;color:var(--ink)}
-.fri .sbox{height:66px;padding:0 9px 0 24px;border:0;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.56));-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 1px rgba(15,13,11,.06),0 18px 44px -20px rgba(40,20,6,.28)}
-.fri .sbox input::placeholder{color:#7F7872}
+/* Søkefeltet har samme grå strek som Eiersøk (fargene står der, under «Forsiden 6c») */
+.fri .sbox{height:66px;padding:0 9px 0 24px;border:0;border-radius:999px}
 .fri .sbox .go{height:50px;padding:0 24px}
 .fri-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
-.chip-d{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;font-size:13.5px;white-space:nowrap;color:#fff;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:background .25s}
-.chip-d:hover{background:rgba(255,255,255,.24)}
+.chip-d{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;font-size:13.5px;white-space:nowrap;color:rgba(255,255,255,.92);background:transparent;box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);transition:background .25s,box-shadow .25s}
+.chip-d:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(236,231,224,.62)}
 .fri .pn-row{position:relative;z-index:1;gap:14px;max-width:none;margin-top:clamp(48px,6vw,84px)}
 .fri .pn-row .pn{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.28);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
 .fri .pn-row .pn:before{display:none}
@@ -2435,17 +2434,26 @@ html:has(.vl[open]){overflow:hidden}
 .es3-p .h2{color:#fff}
 .es3-p .lead{color:rgba(244,241,234,.85);margin:20px 0 0}
 .es3-s{max-width:none;margin:30px 0 0}
-/* Søkefeltet er gjennomsiktig med en tynn grå strek, så meshen synes gjennom. Teksten er lys, knappen hvit. */
-.es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;background:rgba(255,255,255,.05);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
-  box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);font-size:16px;transition:background .3s,box-shadow .3s}
-.es3-s .sbox:hover{box-shadow:inset 0 0 0 1px rgba(236,231,224,.5)}
-.es3-s .sbox:focus-within{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 0 0 5px rgba(255,255,255,.08)}
-.es3-s .sbox input{color:#fff;caret-color:var(--m6)}
-.es3-s .sbox input::placeholder{color:rgba(244,241,234,.6)}
-.es3-s .sbox input::-webkit-search-cancel-button{filter:invert(1) opacity(.6)}
-.es3-s .sbox svg.i{color:rgba(244,241,234,.72)}
-.es3-s .sbox .go{height:46px;background:#fff;color:var(--ink);transition:background .25s}
-.es3-s .sbox .go:hover{background:#EFEBE4}
+/* Søkefeltet er gjennomsiktig med en tynn grå strek, så meshen synes gjennom. Teksten er lys, knappen hvit.
+   Det samme gjelder søkefeltet i «Slå opp et selskap.» (.fri) og feltet i sitatkortet (.sit-spor). */
+.es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;font-size:16px}
+.es3-s .sbox,.fri .sbox,.sit-spor{background:rgba(255,255,255,.05);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);transition:background .3s,box-shadow .3s}
+.es3-s .sbox:hover,.fri .sbox:hover{box-shadow:inset 0 0 0 1px rgba(236,231,224,.5)}
+.es3-s .sbox:focus-within,.fri .sbox:focus-within{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 0 0 5px rgba(255,255,255,.08)}
+.es3-s .sbox input,.fri .sbox input{color:#fff;caret-color:var(--m6)}
+.es3-s .sbox input::placeholder,.fri .sbox input::placeholder{color:rgba(244,241,234,.6)}
+.es3-s .sbox input::-webkit-search-cancel-button,.fri .sbox input::-webkit-search-cancel-button{filter:invert(1) opacity(.6)}
+.es3-s .sbox svg.i,.fri .sbox svg.i{color:rgba(244,241,234,.72)}
+.es3-s .sbox .go{height:46px}
+.es3-s .sbox .go,.fri .sbox .go{background:#fff;color:var(--ink);transition:background .25s}
+.es3-s .sbox .go:hover,.fri .sbox .go:hover{background:#EFEBE4}
+/* Meshen bak «Slå opp et selskap.» og sitatkortet er lysere enn i Eiersøk, så feltet får en svak mørk tone og litt tydeligere strek */
+.fri .sbox,.sit-spor{background:rgba(34,14,3,.14);box-shadow:inset 0 0 0 1px rgba(255,246,232,.42)}
+.fri .sbox:hover{box-shadow:inset 0 0 0 1px rgba(255,246,232,.6)}
+.fri .sbox:focus-within{background:rgba(34,14,3,.2)}
+.fri .sbox input::placeholder{color:rgba(255,250,242,.76)}
+.fri .sbox svg.i{color:rgba(255,250,242,.82)}
 .es3-ex{justify-content:flex-start;margin-top:18px}
 .es3-ex>span{color:rgba(244,241,234,.75);font-size:13.5px}
 /* Taggene har samme grå strek som søkefeltet, og bokstaven står i en ring */
@@ -2577,10 +2585,10 @@ html:has(.vl[open]){overflow:hidden}
 .sit-stor blockquote p{max-width:17ch;font-size:clamp(34px,4.4vw,62px);line-height:1.04;letter-spacing:-.045em;color:#fff;text-wrap:balance}
 .sit-stor figcaption{max-width:46ch;font-size:clamp(15px,1.3vw,18px);line-height:1.45;color:rgba(255,255,255,.9)}
 /* Feltet der spørsmålet skrives */
-.sit-spor{display:flex;align-items:center;gap:12px;min-height:66px;padding:8px 8px 8px 24px;border-radius:999px;color:var(--ink);background:rgba(255,255,255,.94);
-  box-shadow:0 30px 60px -30px rgba(40,15,0,.6),0 0 0 1px rgba(255,255,255,.6)}
+/* Gjennomsiktig med grå strek, som søkefeltet i Eiersøk (fargene står under «Forsiden 6c») */
+.sit-spor{display:flex;align-items:center;gap:12px;min-height:66px;padding:8px 8px 8px 24px;border-radius:999px;color:#fff}
 .sit-sp{display:flex;align-items:center;flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:clamp(17px,1.5vw,21px);letter-spacing:-.02em}
-.sit-send{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:50%;color:#fff;background:var(--ink)}
+.sit-send{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:50%;color:var(--ink);background:#fff}
 .sit-send svg.i{width:20px;height:20px;transform:rotate(-90deg)}
 /* Menyen der merket leter seg fram */
 .sit-meny{position:relative;display:grid;align-content:start;margin:auto -6px 0;padding:8px;border-radius:20px;background:#fff;box-shadow:var(--sh-card);font-size:13.5px;color:var(--mut)}
