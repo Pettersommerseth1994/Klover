@@ -3539,11 +3539,11 @@ a.ee-n:hover{color:var(--acc-ink)}
 .rk-ak-s{position:relative;isolation:isolate;overflow:hidden;min-width:0;padding:36px;border-radius:36px;background:var(--m-base);box-shadow:0 40px 90px -50px rgba(40,18,4,.55)}
 .rk-ak-s:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f2)}
 .rk-ak-s:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
-.rk-vindu{display:grid;grid-template-columns:172px minmax(0,1fr);min-height:450px;border-radius:24px;overflow:hidden;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,246,232,.22),0 30px 60px -34px rgba(20,8,2,.6);-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3)}
+.rk-vindu{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:480px;border-radius:24px;overflow:hidden;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,246,232,.22),0 30px 60px -34px rgba(20,8,2,.6);-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3)}
 .rk-side{display:flex;flex-direction:column;gap:6px;min-width:0;padding:18px 10px 14px;color:#fff;background:rgba(20,8,2,.26);box-shadow:inset -1px 0 0 rgba(255,246,232,.14)}
 .rk-side-h{display:flex;align-items:center;gap:7px;padding:0 8px 10px;font-size:11.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,250,242,.7)}
 .rk-side-h .cl-logo{width:13px;height:13px;fill:currentColor}
-.rk-side ul{list-style:none;display:grid;gap:2px;margin:0;padding:0}
+.rk-side ul{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0;padding:0}
 .rk-side li{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:10px;font-size:13.5px;color:rgba(255,250,242,.78);transition:background .35s,color .35s,box-shadow .35s}
 .rk-side li.on{color:#fff;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,246,232,.22)}
 .rk-pi{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:7px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.14);transition:background .35s}
@@ -3561,14 +3561,20 @@ a.ee-n:hover{color:var(--acc-ink)}
 .rk-mini .rk-ok,.rk-mini .rk-endre{height:36px;font-size:13.5px}
 /* Stegene på mobil: tallet står til venstre for både overskriften og teksten, som ikonet i .pd-v */
 .rk-steg .rk-nr{grid-row:span 2}
-@media(max-width:960px){.rk-ak{grid-template-columns:1fr;gap:40px}}
+/* Under 1120 px er kolonnen for smal til radene på kortet (de trenger ca. 250 px), så teksten legger seg over vinduet */
+@media(max-width:1120px){.rk-ak{grid-template-columns:1fr;gap:40px}}
 @media(max-width:700px){
   .rk-ak-s{padding:14px;border-radius:28px}
-  .rk-vindu{grid-template-columns:1fr;min-height:0;border-radius:20px}
+  .rk-vindu{grid-template-columns:1fr;grid-template-rows:auto 1fr;min-height:500px;border-radius:20px}
   .rk-side{flex-direction:row;align-items:center;padding:10px;box-shadow:inset 0 -1px 0 rgba(255,246,232,.14);-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
   .rk-side-h,.rk-side-f,.rk-side li small,.rk-pi{display:none}
-  .rk-side ul{display:flex;gap:4px}
+  .rk-side ul{display:flex;gap:4px;transition:transform .5s var(--ease)}
   .rk-side li{flex:none;padding:6px 11px;font-size:13px}
   .rk-demo.rk-chat{padding:16px 12px 12px}
   .rk-chat .kb{max-width:92%;padding:10px 13px;font-size:14px}
+}
+/* De minste telefonene (320 px): radene på kortet får plass på én linje */
+@media(max-width:380px){
+  .rk-mini{padding:12px 12px 10px}
+  .rk-mini .rk-r{grid-template-columns:34px minmax(0,1fr) auto;gap:8px;font-size:13px}
 }

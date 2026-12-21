@@ -4724,31 +4724,48 @@ const RK_GRUPPER = [
   ['kort', 'Lønn, mva. og skatt', ['Lønn og a-melding', 'Mva. og skattemelding', 'Avskrivninger', 'Verdipapirer']],
   ['graf', 'Oversikt og årsoppgjør', ['Prosjekter', 'Varelager', 'Rapporter', 'Årsoppgjør']],
 ];
-// Alle kundene i én innlogging: Claude med ett prosjekt per kunde i sidefeltet. Prosjektet bytter av seg selv, og
-// forslaget for hver kunde blir godkjent og bokført. Kundene og beløpene er bare et eksempel; kontoene er fra NS 4102.
-// Bare et bilde: skjermlesere hopper over det.
+// Alle kundene i én innlogging: Claude med ett prosjekt per kunde i sidefeltet. Prosjektet bytter av seg selv, og hver
+// kunde får en ny oppgave: lønn, bilag, mva-melding, faktura og purring. Claude lager forslaget, og knappen går fra
+// godkjenn til ferdig. Kundene, navnene og beløpene er bare et eksempel; kontoene er fra NS 4102. Bare et bilde: skjermlesere hopper over det.
+// t = overskriften på kortet, a = knappen, b = knappen etter trykket.
 const RK_PROSJEKTER = [
-  { n: 'Snekkeren', f: 'AS', sp: 'Bokfør kvitteringene fra i dag.', sv: 'Byggevarer for 4 870 kr. Her er forslaget.', r: [['4000', 'Byggevarer', '3 896,00'], ['2710', 'Inngående mva.', '974,00']] },
-  { n: 'Frisøren', f: 'ENK', sp: 'Bokfør fakturaen fra grossisten.', sv: 'Hårprodukter for 2 400 kr. Her er forslaget.', r: [['4300', 'Hårprodukter', '1 920,00'], ['2710', 'Inngående mva.', '480,00']] },
-  { n: 'Kafeen', f: 'AS', sp: 'Bokfør dagsoppgjøret fra kassen.', sv: 'Salg for 12 480 kr. Her er forslaget.', r: [['3000', 'Salg', '9 984,00'], ['2700', 'Utgående mva.', '2 496,00']] },
+  { n: 'Snekkeren', f: 'AS', sp: 'Kjør ut 10 000 kr i lønn til Bjarne Andreassen.', sv: 'Bjarne får 7 000 kr utbetalt etter 30 % skattetrekk. Her er lønnskjøringen.',
+    t: 'Lønnskjøring', a: 'Godkjenn', b: 'Utbetalt', r: [['5000', 'Lønn', '10 000,00'], ['2600', 'Forskuddstrekk', '−3 000,00'], ['1920', 'Bankinnskudd', '−7 000,00']] },
+  { n: 'Frisøren', f: 'ENK', sp: 'Bokfør fakturaen fra grossisten.', sv: 'Hårprodukter for 2 400 kr. Her er forslaget.',
+    t: 'Forslag til bilag', a: 'Godkjenn', b: 'Bokført', r: [['4300', 'Hårprodukter', '1 920,00'], ['2710', 'Inngående mva.', '480,00'], ['2400', 'Leverandørgjeld', '−2 400,00']] },
+  { n: 'Kafeen', f: 'AS', sp: 'Lever mva-meldingen.', sv: '18 400 kr å betale for september og oktober. Her er meldingen.',
+    t: 'Mva-melding', a: 'Send inn', b: 'Levert', r: [['2700', 'Utgående mva.', '24 960,00'], ['2710', 'Inngående mva.', '−6 560,00'], ['2740', 'Å betale', '18 400,00']] },
+  { n: 'Rørleggeren', f: 'AS', sp: 'Send faktura til Hansen for badet, 15 000 kr pluss mva.', sv: '18 750 kr med mva., og forfall om 14 dager. Her er fakturaen.',
+    t: 'Faktura', a: 'Send', b: 'Sendt', r: [['1500', 'Kundefordringer', '18 750,00'], ['3000', 'Salg', '−15 000,00'], ['2700', 'Utgående mva.', '−3 750,00']] },
+  { n: 'Blomsterbutikken', f: 'ENK', sp: 'Send purring på fakturaene som ikke er betalt.', sv: 'To fakturaer har forfalt, til sammen 3 350 kr. Her er purringene.',
+    t: 'Purringer', a: 'Send', b: 'Sendt', r: [['1018', 'Hotellet', '2 400,00'], ['1021', 'Restauranten', '950,00'], ['', 'Til sammen', '3 350,00']] },
 ];
-const RK_ANDRE = [['Rørleggeren', 'AS'], ['Blomsterbutikken', 'ENK']];
-const rkSamtale = k => `<p class="kb kb-du">${k.sp}</p>
-  <p class="kb kb-cl"><span class="kb-n">${CLAUDE_LOGO}Claude</span>${k.sv}</p>
+// Harde mellomrom i tall, så «3 350 kr» ikke brytes over to linjer
+const rkHel = t => t.replace(/(\d) (?=\d{3}\b)/g, '$1\u00a0').replace(/(\d) (kr|%)/g, '$1\u00a0$2');
+const rkSamtale = k => `<p class="kb kb-du">${rkHel(k.sp)}</p>
+  <p class="kb kb-cl"><span class="kb-n">${CLAUDE_LOGO}Claude</span>${rkHel(k.sv)}</p>
   <div class="rk-bilag rk-mini">
-    <div class="rk-bh">${rkLogo()}<span><small>Forslag til bilag</small><b>${k.n} ${k.f}</b></span></div>
-    <div class="rk-rader">${k.r.map(([a, b, c]) => `<div class="rk-r"><span class="rk-konto num">${a}</span><span>${b}</span><span class="num">${c}</span></div>`).join('')}</div>
-    <div class="rk-bk"><span class="rk-ok"><span class="a">Godkjenn</span><span class="b">${ic('check')}Bokført</span></span><span class="rk-endre">Endre</span></div>
+    <div class="rk-bh">${rkLogo()}<span><small>${k.t}</small><b>${k.n} ${k.f}</b></span></div>
+    <div class="rk-rader">${k.r.map(([a, b, c]) => `<div class="rk-r"><span class="rk-konto num">${a}</span><span>${b}</span><span class="num">${rkHel(c)}</span></div>`).join('')}</div>
+    <div class="rk-bk"><span class="rk-ok"><span class="a">${k.a}</span><span class="b">${ic('check')}${k.b}</span></span><span class="rk-endre">Endre</span></div>
   </div>`;
 const rkVindu = () => `<div class="rk-vindu" aria-hidden="true">
   <div class="rk-side">
     <span class="rk-side-h">${CLAUDE_LOGO}Prosjekter</span>
-    <ul>${[...RK_PROSJEKTER.map(k => [k.n, k.f]), ...RK_ANDRE].map(([n, f], i) => `<li class="${i ? '' : 'on'}"><span class="rk-pi">${n[0]}</span><span class="rk-pn">${n}</span><small>${f}</small></li>`).join('')}</ul>
-    <span class="rk-side-f">+ ${Number(RK_KUNDER) - RK_PROSJEKTER.length - RK_ANDRE.length} kunder til</span>
+    <ul>${RK_PROSJEKTER.map(({ n, f }, i) => `<li class="${i ? '' : 'on'}"><span class="rk-pi">${n[0]}</span><span class="rk-pn">${n}</span><small>${f}</small></li>`).join('')}</ul>
+    <span class="rk-side-f">+ ${Number(RK_KUNDER) - RK_PROSJEKTER.length} kunder til</span>
   </div>
   <div class="rk-demo rk-chat ok">${rkSamtale(RK_PROSJEKTER[0])}</div>
 </div>`;
-// Godkjenn, Bokført, og så neste kunde i sidefeltet. Står stille utenfor skjermen og for dem som har slått av bevegelse.
+// På mobil ligger kundene på én rad som tones ut til høyre. Raden glir slik at den aktive kunden står helt synlig.
+function rkVisKunde(aktiv) {
+  const ul = aktiv.parentElement, side = ul.parentElement;
+  if (getComputedStyle(side).flexDirection !== 'row') { ul.style.transform = ''; return; }
+  const fra = aktiv.getBoundingClientRect().left - ul.getBoundingClientRect().left;
+  const x = Math.max(0, fra + aktiv.offsetWidth - (side.clientWidth * .8 - 10));
+  ul.style.transform = x ? `translateX(${-Math.round(x)}px)` : '';
+}
+// Godkjenn, ferdig, og så neste kunde i sidefeltet. Står stille utenfor skjermen og for dem som har slått av bevegelse.
 async function rkVinduLoop(v) {
   if (!v || RM) return;
   const chat = $('.rk-chat', v), li = $$('.rk-side li', v), vent = pdVent(v);
@@ -4760,6 +4777,7 @@ async function rkVinduLoop(v) {
     await vent(320);
     i = (i + 1) % RK_PROSJEKTER.length;
     li.forEach((x, j) => x.classList.toggle('on', j === i));
+    rkVisKunde(li[i]);
     chat.innerHTML = rkSamtale(RK_PROSJEKTER[i]); chat.classList.remove('ok', 'bytt');
   }
 }
