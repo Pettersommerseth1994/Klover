@@ -4575,7 +4575,10 @@ const RK_MODULER = [
 ];
 const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `<p>Alt kundene trenger i ett program, for enkeltpersonforetak og AS. Claude gjør jobben, og dere godkjenner før noe blir bokført.</p>
   <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>` };
-const PK_MAX = [RK_EGEN, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
+// Grensen for antall kunder i Kløver Regnskap: snittet for de godkjente regnskapsforetakene er 168 kunder, medianen 64
+// (rollene i Enhetsregisteret, desember 2026). 100 er med i Max, og hver påbegynte 100 over det koster RK_PER_100 i måneden.
+const RK_KUNDER = '100', RK_PER_100 = '490';
+const PK_MAX = [RK_EGEN, 'Alle kundene i én innlogging, med ett prosjekt per kunde i Claude', `Regnskap for ${RK_KUNDER} kunder, og ${RK_PER_100} kr i måneden per ${RK_KUNDER} til`, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
   ['Oppslag og data', [['Regnskap, roller, eiere og konsern', 1, 1, 1], ['Segmentering og topplister', 1, 1, 1], ['Kundelistene til alle regnskapsførere', 1, 1, 1], ['Kløver MCP for Claude', 1, 1, 1]]],
@@ -4583,15 +4586,19 @@ const PK_SAML = [
   ['Følge med', [['Selskaper du kan følge', '200', '2 000', '10 000'], ['Alle kundene til regnskapsselskaper og revisorer følges automatisk', 0, 1, 1], ['E-post med endringer', 0, 'Hver uke', 'Hver dag']]],
   ['Salg og rapporter', [['Eksport til Excel og CSV', 0, 1, 1], ['Offentlige anbud over EØS-terskelverdiene', 1, 1, 1], ['Alle norske anbud fra Doffin', 0, 1, 1], ['Firmarapport og sammenligning som PDF', 0, 1, 1]]],
   ['Regnskap i Claude', [['Kløver Regnskap: eget regnskapsprogram i Claude', 0, 0, 1], ['Kvitteringer, faktura, bank, mva., årsoppgjør og lønn', 0, 0, 1],
-    ['Dere godkjenner før noe blir bokført', 0, 0, 1]]],
+    ['Dere godkjenner før noe blir bokført', 0, 0, 1], ['Alle kundene i én innlogging', 0, 0, 1], ['Kunder med i pakken', 0, 0, RK_KUNDER],
+    [`Per ${RK_KUNDER} kunder til`, 0, 0, `${RK_PER_100} kr/mnd.`]]],
   ['Kreditt', [['Kredittvurdering og anbefalt kredittramme', 0, 0, 1], ['Betalingsanmerkninger', 0, 0, 1], ['Pant og heftelser fra Løsøreregisteret', 0, 0, 1]]],
   ['Norden', [['Selskaper i Sverige, Danmark og Finland', 0, 0, 1]]],
   ['Konto', [['Brukere', '1', '3', '10'], ['Fast kontaktperson', 0, 0, 1]]],
 ];
+const RK_FAQ_ANTALL = ['Hvor mange kunder kan vi føre regnskap for med Max?', `${RK_KUNDER} kunder er med i Max. Har dere flere, koster det ${RK_PER_100} kr i måneden for hver påbegynte ${RK_KUNDER}. Med 150 kunder betaler dere altså 990 + ${RK_PER_100} = 1 480 kr i måneden. Bare kundene dere fører regnskap for i Kløver Regnskap, teller, og alle de 10 brukerne kan jobbe med alle kundene.`];
+const RK_FAQ_INNLOGGING = ['Må vi logge inn og ut for hver kunde?', 'Nei. Alle kundene ligger i én innlogging. Gi hver kunde sitt eget prosjekt i Claude, så står kundene i sidefeltet, og Claude vet hvilken kunde du fører for. Du kan også spørre om alle kundene på en gang, for eksempel hvem som har bilag som venter før mva-fristen.'];
 const PK_FAQ = [
   ['Kan jeg bytte pakke senere?', 'Ja. Du kan bytte pakke når du vil på kontosiden i Kløver Dashboard.'],
   ['Hva skjer når prøveperioden er over?', `Da starter abonnementet, og du betaler for pakken du valgte. Sier du opp før de ${PROEVE_DAGER} dagene er over, trekkes ingenting.`],
   ['Hvorfor er ikke Max klar?', 'Regnskap i Claude krever avtaler med regnskapsprogrammene, og kredittvurdering, betalingsanmerkninger og pant krever avtaler med dem som eier dataene. Vi jobber med avtalene nå, og ventelisten viser oss hva som er viktigst for deg.'],
+  RK_FAQ_ANTALL,
   ['Får jeg Max gratis hvis jeg har Pro?', `Ja, i tre måneder. ${MAX_GAVE_TEKST} Etter det kan du fortsette med Max eller bytte tilbake til Pro.`],
   ['Virker Kløver sammen med regnskapsprogrammet vårt?', 'Ja, i alle pakkene. Tripletex, PowerOffice Go og Visma Business NXT har egne koblinger til Claude, og Fiken lager sin. Kobler dere til både regnskapsprogrammet og Kløver i Claude, gjør Claude jobben i regnskapsprogrammet, og Kløver legger til eiere, roller, regnskap for alle selskaper og kundekontroll. Vil dere ha alt i ett program, har Max sitt eget: Kløver Regnskap.'],
   ['Hvem har ansvaret når Claude fører regnskapet?', 'Det har dere, som i dag. Claude foreslår føringer, avstemminger og fakturaer, og ingenting blir bokført før dere har godkjent det. Den som fører regnskapet, har det samme ansvaret etter regnskapsførerloven og bokføringsloven som før.'],
@@ -4655,9 +4662,56 @@ const RK_GRUPPER = [
   ['kort', 'Lønn, mva. og skatt', ['Lønn og a-melding', 'Mva. og skattemelding', 'Avskrivninger', 'Verdipapirer']],
   ['graf', 'Oversikt og årsoppgjør', ['Prosjekter', 'Varelager', 'Rapporter', 'Årsoppgjør']],
 ];
+// Alle kundene i én innlogging: Claude med ett prosjekt per kunde i sidefeltet. Prosjektet bytter av seg selv, og
+// forslaget for hver kunde blir godkjent og bokført. Kundene og beløpene er bare et eksempel; kontoene er fra NS 4102.
+// Bare et bilde: skjermlesere hopper over det.
+const RK_PROSJEKTER = [
+  { n: 'Snekkeren', f: 'AS', sp: 'Bokfør kvitteringene fra i dag.', sv: 'Byggevarer for 4 870 kr. Her er forslaget.', r: [['4000', 'Byggevarer', '3 896,00'], ['2710', 'Inngående mva.', '974,00']] },
+  { n: 'Frisøren', f: 'ENK', sp: 'Bokfør fakturaen fra grossisten.', sv: 'Hårprodukter for 2 400 kr. Her er forslaget.', r: [['4300', 'Hårprodukter', '1 920,00'], ['2710', 'Inngående mva.', '480,00']] },
+  { n: 'Kafeen', f: 'AS', sp: 'Bokfør dagsoppgjøret fra kassen.', sv: 'Salg for 12 480 kr. Her er forslaget.', r: [['3000', 'Salg', '9 984,00'], ['2700', 'Utgående mva.', '2 496,00']] },
+];
+const RK_ANDRE = [['Rørleggeren', 'AS'], ['Blomsterbutikken', 'ENK']];
+const rkSamtale = k => `<p class="kb kb-du">${k.sp}</p>
+  <p class="kb kb-cl"><span class="kb-n">${CLAUDE_LOGO}Claude</span>${k.sv}</p>
+  <div class="rk-bilag rk-mini">
+    <div class="rk-bh">${rkLogo()}<span><small>Forslag til bilag</small><b>${k.n} ${k.f}</b></span></div>
+    <div class="rk-rader">${k.r.map(([a, b, c]) => `<div class="rk-r"><span class="rk-konto num">${a}</span><span>${b}</span><span class="num">${c}</span></div>`).join('')}</div>
+    <div class="rk-bk"><span class="rk-ok"><span class="a">Godkjenn</span><span class="b">${ic('check')}Bokført</span></span><span class="rk-endre">Endre</span></div>
+  </div>`;
+const rkVindu = () => `<div class="rk-vindu" aria-hidden="true">
+  <div class="rk-side">
+    <span class="rk-side-h">${CLAUDE_LOGO}Prosjekter</span>
+    <ul>${[...RK_PROSJEKTER.map(k => [k.n, k.f]), ...RK_ANDRE].map(([n, f], i) => `<li class="${i ? '' : 'on'}"><span class="rk-pi">${n[0]}</span><span class="rk-pn">${n}</span><small>${f}</small></li>`).join('')}</ul>
+    <span class="rk-side-f">+ ${Number(RK_KUNDER) - RK_PROSJEKTER.length - RK_ANDRE.length} kunder til</span>
+  </div>
+  <div class="rk-demo rk-chat ok">${rkSamtale(RK_PROSJEKTER[0])}</div>
+</div>`;
+// Godkjenn, Bokført, og så neste kunde i sidefeltet. Står stille utenfor skjermen og for dem som har slått av bevegelse.
+async function rkVinduLoop(v) {
+  if (!v || RM) return;
+  const chat = $('.rk-chat', v), li = $$('.rk-side li', v), vent = pdVent(v);
+  chat.classList.remove('ok');
+  for (let i = 0; ; ) {
+    await vent(2400); chat.classList.add('trykk');
+    await vent(180); chat.classList.remove('trykk'); chat.classList.add('ok');
+    await vent(2200); chat.classList.add('bytt');
+    await vent(320);
+    i = (i + 1) % RK_PROSJEKTER.length;
+    li.forEach((x, j) => x.classList.toggle('on', j === i));
+    chat.innerHTML = rkSamtale(RK_PROSJEKTER[i]); chat.classList.remove('ok', 'bytt');
+  }
+}
+const RK_ALLE = [
+  ['Ett prosjekt per kunde', 'Kundens navn og org.nr. står i prosjektet, så Claude fører alltid i riktig selskap.'],
+  ['Kunden står på hvert forslag', 'Du ser hvilken kunde bilaget gjelder før du godkjenner.'],
+  ['Spør om alle kundene', '«Hvem har bilag som venter før mva-fristen?» i en vanlig samtale.'],
+  [`${RK_KUNDER} kunder er med i Max`, `Har dere flere, koster det ${RK_PER_100} kr i måneden per ${RK_KUNDER} til. Alle de 10 brukerne jobber med de samme kundene.`],
+];
 const RK_FAQ = [
   ['Når kommer Kløver Regnskap?', 'I 2027. Står du på ventelisten, sier vi fra før alle andre, og du får 30 dager gratis.'],
   ['Må jeg ha Max?', 'Ja. Kløver Regnskap er med i Max, sammen med alt i Pro, kredittvurdering, pant og selskaper i Norden.'],
+  RK_FAQ_INNLOGGING,
+  RK_FAQ_ANTALL,
   ['Kan vi fortsette med regnskapsprogrammet vi har?', 'Ja. Kløver virker sammen med regnskapsprogrammet dere har i dag, i alle pakkene. Kløver Regnskap er for dem som vil ha alt i ett program.'],
   PK_FAQ.find(x => x[0].startsWith('Hvem har ansvaret')),
 ];
@@ -4681,6 +4735,15 @@ function regnskapPage(q) {
     <div class="rk-steg">${RK_STEG.map(([t, d], i) => `<div class="pd-v rv"><span class="rk-nr num">${i + 1}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
   </div></section>
 
+  <section class="sec" id="kunder"><div class="wrap rk-ak">
+    <div class="rk-ak-t">
+      <h2 class="h2 rv">Alle kundene.<br><span class="mut2">Én innlogging.</span></h2>
+      <p class="rv">Gi hver kunde sitt eget prosjekt i Claude. Da står kundene i sidefeltet, og du bytter kunde med ett klikk, uten å logge inn og ut.</p>
+      <ul class="rk-ak-l rv">${RK_ALLE.map(([t, d]) => `<li><span class="hk">${ic('check')}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul>
+    </div>
+    <div class="rk-ak-s rv">${rkVindu()}</div>
+  </div></section>
+
   <section class="sec" id="moduler"><div class="wrap">
     <h2 class="h2 rv">Alt kundene trenger.<br><span class="mut2">I ett program.</span></h2>
     <div class="pd-fg rk-fg">${RK_GRUPPER.map(([i, t, l]) => `<div class="pd-f rv"><span class="pd-ik">${ic(i)}</span><h3>${t}</h3><ul>${l.map(n => { const d = RK_MODULER.find(x => x[0] === n)[1]; return `<li><span class="hk">${ic('check')}</span><span><b>${n}</b><small>${d[0].toUpperCase()}${d.slice(1)}.</small></span></li>`; }).join('')}</ul></div>`).join('')}</div>
@@ -4690,10 +4753,10 @@ function regnskapPage(q) {
     <div class="rk-t">
       <div class="rk-merke"><span class="rk-max-ik">${PK_IK_MAX}</span>Max</div>
       <h2 class="h2">Med i Max.<br><span class="l2">Sammen med alt i Pro.</span></h2>
-      <p>Max gir deg Kløver Regnskap, kredittvurdering, betalingsanmerkninger, pant og selskaper i Norden, i tillegg til alt i Pro.</p>
+      <p>Max gir deg Kløver Regnskap, kredittvurdering, betalingsanmerkninger, pant og selskaper i Norden, i tillegg til alt i Pro. ${RK_KUNDER} kunder er med, og har dere flere, koster det ${RK_PER_100} kr i måneden per ${RK_KUNDER} til.</p>
       <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Sett meg på ventelisten ${ic('arrow')}</button><a class="rk-inn" href="#/priser?til=sammenlign">Sammenlign pakkene</a></div>
     </div>
-    <div class="rk-pris"><span>Planlagt pris</span><div><span class="num">${pkTekst('max')}</span> ${aboTekst('enhet')}</div><small>Eks. mva.</small></div>
+    <div class="rk-pris"><span>Planlagt pris</span><div><span class="num">${pkTekst('max')}</span> ${aboTekst('enhet')}</div><small>Eks. mva. ${RK_KUNDER} kunder er med.</small></div>
   </div></div></section>
 
   <section class="sec" id="faq"><div class="wrap cl-fg">
@@ -4701,7 +4764,8 @@ function regnskapPage(q) {
     <div class="cl-faq">${RK_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
   </div></section>`;
   vlKoble();
-  rkLoop($('.rk-demo', V));
+  rkLoop($('.rk-scene .rk-demo', V));
+  rkVinduLoop($('.rk-vindu', V));
   if (q?.get('til')) rullTil(q.get('til'), false);
 }
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
