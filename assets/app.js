@@ -500,6 +500,14 @@ const foldUt = () => {
   h.classList.add('kl-ut');
 };
 document.addEventListener('click', e => { if (e.target.closest('.hd .lgo')) foldUt(); });
+// Logoen (øverst og i footeren) tar deg alltid til toppen av forsiden. Står du allerede på #/, endres ikke adressen
+// og siden tegnes ikke på nytt, så da scroller vi opp selv.
+document.addEventListener('click', e => {
+  if (!e.target.closest('a.lgo') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+  if (location.hash !== '#/') return;
+  e.preventDefault();
+  scrollTo({ top: 0, behavior: RM ? 'instant' : 'smooth' });
+});
 
 // ---------- Søk ----------
 // Person-ID-ene lages av navn, fødselsår og poststed med en hemmelig nøkkel (scripts/personnokkel.py), så de må sjekkes
