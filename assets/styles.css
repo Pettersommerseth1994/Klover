@@ -2586,8 +2586,6 @@ html:has(.vl[open]){overflow:hidden}
 .sit-k{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:22px;min-height:318px;margin:0;padding:30px 32px;border-radius:26px;
   background:#F7F6F4;box-shadow:inset 0 0 0 1px var(--hair)}
 .sit-k blockquote{margin:0}
-/* Anførselstegnet henger utenfor kanten, så teksten står på linje */
-.sit-k blockquote p{text-indent:-.4em}
 .sit-k blockquote p{font-size:clamp(16.72px,1.41vw,20.24px);line-height:1.3;letter-spacing:-.018em;color:var(--ink);text-wrap:pretty}
 .sit-stor{grid-row:span 2;justify-content:space-between;min-height:652px;color:#fff;background:var(--m-base);box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
 .sit-stor:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f)}

@@ -3755,16 +3755,16 @@ const sitSeksjon = () => `<section class="sec sec-sit" id="sitater"><div class="
     <h2 class="h2 rv">Du trenger ikke enda et verktøy.<br><span class="mut2">Du trenger svaret.</span></h2>
     <div class="sit">
       <figure class="sit-k sit-stor rv">
-        <blockquote><p>«La oss være ærlige. Det er ingen som bryr seg om ditt elegante software.»</p></blockquote>
+        <blockquote><p>La oss være ærlige. Det er ingen som bryr seg om ditt elegante software.</p></blockquote>
         <div class="sit-spor" aria-hidden="true"><span class="sit-sp"><span id="sit-sp"></span><i class="tl-mark"></i></span><span class="sit-send">${ic('arrow')}</span></div>
-        <figcaption>Folk vil ha svaret. Med Kløver spør du Claude med vanlige ord og får tallene rett fra registrene.</figcaption>
+        <figcaption>Du vil ha svaret og jobben gjort. Ikke enda et verktøy som skal gjøre det enklere for deg. Med Kløver spør du Claude med vanlige ord og får tallene rett fra registrene.</figcaption>
       </figure>
       <figure class="sit-k rv">
-        <blockquote><p>«AI er 100x bedre til å finne frem i et dashboard enn deg. La den gjøre jobben.»</p></blockquote>
+        <blockquote><p>AI er 100x bedre til å finne frem i et dashboard enn deg. La den gjøre jobben.</p></blockquote>
         <div class="sit-meny" aria-hidden="true"><i class="sit-merk"></i>${SIT_MENY.map(t => `<span>${t}</span>`).join('')}<span class="sit-funnet">${CLAUDE_LOGO}Funnet</span></div>
       </figure>
       <figure class="sit-k rv">
-        <blockquote><p>«Ingen ønsker egentlig å lære seg et nytt verktøy. De vil bare ha jobben gjort.»</p></blockquote>
+        <blockquote><p>Ingen ønsker egentlig å lære seg et nytt verktøy. De vil bare ha jobben gjort.</p></blockquote>
         <ul class="sit-jobb" aria-hidden="true">${SIT_JOBB.map(t => `<li><span class="hk">${ic('check')}</span>${t}</li>`).join('')}</ul>
       </figure>
     </div>
