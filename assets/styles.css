@@ -423,7 +423,10 @@ a.chip:hover,button.chip:hover{box-shadow:var(--sh-hair-h)}
 
 /* Regnskapstabell */
 .tbl-card{padding:0;overflow:hidden}
-.tbl-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--ln);font-size:11.44px}
+/* Bryteren står fast: forklaringen til venstre bytter tekst når den slås på, men brytes innenfor sin egen plass */
+.tbl-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--ln);font-size:11.44px}
+.tbl-bar #unit{min-width:0}
+.tbl-bar .switch{flex:none}
 .tbl-wrap{overflow-x:auto;overflow-y:hidden}
 table.fin{width:100%;border-collapse:separate;border-spacing:0;font-size:11.44px}
 table.fin th,table.fin td{padding:0 14px;height:38px;border-bottom:1px solid #eeeeea;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -886,7 +889,8 @@ table.own-t tbody[hidden]{display:none}
   .fpanel{grid-template-columns:1fr}
   .ft .cols{grid-template-columns:1fr}
   .tl-prev .card{padding:20px}
-  .tbl-bar{font-size:10.56px}
+  /* På mobil: forklaringen på én linje og bryteren under, i begge tilstander */
+  .tbl-bar{font-size:10.56px;flex-direction:column;align-items:flex-start;gap:10px}
   .show-m{display:inline}.hide-m{display:none}
   .eb{border-radius:18px;font-size:11.44px;line-height:1.35}
   /* Graf A på mobil: meny over grafen */
