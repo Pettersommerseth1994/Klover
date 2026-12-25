@@ -3641,8 +3641,8 @@ const clChat = (eks = CL_EKS, faner) => `<div class="pn pn-lys cl-ramme" role="r
 // skygge: [høyde fra 0 til 1, styrke]. Mørkere der det står hvit tekst, så den kan leses uansett hvor det lyse er.
 const MESH_DIM = [[0, .54], [1, .62]];
 const MESH_FLATER = Object.entries({
-  '.ag-demo .cl-ramme': { speil: 1, skygge: [[.6, 0], [1, .46]] },
-  '.sit-stor': { skygge: [[0, .36], [.38, .3], [.6, .08], [.9, .34]] },
+  '.ag-demo .cl-ramme': { speil: 1, demp: .9, skygge: [[.6, 0], [1, .46]] },
+  '.sit-stor': { demp: .7, skygge: [[0, .36], [.38, .3], [.6, .08], [.9, .34]] },
   '.arkiv-scene': { speil: 1 },
   '.tl-stor': { speil: 1, skygge: [[0, .3], [1, .4]] },
   '.es3-p': { skygge: MESH_DIM },
@@ -3659,13 +3659,16 @@ const MESH_FLATER = Object.entries({
 // MESH_FART er farten: 1 er den rolige fra starten, høyere tall går raskere.
 const MESH_FART = 1.9;
 const MESH_FS = `precision highp float;
-varying vec2 u; uniform float t; uniform float speil;
+varying vec2 u; uniform float t; uniform float speil; uniform vec2 m1, m2, m3; uniform float kraft, forhold, rad;
 void flekk(inout vec3 f, vec2 p, vec2 c, vec2 r, float slutt, vec3 farge) {
   float a = 1. - clamp(length((p - c) / r) / slutt, 0., 1.);
   f = mix(f, farge, mix(a, a * a * (3. - 2. * a), .6));
 }
+float naer(vec2 p, vec2 m, float r) { vec2 d = (p - m) * vec2(forhold, 1.) / r; return exp(-dot(d, d)); }
 void main() {
-  vec2 p = (vec2(mix(u.x, 1. - u.x, speil), u.y) + .22) / 1.44;
+  vec2 v = vec2(mix(u.x, 1. - u.x, speil), u.y);
+  vec2 p = (v + .22) / 1.44 - kraft * ((m1 - m3) * .8 * naer(v, m2, rad * 1.8) + (m1 - .5) * .1);
+  vec2 q = p;
   for (float i = 1.; i < 4.; i++) {
     p += .05 / i * vec2(sin(p.y * 5.2 * i + t * .31 + i * 1.7), cos(p.x * 4.6 * i - t * .27 + i * 2.3));
   }
@@ -3677,11 +3680,17 @@ void main() {
   flekk(f, p, vec2(.44 + .12 * cos(t * .18 + 1.4), .56 + .10 * sin(t * .24)), vec2(.50, .50), .70, vec3(.925, .502, .043));
   flekk(f, p, vec2(.20 + .08 * sin(t * .19 + .8), .36 + .10 * cos(t * .15)), vec2(.46, .52), .72, vec3(.953, .651, .169));
   flekk(f, p, vec2(.12 + .06 * cos(t * .22), .08 + .06 * sin(t * .18 + 1.)), vec2(.34, .40), .70, vec3(1., .796, .420));
+  v += (p - q) * 1.5;
+  float lys = naer(v, m1, rad), hale = lys * .5 + naer(v, m2, rad * 1.1) * .4 + naer(v, m3, rad * 1.25) * .3;
+  hale = min(hale, 1.);
+  f = mix(f, vec3(.190, .080, .028), kraft * (1. - hale) * .5);
+  f = mix(f, mix(vec3(.831, .361, .063), vec3(.925, .502, .043), hale), kraft * hale * .78);
+  f = mix(f, vec3(1., .745, .330), kraft * lys * lys * .5);
   gl_FragColor = vec4(f, 1.);
 }`;
-const meshBokser = new Map(); // flaten → { c: lerretet, x, speil, skygge, tid, synlig }
+const meshBokser = new Map(); // flaten → { c: lerretet, x, speil, skygge, tid, synlig, kraft, spor, forhold, rad }
 let meshGL = null, meshRamme = 0, meshSist = 0, meshVent = 0;
-// Tegneren: gir et lerret med meshen slik den ser ut ved tiden t, eller null uten WebGL
+// Tegneren: gir et lerret med meshen slik den ser ut for flaten m akkurat nå, eller null uten WebGL
 function meshTegner() {
   const c = document.createElement('canvas'); c.width = 288; c.height = 180;
   const gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
@@ -3696,24 +3705,57 @@ function meshTegner() {
   gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const a = gl.getAttribLocation(pr, 'a'), ut = gl.getUniformLocation(pr, 't'), us = gl.getUniformLocation(pr, 'speil');
+  const a = gl.getAttribLocation(pr, 'a'), sted = Object.fromEntries(['t', 'speil', 'm1', 'm2', 'm3', 'kraft', 'forhold', 'rad'].map(n => [n, gl.getUniformLocation(pr, n)]));
   gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   // Mister nettleseren WebGL, tar den faste meshen over
   c.addEventListener('webglcontextlost', () => { meshGL = false; [...meshBokser.keys()].forEach(meshAv); });
-  return (t, speil) => { gl.uniform1f(ut, t); gl.uniform1f(us, speil ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return c; };
+  return m => {
+    gl.uniform1f(sted.t, m.tid); gl.uniform1f(sted.speil, m.speil ? 1 : 0);
+    gl.uniform1f(sted.kraft, m.kraft); gl.uniform1f(sted.forhold, m.forhold); gl.uniform1f(sted.rad, m.rad);
+    m.spor.forEach(([x, y], i) => gl.uniform2f(sted[`m${i + 1}`], x, y));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); return c;
+  };
 }
 function meshTegn(m) {
-  m.x.drawImage(meshGL(m.tid, m.speil), 0, 0);
-  if (m.skygge) { m.x.fillStyle = m.skygge; m.x.fillRect(0, 0, 288, 180); }
+  m.x.drawImage(meshGL(m), 0, 0);
+  if (!m.skygge) return;
+  m.x.fillStyle = m.skygge; m.x.fillRect(0, 0, 288, 180);
+  // Liten tekst rett på meshen: skyggen blir sterkere mens musen lyser opp flaten
+  if (m.demp && m.kraft) { m.x.globalAlpha = m.kraft * m.demp; m.x.fillRect(0, 0, 288, 180); m.x.globalAlpha = 1; }
 }
 function meshAv(boks) { meshIO.unobserve(boks); meshBokser.get(boks)?.c.remove(); boks.classList.remove('flyt'); meshBokser.delete(boks); }
-// 30 bilder i sekundet er nok til en så langsom bevegelse. Står stille når ingen av flatene er på skjermen.
+// Musen drar fargene med seg. Tre punkter følger etter hverandre, hvert litt tregere enn det forrige, så lyset får en
+// hale og glir på plass når musen stopper. Går musen ut av flaten, dør lyset rolig ut der den var. Gjelder ikke berøring.
+const MESH_MUS = { x: null, y: 0 }, MESH_TREGHET = [8, 5.5, 3.6];
+if (!RM) {
+  document.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { MESH_MUS.x = e.clientX; MESH_MUS.y = e.clientY; } }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { MESH_MUS.x = null; });
+}
+function meshFolg(m, boks, sek) {
+  const { x, y } = MESH_MUS, mot = fart => 1 - Math.exp(-sek * fart);
+  if (x === null && !m.kraft) return;
+  const r = boks.getBoundingClientRect(), inne = x !== null && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  if (inne) {
+    // Der meshen beskjæres (object-fit: cover), ligger lerretet utenfor kantene på flaten
+    const fyll = getComputedStyle(m.c).objectFit === 'cover', s = Math.max(r.width / 288, r.height / 180);
+    const b = fyll ? 288 * s : r.width, h = fyll ? 180 * s : r.height;
+    const px = (x - r.left - (r.width - b) * .3) / b, py = (y - r.top - (r.height - h) * .5) / h;
+    m.mal = [m.speil ? 1 - px : px, py];
+    m.forhold = b / h; m.rad = Math.min(230, Math.max(100, Math.min(r.width, r.height) * .42)) / h;
+    if (!m.kraft) m.spor = m.spor.map(() => [...m.mal]);
+  }
+  m.kraft += (inne - m.kraft) * mot(inne ? 4 : 2);
+  if (!inne && m.kraft < .004) m.kraft = 0;
+  m.spor.forEach((p, i) => { const til = i ? m.spor[i - 1] : m.mal, d = mot(MESH_TREGHET[i]); p[0] += (til[0] - p[0]) * d; p[1] += (til[1] - p[1]) * d; });
+}
+// 30 bilder i sekundet er nok til en så langsom bevegelse, men lyset som følger musen, trenger 60. Står stille når ingen
+// av flatene er på skjermen.
 function meshLoop(na) {
-  const synlige = [...meshBokser.values()].filter(m => m.synlig);
+  const synlige = [...meshBokser].filter(([, m]) => m.synlig);
   meshRamme = synlige.length ? requestAnimationFrame(meshLoop) : 0;
-  if (na - meshSist < 32) return;
-  const steg = Math.min(na - meshSist, 100) / 1000 * MESH_FART; meshSist = na;
-  synlige.forEach(m => { m.tid += steg; meshTegn(m); });
+  if (na - meshSist < (synlige.some(([, m]) => m.kraft) ? 15 : 32)) return;
+  const sek = Math.min(na - meshSist, 100) / 1000; meshSist = na;
+  synlige.forEach(([b, m]) => { m.tid += sek * MESH_FART; meshFolg(m, b, sek); meshTegn(m); });
 }
 const meshIO = new IntersectionObserver(xs => {
   xs.forEach(x => { const m = meshBokser.get(x.target); if (m) m.synlig = x.isIntersecting; });
@@ -3727,9 +3769,9 @@ function meshFinn() {
     if (meshBokser.has(b)) return;
     meshGL ??= meshTegner() || false;
     if (!meshGL) return;
-    const { speil, skygge } = MESH_FLATER.find(([v]) => b.matches(v))[1], c = document.createElement('canvas');
+    const { speil, skygge, demp } = MESH_FLATER.find(([v]) => b.matches(v))[1], c = document.createElement('canvas');
     c.className = 'mesh-fl'; c.width = 288; c.height = 180; c.setAttribute('aria-hidden', 'true');
-    const x = c.getContext('2d', { alpha: false }), m = { c, x, speil, tid: 0, synlig: false };
+    const x = c.getContext('2d', { alpha: false }), m = { c, x, speil, demp, tid: 0, synlig: false, kraft: 0, spor: [[.5, .5], [.5, .5], [.5, .5]], forhold: 1.6, rad: .4 };
     if (skygge) { m.skygge = x.createLinearGradient(0, 0, 0, 180); skygge.forEach(([h, s]) => m.skygge.addColorStop(h, `rgba(22,9,2,${s})`)); }
     meshBokser.set(b, m); meshTegn(m);
     b.append(c); b.classList.add('flyt'); meshIO.observe(b);
