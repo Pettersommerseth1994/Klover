@@ -1972,8 +1972,9 @@ function eierkartHtml(M, valgt, sv = {}) {
   midt.pi = new Set(links.flatMap(l => l.pi));
   const G = { cols: c0 + 1 + (under ? 1 : 0), nodes, links, labs: [...(over ? ['Eiere'] : []), '', 'Eier selv'] };
 
-  // Kortet for det som er valgt i kartet
-  const rad = (k, v) => (v ? `<div class="mp"><div><span>${k}</span><span class="num">${v}</span></div></div>` : '');
+  // Kortet for det som er valgt i kartet. fakta: aksjer, endring og organisasjonsnummer. De vises bare på store skjermer,
+  // så kortet nederst på mobil blir lavt.
+  const rad = (k, v, kl = '') => (v ? `<div class="mp${kl}"><div><span>${k}</span><span class="num">${v}</span></div></div>` : '');
   const ramme = (etikett, tittel, inn, knapp = '') => `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">${etikett}</span><h4>${esc(tittel)}</h4>${inn}${knapp}</aside>`;
   const tall = (p, tekst) => `<div class="map-tot"><div><b class="num">${pcp(p)}</b><span>${tekst}</span></div></div><span class="map-b"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></span>`;
   const apne = (href, tekst) => (href ? `<a class="btn ghost sm" href="${href}">${tekst} ${ic('arrow')}</a>` : '');
@@ -1992,13 +1993,13 @@ function eierkartHtml(M, valgt, sv = {}) {
     const kjent = u ? u.paths.reduce((x, p) => x + p.pct, 0) : 0;
     const endret = own.src === 'reg' && own.prevYear && (d.prev == null ? `Ny i ${own.year}` : Math.abs(d.pct - d.prev) < .05 ? 'Uendret' : `${d.pct > d.prev ? 'Opp' : 'Ned'} ${dec(Math.abs(d.pct - d.prev), 1)} prosentpoeng, fra ${pcp(d.prev)}`);
     kort = ramme('Valgt eier', d.name, `${tall(u ? u.pct : d.pct, d.type === 'self' ? 'Aksjer selskapet eier i seg selv' : `Eierandel i ${esc(name)}${u ? `, gjennom ${nf.format(veier)} veier` : ''}`)}
-      <div class="map-paths">${u ? `${u.paths.map(p => rad(p.via?.length ? `Via ${p.via.map(esc).join(' og ')}` : 'Direkte', `<b>${pcp(p.pct)}</b>`)).join('')}${veier > u.paths.length ? rad(`${nf.format(veier - u.paths.length)} ${veier - u.paths.length === 1 ? 'vei' : 'veier'} til`, `<b>${pcp(Math.max(0, u.pct - kjent))}</b>`) : ''}` : ''}
-      ${rad(u ? 'Aksjer direkte' : 'Aksjer', aksjer(d))}${rad(`Siden ${own.prevYear}`, endret)}
-      ${d.type === 'c' ? rad('Organisasjonsnummer', fmtOrg(d.id)) : d.type === 'f' ? rad('Utenlandsk eier', esc(d.place || '')) : d.type === 'h' ? rad('Skjult person', 'Har bedt om å ikke bli vist') : d.type === 'p' && (d.yr || d.place) ? rad(d.yr ? `Født ${esc(d.yr)}` : 'Bosted', esc(d.place || 'Ukjent sted')) : ''}</div>`,
+      <div class="map-paths${u ? '' : ' fakta'}">${u ? `${u.paths.map(p => rad(p.via?.length ? `Via ${p.via.map(esc).join(' og ')}` : 'Direkte', `<b>${pcp(p.pct)}</b>`)).join('')}${veier > u.paths.length ? rad(`${nf.format(veier - u.paths.length)} ${veier - u.paths.length === 1 ? 'vei' : 'veier'} til`, `<b>${pcp(Math.max(0, u.pct - kjent))}</b>`) : ''}` : ''}
+      ${rad(u ? 'Aksjer direkte' : 'Aksjer', aksjer(d), ' fakta')}${rad(`Siden ${own.prevYear}`, endret, ' fakta')}
+      ${d.type === 'c' ? rad('Organisasjonsnummer', fmtOrg(d.id), ' fakta') : d.type === 'f' ? rad('Utenlandsk eier', esc(d.place || ''), ' fakta') : d.type === 'h' ? rad('Skjult person', 'Har bedt om å ikke bli vist', ' fakta') : d.type === 'p' && (d.yr || d.place) ? rad(d.yr ? `Født ${esc(d.yr)}` : 'Bosted', esc(d.place || 'Ukjent sted'), ' fakta') : ''}</div>`,
       apne(d.href, d.type === 'p' ? 'Åpne personen' : d.type === 'f' ? 'Åpne eieren' : 'Åpne selskapet'));
   } else if (valgt?.[0] === 'e') {
     const h = H[+valgt.slice(1)];
-    kort = ramme('Valgt selskap', h.name, `${tall(h.pct, `Eies av ${esc(name)}`)}<div class="map-paths">${rad('Aksjer', aksjer(h))}${/^\d{9}$/.test(h.id) ? rad('Organisasjonsnummer', fmtOrg(h.id)) : ''}</div>`, apne(h.href, 'Åpne selskapet'));
+    kort = ramme('Valgt selskap', h.name, `${tall(h.pct, `Eies av ${esc(name)}`)}<div class="map-paths fakta">${rad('Aksjer', aksjer(h))}${/^\d{9}$/.test(h.id) ? rad('Organisasjonsnummer', fmtOrg(h.id)) : ''}</div>`, apne(h.href, 'Åpne selskapet'));
   }
   return `<div class="ov-m"><div class="map-grid lv">${flowBox(G, 'map lv')}${kort}</div></div>`;
 }
@@ -2829,7 +2830,7 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
   const card = smaaKort || (T ? `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk(sv.modal)}<span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
       <div class="map-tot"><div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
       <span class="map-b"><i style="width:${Math.min(100, Math.max(0, T.total))}%"></i></span>
-      <div class="map-paths">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
+      <div class="map-paths${T.paths.length > 1 || T.paths[0]?.chain.length > 1 ? '' : ' fakta'}">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
       ${T.paths.length > 1 ? `<div class="mp sum"><div><span>Til sammen</span><span class="num">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
       <a class="btn ghost sm" href="#/selskap/${esc(T.id)}">Åpne selskapet ${ic('arrow')}</a></aside>` : '');
   const vist = G.nodes.length - 1 - (ut.size ? 1 : 0) + ut.size;

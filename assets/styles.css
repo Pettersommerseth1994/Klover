@@ -3321,7 +3321,9 @@ a.ee-n:hover{color:var(--acc-ink)}
   .map-card .map-b{margin-bottom:12px}
   .map-card .map-b+.map-paths .mp:first-child{border-top:0}
   .map-card .map-paths,.map-smaa-kort.kompakt .map-paths{flex:0 1 auto;min-height:48px;margin-bottom:14px;overflow-y:auto;overscroll-behavior:contain}
+  .map-card .fakta{display:none}
   .map-card>.btn{flex:none;align-self:stretch;justify-content:center;min-height:44px}
+  .map-card>.fakta+.btn{margin-top:6px}
   .kort-dra{display:block;position:absolute;inset:0 0 auto;height:58px;border-radius:26px 26px 0 0;cursor:grab;touch-action:none}
   .kort-dra:before{content:'';position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:999px;background:var(--mut-3)}
   .kort-lukk{display:grid;place-items:center;position:absolute;top:16px;right:14px;z-index:1;width:40px;height:40px;border:0;border-radius:50%;color:var(--ink);background:var(--paper-3)}
