@@ -442,7 +442,8 @@ async function ownership(id) {
     return { ...base, total: rec?.t, rest: rec?.x,
       direct: (rec?.o || []).map(o => ({ type: o[1] === id ? 'self' : o[0], id: o[1], name: o[1] === id ? 'Egne aksjer' : o[0] === 'h' ? 'Skjult person' : nice(o[2]), yr: o[3], place: o[0] === 'f' ? o[4] : nice(o[4] || ''), shares: o[5], pct: o[6], prev: o[7], href: ownerHref(o[0], o[1], id) })),
       ult,
-      holds: (hold?.h || []).map(h => ({ id: h[0], name: nice(h[1]), shares: h[2], pct: h[3], href: `#/selskap/${h[0]}` })), holdsN: hold?.n || 0 };
+      // Egne aksjer står blant eierne, så selskapet selv er ikke med blant selskapene det eier
+      holds: (hold?.h || []).filter(h => h[0] !== id).map(h => ({ id: h[0], name: nice(h[1]), shares: h[2], pct: h[3], href: `#/selskap/${h[0]}` })), holdsN: (hold?.n || 0) - ((hold?.h || []).some(h => h[0] === id) ? 1 : 0) };
   }
   await loadOwn();
   const ent = E(id), direct = ownersOf(id).sort((a, b) => b.andel - a.andel), holds = holdingsOf(id);
@@ -1937,19 +1938,45 @@ function watchFin() {
 document.fonts?.addEventListener?.('loadingdone', () => fitFin());
 document.fonts?.ready.then(fitFin);
 
-const OWN_C = ['#EA750D', '#0F0D0B', '#6F6963', '#D9D4CE', '#A19A93', '#F6C796'];
 const pcp = v => (v == null ? '–' : v < .01 ? '< 0,01 %' : pc(v, v < 1 ? 2 : 1));
+// Listene i eierkortet viser 20 om gangen. Er det flere, blar man med pilene under listen. hale er raden som samler dem
+// registeret ikke gir hver for seg, og den står på siste side.
+const EIE_SIDE = 20;
+let eieL = {};
+const eieSider = l => Math.max(1, Math.ceil(l.rader.length / EIE_SIDE));
+const eieRader = l => l.rader.slice(l.side * EIE_SIDE, (l.side + 1) * EIE_SIDE).join('') + (l.side === eieSider(l) - 1 ? l.hale : '');
+const eieTeller = l => { const n = l.rader.length, fra = l.side * EIE_SIDE + 1, til = Math.min(n, (l.side + 1) * EIE_SIDE);
+  return `${nf.format(fra)}${til > fra ? `–${nf.format(til)}` : ''} av ${l.hale ? `de ${nf.format(n)} største` : nf.format(n)}`; };
+const eiePiler = k => { const l = eieL[k];
+  return eieSider(l) < 2 ? '' : `<div class="map-sider eie-sider"><button type="button" class="rbtn" data-eie="${k}" data-steg="-1" aria-label="Forrige side" disabled>${ic('left')}</button><span class="num" aria-live="polite">${eieTeller(l)}</span><button type="button" class="rbtn" data-eie="${k}" data-steg="1" aria-label="Neste side">${ic('right')}</button></div>`; };
+function eieBla(knapp) {
+  const k = knapp.dataset.eie, l = eieL[k], del = knapp.closest('[data-eie-del]');
+  if (!l || !del) return;
+  l.side = Math.min(eieSider(l) - 1, Math.max(0, l.side + +knapp.dataset.steg));
+  $(`#eie-${k}`).innerHTML = eieRader(l);
+  $('.eie-sider span', del).textContent = eieTeller(l);
+  const [forrige, neste] = $$('.eie-sider .rbtn', del);
+  forrige.disabled = l.side === 0; neste.disabled = l.side === eieSider(l) - 1;
+  if (knapp.disabled) (knapp === neste ? forrige : neste).focus({ preventScroll: true });
+  const rull = $('.eie-rull', del);
+  if (rull) rull.scrollTop = 0; // toningen nederst oppdateres av eieToning
+  else if (del.getBoundingClientRect().top < 120) del.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+// Listen over de største eierne tones ut nederst så lenge det er mer å rulle til
+function eieToning() {
+  const r = $('.eie-rull'); if (!r) return;
+  const f = () => r.classList.toggle('bunn', r.scrollTop + r.clientHeight >= r.scrollHeight - 4);
+  r.addEventListener('scroll', f, { passive: true });
+  if (typeof ResizeObserver !== 'function') { f(); return; }
+  const ro = new ResizeObserver(f); ro.observe(r); ro.observe(r.firstElementChild);
+  pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
+}
+const eieIngress = 'De største eierne er regnet ut gjennom alle ledd, også via holdingselskaper.';
 function ownershipBlock(own, name, info = {}) {
   const badge = own.src === 'reg' ? `<span class="chip">Aksjonærregisteret ${own.year}</span>` : own.src === 'demo' ? '<span class="demo">Eksempeldata</span>' : '';
-  const head = `<div class="block-h"><div><h2 class="h2">Hvem eier ${esc(name)}?</h2><p>${own.src === 'reg' ? `Per 31.12.${own.year}. ` : ''}Endelige eiere regnes ut gjennom alle ledd, også via holdingselskaper.</p></div>${badge}</div>`;
+  const head = `<div class="block-h"><div><h2 class="h2">Hvem eier ${esc(name)}?</h2><p>${own.src === 'reg' ? `Per 31.12.${own.year}. ` : ''}${eieIngress}</p></div>${badge}</div>`;
   if (!own.src) return head + `<div class="glass card own-empty"><div><b>Klarte ikke å hente eierne akkurat nå</b><p class="muted">Prøv igjen om litt.</p></div><button class="btn" type="button" onclick="location.reload()">Prøv igjen</button></div>`;
   if (own.none) return head + `<div class="glass card own-empty"><div><b>Ikke i aksjonærregisteret</b><p class="muted">Registeret gjelder aksjeselskaper. ${esc(name)} har ingen registrerte aksjonærer for ${own.year}.</p></div></div>`;
-  const U = own.ult.filter(u => u.type !== 'rest'), rest = own.ult.find(u => u.type === 'rest');
-  const top = U.slice(0, 6), other = U.slice(6).reduce((s, u) => s + u.pct, 0) + (rest?.pct || 0);
-  const via = u => (u.paths || []).map(p => (p.via.length ? `${pcp(p.pct)} via ${p.via.map(esc).join(' → ')}` : `${pcp(p.pct)} direkte`)).join(' · ') + (u.veier > u.paths.length ? ` · ${nf.format(u.veier - u.paths.length)} mindre veier til` : '');
-  const kind = u => (u.type === 'f' ? 'Utenlandsk eier · ' : u.type === 'self' ? 'Selskapets egne aksjer · ' : u.type === 'c' ? 'Ingen eiere i registeret · ' : u.type === 'h' ? 'Har bedt om å ikke bli vist · ' : '');
-  const row = (u, i, farge = OWN_C[i % OWN_C.length]) => { const t = u.href ? 'a' : 'div';
-    return `<${t} class="lg-row" ${u.href ? `href="${u.href}"` : ''}><span class="sw" style="background:${farge}"></span><div><b>${esc(u.name)}</b><div class="via">${kind(u)}${via(u)}</div></div><span class="pc num">${pcp(u.pct)}</span></${t}>`; };
   const chg = d => {
     if (own.src !== 'reg' || !own.prevYear) return '';
     if (d.prev == null) return `<span class="new">Ny i ${own.year}</span>`;
@@ -1957,11 +1984,6 @@ function ownershipBlock(own, name, info = {}) {
     return Math.abs(x) < .05 ? '' : `<span class="${x > 0 ? 'up' : 'dn'}">${trend(x > 0)}${dec(Math.abs(x), 1)} pp</span>`;
   };
   const sub = d => (d.type === 'p' ? [d.yr && `Født ${d.yr}`, d.place].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
-  const tr = d => `<tr ${d.href ? `data-href="${d.href}"` : ''}><td><span class="who"><span class="av ${d.type === 'p' || d.type === 'h' ? 'pe' : ''}">${esc(ini(d.name))}</span><span><b>${esc(d.name)}</b><small>${sub(d)}</small></span></span></td><td class="sh num">${d.shares != null ? nf.format(d.shares) : ''}</td><td class="num">${pcp(d.pct)}</td><td class="ch">${chg(d)}</td></tr>`;
-  const list = (rows, n) => `<tbody>${rows.slice(0, n).map(tr).join('')}</tbody>${rows.length > n ? `<tbody class="more-own" hidden>${rows.slice(n).map(tr).join('')}</tbody>` : ''}`;
-  const more = (rows, n, total) => (rows.length > n ? `<button class="lnk" type="button" data-more-own data-label="Vis alle ${nf.format(total || rows.length)}" style="font-size:11.44px;margin-top:10px">Vis alle ${nf.format(total || rows.length)}</button>` : '');
-  const hdr = `<thead><tr><th>Eier</th><th class="sh">Aksjer</th><th>Andel</th><th class="ch">${own.src === 'reg' && own.prevYear ? `Fra ${own.prevYear}` : ''}</th></tr></thead>`;
-  const H = own.holds.map(h => ({ ...h, type: 'c', sub: `Org.nr ${fmtOrg(h.id)}` }));
   const aksjer = d => (d.shares != null ? `<br>${nf.format(d.shares)} aksjer` : '');
   const ndTekst = d => (d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'p' ? [d.yr && `Født ${d.yr}`, esc(d.place)].filter(Boolean).join(' · ') || 'Person'
     : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
@@ -1972,40 +1994,39 @@ function ownershipBlock(own, name, info = {}) {
   const andreN = eiere.length - ovre.length + (own.rest?.[0] || 0), andreP = eiere.slice(ovre.length).reduce((x, d) => x + d.pct, 0) + (own.rest?.[1] || 0);
   if (egne) ovre.push(node({ ikon: 'bygg', navn: 'Egne aksjer', tekst: ndTekst(egne) + aksjer(egne), pct: pcp(egne.pct), blek: true }));
   else if (andreN > 0) ovre.push(node({ ikon: 'users', navn: `${nf.format(andreN)} andre aksjonærer`, tekst: 'Til sammen', pct: pcp(andreP), blek: true }));
-  const datter = [...H].sort((a, b) => b.pct - a.pct), holdN = Math.max(own.holdsN || 0, H.length);
+  const datter = [...own.holds].sort((a, b) => b.pct - a.pct), holdN = Math.max(own.holdsN || 0, datter.length);
   const nedre = datter.slice(0, holdN > 4 ? 3 : 4).map(h => node({ href: h.href, ikon: 'bygg', navn: h.name, tekst: `Org.nr ${fmtOrg(h.id)}`, pct: pcp(h.pct) }));
   if (holdN > 4) nedre.push(node({ ikon: 'pluss', navn: `${nf.format(holdN - 3)} selskaper til`, tekst: `${esc(name)} eier ${nf.format(holdN)} selskaper direkte`, blek: true }));
   const antallEiere = own.direct.length + (own.rest?.[0] || 0);
   const midtTekst = [info.form && `${esc(info.form)}${info.sted ? ` i ${esc(info.sted)}` : ''}`, holdN ? `Eier ${nf.format(holdN)} ${holdN === 1 ? 'selskap' : 'selskaper'} direkte` : antallEiere ? `${nf.format(antallEiere)} ${antallEiere === 1 ? 'aksjonær' : 'aksjonærer'}` : ''].filter(Boolean).join('<br>');
   const midt = `<div class="nd nd-c" id="ek-c"><div class="shade"></div><div class="nd-h"><span class="ek-flis">${KLOVER_SVG}</span><span>${esc(name)}</span></div>${midtTekst ? `<div class="nd-p">${midtTekst}</div>` : ''}</div>`;
-  const EU = U.filter(u => u.type !== 'self'), topp = EU.slice(0, 5), resten = 100 - topp.reduce((x, u) => x + u.pct, 0);
-  const viaTekst = u => { const p = (u.paths || [])[0], til = (u.veier || u.paths?.length || 1) - 1;
-    return u.type === 'f' ? 'Utenlandsk eier' : u.type === 'h' ? 'Har bedt om å ikke bli vist' : u.type === 'c' ? 'Ingen eiere i registeret'
-      : `${p?.via?.length ? `Via ${esc(p.via[0])}` : 'Direkte'}${til > 0 ? ` og ${til === 1 ? 'én vei' : `${nf.format(til)} veier`} til` : ''}`; };
-  const eeRad = (u, x) => { const t = u.href && !x ? 'a' : 'span';
-    return `<li${x ? ' class="ee-x"' : ''}><${t} class="ee-n"${t === 'a' ? ` href="${u.href}"` : ''}>${esc(u.name)}${x ? '' : `<small>${viaTekst(u)}</small>`}</${t}><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, u.pct))}%"></i></span><b class="num">${pcp(u.pct)}</b></li>`; };
   const kart = (ovre.length || nedre.length) ? `<div class="ek" id="ek"><svg class="ek-l" aria-hidden="true"><defs><marker id="pilhode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
       ${ovre.length ? `<div class="ek-rad ek-eiere">${ovre.join('')}</div>` : ''}<div class="ek-rad ek-midt">${midt}</div>${nedre.length ? `<div class="ek-rad ek-datter">${nedre.join('')}</div>` : ''}</div>` : '';
-  // Resten samlet nederst. Er det flere eiere enn de fem, åpner raden en liste med dem rett under.
-  const egneU = U.find(u => u.type === 'self');
-  const andre = [...EU.slice(5).map(u => eeRad(u)), egneU ? eeRad({ name: 'Egne aksjer', pct: egneU.pct }, true) : '', rest ? eeRad(rest, true) : ''].filter(Boolean);
-  const restNavn = andreEiere(rest?.andre, Math.max(0, EU.length - 5));
-  const restRad = resten <= .05 ? '' : andre.length === 1 ? andre[0] : andre.length > (rest ? 1 : 0)
-    ? `<li class="ee-x ee-ap"><button class="ee-knapp" type="button" data-ee-mer aria-expanded="false" aria-controls="ee-mer"><span class="ee-n">${esc(restNavn)}${ic('down')}</span><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, resten))}%"></i></span><b class="num">${pcp(resten)}</b></button></li>`
-    : eeRad({ name: restNavn, pct: resten }, true);
-  const merListe = restRad.includes('data-ee-mer') ? `<div class="ee-mer" id="ee-mer"><div><ul class="ee-l">${andre.join('')}</ul></div></div>` : '';
-  const panel = EU.length ? `<aside class="ee"><h3 class="ee-h">Endelige eiere</h3><ul class="ee-l${merListe ? ' ee-l-m' : ''}">${topp.map(u => eeRad(u)).join('')}${restRad}</ul>${merListe}<p class="src">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
-  return head + `${kart || panel ? `<div class="eier-g${kart ? '' : ' uten-kart'}">${kart}${panel}</div>` : ''}
-    <div class="own-mer"><button class="btn" type="button" data-own-alle aria-expanded="false" aria-controls="own-alle"><span>Vis alle aksjonærer</span>${ic('down')}</button></div>
-    <div class="own-alle" id="own-alle" hidden><div class="own">
-    ${U.length ? `<div class="glass card"><div class="vt">Endelige eiere</div>
-      <div class="ownbar" role="img" aria-label="${top.map(u => `${esc(u.name)} ${pcp(u.pct)}`).join(', ')}">${top.map((u, i) => `<i style="width:${u.pct}%;background:${OWN_C[i % OWN_C.length]}"></i>`).join('')}${other > .05 ? `<i style="width:${other}%;background:var(--ln)"></i>` : ''}</div>
-      ${top.map((u, i) => row(u, i)).join('')}${other > .05 ? `<div class="lg-row"><span class="sw" style="background:var(--ln)"></span><div><b>Andre</b><div class="via">${esc(andreEiere(rest?.andre, Math.max(0, U.length - 6)))}${U.length > 6 ? ` · <button class="own-vis" type="button" data-andre aria-expanded="false" aria-controls="own-andre"><span>Vis</span>${ic('down')}</button>` : ''}</div></div><span class="pc num">${pcp(other)}</span></div>
-      ${U.length > 6 ? `<div class="own-andre" id="own-andre" hidden>${[...U.slice(6), ...(rest ? [rest] : [])].map(u => row(u, 0, 'var(--ln)')).join('')}</div>` : ''}` : ''}</div>` : ''}
-    <div class="glass card">
-      ${own.direct.length ? `<div class="vt">Direkte aksjonærer</div><table class="mini own-t">${hdr}${list(own.direct, 8)}</table>${more(own.direct, 8, own.direct.length)}${own.rest ? `<p class="muted" style="font-size:10.56px;margin-top:8px">+ ${nf.format(own.rest[0])} andre aksjonærer med til sammen ${pcp(own.rest[1])}</p>` : ''}` : ''}
-      ${H.length ? `<div class="vt" style="margin-top:${own.direct.length ? 22 : 0}px">${esc(name)} eier selv${own.holdsN > H.length ? ` (${nf.format(own.holdsN)})` : ''}</div><table class="mini own-t"><tbody>${H.slice(0, 8).map(h => `<tr data-href="${h.href}"><td><span class="who"><span class="av">${esc(ini(h.name))}</span><span><b>${esc(h.name)}</b><small>${h.sub}</small></span></span></td><td class="num">${pcp(h.pct)}</td></tr>`).join('')}</tbody>${H.length > 8 ? `<tbody class="more-own" hidden>${H.slice(8).map(h => `<tr data-href="${h.href}"><td><span class="who"><span class="av">${esc(ini(h.name))}</span><span><b>${esc(h.name)}</b><small>${h.sub}</small></span></span></td><td class="num">${pcp(h.pct)}</td></tr>`).join('')}</tbody>` : ''}</table>${more(H, 8, H.length)}` : ''}
-    </div></div></div>`;
+  // De største eierne, til høyre for kartet
+  const viaTekst = u => { const p = (u.paths || [])[0], til = (u.veier || u.paths?.length || 1) - 1;
+    return u.type === 'self' ? '' : u.type === 'f' ? 'Utenlandsk eier' : u.type === 'h' ? 'Har bedt om å ikke bli vist' : u.type === 'c' ? 'Ingen eiere i registeret'
+      : `${p?.via?.length ? `Via ${esc(p.via[0])}` : 'Direkte'}${til > 0 ? ` og ${til === 1 ? 'én vei' : `${nf.format(til)} veier`} til` : ''}`; };
+  const navn = (n, under, href) => { const t = href ? 'a' : 'span'; return `<${t} class="ee-n"${href ? ` href="${href}"` : ''}><span title="${esc(n)}">${esc(n)}</span>${under ? `<small>${under}</small>` : ''}</${t}>`; };
+  const eeRad = (n, under, href, pct, x) => `<li${x ? ' class="ee-x"' : ''}>${navn(n, under, href)}<span class="ee-b"><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></span><b class="num">${pcp(pct)}</b></li>`;
+  const U = own.ult.filter(u => u.type !== 'rest'), rest = own.ult.find(u => u.type === 'rest');
+  // Direkte aksjonærer og selskapene det eier selv, under kartet
+  const endring = own.src === 'reg' && own.prevYear, D = [...own.direct].sort((a, b) => b.pct - a.pct);
+  const tr = (href, celler, x) => `<tr${x ? ' class="own-x"' : ''}${href ? ` data-href="${href}"` : ''}>${celler}</tr>`;
+  eieL = {
+    s: { side: 0, rader: U.map(u => eeRad(u.name, viaTekst(u), u.href, u.pct, u.type === 'self')), hale: rest ? eeRad(andreEiere(rest.andre), '', '', rest.pct, true) : '' },
+    d: { side: 0, rader: D.map(d => tr(d.href, `<td>${navn(d.name, sub(d), d.href)}</td><td class="sh num">${d.shares != null ? nf.format(d.shares) : ''}</td><td class="num">${pcp(d.pct)}</td>${endring ? `<td class="ch num">${chg(d)}</td>` : ''}`)),
+      hale: own.rest ? tr('', `<td>${navn(`${nf.format(own.rest[0])} ${own.rest[0] === 1 ? 'annen aksjonær' : 'andre aksjonærer'}`)}</td><td class="sh"></td><td class="num">${pcp(own.rest[1])}</td>${endring ? '<td class="ch"></td>' : ''}`, true) : '' },
+    e: { side: 0, rader: datter.map(h => tr(h.href, `<td>${navn(h.name, `Org.nr ${fmtOrg(h.id)}`, h.href)}</td><td class="num">${pcp(h.pct)}</td>`)),
+      hale: holdN > datter.length ? tr('', `<td>${navn(`${nf.format(holdN - datter.length)} ${holdN - datter.length === 1 ? 'selskap' : 'selskaper'} til`)}</td><td></td>`, true) : '' },
+  };
+  // Har selskapet få eiere og eier andre selskaper, står de også i listen, så den ikke blir nesten tom
+  const VIS_E = 6, under = U.length <= 3 && !rest && datter.length ? `<h3 class="eie-h eie-u">Eier selv</h3><ul class="ee-l">${datter.slice(0, VIS_E).map(h => eeRad(h.name, `Org.nr ${fmtOrg(h.id)}`, h.href, h.pct)).join('')}${holdN > VIS_E ? `<li class="ee-x">${navn(`${nf.format(holdN - VIS_E)} ${holdN - VIS_E === 1 ? 'selskap' : 'selskaper'} til`)}</li>` : ''}</ul>` : '';
+  const liste = U.length ? `<section class="eie-liste" data-eie-del><div class="eie-in"><h3 class="eie-h">Største eiere</h3><div class="eie-rull" tabindex="0" role="region" aria-label="Største eiere"><div><ul class="ee-l" id="eie-s">${eieRader(eieL.s)}</ul>${under}</div></div>${eiePiler('s')}</div></section>` : '';
+  const tabell = (k, tittel, hode) => `<div class="eie-del" data-eie-del>${tittel ? `<h3 class="eie-h">${tittel}</h3>` : ''}<table class="own-t"><thead><tr>${hode}</tr></thead><tbody id="eie-${k}">${eieRader(eieL[k])}</tbody></table>${eiePiler(k)}</div>`;
+  const begge = D.length && datter.length;
+  const alle = D.length || datter.length ? `<button class="eie-fot" type="button" data-eie-alle aria-expanded="false" aria-controls="eie-alle"><span>${D.length ? `<span>Direkte aksjonærer <b class="num">${nf.format(antallEiere)}</b></span>` : ''}${datter.length ? `<span>Eier selv <b class="num">${nf.format(holdN)}</b></span>` : ''}</span>${ic('down')}</button>
+    <div class="eie-alle${begge ? ' to' : ''}" id="eie-alle" hidden>${D.length ? tabell('d', begge && 'Direkte aksjonærer', `<th>Eier</th><th class="sh">Aksjer</th><th>Andel</th>${endring ? `<th class="ch">Fra ${own.prevYear}</th>` : ''}`) : ''}${datter.length ? tabell('e', begge && `${esc(name)} eier selv`, '<th>Selskap</th><th>Andel</th>') : ''}</div>` : '';
+  return head + `<div class="eie">${kart || liste ? `<div class="eie-topp${kart && liste ? '' : ' en'}">${kart}${liste}</div>` : ''}${alle}</div>`;
 }
 // Linjene i eierkartet: fra hver eier ned til selskapet og fra selskapet ned til det det eier, med prosenten i en mørk pille.
 // Tegnes på nytt når kartet endrer størrelse. På smale skjermer er kartet en liste uten linjer (CSS).
@@ -2302,7 +2323,7 @@ const CO_NOKKEL = ['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Sum ege
 const coFaner = (demo, byraa) => (demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])]);
 const coMeny = (tabs, aar = '') => `<nav class="subnav glass-hi" aria-label="Seksjoner"><button class="sn-cur" type="button" data-sncur aria-expanded="false" aria-controls="sn-tabs"><span id="sn-cur-t">${tabs[0][1]}</span>${ic('down')}</button>
       <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>${aar}</nav>`;
-const eiereSkjelett = name => `<div class="block-h"><div><h2 class="h2">${name ? `Hvem eier ${esc(name)}?` : skI('min(420px,70%)')}</h2><p>Endelige eiere regnes ut gjennom alle ledd, også via holdingselskaper.</p></div></div><div class="glass card">${skelRows(5)}</div>`;
+const eiereSkjelett = name => `<div class="block-h"><div><h2 class="h2">${name ? `Hvem eier ${esc(name)}?` : skI('min(420px,70%)')}</h2><p>${eieIngress}</p></div></div><div class="eie"><div class="eie-topp"><div class="ek"></div><section class="eie-liste"><div class="eie-in"><h3 class="eie-h">Største eiere</h3>${skelRows(5)}</div></section></div></div>`;
 const rollerSkjelett = () => `<div class="block-h"><div><h2 class="h2">Hvem leder selskapet?</h2></div><span class="muted" style="font-size:10.56px">Kilde: Enhetsregisteret</span></div><div class="glass card">${skelRows(4)}</div>`;
 // Siden før Enhetsregisteret har svart: organisasjonsnummeret er kjent, resten er skjelett
 const coSkjelett = id => `<div class="co-page">
@@ -2485,21 +2506,15 @@ async function company(id) {
     const cur = e.target.closest('[data-sncur]');
     if (cur) { const o = sn.classList.toggle('open'); cur.setAttribute('aria-expanded', o); }
     else if (sn?.classList.contains('open') && (go || !e.target.closest('.subnav'))) { sn.classList.remove('open'); $('[data-sncur]')?.setAttribute('aria-expanded', 'false'); }
-    const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href;
+    const tr = e.target.closest('tr[data-href]'); if (tr && !e.target.closest('a')) location.hash = tr.dataset.href;
     const sw = e.target.closest('[data-cmp]');
     if (sw) { cmp = !cmp; sw.setAttribute('aria-checked', cmp); try { localStorage.setItem('klover.cmp', cmp ? '1' : '0'); } catch (er) { /* */ } $('table.fin')?.classList.toggle('nocmp', !cmp); setUnit(); }
     const mr = e.target.closest('[data-more-roles]');
     if (mr) { const m = mr.parentElement.querySelector('.pp-more'); m.hidden = !m.hidden; mr.textContent = m.hidden ? `Vis alle ${mr.parentElement.querySelectorAll('.pp').length}` : 'Vis færre'; }
-    // «Andre» blant de endelige eierne: Vis åpner resten av eierne under
-    const an = e.target.closest('[data-andre]');
-    if (an) { const l = $('#own-andre'); if (l) { l.hidden = !l.hidden; $('span', an).textContent = l.hidden ? 'Vis' : 'Skjul'; an.setAttribute('aria-expanded', !l.hidden); } }
-    // «Andre eiere» i panelet med de endelige eierne: åpner og lukker resten av eierne under
-    const em = e.target.closest('[data-ee-mer]');
-    if (em) { const m = $('#ee-mer'); if (m) { const o = !m.classList.contains('apen'); m.classList.toggle('apen', o); em.setAttribute('aria-expanded', o); } }
-    const oa = e.target.closest('[data-own-alle]');
-    if (oa) { const l = $('#own-alle'); if (l) { l.hidden = !l.hidden; $('span', oa).textContent = l.hidden ? 'Vis alle aksjonærer' : 'Skjul aksjonærene'; oa.setAttribute('aria-expanded', !l.hidden); oa.classList.toggle('open', !l.hidden); } }
-    const mw = e.target.closest('[data-more-own]');
-    if (mw) { const tb = mw.previousElementSibling?.querySelector('.more-own'); if (tb) { tb.hidden = !tb.hidden; mw.textContent = tb.hidden ? mw.dataset.label : 'Vis færre'; } }
+    // Eierkortet: raden nederst åpner de direkte aksjonærene, og pilene blar i listene
+    const oa = e.target.closest('[data-eie-alle]');
+    if (oa) { const l = $('#eie-alle'); l.hidden = !l.hidden; oa.setAttribute('aria-expanded', !l.hidden); }
+    const bla = e.target.closest('[data-eie]'); if (bla) eieBla(bla);
     const mo = e.target.closest('[data-more]');
     if (mo) { const d = $('#desc'); d.classList.toggle('open'); mo.textContent = d.classList.contains('open') ? 'Vis mindre' : 'Vis mer'; }
     const cp = e.target.closest('[data-copy]');
@@ -2538,7 +2553,7 @@ async function company(id) {
   const own = await ownP;
   if (sig.aborted) return;
   $('#eiere').innerHTML = ownershipBlock(own, name, { form: ent?.organisasjonsform?.beskrivelse, sted: nice(ent?.forretningsadresse?.kommune || '') });
-  eierkart($('#ek'));
+  eierkart($('#ek')); eieToning();
   // Konsernkart når Brønnøysund har konsernstruktur for selskapet. Ellers eierkart når selskapet eier aksjer i andre
   // selskaper: det samme kartet over alt selskapet eier, fra Aksjonærregisteret, uten selskapene over.
   const KM = konsernModell(await ksP, id);

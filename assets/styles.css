@@ -487,25 +487,6 @@ svg.ar{display:inline-block;width:.9em;height:.9em;margin-right:.22em;vertical-a
 .switch[aria-checked=true] .tr{background:var(--ink)}
 .switch[aria-checked=true] .tr:after{transform:translateX(14px)}
 
-/* Eiere */
-.own{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.ownbar{display:flex;height:10px;gap:3px;margin:6px 0 20px}
-.ownbar i{display:block;height:100%;border-radius:1px}
-.lg-row{display:grid;grid-template-columns:12px 1fr auto;gap:14px;align-items:start;padding:14px 0;border-top:1px solid var(--ln);transition:padding .3s}
-.lg-row:hover{padding-left:8px}
-.lg-row:hover b{color:var(--mut)}
-.lg-row .sw{width:12px;height:12px;border-radius:2px;margin-top:5px}
-.lg-row b{font-weight:500;font-size:14.96px;transition:color .25s}
-.lg-row .via{font-size:11.44px;color:var(--mut);margin-top:2px}
-.lg-row .pc{font-size:19.36px;font-weight:500;letter-spacing:-.03em}
-/* Vis/Skjul under «Andre»: streken tett under ordet og en pil som snur når lista er åpen. Større trykkflate uten å
-   flytte linjen. */
-.own-vis{display:inline-flex;align-items:center;gap:2px;padding:6px 0;margin:-6px 0;font-size:11.44px;font-weight:500;color:var(--ink);cursor:pointer;transition:color .25s}
-.own-vis span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
-.own-vis svg.i{width:14px;height:14px;transition:transform .25s var(--ease)}
-.own-vis[aria-expanded="true"] svg.i{transform:rotate(180deg)}
-.own-vis:hover{color:var(--mut)}
-.own-andre .lg-row b{font-size:13.2px}.own-andre .lg-row .pc{font-size:14.96px}
 table.mini{width:100%;border-collapse:collapse;font-size:13.2px}
 table.mini td{padding:12px 0;border-top:1px solid var(--ln)}
 table.mini td:last-child{text-align:right;font-weight:500}
@@ -740,18 +721,15 @@ a.pp:hover b{color:var(--mut)}
 .own-empty>div{flex:1;min-width:220px}
 .own-empty b{font-weight:500;font-size:14.96px}
 .own-empty p{margin-top:4px;font-size:12.32px}
-table.own-t{margin-top:6px}
-table.own-t th{font-size:9.68px;font-weight:500;color:var(--mut);text-align:right;padding:0 0 6px 10px;white-space:nowrap}
-table.own-t th:first-child{text-align:left;padding-left:0}
-table.own-t td{padding:7px 0 7px 16px;vertical-align:middle;text-align:right;white-space:nowrap}
-table.own-t td:first-child{padding-left:0;text-align:left;white-space:normal;width:100%}
-table.own-t td.ch{font-size:9.68px;font-weight:500;min-width:64px}
-table.own-t td.sh{color:var(--mut);font-weight:400}
-table.own-t .who{display:flex;align-items:center;gap:10px;min-width:0}
-table.own-t .who .av{width:28px;height:28px;font-size:8.8px}
-table.own-t .who b{display:block;font-weight:500;line-height:1.25}
-table.own-t .who small{display:block;font-size:10.56px;color:var(--mut);font-weight:400}
-table.own-t tbody[hidden]{display:none}
+table.own-t{width:100%;border-collapse:collapse;font-size:12.32px}
+table.own-t th{padding:0 0 9px 22px;font-size:11px;font-weight:400;color:var(--mut);text-align:right;white-space:nowrap}
+table.own-t td{height:51px;padding:8px 0 8px 22px;border-top:1px solid var(--hair);font-weight:500;text-align:right;vertical-align:middle;white-space:nowrap}
+table.own-t th:first-child,table.own-t td:first-child{width:100%;padding-left:0;text-align:left;white-space:normal}
+table.own-t td.sh{font-weight:400;color:var(--mut)}
+table.own-t td.ch{min-width:84px;font-size:11px}
+table.own-t .ee-n>span,table.own-t .ee-n small{white-space:normal}
+table.own-t tr[data-href]:hover .ee-n{color:var(--acc-ink)}
+table.own-t .own-x td,table.own-t .own-x .ee-n{color:var(--mut)}
 
 /* Kompakt selskapsside */
 .co-page .ph{padding:100px 0 16px}
@@ -784,8 +762,6 @@ table.own-t tbody[hidden]{display:none}
 .co-page .chart-v span{font-size:11.44px}
 .co-page .seg button{padding:6px 11px;font-size:10.56px}
 .co-page .card{padding:16px 18px}
-.co-page .ownbar{margin:6px 0 10px}
-.co-page .lg-row{padding:9px 0}.co-page .lg-row b{font-size:13.2px}.co-page .lg-row .pc{font-size:14.96px}
 .co-page table.mini{font-size:11.44px}.co-page table.mini td{padding:7px 0}
 .co-page .role{padding:10px 14px}.co-page .roles{gap:10px}
 
@@ -806,7 +782,7 @@ table.own-t tbody[hidden]{display:none}
 @media(max-width:1000px){
   .grid3,.kpis{grid-template-columns:1fr}
   .kgrid{grid-template-columns:1fr 1fr}
-  .co-top,.own{grid-template-columns:1fr;gap:30px}
+  .co-top{grid-template-columns:1fr;gap:30px}
   .fpanel{grid-template-columns:1fr 1fr}
   .ft .cols{grid-template-columns:1fr 1fr}
 }
@@ -853,7 +829,7 @@ table.own-t tbody[hidden]{display:none}
   .tv-bar .seg{flex:1;grid-auto-columns:minmax(0,1fr)}.tv-bar .seg button{padding:10px 6px}
   .nrow .open-l{width:40px;height:40px}
   .crumb a{min-height:40px;display:inline-flex;align-items:center}
-  table.own-t th,table.own-t td.ch,.new{font-size:10.56px}
+  .new{font-size:10.56px}
   .switch{min-height:40px}
   .mnav a{padding:10px 0}
   .cmdk{padding-top:76px}
@@ -867,10 +843,10 @@ table.own-t tbody[hidden]{display:none}
   .co-page .kc{padding:12px 13px}
   .co-page .kc .v{font-size:15.84px}
   .co-page .kc .d{flex-direction:column;align-items:flex-start;gap:6px}
-  .co-page .own{gap:12px}
   /* Eiertabeller: dropp antall aksjer */
   table.own-t .sh{display:none}
-  table.own-t td{padding-left:10px}
+  table.own-t th,table.own-t td{padding-left:14px}
+  table.own-t td.ch{min-width:64px}
   /* Eiertre: mindre innrykk per nivå */
   .tree .kids{margin-left:10px;padding-left:12px}
   .tree .kids>.node:before{left:-12px;width:9px}
@@ -3211,9 +3187,12 @@ html:has(.vl[open]){overflow:hidden}
 .pk.pn-mork .pk-in{background:linear-gradient(180deg,rgba(20,8,2,.1),rgba(20,8,2,.36))}
 
 /* ---------- Eierkartet på selskapssiden (som i prototypen) ---------- */
-.eier-g{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
-.eier-g.uten-kart{grid-template-columns:minmax(0,520px)}
-.ek{position:relative;display:flex;flex-direction:column;gap:88px;padding:44px 28px;border-radius:22px;background-color:var(--paper-2);
+/* Eierkortet: kartet og de største eierne i samme ramme, og de direkte aksjonærene bak raden nederst */
+.eie{padding:8px;border-radius:28px;background:#fff;box-shadow:var(--sh-card)}
+.eie-topp{display:grid;grid-template-columns:minmax(0,1fr) 350px}
+.co-page #eiere .block-h p{max-width:84ch}
+.eie-topp.en{grid-template-columns:minmax(0,1fr)}
+.ek{position:relative;display:flex;flex-direction:column;justify-content:center;gap:88px;padding:44px 28px;border-radius:21px;background-color:var(--paper-2);
   background-image:radial-gradient(circle,#D2CDC7 1px,transparent 1.4px);background-size:22px 22px;background-position:11px 11px;box-shadow:inset 0 0 0 1px var(--hair)}
 .ek-l{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .ek-l path.e{fill:none;stroke:#A39D96;stroke-width:1.4}
@@ -3257,40 +3236,62 @@ a.nd:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(15,13,11,.1),0 2
   .ek-datter:after{content:'Eier selv';position:absolute;top:-30px;left:0;font-size:11px;color:var(--mut)}
   .ek-eiere:first-child{margin-top:30px}
 }
-.ee{padding:22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
-.ee-h{margin-bottom:12px;font-size:14.08px;font-weight:500;letter-spacing:-.01em}
-.ee-l{list-style:none;margin:0 0 14px;padding:0}
-.ee-l li{display:grid;grid-template-columns:minmax(0,1fr) 56px 46px;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hair)}
-.ee-n{display:flex;flex-direction:column;min-width:0;font-size:12.32px;font-weight:450;color:var(--ink)}
+/* Listen er like høy som kartet og ruller inni, uten å gjøre kortet høyere */
+.eie-liste{position:relative;min-height:400px}
+.eie-in{position:absolute;inset:0;display:flex;flex-direction:column;padding:16px 16px 0 26px}
+.eie-h{padding-bottom:14px;font-size:14.08px;font-weight:500;letter-spacing:-.01em}
+.eie-u{padding-top:18px;border-top:1px solid var(--hair)}
+.eie-rull{flex:1;min-height:0;margin-right:-6px;padding:0 6px 14px 0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#D2CDC7 transparent;
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+.eie-rull.bunn{-webkit-mask-image:none;mask-image:none}
+.eie-rull:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:8px}
+.ee-l{list-style:none}
+.ee-l li{display:grid;grid-template-columns:minmax(0,1fr) 56px 48px;align-items:center;gap:12px;min-height:51px;padding:8px 0;border-top:1px solid var(--hair)}
+.ee-n{display:flex;flex-direction:column;min-width:0;font-size:12.32px;font-weight:450;line-height:1.35;color:var(--ink);transition:color .2s}
 a.ee-n:hover{color:var(--acc-ink)}
-.ee-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.56px;font-weight:400;color:var(--mut)}
+.ee-n>span,.ee-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ee-n small{font-size:10.56px;font-weight:400;color:var(--mut)}
 .ee-b{height:6px;border-radius:999px;background:var(--paper-3);overflow:hidden}
 .ee-b i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--m1),var(--m3))}
-.ee-x .ee-n{color:var(--mut)}
-.ee-x .ee-b i{background:var(--mut-3)}
 .ee-l b{text-align:right;font-size:12.32px;font-weight:500}
-.ee-x b{color:var(--mut)}
-.ee .src{font-size:11px;color:var(--mut-2)}
-/* «Andre eiere» kan åpnes: resten av eierne folder seg ut under raden */
-.ee-l li.ee-ap{display:block;padding:0}
-.ee-knapp{display:grid;grid-template-columns:minmax(0,1fr) 56px 46px;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.ee-knapp .ee-n{flex-direction:row;align-items:center;gap:6px;transition:color .2s}
-.ee-knapp .ee-n svg.i{flex:none;width:15px;height:15px;transition:transform .35s var(--spring)}
-.ee-knapp:hover .ee-n,.ee-knapp[aria-expanded="true"] .ee-n{color:var(--ink)}
-.ee-knapp[aria-expanded="true"] .ee-n svg.i{transform:rotate(180deg)}
-.ee-knapp:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:8px}
-.ee-l-m{margin-bottom:0}
-.ee-mer{display:grid;grid-template-rows:0fr;margin-bottom:14px;transition:grid-template-rows .4s var(--spring)}
-.ee-mer.apen{grid-template-rows:1fr}
-.ee-mer>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
-.ee-mer.apen>div{visibility:visible;transition:none}
-.ee-mer .ee-l{max-height:min(440px,60vh);margin:0;overflow-y:auto;overscroll-behavior:contain}
-@media(prefers-reduced-motion:reduce){.ee-mer,.ee-mer>div,.ee-knapp .ee-n svg.i{transition:none}}
-@media(max-width:1100px){.eier-g{grid-template-columns:1fr}}
-.own-mer{display:flex;justify-content:center;margin-top:24px}
-.own-mer .btn svg.i{transition:transform .3s var(--ease)}
-.own-mer .btn.open svg.i{transform:rotate(180deg)}
-.own-alle{margin-top:20px}
+.ee-x .ee-n,.ee-l .ee-x b{color:var(--mut)}
+.ee-x .ee-b i{background:var(--mut-3)}
+/* Pilene under listene (.map-sider), når det er flere enn 20 */
+.eie-sider{margin:0;padding:8px 0;border-top:1px solid var(--hair)}
+.eie-del .eie-sider{justify-content:flex-end;gap:14px;padding:10px 0 4px}
+/* Raden nederst åpner de direkte aksjonærene og selskapene det eier selv */
+.eie-fot{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;margin-top:8px;padding:8px 18px;border-radius:18px;background:var(--paper-2);font-size:12.32px;font-weight:500;letter-spacing:-.01em;color:var(--ink);text-align:left;transition:background .25s}
+.eie-fot:hover{background:var(--paper-3)}
+.eie-fot>span{display:flex;flex-wrap:wrap;gap:2px 26px}
+.eie-fot b{margin-left:6px;font-weight:400;color:var(--mut)}
+.eie-fot svg.i{color:var(--mut);transition:transform .35s var(--spring)}
+.eie-fot[aria-expanded="true"] svg.i{transform:rotate(180deg)}
+.eie-fot:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:18px}
+.eie-alle{padding:22px 18px 6px}
+.eie-alle.to{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:44px}
+.eie-alle[hidden]{display:none}
+.eie-del{min-width:0;scroll-margin-top:140px}
+@keyframes eie-inn{from{opacity:0;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:no-preference){.eie-alle{animation:eie-inn .4s var(--spring)}}
+@media(prefers-reduced-motion:reduce){.eie-fot svg.i{transition:none}}
+@media(max-width:1100px){
+  .eie-topp{grid-template-columns:minmax(0,1fr)}
+  .eie-liste{min-height:0}
+  .eie-in{position:static;padding:20px 14px 0}
+  .eie-rull{flex:none;max-height:352px}
+  .eie-alle.to{grid-template-columns:minmax(0,1fr);gap:28px}
+}
+/* Uten kart ved siden av har listen ingen høyde å fylle */
+.eie-topp.en .eie-liste{min-height:0}
+.eie-topp.en .eie-in{position:static;padding:16px 18px 0}
+.eie-topp.en .eie-rull{flex:none;max-height:460px}
+@media(max-width:760px){
+  .eie-in{padding:18px 12px 0}
+  .ee-n,.ee-l b,table.own-t,.eie-fot{font-size:13px}
+  .ee-n small{font-size:11.5px}
+  .eie-fot{padding:8px 14px}.eie-fot>span{gap:2px 18px}
+  .eie-alle{padding:20px 12px 4px}
+}
 
 /* ---------- Jobbkortene på forsiden: spørsmålene står på samme linje i alle kortene ---------- */
 @supports (grid-template-rows:subgrid){
