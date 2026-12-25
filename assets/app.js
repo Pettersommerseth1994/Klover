@@ -3549,8 +3549,28 @@ const clChat = (eks = CL_EKS, faner) => `<div class="pn pn-lys cl-ramme" role="r
     </div></div></div>`).join('')}</div>${faner ? `<div class="seg seg-d ag-seg" role="group" aria-label="Velg eksempel">${faner.map((t, i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${t}</button>`).join('')}</div>` : ''}</div>`;
 // ---------- Rav-meshen som flyter ----------
 // De samme sju fargeflekkene som --mesh-f i CSS (speil = --mesh-f2), men hver flekk går sin egen vei, og flaten bøyes
-// sakte, så fargene renner inn i hverandre. Tegnes i WebGL på et lite lerret som strekkes opp: meshen er uskarp fra før,
-// så det koster lite. Uten WebGL, og for dem som har slått av bevegelse, blir meshen i CSS stående.
+// sakte, så fargene renner inn i hverandre. Én WebGL-tegner lager bildene til alle flatene på siden, og hver flate får
+// dem på et lite lerret som strekkes opp: meshen er uskarp fra før, så det koster lite. Bare flater på skjermen tegnes.
+// Uten WebGL, og for dem som har slått av bevegelse, blir meshen i CSS stående.
+// Flatene er de store bakgrunnene. De små kortene, boksene og ikonene har den faste meshen fra CSS.
+// skygge: [høyde fra 0 til 1, styrke]. Mørkere der det står hvit tekst, så den kan leses uansett hvor det lyse er.
+const MESH_DIM = [[0, .54], [1, .62]];
+const MESH_FLATER = Object.entries({
+  '.ag-demo .cl-ramme': { speil: 1, skygge: [[.6, 0], [1, .46]] },
+  '.sit-stor': { skygge: [[0, .36], [.38, .3], [.6, .08], [.9, .34]] },
+  '.arkiv-scene': { speil: 1 },
+  '.tl-stor': { speil: 1, skygge: [[0, .3], [1, .4]] },
+  '.es3-p': { skygge: MESH_DIM },
+  '.rk-p': { skygge: MESH_DIM },
+  '.ukd-p': { skygge: MESH_DIM },
+  '.hsp': { speil: 1, skygge: MESH_DIM },
+  '.dm': { speil: 1 },
+  '.pd-stor': { skygge: [[0, .48], [.3, .46], [.6, 0]] },
+  '.pd-ramme': {},
+  '.rk-scene': { speil: 1 },
+  '.rk-ak-s': { speil: 1, skygge: [[0, .42], [1, .36]] },
+  '.pk.pn-mork': { speil: 1, skygge: [[0, .4], [1, .3]] },
+});
 // MESH_FART er farten: 1 er den rolige fra starten, høyere tall går raskere.
 const MESH_FART = 1.6;
 const MESH_FS = `precision highp float;
@@ -3574,43 +3594,63 @@ void main() {
   flekk(f, p, vec2(.12 + .06 * cos(t * .22), .08 + .06 * sin(t * .18 + 1.)), vec2(.34, .40), .70, vec3(1., .796, .420));
   gl_FragColor = vec4(f, 1.);
 }`;
-function meshFlyt(boks, speil = false) {
-  if (!boks || RM || boks.classList.contains('flyt')) return;
-  const c = document.createElement('canvas'), sig = pageAC.signal;
-  c.className = 'mesh-fl'; c.width = 288; c.height = 180; c.setAttribute('aria-hidden', 'true');
+const meshBokser = new Map(); // flaten → { c: lerretet, x, speil, skygge, tid, synlig }
+let meshGL = null, meshRamme = 0, meshSist = 0, meshVent = 0;
+// Tegneren: gir et lerret med meshen slik den ser ut ved tiden t, eller null uten WebGL
+function meshTegner() {
+  const c = document.createElement('canvas'); c.width = 288; c.height = 180;
   const gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
-  if (!gl) return;
+  if (!gl) return null;
   const pr = gl.createProgram();
   [[gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 u; void main() { u = vec2(a.x, -a.y) * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, MESH_FS]].forEach(([type, kode]) => {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, kode); gl.compileShader(sh); gl.attachShader(pr, sh);
   });
   gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
   gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const a = gl.getAttribLocation(pr, 'a'), ut = gl.getUniformLocation(pr, 't');
+  const a = gl.getAttribLocation(pr, 'a'), ut = gl.getUniformLocation(pr, 't'), us = gl.getUniformLocation(pr, 'speil');
   gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  gl.uniform1f(gl.getUniformLocation(pr, 'speil'), speil ? 1 : 0);
-  let tid = 0, sist = 0, ramme = 0;
-  const tegn = () => { gl.uniform1f(ut, tid); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-  // 30 bilder i sekundet er nok til en så langsom bevegelse. Står stille når boksen er ute av syne.
-  const loop = na => {
-    ramme = requestAnimationFrame(loop);
-    if (na - sist < 32) return;
-    tid += Math.min(na - sist, 100) / 1000 * MESH_FART; sist = na;
-    tegn();
-  };
-  const start = () => { if (!ramme) ramme = requestAnimationFrame(loop); }, stopp = () => { cancelAnimationFrame(ramme); ramme = 0; };
-  const av = () => { stopp(); c.remove(); boks.classList.remove('flyt'); };
-  c.addEventListener('webglcontextlost', av);
-  tegn();
-  boks.classList.add('flyt'); boks.append(c);
-  const io = new IntersectionObserver(([x]) => (x.isIntersecting ? start() : stopp()));
-  io.observe(boks);
-  sig.addEventListener('abort', () => { io.disconnect(); stopp(); gl.getExtension('WEBGL_lose_context')?.loseContext(); });
+  // Mister nettleseren WebGL, tar den faste meshen over
+  c.addEventListener('webglcontextlost', () => { meshGL = false; [...meshBokser.keys()].forEach(meshAv); });
+  return (t, speil) => { gl.uniform1f(ut, t); gl.uniform1f(us, speil ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return c; };
 }
+function meshTegn(m) {
+  m.x.drawImage(meshGL(m.tid, m.speil), 0, 0);
+  if (m.skygge) { m.x.fillStyle = m.skygge; m.x.fillRect(0, 0, 288, 180); }
+}
+function meshAv(boks) { meshIO.unobserve(boks); meshBokser.get(boks)?.c.remove(); boks.classList.remove('flyt'); meshBokser.delete(boks); }
+// 30 bilder i sekundet er nok til en så langsom bevegelse. Står stille når ingen av flatene er på skjermen.
+function meshLoop(na) {
+  const synlige = [...meshBokser.values()].filter(m => m.synlig);
+  meshRamme = synlige.length ? requestAnimationFrame(meshLoop) : 0;
+  if (na - meshSist < 32) return;
+  const steg = Math.min(na - meshSist, 100) / 1000 * MESH_FART; meshSist = na;
+  synlige.forEach(m => { m.tid += steg; meshTegn(m); });
+}
+const meshIO = new IntersectionObserver(xs => {
+  xs.forEach(x => { const m = meshBokser.get(x.target); if (m) m.synlig = x.isIntersecting; });
+  if (!meshRamme) meshRamme = requestAnimationFrame(meshLoop);
+});
+// Finner flatene på siden: nye får meshen, og de som er borte, slippes
+function meshFinn() {
+  meshVent = 0;
+  meshBokser.forEach((m, b) => { if (!b.isConnected) meshAv(b); else if (m.c.parentNode !== b) { b.append(m.c); b.classList.add('flyt'); } });
+  $$(MESH_FLATER.map(([v]) => v).join()).forEach(b => {
+    if (meshBokser.has(b)) return;
+    meshGL ??= meshTegner() || false;
+    if (!meshGL) return;
+    const { speil, skygge } = MESH_FLATER.find(([v]) => b.matches(v))[1], c = document.createElement('canvas');
+    c.className = 'mesh-fl'; c.width = 288; c.height = 180; c.setAttribute('aria-hidden', 'true');
+    const x = c.getContext('2d', { alpha: false }), m = { c, x, speil, tid: 0, synlig: false };
+    if (skygge) { m.skygge = x.createLinearGradient(0, 0, 0, 180); skygge.forEach(([h, s]) => m.skygge.addColorStop(h, `rgba(22,9,2,${s})`)); }
+    meshBokser.set(b, m); meshTegn(m);
+    b.append(c); b.classList.add('flyt'); meshIO.observe(b);
+  });
+}
+if (!RM) new MutationObserver(() => { meshVent ||= requestAnimationFrame(meshFinn); }).observe(document.body, { subtree: true, childList: true });
 
 // Bytter eksempel hvert 7. sekund (PN_TID, som heroen). Alle eksemplene ligger i samme rute, så høyden står stille.
 function clVeksle() {
@@ -3620,7 +3660,6 @@ function clVeksle() {
     // Kortet følger høyden på eksemplet som vises, så korte svar ikke får tomt rom under seg.
     // Ved siden av teksten (PC) holdes plass til det høyeste eksemplet, så innholdet under ikke flytter seg.
     const ramme = chat.closest('.cl-ramme'), hg = chat.closest('.cl-hg');
-    if (hg?.classList.contains('ag-demo')) meshFlyt(ramme, true);
     const kantAv = el => { const cs = getComputedStyle(el); return parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth); };
     const tilpass = () => {
       if (!chat.isConnected || !eks[cur]) return;
@@ -3855,7 +3894,6 @@ const sitSeksjon = () => `<section class="sec sec-sit" id="sitater"><div class="
 // krysses av ett etter ett. Alt står stille utenfor skjermen og for dem som har slått av bevegelse.
 function sitStart() {
   const sit = $('.sit'); if (!sit) return;
-  meshFlyt($('.sit-stor', sit));
   const sig = pageAC.signal, spEl = $('#sit-sp'), meny = $('.sit-meny', sit), merk = $('.sit-merk', meny), punkt = $$('.sit-meny>span:not(.sit-funnet)', meny), jobb = $$('.sit-jobb li', sit);
   const flytt = i => { const el = punkt[i]; merk.style.transform = `translateY(${el.offsetTop}px)`; merk.style.height = `${el.offsetHeight}px`; punkt.forEach((x, j) => x.classList.toggle('on', j === i)); };
   if (RM) { spEl.textContent = SIT_SP[0]; flytt(2); meny.classList.add('ferdig'); jobb.forEach(li => li.classList.add('ok')); return; }

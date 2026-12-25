@@ -1039,7 +1039,7 @@ p.pc-e{padding:14px 0;font-size:11.44px;color:var(--mut)}
 .hsp-lab{display:inline-flex;align-items:center;gap:8px;font-size:11.44px;font-weight:500;color:var(--ac);margin-bottom:16px}
 .hsp-lab svg.i{width:15px;height:15px}
 .hsp-h{font-size:clamp(26.4px,2.9vw,40.48px);font-weight:500;letter-spacing:-.035em;line-height:1.05;margin-bottom:16px}
-.hsp-p{font-size:13.2px;line-height:1.5;color:rgba(244,241,234,.66);max-width:46ch;margin-bottom:24px}
+.hsp-p{font-size:13.2px;line-height:1.5;color:rgba(244,241,234,.8);max-width:46ch;margin-bottom:24px}
 .hsp-t{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:26px}
 .hsp-t button{font-size:11.88px;padding:7px 14px;border-radius:999px;border:1px solid rgba(244,241,234,.18);color:rgba(244,241,234,.78);transition:background .25s,color .25s,border-color .25s}
 .hsp-t button:hover{border-color:rgba(244,241,234,.45);color:#fff}
@@ -1329,12 +1329,12 @@ p.pc-e{padding:14px 0;font-size:11.44px;color:var(--mut)}
 .ag-demo .cl-ramme{padding:56px 40px;border-radius:36px;background:var(--m-base);box-shadow:0 40px 90px -50px rgba(40,18,4,.55)}
 .ag-demo .cl-ramme:after{content:'';position:absolute;inset:-22%;z-index:-2;background:var(--mesh-f2);pointer-events:none}
 @media(prefers-reduced-motion:no-preference){.ag-demo .cl-ramme:after{animation:rav-drift 26s ease-in-out infinite alternate}}
-/* Meshen som flyter (meshFlyt i app.js) tar plassen til den faste */
-.mesh-fl{position:absolute;inset:0;z-index:-2;width:100%;height:100%;pointer-events:none}
-/* I stedet for den faste meshen: en myk skygge der det står hvit tekst, så den kan leses uansett hvor det lyse er */
-.ag-demo .cl-ramme.flyt:after,.sit-stor.flyt:before{inset:0;z-index:-1;animation:none}
-.ag-demo .cl-ramme.flyt:after{background:linear-gradient(180deg,transparent 60%,rgba(20,8,2,.46))}
-.sit-stor.flyt:before{background:linear-gradient(180deg,rgba(24,10,2,.36),rgba(24,10,2,.3) 38%,rgba(24,10,2,.08) 60%,rgba(20,8,2,.34) 90%)}
+/* Meshen som flyter (meshFinn i app.js) tar plassen til den faste på de store flatene */
+canvas.mesh-fl{position:absolute;inset:0;z-index:-2;width:100%;height:100%;border-radius:inherit;pointer-events:none}
+.tl-stor>canvas.mesh-fl{z-index:-3}
+.ag-demo .cl-ramme.flyt:after,.sit-stor.flyt:before,.arkiv-scene.flyt:before,.tl-stor.flyt:before,.dm.flyt:before,.pd-stor.flyt:before,.pd-ramme.flyt:before,.rk-scene.flyt:before,.rk-ak-s.flyt:before,.pk.pn-mork.flyt:before{display:none}
+/* Smale skjermer: de høye flatene viser et utsnitt, så fargene ikke klemmes sammen */
+@media(max-width:900px){.es3-p>canvas.mesh-fl,.ukd-p>canvas.mesh-fl,.rk-p>canvas.mesh-fl{object-fit:cover;object-position:30% 50%}}
 @keyframes rav-drift{0%{transform:translate3d(0,0,0) rotate(0) scale(1)}50%{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.06)}100%{transform:translate3d(3%,-2%,0) rotate(-3deg) scale(1.02)}}
 .ag-demo .cl-chat{max-width:760px;margin:0 auto;padding:26px 28px;border-radius:22px;border-color:transparent;box-shadow:0 0 0 .5px rgba(15,13,11,.1),0 30px 70px -30px rgba(20,8,2,.6)}
 @media(prefers-reduced-motion:reduce){.ag-top>*,.cl-hg.ag-demo{animation:none}}
@@ -2423,7 +2423,7 @@ html:has(.vl[open]){overflow:hidden}
   background:var(--mesh-dim),var(--mesh-f),var(--m-base);background-size:max(100%,1100px) 100%;background-position:30% 0;background-repeat:no-repeat;box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
 .es3-p:before{display:block}
 .es3-in{max-width:none;margin:0;text-align:left}
-.es3-p .es3-lab{justify-content:flex-start;color:rgba(244,241,234,.75)}
+.es3-p .es3-lab{justify-content:flex-start;color:rgba(244,241,234,.9)}
 .es3-p .es3-lab:before{display:none}
 .es3-p .h2{color:#fff}
 .es3-p .lead{color:rgba(244,241,234,.85);margin:20px 0 0}
@@ -3453,7 +3453,7 @@ a.ee-n:hover{color:var(--acc-ink)}
 .rk-t{display:flex;flex-direction:column;align-items:flex-start;gap:22px;min-width:0}
 .rk-merke{display:inline-flex;align-items:center;gap:10px;font-size:13.2px;font-weight:500;color:#fff}
 .rk-p .h2{color:#fff}
-.rk-p .h2 .l2{color:rgba(244,241,234,.62)}
+.rk-p .h2 .l2{color:rgba(244,241,234,.7)}
 .rk-t>p{max-width:46ch;font-size:14.96px;line-height:1.55;color:rgba(244,241,234,.86)}
 .rk-t ul{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;width:100%;font-size:12.76px;color:rgba(244,241,234,.94)}
 .rk-t li{display:flex;gap:9px;align-items:flex-start}
