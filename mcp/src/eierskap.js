@@ -2,6 +2,7 @@
 // Oppslagene og reglene for persondata (skjulte personer, ingen postnummer) er de samme som på nettsiden,
 // fordi de kommer fra proxy/eierdata.js. Der regnes også de endelige eierne ut. Eierkartet følger regTree() i assets/app.js.
 import { eierePost, endeligeEiere, many, skjulte, sted } from '../../proxy/eierdata.js';
+import { eierLand } from '../../proxy/land.js';
 import { nice, runde, lenke, rensk } from './felles.js';
 
 const TYPE = { c: 'Selskap', p: 'Person', f: 'Utenlandsk eier', h: 'Skjult person' };
@@ -26,7 +27,7 @@ const eierRad = (o, org) => {
     person_id: o[0] === 'p' || o[0] === 'f' ? o[1] : null,
     fodselsaar: o[0] === 'p' ? o[3] : null,
     sted: o[0] === 'p' || o[0] === 'c' ? nice(sted(o[4])) : null,
-    land: o[0] === 'f' ? nice(o[4]) : null,
+    land: o[0] === 'f' ? o[4] : null,
     aksjer: o[5],
     andel_prosent: runde(o[6], 2),
     andel_aaret_foer: runde(o[7], 2),
@@ -43,7 +44,7 @@ export async function endeligeRader(env, org, antall) {
   const rader = d.eiere.map(e => ({
     type: e.t === 's' ? 'Egne aksjer' : TYPE[e.t], navn: e.t === 's' ? 'Egne aksjer' : e.t === 'h' ? 'Skjult person' : nice(e.n),
     orgnr: e.t === 'c' ? e.id : null, person_id: e.t === 'p' || e.t === 'f' ? e.id : null,
-    fodselsaar: e.t === 'p' ? e.yr : null, land: e.t === 'f' ? nice(e.sted) : null,
+    fodselsaar: e.t === 'p' ? e.yr : null, land: e.t === 'f' ? e.sted : null,
     merknad: e.t === 'c' ? 'Har ingen aksjonærer i registeret' : null,
     andel_prosent: runde(e.p, 2),
     // Én vei: «eier gjennom» rett på raden. Flere veier: de største hver for seg, og antallet når det er flere enn dem.
@@ -167,7 +168,7 @@ export async function eierskap(env, id) {
     eier: {
       id, type: TYPE[i[0]] || (/^\d{9}$/.test(id) ? 'Selskap' : 'Person'),
       navn: nice(i[1]), fodselsaar: i[0] === 'p' ? i[2] : null,
-      sted: i[0] === 'p' ? nice(sted(i[3])) : null, land: i[0] === 'f' ? nice(i[3]) : null,
+      sted: i[0] === 'p' ? nice(sted(i[3])) : null, land: i[0] === 'f' ? eierLand(i[3]) : null,
       lenke: /^\d{9}$/.test(id) ? lenke(id) : `https://kloverdata.no/#/person/${id}`,
     },
     aar: meta.år,

@@ -1951,7 +1951,7 @@ const EI = {
     const aksjFelt = x => [['Type', x.type], ['Sted', x.sted], ['Land', x.land], ['Født', x.fodselsaar],
       ['Aksjer', x.aksjer != null ? `${nf.format(x.aksjer)}${ei.totalt_aksjer ? ` av ${nf.format(ei.totalt_aksjer)}` : ''}` : null], ['Andel året før', pst(x.andel_aaret_foer)]];
     const aksjSum = ei.antall_aksjonaerer && ei.totalt_aksjer ? `<p class="mut eier-sum">${nf.format(ei.antall_aksjonaerer)} ${ei.antall_aksjonaerer === 1 ? 'aksjonær' : 'aksjonærer'} · ${nf.format(ei.totalt_aksjer)} aksjer</p>` : '';
-    return kort(`Aksjonærer ${ei.aar || ''}`, ei.aksjonaerer?.length ? `${aksjSum}<div class="eier-tabell">${tabell(ei.aksjonaerer, ['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer'])}</div>${eierListe(ei.aksjonaerer, aksjFelt)}` : '<p class="tom">Ingen aksjonærer i Aksjonærregisteret.</p>', { kilde: ei.kilde });
+    return kort(`Aksjonærer ${ei.aar || ''}`, ei.aksjonaerer?.length ? `${aksjSum}<div class="eier-tabell">${tabell(ei.aksjonaerer.map(x => ({ ...x, sted: x.sted || x.land })), ['navn', 'type', 'sted', 'aksjer', 'andel_prosent', 'andel_aaret_foer'])}</div>${eierListe(ei.aksjonaerer, aksjFelt)}` : '<p class="tom">Ingen aksjonærer i Aksjonærregisteret.</p>', { kilde: ei.kilde });
   },
   endelige(ei) {
     if (ei.feil) return '';

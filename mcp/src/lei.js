@@ -3,14 +3,12 @@
 // verdipapirene selskapet har utstedt. Konsernforholdene er regnskapsmessig konsolidering slik selskapene selv har
 // rapportert dem til GLEIF. Bare selskaper med LEI står der: typisk børsnoterte selskaper, banker og forsikring, og
 // selskaper som handler verdipapirer eller derivater. Organisasjonsnummeret står både med og uten mellomrom hos GLEIF.
+import { landNavn as land } from '../../proxy/land.js';
 import { hentJson, rensk, nice } from './felles.js';
 
 const G = 'https://api.gleif.org/api/v1';
 const KILDE = 'GLEIF (Global Legal Entity Identifier Foundation)';
 const dato = s => (s ? String(s).slice(0, 10) : null);
-let landnavn = null;
-try { landnavn = new Intl.DisplayNames(['nb'], { type: 'region' }); } catch { /* landkoden brukes da */ }
-const land = k => (k ? (landnavn?.of(k) || k) : null);
 // GLEIF har mange navn og steder med store bokstaver, de skrives som ellers i Kløver
 const pen = t => (t && t === t.toUpperCase() ? nice(t) : t);
 

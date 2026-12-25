@@ -440,7 +440,7 @@ async function ownership(id) {
     const base = { src: 'reg', year: REG.meta.år, prevYear: REG.meta.tidligere?.[0] };
     if (!rec && !hold) return { ...base, none: true, direct: [], ult: [], holds: [] };
     return { ...base, total: rec?.t, rest: rec?.x,
-      direct: (rec?.o || []).map(o => ({ type: o[1] === id ? 'self' : o[0], id: o[1], name: o[1] === id ? 'Egne aksjer' : o[0] === 'h' ? 'Skjult person' : nice(o[2]), yr: o[3], place: nice(o[4] || ''), shares: o[5], pct: o[6], prev: o[7], href: ownerHref(o[0], o[1], id) })),
+      direct: (rec?.o || []).map(o => ({ type: o[1] === id ? 'self' : o[0], id: o[1], name: o[1] === id ? 'Egne aksjer' : o[0] === 'h' ? 'Skjult person' : nice(o[2]), yr: o[3], place: o[0] === 'f' ? o[4] : nice(o[4] || ''), shares: o[5], pct: o[6], prev: o[7], href: ownerHref(o[0], o[1], id) })),
       ult,
       holds: (hold?.h || []).map(h => ({ id: h[0], name: nice(h[1]), shares: h[2], pct: h[3], href: `#/selskap/${h[0]}` })), holdsN: hold?.n || 0 };
   }
@@ -1956,7 +1956,7 @@ function ownershipBlock(own, name, info = {}) {
     const x = d.pct - d.prev;
     return Math.abs(x) < .05 ? '' : `<span class="${x > 0 ? 'up' : 'dn'}">${trend(x > 0)}${dec(Math.abs(x), 1)} pp</span>`;
   };
-  const sub = d => (d.type === 'p' ? [d.yr && `Født ${d.yr}`, d.place].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk · ${esc(d.place)}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
+  const sub = d => (d.type === 'p' ? [d.yr && `Født ${d.yr}`, d.place].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
   const tr = d => `<tr ${d.href ? `data-href="${d.href}"` : ''}><td><span class="who"><span class="av ${d.type === 'p' || d.type === 'h' ? 'pe' : ''}">${esc(ini(d.name))}</span><span><b>${esc(d.name)}</b><small>${sub(d)}</small></span></span></td><td class="sh num">${d.shares != null ? nf.format(d.shares) : ''}</td><td class="num">${pcp(d.pct)}</td><td class="ch">${chg(d)}</td></tr>`;
   const list = (rows, n) => `<tbody>${rows.slice(0, n).map(tr).join('')}</tbody>${rows.length > n ? `<tbody class="more-own" hidden>${rows.slice(n).map(tr).join('')}</tbody>` : ''}`;
   const more = (rows, n, total) => (rows.length > n ? `<button class="lnk" type="button" data-more-own data-label="Vis alle ${nf.format(total || rows.length)}" style="font-size:11.44px;margin-top:10px">Vis alle ${nf.format(total || rows.length)}</button>` : '');
@@ -2756,8 +2756,8 @@ async function person(id) {
     const h = await regHold(id);
     if (sig.aborted) return;
     if (!h) { personIkkeFunnet(`Denne eieren finnes ikke i aksjonærregisteret for ${REG.meta.år}. Søk etter personen eller selskapet her.`); return; }
-    const [, navn, yr, place] = h.i || [];
-    p = { navn: nice(navn || 'Ukjent eier'), sted: nice(place || ''), yr };
+    const [type, navn, yr, place] = h.i || [];
+    p = { navn: nice(navn || 'Ukjent eier'), sted: type === 'f' ? place : nice(place || ''), yr };
     src = 'reg';
   } else {
     await loadOwn();

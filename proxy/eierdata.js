@@ -1,6 +1,7 @@
 // Aksjonærregisteret fra D1-databasen «klover-eiere» (scripts/bygg_eierdatabase.py).
 // Brukes av klover-proxy (nettsiden) og klover-mcp, så reglene for persondata er de samme begge steder:
-// skjulte personer vises ikke, og postnummeret fjernes fra stedet.
+// skjulte personer vises ikke, og postnummeret fjernes fra stedet. Landkoden til utenlandske eiere blir landets navn.
+import { eierLand } from './land.js';
 // «0784 OSLO» -> «OSLO»: stedet er nok til å skille personer med samme navn
 export const sted = s => (s || '').replace(/^\d{4}\s+/, '');
 // Personer som har bedt om å ikke vises (tabellen skjult, se scripts/skjul_person.py). Lastes på nytt hvert minutt.
@@ -18,10 +19,10 @@ export async function skjulte(env) {
   return SKJULT.ids;
 }
 // Skjulte personer står igjen som «Skjult person» med andelen, så summen av eierne stemmer
-export const tidyOwners = (rec, hid) => ({ ...rec, o: rec.o.map(o => (o[0] !== 'p' ? o
+export const tidyOwners = (rec, hid) => ({ ...rec, o: rec.o.map(o => (o[0] === 'f' ? [...o.slice(0, 4), eierLand(o[4]), ...o.slice(5)] : o[0] !== 'p' ? o
   : hid.has(o[1]) ? ['h', '', 'Skjult person', '', '', ...o.slice(5)]
   : [o[0], o[1], o[2], o[3], sted(o[4]), ...o.slice(5)])) });
-export const tidyHold = rec => (rec.i?.[0] === 'p' ? { ...rec, i: [rec.i[0], rec.i[1], rec.i[2], sted(rec.i[3])] } : rec);
+export const tidyHold = rec => (['p', 'f'].includes(rec.i?.[0]) ? { ...rec, i: [rec.i[0], rec.i[1], rec.i[2], rec.i[0] === 'f' ? eierLand(rec.i[3]) : sted(rec.i[3])] } : rec);
 export const normTok = s => String(s || '').toLowerCase().replace(/[^a-zæøåäöü0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 
 // Henter poster for flere nøkler i én spørring (D1 tåler maks 100 parametre)

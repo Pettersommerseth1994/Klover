@@ -461,7 +461,7 @@
       const vis = ei.aksjonaerer.slice(0, 25);
       del(`Aksjonærer ${ei.aar || ''}`.trim(), [ei.antall_aksjonaerer && `${nf.format(ei.antall_aksjonaerer)} aksjonærer`, ei.totalt_aksjer && `${nf.format(ei.totalt_aksjer)} aksjer`].filter(Boolean).join(', '), 22 + tabellH(vis) + 30);
       tabell([{ t: 'Navn', b: 0.33 }, { t: 'Type', b: 0.12 }, { t: 'Sted', b: 0.16 }, { t: 'Aksjer', b: 0.15, h: true }, { t: 'Andel', b: 0.12, h: true }, { t: 'Året før', b: 0.12, h: true }],
-        vis.map(a => [a.navn, a.type, a.sted, a.aksjer != null ? nf.format(a.aksjer) : '', prosent(a.andel_prosent, 2), prosent(a.andel_aaret_foer, 2)]));
+        vis.map(a => [a.navn, a.type, a.sted || a.land, a.aksjer != null ? nf.format(a.aksjer) : '', prosent(a.andel_prosent, 2), prosent(a.andel_aaret_foer, 2)]));
       const flere = (ei.antall_aksjonaerer || ei.aksjonaerer.length) - vis.length;
       kildeLinje(ei.kilde, flere > 0 ? `Viser de ${nf.format(vis.length)} største av ${nf.format(vis.length + flere)} aksjonærer.` : null);
     }
