@@ -2219,10 +2219,11 @@ html:has(.vl[open]){overflow:hidden}
 .hd nav>a:after,.hd nav .dd-b:after{display:none}
 .hd nav .dd-b svg.i{display:none}
 .hd-r{gap:6px}
-.sbtn{gap:8px;padding:0 6px 0 12px;border:0;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(15,13,11,.14)}
+.sbtn{gap:8px;padding:0 10px 0 13px;border:0;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 .5px rgba(15,13,11,.14)}
+@media(max-width:1000px){.sbtn{padding:0 11px}}
 .sbtn:hover{background:#fff}
 .sbtn svg.i{width:16px;height:16px}
-.kbd{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 5px;border:0;border-radius:6px;font-size:10.12px;font-weight:500;line-height:1;color:var(--mut);background:#fff;box-shadow:0 0 0 .5px rgba(15,13,11,.14),0 1px 0 rgba(15,13,11,.06)}
+.kbd{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border:0;border-radius:6px;font-size:10.12px;font-weight:500;line-height:1;color:var(--mut);background:#fff;box-shadow:0 0 0 .5px rgba(15,13,11,.14),0 1px 0 rgba(15,13,11,.06)}
 .hd-inn,.hd-cta{display:inline-flex;align-items:center;height:32px;padding:0 13px;border:0;border-radius:999px;font-size:11.88px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;transition:background .25s}
 .hd-inn{background:rgba(15,13,11,.055)}
 .hd-inn:hover{background:rgba(15,13,11,.09);border-color:transparent}
