@@ -3886,8 +3886,27 @@ const CL_FUNK = [
   ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU (med FNs sanksjoner), Storbritannia og USA (OFAC)', 'Norske statseide foretak', 'Overvåking av endringer i selskaper']],
   ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
 ];
-// Ikonene over kolonnene, i samme flis som på verktøykortene i dashboardet
-const clIkon = i => (i ? kdpIk(['holding', 'kundekontroll', 'bransjetall'][i - 1]) : ic('bygg'));
+// Ikonene over kolonnene: mørke tegn på en blank flis, delt opp så delene kan bevege seg hver for seg (.cl-ik i styles.css).
+// --n er rekkefølgen, og pathLength gjør at streken kan tegnes opp uten å kjenne lengden.
+const CL_IK = [
+  // Bygget: vinduene tennes ett for ett
+  '<path class="hus" d="M5 20.5V7.1a1.6 1.6 0 0 1 1-1.5l5.4-2.2a1.6 1.6 0 0 1 1.2 0L18 5.6a1.6 1.6 0 0 1 1 1.5v13.4M3 20.5h18"/><g class="vindu"><path style="--n:0" d="M9.5 9.1v.5"/><path style="--n:1" d="M14.5 9.1v.5"/><path style="--n:3" d="M9.5 13.3v.5"/><path style="--n:2" d="M14.5 13.3v.5"/></g><path d="M12 20.5v-2.4"/>',
+  // Eiertreet: eieren øverst, strekene ned, og de to selskapene
+  '<rect class="node" style="--n:0" x="8.8" y="2.8" width="6.4" height="5.6" rx="1.8"/><path class="strek" pathLength="1" d="M12 8.4v3.5"/><path class="strek to" pathLength="1" d="M12 11.9H8.4a2.4 2.4 0 0 0-2.4 2.4v1.3"/><path class="strek to" pathLength="1" d="M12 11.9h3.6a2.4 2.4 0 0 1 2.4 2.4v1.3"/><rect class="node" style="--n:3" x="2.8" y="15.6" width="6.4" height="5.6" rx="1.8"/><rect class="node" style="--n:4" x="14.8" y="15.6" width="6.4" height="5.6" rx="1.8"/>',
+  // Skjoldet: haken tegnes
+  '<g class="skjold"><path d="M12 2.9l6.7 2.5a1.3 1.3 0 0 1 .8 1.2v4.7c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V6.6a1.3 1.3 0 0 1 .8-1.2z"/><path class="hake" pathLength="1" d="m8.7 11.9 2.4 2.4 4.4-4.8"/></g>',
+  // Søylene: en bølge fra venstre
+  '<g class="soyler"><path style="--n:0" d="M4.4 20v-4.2"/><path style="--n:1" d="M9.5 20v-8.2"/><path style="--n:2" d="M14.5 20v-6"/><path style="--n:3" d="M19.6 20V4.2"/></g>',
+];
+const clIkon = i => `<svg class="cl-ik" viewBox="0 0 24 24" aria-hidden="true">${CL_IK[i]}</svg>`;
+// Bevegelsen spilles hver gang musen kommer inn i kolonnen eller på selve ikonet (på mobil ved trykk), og alltid ferdig
+document.addEventListener('pointerover', e => {
+  const inn = v => { const el = e.target.closest?.(v); return el && !el.contains(e.relatedTarget) ? el : null; };
+  const k = (inn('.cl-fu-ik') || inn('.cl-fu-k'))?.closest('.cl-fu-k');
+  if (!k || k.classList.contains('spill')) return;
+  k.classList.add('spill');
+  setTimeout(() => k.classList.remove('spill'), 1050);
+});
 const clFunksjoner = () => `<div class="cl-fu">
   <div class="sec-h split"><h2 class="h2 rv">Alt som er med</h2><p class="lead rv">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret, rollene og kundelistene oppdateres hver natt.</p></div>
   <div class="cl-fu-g">${CL_FUNK.map(([t, l], i) => `<div class="cl-fu-k rv"><span class="cl-fu-ik">${clIkon(i)}</span><h3>${t}</h3><ul>${l.map(x => `<li><span class="hk">${ic('check')}</span><span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
