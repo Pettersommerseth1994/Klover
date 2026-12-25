@@ -66,6 +66,10 @@ a{color:inherit;text-decoration:none}
 @media (prefers-reduced-motion:no-preference){.mesh.drift.v2:before{animation-name:drift-v}}
 @keyframes drift-v{0%{transform:scaleX(-1)}100%{transform:scaleX(-1) translate3d(3%,-2%,0) rotate(-4deg) scale(1.05)}}
 
+/* Meshen som flyter (mesh.js) tar plassen til den faste på hilsenen og ved innloggingen */
+canvas.mesh-fl{position:absolute;inset:0;z-index:-2;width:100%;height:100%;border-radius:inherit;pointer-events:none}
+.velk-bg.flyt:before,.inn-side.flyt:before{display:none}
+
 /* Logo: hvitt firkløver på en liten flis i Rav, og «Dashboard» i grått */
 .logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15.84px;letter-spacing:-.035em;line-height:1}
 .logo svg{width:20px;height:20px;fill:currentColor}
@@ -506,7 +510,7 @@ body.sok-apen{overflow:hidden}
 /* Hilsenen: meshen ligger i et eget lag (.velk-bg) som klippes i hjørnene, så søkeforslagene kan gå ned over neste del */
 .velkommen{position:relative;z-index:3;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;min-height:300px;padding:44px 40px 40px;border-radius:var(--r-lg);color:#fff;background:var(--m-base)}
 .velk-bg{position:absolute;inset:0;z-index:-1;border-radius:inherit}
-.velkommen .hilsen{font-size:12.76px;color:rgba(255,255,255,.84)}
+.velkommen .hilsen{font-size:12.76px;color:rgba(255,255,255,.94)}
 .velkommen h1{font-size:clamp(27px,3.24vw,41.4px);font-weight:400;letter-spacing:-.045em;line-height:1.05;margin:-8px 0 10px;color:#fff}
 .velkommen .sokvegg{max-width:660px}
 .velkommen .sok{color:var(--ink);background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);
@@ -1187,7 +1191,7 @@ form.rad-skjema:not(.kort){display:flex;gap:12px}
   .meny,.ikke-utskrift,.sokpanel,dialog{display:none!important}
   .innhold{padding:0}
   .mesh:before,.mesh:after,.inn-side:before,.inn-side:after,#k-claude>.kort:before,#k-claude>.kort:after{display:none}
-  .velkommen .velk-bg,.mesh .shade{display:none}
+  .velkommen .velk-bg,.mesh .shade,canvas.mesh-fl{display:none}
   .velkommen,.inn-side,#k-claude>.kort{background:#fff;color:var(--ink)}
   .velkommen h1,.velkommen .hilsen,#k-claude>.kort .mut,#k-claude>.kort .mer{color:var(--ink)}
   .kort,.rutenett.fire:has(>.kort.tall){box-shadow:none;border:1px solid #DDD}

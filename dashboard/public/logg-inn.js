@@ -57,6 +57,9 @@ function norsk(e) {
   return 'Noe gikk galt med innloggingen. Prøv igjen om litt.';
 }
 
+// Meshen som flyter på siden ved innloggingen (samme fil som i dashboardet)
+document.head.append(Object.assign(document.createElement('script'), { src: '/mesh.js' }));
+
 // ---------- Clerk ----------
 let C = null;
 function lastClerk() {
