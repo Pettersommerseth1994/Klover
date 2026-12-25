@@ -3733,8 +3733,8 @@ if (!RM) {
 }
 function meshFolg(m, boks, sek) {
   const { x, y } = MESH_MUS, mot = fart => 1 - Math.exp(-sek * fart);
-  if (x === null && !m.kraft) return;
   const r = boks.getBoundingClientRect(), inne = x !== null && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  if (!inne && !m.kraft) return; // ingenting å følge, heller ikke når musen er et annet sted på siden
   if (inne) {
     // Der meshen beskjæres (object-fit: cover), ligger lerretet utenfor kantene på flaten
     const fyll = getComputedStyle(m.c).objectFit === 'cover', s = Math.max(r.width / 288, r.height / 180);

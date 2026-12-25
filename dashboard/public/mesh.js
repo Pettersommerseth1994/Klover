@@ -81,8 +81,8 @@ void main() {
   document.documentElement.addEventListener('pointerleave', () => { mus.x = null; });
   function folg(m, boks, sek) {
     const { x, y } = mus, mot = fart => 1 - Math.exp(-sek * fart);
-    if (x === null && !m.kraft) return;
     const r = boks.getBoundingClientRect(), inne = x !== null && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    if (!inne && !m.kraft) return; // ingenting å følge, heller ikke når musen er et annet sted på siden
     if (inne) {
       m.mal = [(x - r.left) / r.width, (y - r.top) / r.height];
       m.forhold = r.width / r.height; m.rad = Math.min(230, Math.max(100, Math.min(r.width, r.height) * .42)) / r.height;
