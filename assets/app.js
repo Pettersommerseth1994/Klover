@@ -992,7 +992,7 @@ function pnHoyde() {
 function pnStart() {
   addEventListener('resize', () => pnDraw(V), { signal: pageAC.signal });
   pnHoyde();
-  document.fonts?.ready.then(() => { if ($('.pn-row')?.isConnected) pnHoyde(); });
+  document.fonts?.ready.then(() => { if ($('.pn-row')?.isConnected) { pnHoyde(); pnDraw(V); } });
   let rh; addEventListener('resize', () => { clearTimeout(rh); rh = setTimeout(pnHoyde, 150); }, { signal: pageAC.signal });
   // Bare kortene i toppen; Claude-samtalen bruker samme ramme, men har egen veksling
   $$('.pn-row > .pn').forEach((el, pi) => {
@@ -2623,6 +2623,9 @@ function drawFlow(fl) {
   // Strekene fra samme boks fordeles jevnt langs kanten, som i eierkartet på selskapssiden
   const spre = (arr, l, size) => (arr.length < 2 ? 0 : size * .72 * ((arr.indexOf(l) + 1) / (arr.length + 1) - .5));
   const pil = fl.dataset.pil || (fl.dataset.pil = `fl-pil-${++flytPil}`);
+  // De små kartene på forsiden har kort vei mellom radene. Der går strekene rett ned og til siden, som i et
+  // organisasjonskart, fra midten av boksen over, og pila peker alltid rett ned.
+  const mini = vert && fl.classList.contains('mini');
   let s = '';
   const labs = [];
   links.forEach(l => {
@@ -2633,13 +2636,19 @@ function drawFlow(fl) {
       x1 = a.x + a.w; y1 = a.y + a.h / 2 + spre(outs.get(l.f), l, a.h); x2 = b.x; y2 = b.y + b.h / 2 + spre(ins.get(l.t), l, b.h);
       const k = (x2 - x1) * .55; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1 + k).toFixed(1)} ${y1.toFixed(1)} ${(x2 - k).toFixed(1)} ${y2.toFixed(1)} ${(x2 - 3).toFixed(1)} ${y2.toFixed(1)}`;
       cp = [x1 + k, y1, x2 - k, y2];
+    } else if (mini) {
+      x1 = a.x + a.w / 2; y1 = a.y + a.h; x2 = b.x + b.w / 2 + spre(ins.get(l.t), l, b.w); y2 = b.y - 3;
+      const dx = x2 - x1, my = y2 - (y2 - y1 > 40 ? 16 : (y2 - y1) * .52), r = Math.min(8, Math.abs(dx) / 2, my - y1, y2 - my), v = Math.sign(dx), n = q => q.toFixed(1);
+      d = Math.abs(dx) < 2 ? `M${n(x2)} ${n(y1)}V${n(y2)}` : `M${n(x1)} ${n(y1)}V${n(my - r)}Q${n(x1)} ${n(my)} ${n(x1 + v * r)} ${n(my)}H${n(x2 - v * r)}Q${n(x2)} ${n(my)} ${n(x2)} ${n(my + r)}V${n(y2)}`;
+      d += `M${n(x2 - 3.5)} ${n(y2 - 3.5)}L${n(x2)} ${n(y2)}L${n(x2 + 3.5)} ${n(y2 - 3.5)}`;
+      cp = [x1, my, x2, my];
     } else {
       x1 = a.x + a.w / 2 + spre(outs.get(l.f), l, a.w); y1 = a.y + a.h; x2 = b.x + b.w / 2 + spre(ins.get(l.t), l, b.w); y2 = b.y;
       const k = (y2 - y1) * .55; d = `M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${(y1 + k).toFixed(1)} ${x2.toFixed(1)} ${(y2 - k).toFixed(1)} ${x2.toFixed(1)} ${(y2 - 3).toFixed(1)}`;
       cp = [x1, y1 + k, x2, y2 - k];
     }
     const pi = l.pi.join(',');
-    s += `<g class="lk" data-pi="${pi}"><path class="lk-b" d="${d}" marker-end="url(#${pil})"/><path class="lk-h" d="${d}" stroke-width="18" data-ftip="${esc(l.tip)}" data-pi="${pi}"/></g>`;
+    s += `<g class="lk" data-pi="${pi}"><path class="lk-b" d="${d}"${mini ? '' : ` marker-end="url(#${pil})"`}/><path class="lk-h" d="${d}" stroke-width="18" data-ftip="${esc(l.tip)}" data-pi="${pi}"/></g>`;
     if (!l.lb) return;
     // Pillen står midt på streken. Går streken bak en boks der (rader som er brutt i to), flyttes den nærmere boksen
     // den peker på, til et sted uten bokser.
@@ -3439,7 +3448,7 @@ const KOMMER = t => ({ t, kommer: true });
 const KOMMER_MERKE = '<span class="pk-kommer">Kommer</span>';
 const pkPunkt = x => (typeof x === 'string'
   ? `<li>${ic('check')}<span>${x}</span></li>`
-  : x.apne ? `<li class="pk-fold"><details><summary>${ic('check')}<span>${x.t}</span>${ic('down')}</summary><div class="pk-fold-in">${x.apne}</div></details></li>`
+  : x.apne ? `<li class="pk-fold"><details><summary>${ic('check')}<span>${x.t}</span>${ic('down')}</summary><div class="pk-fold-in">${x.apne}</div></details>${x.under ? x.under() : ''}</li>`
   : `<li class="pk-snart">${ic('clock')}<span>${x.t} ${KOMMER_MERKE}</span></li>`);
 const PK_IK_PRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
 // Max: tre lag, alt i Pro og mer til
@@ -3524,6 +3533,69 @@ const clChat = (eks = CL_EKS, faner) => `<div class="pn pn-lys cl-ramme" role="r
       ${e.a}
       <p class="cl-src">${e.k}</p>
     </div></div></div>`).join('')}</div>${faner ? `<div class="seg seg-d ag-seg" role="group" aria-label="Velg eksempel">${faner.map((t, i) => `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}">${t}</button>`).join('')}</div>` : ''}</div>`;
+// ---------- Rav-meshen som flyter ----------
+// De samme sju fargeflekkene som --mesh-f i CSS (speil = --mesh-f2), men hver flekk går sin egen vei, og flaten bøyes
+// sakte, så fargene renner inn i hverandre. Tegnes i WebGL på et lite lerret som strekkes opp: meshen er uskarp fra før,
+// så det koster lite. Uten WebGL, og for dem som har slått av bevegelse, blir meshen i CSS stående.
+const MESH_FS = `precision highp float;
+varying vec2 u; uniform float t; uniform float speil;
+void flekk(inout vec3 f, vec2 p, vec2 c, vec2 r, float slutt, vec3 farge) {
+  float a = 1. - clamp(length((p - c) / r) / slutt, 0., 1.);
+  f = mix(f, farge, mix(a, a * a * (3. - 2. * a), .6));
+}
+void main() {
+  vec2 p = (vec2(mix(u.x, 1. - u.x, speil), u.y) + .22) / 1.44;
+  for (float i = 1.; i < 4.; i++) {
+    p += .05 / i * vec2(sin(p.y * 5.2 * i + t * .31 + i * 1.7), cos(p.x * 4.6 * i - t * .27 + i * 2.3));
+  }
+  vec3 f = vec3(.133, .075, .043);
+  flekk(f, p, vec2(.46 + .16 * sin(t * .17), 1.04 + .07 * cos(t * .21)), vec2(.64, .46), .76, vec3(.290, .165, .110));
+  flekk(f, p, vec2(.66 + .15 * sin(t * .23 + 1.), .40 + .17 * cos(t * .19)), vec2(.30, .34), .70, vec3(.831, .361, .063));
+  flekk(f, p, vec2(.94 + .09 * cos(t * .20), .60 + .20 * sin(t * .16 + .6)), vec2(.34, .44), .70, vec3(.831, .361, .063));
+  flekk(f, p, vec2(.80 + .10 * sin(t * .15 + 2.), .16 + .09 * cos(t * .22 + .4)), vec2(.42, .46), .72, vec3(.275, .267, .227));
+  flekk(f, p, vec2(.44 + .12 * cos(t * .18 + 1.4), .56 + .10 * sin(t * .24)), vec2(.50, .50), .70, vec3(.925, .502, .043));
+  flekk(f, p, vec2(.20 + .08 * sin(t * .19 + .8), .36 + .10 * cos(t * .15)), vec2(.46, .52), .72, vec3(.953, .651, .169));
+  flekk(f, p, vec2(.12 + .06 * cos(t * .22), .08 + .06 * sin(t * .18 + 1.)), vec2(.34, .40), .70, vec3(1., .796, .420));
+  gl_FragColor = vec4(f, 1.);
+}`;
+function meshFlyt(boks, speil = false) {
+  if (!boks || RM || boks.classList.contains('flyt')) return;
+  const c = document.createElement('canvas'), sig = pageAC.signal;
+  c.className = 'mesh-fl'; c.width = 288; c.height = 180; c.setAttribute('aria-hidden', 'true');
+  const gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
+  if (!gl) return;
+  const pr = gl.createProgram();
+  [[gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 u; void main() { u = vec2(a.x, -a.y) * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, MESH_FS]].forEach(([type, kode]) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, kode); gl.compileShader(sh); gl.attachShader(pr, sh);
+  });
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(pr, 'a'), ut = gl.getUniformLocation(pr, 't');
+  gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform1f(gl.getUniformLocation(pr, 'speil'), speil ? 1 : 0);
+  let tid = 0, sist = 0, ramme = 0;
+  const tegn = () => { gl.uniform1f(ut, tid); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  // 30 bilder i sekundet er nok til en så langsom bevegelse. Står stille når boksen er ute av syne.
+  const loop = na => {
+    ramme = requestAnimationFrame(loop);
+    if (na - sist < 32) return;
+    tid += Math.min(na - sist, 100) / 1000; sist = na;
+    tegn();
+  };
+  const start = () => { if (!ramme) ramme = requestAnimationFrame(loop); }, stopp = () => { cancelAnimationFrame(ramme); ramme = 0; };
+  const av = () => { stopp(); c.remove(); boks.classList.remove('flyt'); };
+  c.addEventListener('webglcontextlost', av);
+  tegn();
+  boks.classList.add('flyt'); boks.append(c);
+  const io = new IntersectionObserver(([x]) => (x.isIntersecting ? start() : stopp()));
+  io.observe(boks);
+  sig.addEventListener('abort', () => { io.disconnect(); stopp(); gl.getExtension('WEBGL_lose_context')?.loseContext(); });
+}
+
 // Bytter eksempel hvert 7. sekund (PN_TID, som heroen). Alle eksemplene ligger i samme rute, så høyden står stille.
 function clVeksle() {
   $$('.cl-chat').forEach(chat => {
@@ -3532,6 +3604,7 @@ function clVeksle() {
     // Kortet følger høyden på eksemplet som vises, så korte svar ikke får tomt rom under seg.
     // Ved siden av teksten (PC) holdes plass til det høyeste eksemplet, så innholdet under ikke flytter seg.
     const ramme = chat.closest('.cl-ramme'), hg = chat.closest('.cl-hg');
+    if (hg?.classList.contains('ag-demo')) meshFlyt(ramme, true);
     const kantAv = el => { const cs = getComputedStyle(el); return parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth); };
     const tilpass = () => {
       if (!chat.isConnected || !eks[cur]) return;
@@ -3766,6 +3839,7 @@ const sitSeksjon = () => `<section class="sec sec-sit" id="sitater"><div class="
 // krysses av ett etter ett. Alt står stille utenfor skjermen og for dem som har slått av bevegelse.
 function sitStart() {
   const sit = $('.sit'); if (!sit) return;
+  meshFlyt($('.sit-stor', sit));
   const sig = pageAC.signal, spEl = $('#sit-sp'), meny = $('.sit-meny', sit), merk = $('.sit-merk', meny), punkt = $$('.sit-meny>span:not(.sit-funnet)', meny), jobb = $$('.sit-jobb li', sit);
   const flytt = i => { const el = punkt[i]; merk.style.transform = `translateY(${el.offsetTop}px)`; merk.style.height = `${el.offsetHeight}px`; punkt.forEach((x, j) => x.classList.toggle('on', j === i)); };
   if (RM) { spEl.textContent = SIT_SP[0]; flytt(2); meny.classList.add('ferdig'); jobb.forEach(li => li.classList.add('ok')); return; }
@@ -4578,11 +4652,11 @@ const RK_MODULER = [
   ['Rapporter', 'resultat, saldobalanse og hovedbok'],
 ];
 const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `<p>Alt kundene trenger i ett program, for enkeltpersonforetak og AS. Claude gjør jobben, og dere godkjenner før noe blir bokført.</p>
-  <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>` };
+  <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>`, under: () => pkKunder() };
 // Grensen for antall kunder i Kløver Regnskap: snittet for de godkjente regnskapsforetakene er 168 kunder, medianen 64
 // (rollene i Enhetsregisteret, desember 2026). 100 er med i Max, og hver påbegynte 100 over det koster RK_PER_100 i måneden.
 const RK_KUNDER = '100', RK_PER_100 = '490';
-// Velgeren for antall kunder på Max-kortet: 10 opp eller ned med knappene (hold inne for å telle videre), piltastene i
+// Velgeren for antall kunder, under Kløver Regnskap i listen på Max-kortet: 10 opp eller ned med knappene (hold inne for å telle videre), piltastene i
 // feltet, eller skriv tallet. Prisen er Max med 100 kunder pluss RK_PER_100 for hver påbegynte 100 over det. Med årlig
 // betaling er hver 100 til 12 × 490 kr med samme rabatt som Max (rundt 20 %), så «Spar 20 %» stemmer også med flere kunder.
 const RK_PER_100_AAR = '4 690';
@@ -4599,7 +4673,7 @@ const maxKunderTekst = (k = maxKunder) => {
 };
 const pkKunder = () => `<div class="pk-ku">
   <div class="pk-ku-r">
-    <span class="pk-ku-l">Antall kunder<small>i Kløver Regnskap</small></span>
+    <span class="pk-ku-l">Antall kunder</span>
     <div class="pk-ku-s" role="group" aria-label="Antall kunder i Kløver Regnskap">
       <button type="button" data-kunder="-10" aria-label="10 færre kunder"${maxKunder <= KUNDER_MIN ? ' disabled' : ''}>${ic('minus')}</button>
       <input type="text" inputmode="numeric" autocomplete="off" value="${nf.format(maxKunder)}" data-kunder-inn aria-label="Antall kunder">
@@ -4851,11 +4925,10 @@ function regnskapPage(q) {
 }
 // Rammen rundt kortet er den samme som på panelene øverst på forsiden (pn-lys, pn-mork og pn-krem)
 const pkGave = g => `<div class="pk-gave"><span class="pk-gave-ik">${ic('gave')}</span><p><b>${g.t}</b>${g.p}</p></div>`;
-const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, velger, knapp, gave, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
+const pkKort = ({ k, ramme, navn, ik, merke, tekst, over, pris, knapp, gave, lab, liste, fot }) => `<article class="pk pk-${k} ${ramme} rv"><div class="pk-in">
   <div class="pk-h"><span class="pk-ik">${ik}</span><h2>${navn}</h2>${merke ? `<span class="pk-merke">${merke}</span>` : ''}</div>
   <p class="pk-t">${tekst}</p>
   <div class="pk-pris"><span class="pk-over">${over}</span><div><span class="num">${pris}</span>${aboTekst('enhet')}</div><span class="pk-mva">Eks. mva.</span></div>
-  ${velger || ''}
   ${knapp}
   ${gave ? pkGave(gave) : ''}
   <div class="pk-lab">${lab}</div>
@@ -4869,7 +4942,7 @@ const pkKortene = () => ({
   pro: pkKort({ k: 'pro', ramme: 'pn-mork', navn: 'Pro', ik: PK_IK_PRO, merke: 'For regnskapsførere', tekst: 'For deg som må kjenne kundene dine etter hvitvaskingsloven.', over: PRO_KLAR ? '' : 'Kommer snart', pris: pkTekst('pro'),
       knapp: PRO_KLAR ? `<a class="btn solid lg" href="${kjopUrl(aboValg, 'pro')}" data-kjop data-pakke="pro">Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</a>` : '<button class="btn lg" type="button" data-vl="pro">Få beskjed når Pro er klar</button>',
       gave: { t: 'Max gratis i 3 måneder', p: MAX_GAVE_TEKST }, lab: 'Alt i Basis, og:', liste: PK_PRO, fot: 'Ingen binding. Bytt pakke når du vil.' }),
-  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For regnskapsselskaper og revisorer som gjør jobben i Claude.', over: 'Planlagt pris', pris: `<span data-max-pris>${maxPris()}</span>`, velger: pkKunder(),
+  max: pkKort({ k: 'max', ramme: 'pn-krem', navn: 'Max', ik: PK_IK_MAX, merke: 'Kommer i 2027', tekst: 'For regnskapsselskaper og revisorer som gjør jobben i Claude.', over: 'Planlagt pris', pris: `<span data-max-pris>${maxPris()}</span>`,
       knapp: '<button class="btn lg" type="button" data-vl="max">Sett meg på ventelisten</button>', gave: { t: '3 måneder gratis med Pro', p: 'Har du hatt Pro i minst én måned når Max kommer, får du de tre første månedene gratis.' }, lab: 'Alt i Pro, og:', liste: PK_MAX, fot: 'Du får beskjed først, og 30 dager gratis når den er klar.' }),
 });
 const pkCelle = v => (v === 1 ? `${ic('check')}<span class="sr">Med</span>` : v === 0 ? '<span class="pk-nei" aria-hidden="true">–</span><span class="sr">Ikke med</span>'
