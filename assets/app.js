@@ -1060,7 +1060,6 @@ async function home(q) {
   ${rkSeksjon()}
   <section class="sec" id="med"><div class="wrap">${clFunksjoner()}</div></section>
   <section class="sec fri-sec" id="sla-opp" aria-labelledby="h-fri"><div class="wrap"><div class="fri">
-    <div class="shade"></div><div class="shade-t"></div>
     <div class="fri-in">
       <h2 class="h1 fri-h" id="h-fri">Slå opp et selskap.</h2>
       <p class="fri-lead">Regnskap, eiere, roller og topplister for alle norske selskaper. Gratis, rett fra registrene.</p>

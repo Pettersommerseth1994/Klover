@@ -2343,8 +2343,7 @@ html:has(.vl[open]){overflow:hidden}
 .arkiv-scene{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;min-height:560px;padding:48px;border-radius:30px;background:var(--m-base)}
 .arkiv-scene:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f2)}
 .arkiv-scene:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
-.arkiv-scene .shade,.fri .shade{position:absolute;inset:auto 0 0 0;height:60%;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(10,5,2,.55))}
-.fri .shade-t{position:absolute;inset:0 0 auto 0;height:34%;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(25,10,2,.3),transparent)}
+.arkiv-scene .shade{position:absolute;inset:auto 0 0 0;height:60%;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(10,5,2,.55))}
 .arkiv-scene .ag-rap{position:relative;z-index:1;width:min(100%,400px);padding:24px;border-radius:24px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 30px 70px -30px rgba(20,10,4,.6);border:0}
 .ag-rap-h{flex-direction:row;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--hair)}
@@ -2380,26 +2379,24 @@ html:has(.vl[open]){overflow:hidden}
 @media(max-width:1060px){.cl-fu-g{grid-template-columns:repeat(2,minmax(0,1fr))}.cl-fu-k:nth-child(3){padding-left:0;border-left:0}.cl-fu-k:nth-child(n+3){border-top:1px solid var(--hair);margin-top:24px}}
 @media(max-width:640px){.cl-fu-g{grid-template-columns:1fr}.cl-fu-k,.cl-fu-k+.cl-fu-k{padding:32px 0 4px;border-left:0}.cl-fu-k+.cl-fu-k{border-top:1px solid var(--hair);margin-top:24px}}
 
-/* ---------- Forsiden 5: slå opp et selskap, på meshen ---------- */
-.fri{position:relative;isolation:isolate;padding:clamp(64px,8vw,112px) clamp(16px,3.4vw,48px) clamp(16px,3.4vw,48px);border-radius:40px;overflow:hidden;background:var(--m-base);color:#fff}
-.fri:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f)}
-.fri:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
-@media(prefers-reduced-motion:no-preference){.fri:before{animation:rav-drift 26s ease-in-out infinite alternate}}
+/* ---------- Forsiden 5: slå opp et selskap ----------
+   Rett på den hvite siden, uten boks. Meshen er bare rammen rundt hvert kort. */
+.fri{position:relative;isolation:isolate}
 .fri-in{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center}
-.fri .fri-h{color:#fff;text-wrap:balance}
-.fri-lead{max-width:560px;margin-top:20px;font-size:clamp(14.96px,1.23vw,17.6px);line-height:1.45;color:rgba(255,255,255,.84);text-wrap:balance}
-.fri #hs{width:min(100%,700px);margin-top:34px;position:relative;z-index:20;text-align:left;color:var(--ink)}
-/* Søkefeltet har samme grå strek som Eiersøk (fargene står der, under «Forsiden 6c») */
-.fri .sbox{height:66px;padding:0 9px 0 24px;border:0;border-radius:999px}
+.fri-h{text-wrap:balance}
+.fri-lead{max-width:560px;margin-top:20px;font-size:clamp(14.96px,1.23vw,17.6px);line-height:1.45;color:var(--mut);text-wrap:balance}
+.fri #hs{width:min(100%,700px);margin-top:34px;position:relative;z-index:20;text-align:left}
+.fri .sbox{height:66px;padding:0 9px 0 24px;border:0;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px var(--hair-2),0 18px 40px -24px rgba(15,13,11,.22);transition:box-shadow .3s}
+.fri .sbox:hover{box-shadow:0 0 0 1px var(--mut-3),0 18px 40px -24px rgba(15,13,11,.22)}
+.fri .sbox:focus-within{box-shadow:0 0 0 1.5px var(--ink),0 18px 40px -24px rgba(15,13,11,.22)}
 .fri .sbox .go{height:50px;padding:0 24px}
 .fri-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
-.chip-d{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;font-size:11.88px;white-space:nowrap;color:rgba(255,255,255,.92);background:transparent;box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);transition:background .25s,box-shadow .25s}
-.chip-d:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(236,231,224,.62)}
-.fri .pn-row{position:relative;z-index:1;gap:14px;max-width:none;margin-top:clamp(48px,6vw,84px)}
-.fri .pn-row .pn{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.28);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
-.fri .pn-row .pn:before{display:none}
-@media(max-width:960px){.fri .pn-row{grid-template-columns:1fr}}
-@media(max-width:640px){.fri{border-radius:28px}.fri .sbox{height:58px;padding:0 6px 0 18px}.fri .sbox .go{height:46px;padding:0 18px}}
+.chip-d{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;font-size:11.88px;white-space:nowrap;color:var(--ink-2);background:#fff;box-shadow:inset 0 0 0 1px var(--hair-2);transition:background .25s,box-shadow .25s}
+.chip-d:hover{background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--mut-3)}
+.fri .pn-row{position:relative;z-index:1;gap:16px;max-width:none;margin-top:clamp(44px,5vw,72px)}
+.fri .pn{--f:14px;border-radius:30px;box-shadow:0 30px 60px -40px rgba(60,25,5,.45)}
+.fri .pn .pc{border:0;border-radius:18px;padding:18px 20px 12px;box-shadow:0 0 0 .5px rgba(15,13,11,.12),0 20px 40px -24px rgba(20,8,2,.5)}
+@media(max-width:640px){.fri .sbox{height:58px;padding:0 6px 0 18px}.fri .sbox .go{height:46px;padding:0 18px}}
 
 /* ---------- Forsiden 6a: topplister og holdingkortet ---------- */
 .tl-prev{gap:16px}
@@ -2432,25 +2429,21 @@ html:has(.vl[open]){overflow:hidden}
 .es3-p .lead{color:rgba(244,241,234,.85);margin:20px 0 0}
 .es3-s{max-width:none;margin:30px 0 0}
 /* Søkefeltet er gjennomsiktig med en tynn grå strek, så meshen synes gjennom. Teksten er lys, knappen hvit.
-   Det samme gjelder søkefeltet i «Slå opp et selskap.» (.fri) og feltet i sitatkortet (.sit-spor). */
+   Det samme gjelder feltet i sitatkortet (.sit-spor). */
 .es3-s .sbox{height:60px;padding:0 7px 0 20px;border:0;font-size:14.08px}
-.es3-s .sbox,.fri .sbox,.sit-spor{background:rgba(255,255,255,.05);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+.es3-s .sbox,.sit-spor{background:rgba(255,255,255,.05);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
   box-shadow:inset 0 0 0 1px rgba(236,231,224,.32);transition:background .3s,box-shadow .3s}
-.es3-s .sbox:hover,.fri .sbox:hover{box-shadow:inset 0 0 0 1px rgba(236,231,224,.5)}
-.es3-s .sbox:focus-within,.fri .sbox:focus-within{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 0 0 5px rgba(255,255,255,.08)}
-.es3-s .sbox input,.fri .sbox input{color:#fff;caret-color:var(--m6)}
-.es3-s .sbox input::placeholder,.fri .sbox input::placeholder{color:rgba(244,241,234,.6)}
-.es3-s .sbox input::-webkit-search-cancel-button,.fri .sbox input::-webkit-search-cancel-button{filter:invert(1) opacity(.6)}
-.es3-s .sbox svg.i,.fri .sbox svg.i{color:rgba(244,241,234,.72)}
+.es3-s .sbox:hover{box-shadow:inset 0 0 0 1px rgba(236,231,224,.5)}
+.es3-s .sbox:focus-within{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 0 0 5px rgba(255,255,255,.08)}
+.es3-s .sbox input{color:#fff;caret-color:var(--m6)}
+.es3-s .sbox input::placeholder{color:rgba(244,241,234,.6)}
+.es3-s .sbox input::-webkit-search-cancel-button{filter:invert(1) opacity(.6)}
+.es3-s .sbox svg.i{color:rgba(244,241,234,.72)}
 .es3-s .sbox .go{height:46px}
-.es3-s .sbox .go,.fri .sbox .go{background:#fff;color:var(--ink);transition:background .25s}
-.es3-s .sbox .go:hover,.fri .sbox .go:hover{background:#EFEBE4}
-/* Meshen bak «Slå opp et selskap.» og sitatkortet er lysere enn i Eiersøk, så feltet får en svak mørk tone og litt tydeligere strek */
-.fri .sbox,.sit-spor{background:rgba(34,14,3,.14);box-shadow:inset 0 0 0 1px rgba(255,246,232,.42)}
-.fri .sbox:hover{box-shadow:inset 0 0 0 1px rgba(255,246,232,.6)}
-.fri .sbox:focus-within{background:rgba(34,14,3,.2)}
-.fri .sbox input::placeholder{color:rgba(255,250,242,.76)}
-.fri .sbox svg.i{color:rgba(255,250,242,.82)}
+.es3-s .sbox .go{background:#fff;color:var(--ink);transition:background .25s}
+.es3-s .sbox .go:hover{background:#EFEBE4}
+/* Meshen bak sitatkortet er lysere enn i Eiersøk, så feltet får en svak mørk tone og litt tydeligere strek */
+.sit-spor{background:rgba(34,14,3,.14);box-shadow:inset 0 0 0 1px rgba(255,246,232,.42)}
 .es3-ex{justify-content:flex-start;margin-top:18px}
 .es3-ex>span{color:rgba(244,241,234,.75);font-size:11.88px}
 /* Taggene har samme grå strek som søkefeltet, og bokstaven står i en ring */
@@ -3398,31 +3391,6 @@ a.ee-n:hover{color:var(--acc-ink)}
 .pc-map .lk-b{stroke-width:1.2px;stroke-linecap:round;stroke-linejoin:round}
 .pc-map .flow{gap:28px}
 
-/* Kortene i «Slå opp et selskap.»: røkt glass med grå strek og lys tekst, som søkefeltet over, i stedet for hvitt.
-   Kortene står bare her på siden. */
-.fri .pn .pc{background:linear-gradient(180deg,rgba(32,13,3,.30),rgba(20,8,2,.44));border:0;box-shadow:inset 0 0 0 1px rgba(255,246,232,.24);color:#fff}
-.fri .pc-h,.fri .pc-n,.fri .pc-note,.fri .pc-e{color:rgba(255,250,242,.68)}
-.fri .pc-t,.fri .pc-v,.fri .pc-x b{color:#fff}
-.fri .pc-x small{color:rgba(255,250,242,.66)}
-.fri .pc-l li,.fri .pc-tree li.pc-root,.fri .pc-tree li.sk{border-top-color:rgba(255,246,232,.14)}
-.fri .pc-tree li:before,.fri .pc-tree li:after{border-color:rgba(255,246,232,.32)}
-.fri .pc-eks{background:rgba(255,255,255,.12);color:rgba(255,250,242,.82)}
-.fri .sladd{background:rgba(255,246,232,.2)}
-.fri .pc .skel{background:linear-gradient(90deg,rgba(244,241,234,.08) 0%,rgba(244,241,234,.16) 50%,rgba(244,241,234,.08) 100%);background-size:200% 100%}
-.fri .pc-f{color:rgba(255,250,242,.72);border-top-color:rgba(255,246,232,.14);transition:color .25s}
-.fri .pn:hover .pc-f{color:#fff}
-.fri .pc-tab th,.fri .pc-tab td,.fri .pc-tab tbody tr:last-child th,.fri .pc-tab tbody tr:last-child td{border-color:rgba(255,246,232,.14)}
-.fri .pc-tab thead th{color:rgba(255,250,242,.62)}
-.fri .pc-tab tbody th,.fri .pc-tab td{color:#fff}
-.fri .pc-tab td.neg{color:#FFB39E}
-/* Eierkartet: boksene får grå strek, og selskapet kartet starter fra står på meshen med en lys kant */
-.fri .pc-map .flow .fn:not(.pe){background:rgba(255,255,255,.04);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,246,232,.3)}
-.fri .pc-map .fn-hd>svg.i{color:rgba(255,250,242,.66)}
-.fri .pc-map .flow .fn:not(.pe) .fn-s{color:rgba(255,250,242,.78);box-shadow:inset 0 0 0 1px rgba(255,246,232,.16)}
-.fri .pc-map .flow .fn:not(.pe) .fn-s b{color:#fff}
-.fri .pc-map .flow .fn.pe{outline:1px solid rgba(255,246,232,.38);outline-offset:-1px;box-shadow:0 18px 40px -22px rgba(0,0,0,.6)}
-.fri .pc-map .flow-l .lk-b,.fri .pc-map .flow-l marker path{stroke:rgba(255,246,232,.5)}
-
 /* ---------- Mobilgjennomgang 14.12.2026 ----------
    Reglene fra prototypen over overstyrer flere av de eldre mobilreglene. Her settes de riktige verdiene tilbake. */
 @media(max-width:900px){
@@ -3434,14 +3402,13 @@ a.ee-n:hover{color:var(--acc-ink)}
   /* Segmenter: mellomrommet før antallet tar ikke plass, så «Alle selskapsformer» får plass ved siden av «Flere filtre» */
   .sg-page .tb .sp{display:none}
   /* Kortene i «Slå opp et selskap» blas sidelengs, ett kort om gangen, og det neste stikker fram til høyre */
-  .fri .pn-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(calc(100% - 22px),420px);gap:10px;
-    margin:44px calc(-1 * clamp(16px,3.4vw,48px)) 0;padding:0 clamp(16px,3.4vw,48px) 4px;scroll-padding:0 clamp(16px,3.4vw,48px)}
+  .fri .pn-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(calc(100% - 22px),420px);gap:10px;padding-bottom:54px;margin-bottom:-26px}
 }
 /* Safari på iPhone klipper ikke runde hjørner når noe inni beveger seg (meshen som driver, bildene i karusellen).
    En maske på boksen gjør at hjørnene alltid blir runde. */
 .kar-k{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
 @supports (-webkit-touch-callout:none){
-  .fri,.pn,.pk.pn-mork,.spot,.nd-c,.arkiv-scene,.tl-stor,.sit-stor,.dm,.pd-stor,.pd-tk-m,.pd-ramme,.ag-demo .cl-ramme,
+  .pn,.pk.pn-mork,.spot,.nd-c,.arkiv-scene,.tl-stor,.sit-stor,.dm,.pd-stor,.pd-tk-m,.pd-ramme,.ag-demo .cl-ramme,
   .flow .fn.pe:not(.blek),.flow .fn.rot,.flow .fn.midt{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
 }
 /* Eierkartene i topplistekortene på mobil: lave noder med navnet på én linje, så kartkortet ikke blir høyere enn listene */
