@@ -100,6 +100,11 @@ canvas.mesh-fl{position:absolute;inset:0;z-index:-2;width:100%;height:100%;borde
 .knapp>svg:last-child:not(:first-child){transition:transform .35s var(--spring)}
 .knapp:hover>svg:last-child:not(:first-child){transform:translateX(2px)}
 @media (pointer:coarse){.knapp{min-height:44px}.knapp.liten{min-height:38px}}
+/* iPhone zoomer inn på hele siden når man trykker i et felt med skrift under 16 px. Feltene må derfor være 16 px på mobil
+   og nettbrett, også når teksten ellers gjøres mindre. !important fordi mange av feltene har egne størrelser.
+   Den andre regelen gjelder bare iPhone og iPad, også iPad med tastatur og mus. */
+@media (pointer:coarse){input,select,textarea{font-size:16px!important}}
+@supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}
 
 /* Innlogging */
 .inn{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--paper)}

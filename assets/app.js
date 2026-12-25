@@ -1938,42 +1938,128 @@ document.fonts?.addEventListener?.('loadingdone', () => fitFin());
 document.fonts?.ready.then(fitFin);
 
 const pcp = v => (v == null ? '–' : v < .01 ? '< 0,01 %' : pc(v, v < 1 ? 2 : 1));
-// Listene i eierkortet viser 20 om gangen. Er det flere, blar man med pilene under listen. hale er raden som samler dem
-// registeret ikke gir hver for seg, og den står på siste side.
+// ---------- Eiere på selskapssiden: kartet og kortet fra personsidene, og listene under ----------
+const eieIngress = 'Trykk på en eier eller et selskap i kartet for å se mer.';
+// Boksene i kartet: de største eierne over selskapet, og de største selskapene det eier under. Er det flere enn fire i en
+// rad, samles resten i den siste boksen. Kortet for den viser de neste.
+const EK_MAKS = 4;
+function eierModell(own, name, info = {}) {
+  const D = [...own.direct].sort((a, b) => b.pct - a.pct), H = [...own.holds].sort((a, b) => b.pct - a.pct);
+  const restN = own.rest?.[0] || 0, holdN = Math.max(own.holdsN || 0, H.length), eiereN = D.length + restN;
+  const visD = eiereN > EK_MAKS ? EK_MAKS - 1 : D.length, visH = holdN > EK_MAKS ? EK_MAKS - 1 : H.length;
+  // En eier kan eie mer gjennom andre selskaper. Da er tallet i boksen den reelle andelen, som på personsidene.
+  const reell = d => (d.href && own.ult.find(u => u.href === d.href && u.paths?.length > 1 && u.pct - d.pct >= .05)) || null;
+  return { own, name, info, D, H, restN, holdN, eiereN, visD, visH, reell, std: D.length ? 'o0' : H.length ? 'e0' : null };
+}
+function eierkartHtml(M, valgt, sv = {}) {
+  const { own, name, info, D, H, restN, holdN, eiereN, visD, visH, reell } = M, nodes = [], links = [];
+  const over = D.length > 0, under = H.length > 0, c0 = over ? 1 : 0, andreN = eiereN - visD, merN = holdN - visH;
+  const andreP = D.slice(visD).reduce((x, d) => x + d.pct, 0) + (own.rest?.[1] || 0);
+  let pi = 0;
+  const boks = (n, fra, til, lb, tip) => { nodes.push({ ...n, pi: new Set([++pi]) }); links.push({ key: `l${pi}`, f: fra, t: til, w: 25, c: PATH_C[0], lb, pi: [pi], tip }); };
+  if (over) {
+    D.slice(0, visD).forEach((d, i) => { const u = reell(d);
+      boks({ id: `o${i}`, name: d.name, col: 0, ikon: d.type === 'p' || d.type === 'h' ? 'user' : 'bygg', sub: `${u ? 'Reell andel' : 'Eier'} <b class="num">${pcp(u ? u.pct : d.pct)}</b>` }, `o${i}`, 'S', pcp(d.pct), d.type === 'self' ? `${name} eier ${pcp(d.pct)} av egne aksjer` : `${d.name} eier ${pcp(d.pct)} av ${name}`); });
+    if (andreN > 0) boks({ id: 'andre', name: `${nf.format(andreN)} ${andreN === 1 ? 'annen aksjonær' : 'andre aksjonærer'}`, col: 0, blek: 1, ikon: 'users', sub: `Til sammen <b class="num">${pcp(andreP)}</b>` }, 'andre', 'S', pcp(andreP), `${nf.format(andreN)} andre eier ${pcp(andreP)} av ${name}`);
+  }
+  const midt = { id: 'S', name, col: c0, pe: 1, rot: 1,
+    sub: [info.form && `${esc(info.form)}${info.sted ? ` i ${esc(info.sted)}` : ''}`, holdN ? `Eier ${nf.format(holdN)} ${holdN === 1 ? 'selskap' : 'selskaper'} direkte` : eiereN ? `${nf.format(eiereN)} ${eiereN === 1 ? 'aksjonær' : 'aksjonærer'}` : ''].filter(Boolean).join('<br>') };
+  nodes.push(midt);
+  if (under) {
+    H.slice(0, visH).forEach((h, i) => boks({ id: `e${i}`, name: h.name, col: c0 + 1, sub: `Eies <b class="num">${pcp(h.pct)}</b>` }, 'S', `e${i}`, pcp(h.pct), `${name} eier ${pcp(h.pct)} av ${h.name}`));
+    if (merN > 0) boks({ id: 'mer', name: `${nf.format(merN)} ${merN === 1 ? 'selskap' : 'selskaper'} til`, col: c0 + 1, blek: 1, sub: H.slice(visH, visH + 2).map(h => esc(h.name)).join(', ') || 'Eies direkte' }, 'S', 'mer', '', `${name} eier ${nf.format(holdN)} selskaper direkte`);
+  }
+  midt.pi = new Set(links.flatMap(l => l.pi));
+  const G = { cols: c0 + 1 + (under ? 1 : 0), nodes, links, labs: [...(over ? ['Eiere'] : []), '', 'Eier selv'] };
+
+  // Kortet for det som er valgt i kartet
+  const rad = (k, v) => (v ? `<div class="mp"><div><span>${k}</span><span class="num">${v}</span></div></div>` : '');
+  const ramme = (etikett, tittel, inn, knapp = '') => `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">${etikett}</span><h4>${esc(tittel)}</h4>${inn}${knapp}</aside>`;
+  const tall = (p, tekst) => `<div class="map-tot"><div><b class="num">${pcp(p)}</b><span>${tekst}</span></div></div><span class="map-b"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></span>`;
+  const apne = (href, tekst) => (href ? `<a class="btn ghost sm" href="${href}">${tekst} ${ic('arrow')}</a>` : '');
+  const aksjer = x => (x.shares != null ? nf.format(x.shares) : '');
+  let kort = '';
+  if (valgt === 'andre') {
+    const rader = [...D.slice(visD).map(d => kortRad(d.href, d.name, pcp(d.pct))), ...(restN ? [kortRad('', `${nf.format(restN)} til`, pcp(own.rest[1]))] : [])];
+    const [liste, fot] = kortListe(rader, sv.side ?? -1, 6, 'ekside');
+    kort = ramme('Samlet i kartet', `${nf.format(andreN)} ${andreN === 1 ? 'annen aksjonær' : 'andre aksjonærer'}`, `<p class="map-smaa">Eier til sammen ${pcp(andreP)} av ${esc(name)}.</p><div class="map-paths">${liste}</div>${fot}`);
+  } else if (valgt === 'mer') {
+    const rader = [...H.slice(visH).map(h => kortRad(h.href, h.name, pcp(h.pct))), ...(holdN > H.length ? [kortRad('', `${nf.format(holdN - H.length)} ${holdN - H.length === 1 ? 'selskap' : 'selskaper'} til`, '')] : [])];
+    const [liste, fot] = kortListe(rader, sv.side ?? -1, 6, 'ekside');
+    kort = ramme('Samlet i kartet', `${nf.format(merN)} ${merN === 1 ? 'selskap' : 'selskaper'} til`, `<p class="map-smaa">${esc(name)} eier ${nf.format(holdN)} selskaper direkte.</p><div class="map-paths">${liste}</div>${fot}`);
+  } else if (valgt?.[0] === 'o') {
+    const d = D[+valgt.slice(1)], u = reell(d), veier = u ? Math.max(u.veier || 0, u.paths.length) : 1;
+    const kjent = u ? u.paths.reduce((x, p) => x + p.pct, 0) : 0;
+    const endret = own.src === 'reg' && own.prevYear && (d.prev == null ? `Ny i ${own.year}` : Math.abs(d.pct - d.prev) < .05 ? 'Uendret' : `${d.pct > d.prev ? 'Opp' : 'Ned'} ${dec(Math.abs(d.pct - d.prev), 1)} prosentpoeng, fra ${pcp(d.prev)}`);
+    kort = ramme('Valgt eier', d.name, `${tall(u ? u.pct : d.pct, d.type === 'self' ? 'Aksjer selskapet eier i seg selv' : `Eierandel i ${esc(name)}${u ? `, gjennom ${nf.format(veier)} veier` : ''}`)}
+      <div class="map-paths">${u ? `${u.paths.map(p => rad(p.via?.length ? `Via ${p.via.map(esc).join(' og ')}` : 'Direkte', `<b>${pcp(p.pct)}</b>`)).join('')}${veier > u.paths.length ? rad(`${nf.format(veier - u.paths.length)} ${veier - u.paths.length === 1 ? 'vei' : 'veier'} til`, `<b>${pcp(Math.max(0, u.pct - kjent))}</b>`) : ''}` : ''}
+      ${rad(u ? 'Aksjer direkte' : 'Aksjer', aksjer(d))}${rad(`Siden ${own.prevYear}`, endret)}
+      ${d.type === 'c' ? rad('Organisasjonsnummer', fmtOrg(d.id)) : d.type === 'f' ? rad('Utenlandsk eier', esc(d.place || '')) : d.type === 'h' ? rad('Skjult person', 'Har bedt om å ikke bli vist') : d.type === 'p' && (d.yr || d.place) ? rad(d.yr ? `Født ${esc(d.yr)}` : 'Bosted', esc(d.place || 'Ukjent sted')) : ''}</div>`,
+      apne(d.href, d.type === 'p' ? 'Åpne personen' : d.type === 'f' ? 'Åpne eieren' : 'Åpne selskapet'));
+  } else if (valgt?.[0] === 'e') {
+    const h = H[+valgt.slice(1)];
+    kort = ramme('Valgt selskap', h.name, `${tall(h.pct, `Eies av ${esc(name)}`)}<div class="map-paths">${rad('Aksjer', aksjer(h))}${/^\d{9}$/.test(h.id) ? rad('Organisasjonsnummer', fmtOrg(h.id)) : ''}</div>`, apne(h.href, 'Åpne selskapet'));
+  }
+  return `<div class="ov-m"><div class="map-grid lv">${flowBox(G, 'map lv')}${kort}</div></div>`;
+}
+// Kartet på siden. Som på personsidene er den største eieren valgt fra start på store skjermer. På mobil åpnes kortet
+// nederst på skjermen når man trykker på en boks.
+function eierkart(boks, M) {
+  if (!boks) return;
+  let valgt = kartSmal.matches ? null : M.std, side = -1;
+  const paint = () => {
+    const fl = $('.flow', boks); if (!fl) return;
+    drawFlow(fl); restore();
+    $$('.fn', fl).forEach(f => f.classList.toggle('is-sel', f.dataset.n === valgt));
+  };
+  // Alle boksene er like tydelige. Bare streken til den valgte er mørkere.
+  const restore = () => { const fl = $('.flow', boks), pi = $$('.fn', boks).find(f => f.dataset.n === valgt)?.dataset.pi; hlFlow(fl, null); if (pi) $$(`.flow-l [data-pi="${pi}"]`, boks).forEach(x => x.classList.add('hl')); };
+  const tegn = ny => { boks.innerHTML = eierkartHtml(M, valgt, { side, ny }); requestAnimationFrame(paint); };
+  const lukk = fokus => { const n = valgt; valgt = null; tegn(); if (fokus) $$('.fn', boks).find(f => f.dataset.n === n)?.focus({ preventScroll: true }); };
+  boks.addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    const b = e.target.closest('[data-ekside]'); if (b) { side = kortBla(side, b.dataset.ekside); tegn(); return; }
+    if (e.target.closest('[data-kort-lukk]')) { lukk(true); return; }
+    const f = e.target.closest('.fn');
+    if (f && f.dataset.n !== 'S' && f.dataset.n !== valgt) { const ny = !valgt; valgt = f.dataset.n; side = -1; tegn(ny); kortSynlig(boks, valgt, window); }
+    else if (!f && valgt && kartSmal.matches && e.target.closest('.flow')) lukk(true);
+  });
+  kartFolg(boks, { paint, restore, bredde: () => { valgt = kartSmal.matches ? null : M.std; tegn(); }, borte: () => { if (valgt && kartSmal.matches) lukk(); } });
+  tegn();
+}
+// Listene under kartet: de største eierne gjennom alle ledd, de direkte aksjonærene og selskapene det eier selv. Man bytter
+// med bryteren, som på personsidene. Hver liste viser 20 om gangen. hale er raden som samler dem registeret ikke gir hver
+// for seg, og den står på siste side.
 const EIE_SIDE = 20;
-let eieL = {};
+let eieL = [], eieV = 0;
 const eieSider = l => Math.max(1, Math.ceil(l.rader.length / EIE_SIDE));
-const eieRader = l => l.rader.slice(l.side * EIE_SIDE, (l.side + 1) * EIE_SIDE).join('') + (l.side === eieSider(l) - 1 ? l.hale : '');
-const eieTeller = l => { const n = l.rader.length, fra = l.side * EIE_SIDE + 1, til = Math.min(n, (l.side + 1) * EIE_SIDE);
-  return `${nf.format(fra)}${til > fra ? `–${nf.format(til)}` : ''} av ${l.hale ? `de ${nf.format(n)} største` : nf.format(n)}`; };
-const eiePiler = k => { const l = eieL[k];
-  return eieSider(l) < 2 ? '' : `<div class="map-sider eie-sider"><button type="button" class="rbtn" data-eie="${k}" data-steg="-1" aria-label="Forrige side" disabled>${ic('left')}</button><span class="num" aria-live="polite">${eieTeller(l)}</span><button type="button" class="rbtn" data-eie="${k}" data-steg="1" aria-label="Neste side">${ic('right')}</button></div>`; };
-function eieBla(knapp) {
-  const k = knapp.dataset.eie, l = eieL[k], del = knapp.closest('[data-eie-del]');
-  if (!l || !del) return;
-  l.side = Math.min(eieSider(l) - 1, Math.max(0, l.side + +knapp.dataset.steg));
-  $(`#eie-${k}`).innerHTML = eieRader(l);
-  $('.eie-sider span', del).textContent = eieTeller(l);
-  const [forrige, neste] = $$('.eie-sider .rbtn', del);
-  forrige.disabled = l.side === 0; neste.disabled = l.side === eieSider(l) - 1;
-  if (knapp.disabled) (knapp === neste ? forrige : neste).focus({ preventScroll: true });
-  const rull = $('.eie-rull', del);
-  if (rull) rull.scrollTop = 0; // toningen nederst oppdateres av eieToning
-  else if (del.getBoundingClientRect().top < 120) del.scrollIntoView({ block: 'start', behavior: 'instant' });
+function eieListe() {
+  const l = eieL[eieV], n = l.rader.length, siste = l.side === eieSider(l) - 1, fra = l.side * EIE_SIDE + 1, til = Math.min(n, (l.side + 1) * EIE_SIDE);
+  const vis = [...l.rader.slice(fra - 1, til), ...(siste && l.hale ? [l.hale] : [])];
+  const pil = (steg, av) => `<button type="button" class="rbtn" data-eie-steg="${steg}" aria-label="${steg < 0 ? 'Forrige' : 'Neste'} side"${av ? ' disabled' : ''}>${ic(steg < 0 ? 'left' : 'right')}</button>`;
+  // Lange lister står i to kolonner på store skjermer
+  return `${l.hode ? `<table class="own-t"><thead><tr>${l.hode}</tr></thead><tbody>${vis.join('')}</tbody></table>` : `<ul class="ee-l${vis.length > 6 ? ' to' : ''}" style="--r:${Math.ceil(vis.length / 2)}">${vis.join('')}</ul>`}
+    ${eieSider(l) < 2 ? '' : `<div class="map-sider eie-sider">${pil(-1, l.side === 0)}<span class="num" aria-live="polite">${nf.format(fra)}${til > fra ? `–${nf.format(til)}` : ''} av ${l.hale ? `de ${nf.format(n)} største` : nf.format(n)}</span>${pil(1, siste)}</div>`}`;
 }
-// Listen over de største eierne tones ut nederst så lenge det er mer å rulle til
-function eieToning() {
-  const r = $('.eie-rull'); if (!r) return;
-  const f = () => r.classList.toggle('bunn', r.scrollTop + r.clientHeight >= r.scrollHeight - 4);
-  r.addEventListener('scroll', f, { passive: true });
-  if (typeof ResizeObserver !== 'function') { f(); return; }
-  const ro = new ResizeObserver(f); ro.observe(r); ro.observe(r.firstElementChild);
-  pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
+function eieTegn() { $('#eie-p').textContent = eieL[eieV].tekst || ''; $('#eie').innerHTML = eieListe(); }
+function eieBla(steg) {
+  const l = eieL[eieV], boks = $('#eie');
+  if (!l || !boks) return;
+  l.side = Math.min(eieSider(l) - 1, Math.max(0, l.side + steg));
+  eieTegn();
+  ($(`[data-eie-steg="${steg}"]:not(:disabled)`, boks) || $('[data-eie-steg]:not(:disabled)', boks))?.focus({ preventScroll: true });
+  if (boks.getBoundingClientRect().top < 120) boks.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
-const eieIngress = 'De største eierne er regnet ut gjennom alle ledd, også via holdingselskaper.';
-function ownershipBlock(own, name, info = {}) {
+function eieVelg(knapp) {
+  if (+knapp.dataset.eieV === eieV) return;
+  eieV = +knapp.dataset.eieV;
+  $$('#eie-seg button').forEach(x => { x.classList.toggle('on', x === knapp); x.setAttribute('aria-selected', x === knapp); });
+  thumb($('#eie-seg')); eieTegn();
+}
+function ownershipBlock(own, name) {
   const badge = own.src === 'reg' ? `<span class="chip">Aksjonærregisteret ${own.year}</span>` : own.src === 'demo' ? '<span class="demo">Eksempeldata</span>' : '';
-  const head = `<div class="block-h"><div><h2 class="h2">Hvem eier ${esc(name)}?</h2><p>${own.src === 'reg' ? `Per 31.12.${own.year}. ` : ''}${eieIngress}</p></div>${badge}</div>`;
+  const tom = !own.src || own.none;
+  const head = `<div class="block-h"><div><h2 class="h2">Hvem eier ${esc(name)}?</h2><p>${own.src === 'reg' ? `Per 31.12.${own.year}. ` : ''}${tom ? '' : eieIngress}</p></div>${badge}</div>`;
   if (!own.src) return head + `<div class="glass card own-empty"><div><b>Klarte ikke å hente eierne akkurat nå</b><p class="muted">Prøv igjen om litt.</p></div><button class="btn" type="button" onclick="location.reload()">Prøv igjen</button></div>`;
   if (own.none) return head + `<div class="glass card own-empty"><div><b>Ikke i aksjonærregisteret</b><p class="muted">Registeret gjelder aksjeselskaper. ${esc(name)} har ingen registrerte aksjonærer for ${own.year}.</p></div></div>`;
   const chg = d => {
@@ -1982,87 +2068,26 @@ function ownershipBlock(own, name, info = {}) {
     const x = d.pct - d.prev;
     return Math.abs(x) < .05 ? '' : `<span class="${x > 0 ? 'up' : 'dn'}">${trend(x > 0)}${dec(Math.abs(x), 1)} pp</span>`;
   };
-  const sub = d => (d.type === 'p' ? [d.yr && `Født ${d.yr}`, d.place].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
-  const aksjer = d => (d.shares != null ? `<br>${nf.format(d.shares)} aksjer` : '');
-  const ndTekst = d => (d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'p' ? [d.yr && `Født ${d.yr}`, esc(d.place)].filter(Boolean).join(' · ') || 'Person'
-    : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
-  const node = ({ href, ikon, navn, tekst, pct, blek }) => { const t = href ? 'a' : 'div';
-    return `<${t} class="nd${blek ? ' blek' : ''}"${href ? ` href="${href}"` : ''}${pct ? ` data-pct="${pct}"` : ''}><div class="nd-h">${ic(ikon)}<span>${esc(navn)}</span>${pct ? `<b class="nd-pct">${pct}</b>` : ''}</div><div class="nd-p">${tekst}</div></${t}>`; };
-  const eiere = own.direct.filter(d => d.type !== 'self').sort((a, b) => b.pct - a.pct), egne = own.direct.find(d => d.type === 'self');
-  const ovre = eiere.slice(0, egne ? 3 : eiere.length > 4 ? 3 : 4).map(d => node({ href: d.href, ikon: d.type === 'p' || d.type === 'h' ? 'user' : 'bygg', navn: d.name, tekst: ndTekst(d) + aksjer(d), pct: pcp(d.pct) }));
-  const andreN = eiere.length - ovre.length + (own.rest?.[0] || 0), andreP = eiere.slice(ovre.length).reduce((x, d) => x + d.pct, 0) + (own.rest?.[1] || 0);
-  if (egne) ovre.push(node({ ikon: 'bygg', navn: 'Egne aksjer', tekst: ndTekst(egne) + aksjer(egne), pct: pcp(egne.pct), blek: true }));
-  else if (andreN > 0) ovre.push(node({ ikon: 'users', navn: `${nf.format(andreN)} andre aksjonærer`, tekst: 'Til sammen', pct: pcp(andreP), blek: true }));
-  const datter = [...own.holds].sort((a, b) => b.pct - a.pct), holdN = Math.max(own.holdsN || 0, datter.length);
-  const nedre = datter.slice(0, holdN > 4 ? 3 : 4).map(h => node({ href: h.href, ikon: 'bygg', navn: h.name, tekst: `Org.nr ${fmtOrg(h.id)}`, pct: pcp(h.pct) }));
-  if (holdN > 4) nedre.push(node({ ikon: 'pluss', navn: `${nf.format(holdN - 3)} selskaper til`, tekst: `${esc(name)} eier ${nf.format(holdN)} selskaper direkte`, blek: true }));
-  const antallEiere = own.direct.length + (own.rest?.[0] || 0);
-  const midtTekst = [info.form && `${esc(info.form)}${info.sted ? ` i ${esc(info.sted)}` : ''}`, holdN ? `Eier ${nf.format(holdN)} ${holdN === 1 ? 'selskap' : 'selskaper'} direkte` : antallEiere ? `${nf.format(antallEiere)} ${antallEiere === 1 ? 'aksjonær' : 'aksjonærer'}` : ''].filter(Boolean).join('<br>');
-  const midt = `<div class="nd nd-c" id="ek-c"><div class="shade"></div><div class="nd-h"><span class="ek-flis">${KLOVER_SVG}</span><span>${esc(name)}</span></div>${midtTekst ? `<div class="nd-p">${midtTekst}</div>` : ''}</div>`;
-  const kart = (ovre.length || nedre.length) ? `<div class="ek" id="ek"><svg class="ek-l" aria-hidden="true"><defs><marker id="pilhode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
-      ${ovre.length ? `<div class="ek-rad ek-eiere">${ovre.join('')}</div>` : ''}<div class="ek-rad ek-midt">${midt}</div>${nedre.length ? `<div class="ek-rad ek-datter">${nedre.join('')}</div>` : ''}</div>` : '';
-  // De største eierne, til høyre for kartet
+  const sub = d => (d.type === 'p' ? [d.yr && `Født ${d.yr}`, esc(d.place)].filter(Boolean).join(' · ') : d.type === 'c' ? `Org.nr ${fmtOrg(d.id)}` : d.type === 'f' ? `Utenlandsk${d.place ? ` · ${esc(d.place)}` : ''}` : d.type === 'self' ? 'Selskapets egne aksjer' : d.type === 'h' ? 'Har bedt om å ikke bli vist' : '');
   const viaTekst = u => { const p = (u.paths || [])[0], til = (u.veier || u.paths?.length || 1) - 1;
     return u.type === 'self' ? '' : u.type === 'f' ? 'Utenlandsk eier' : u.type === 'h' ? 'Har bedt om å ikke bli vist' : u.type === 'c' ? 'Ingen eiere i registeret'
       : `${p?.via?.length ? `Via ${esc(p.via[0])}` : 'Direkte'}${til > 0 ? ` og ${til === 1 ? 'én vei' : `${nf.format(til)} veier`} til` : ''}`; };
   const navn = (n, under, href) => { const t = href ? 'a' : 'span'; return `<${t} class="ee-n"${href ? ` href="${href}"` : ''}><span title="${esc(n)}">${esc(n)}</span>${under ? `<small>${under}</small>` : ''}</${t}>`; };
   const eeRad = (n, under, href, pct, x) => `<li${x ? ' class="ee-x"' : ''}>${navn(n, under, href)}<span class="ee-b"><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></span><b class="num">${pcp(pct)}</b></li>`;
-  const U = own.ult.filter(u => u.type !== 'rest'), rest = own.ult.find(u => u.type === 'rest');
-  // Direkte aksjonærer og selskapene det eier selv, under kartet
-  const endring = own.src === 'reg' && own.prevYear, D = [...own.direct].sort((a, b) => b.pct - a.pct);
   const tr = (href, celler, x) => `<tr${x ? ' class="own-x"' : ''}${href ? ` data-href="${href}"` : ''}>${celler}</tr>`;
-  eieL = {
-    s: { side: 0, rader: U.map(u => eeRad(u.name, viaTekst(u), u.href, u.pct, u.type === 'self')), hale: rest ? eeRad(andreEiere(rest.andre), '', '', rest.pct, true) : '' },
-    d: { side: 0, rader: D.map(d => tr(d.href, `<td>${navn(d.name, sub(d), d.href)}</td><td class="sh num">${d.shares != null ? nf.format(d.shares) : ''}</td><td class="num">${pcp(d.pct)}</td>${endring ? `<td class="ch num">${chg(d)}</td>` : ''}`)),
+  const U = own.ult.filter(u => u.type !== 'rest'), rest = own.ult.find(u => u.type === 'rest'), endring = own.src === 'reg' && own.prevYear;
+  const D = [...own.direct].sort((a, b) => b.pct - a.pct), H = [...own.holds].sort((a, b) => b.pct - a.pct), holdN = Math.max(own.holdsN || 0, H.length);
+  eieV = 0;
+  eieL = [
+    U.length && { t: 'Største eiere', tekst: 'Regnet ut gjennom alle ledd, også via holdingselskaper.', rader: U.map(u => eeRad(u.name, viaTekst(u), u.href, u.pct, u.type === 'self')), hale: rest ? eeRad(andreEiere(rest.andre), '', '', rest.pct, true) : '' },
+    D.length && { t: 'Direkte aksjonærer', n: D.length + (own.rest?.[0] || 0), hode: `<th>Eier</th><th class="sh">Aksjer</th><th>Andel</th>${endring ? `<th class="ch">Fra ${own.prevYear}</th>` : ''}`,
+      rader: D.map(d => tr(d.href, `<td>${navn(d.name, sub(d), d.href)}</td><td class="sh num">${d.shares != null ? nf.format(d.shares) : ''}</td><td class="num">${pcp(d.pct)}</td>${endring ? `<td class="ch num">${chg(d)}</td>` : ''}`)),
       hale: own.rest ? tr('', `<td>${navn(`${nf.format(own.rest[0])} ${own.rest[0] === 1 ? 'annen aksjonær' : 'andre aksjonærer'}`)}</td><td class="sh"></td><td class="num">${pcp(own.rest[1])}</td>${endring ? '<td class="ch"></td>' : ''}`, true) : '' },
-    e: { side: 0, rader: datter.map(h => tr(h.href, `<td>${navn(h.name, `Org.nr ${fmtOrg(h.id)}`, h.href)}</td><td class="num">${pcp(h.pct)}</td>`)),
-      hale: holdN > datter.length ? tr('', `<td>${navn(`${nf.format(holdN - datter.length)} ${holdN - datter.length === 1 ? 'selskap' : 'selskaper'} til`)}</td><td></td>`, true) : '' },
-  };
-  // Har selskapet få eiere og eier andre selskaper, står de også i listen, så den ikke blir nesten tom
-  const VIS_E = 6, under = U.length <= 3 && !rest && datter.length ? `<h3 class="eie-h eie-u">Eier selv</h3><ul class="ee-l">${datter.slice(0, VIS_E).map(h => eeRad(h.name, `Org.nr ${fmtOrg(h.id)}`, h.href, h.pct)).join('')}${holdN > VIS_E ? `<li class="ee-x">${navn(`${nf.format(holdN - VIS_E)} ${holdN - VIS_E === 1 ? 'selskap' : 'selskaper'} til`)}</li>` : ''}</ul>` : '';
-  const liste = U.length ? `<section class="eie-liste" data-eie-del><div class="eie-in"><h3 class="eie-h">Største eiere</h3><div class="eie-rull" tabindex="0" role="region" aria-label="Største eiere"><div><ul class="ee-l" id="eie-s">${eieRader(eieL.s)}</ul>${under}</div></div>${eiePiler('s')}</div></section>` : '';
-  const tabell = (k, tittel, hode) => `<div class="eie-del" data-eie-del>${tittel ? `<h3 class="eie-h">${tittel}</h3>` : ''}<table class="own-t"><thead><tr>${hode}</tr></thead><tbody id="eie-${k}">${eieRader(eieL[k])}</tbody></table>${eiePiler(k)}</div>`;
-  const begge = D.length && datter.length;
-  const alle = D.length || datter.length ? `<button class="eie-fot" type="button" data-eie-alle aria-expanded="false" aria-controls="eie-alle"><span>${D.length ? `<span>Direkte aksjonærer <b class="num">${nf.format(antallEiere)}</b></span>` : ''}${datter.length ? `<span>Eier selv <b class="num">${nf.format(holdN)}</b></span>` : ''}</span>${ic('down')}</button>
-    <div class="eie-alle${begge ? ' to' : ''}" id="eie-alle" hidden>${D.length ? tabell('d', begge && 'Direkte aksjonærer', `<th>Eier</th><th class="sh">Aksjer</th><th>Andel</th>${endring ? `<th class="ch">Fra ${own.prevYear}</th>` : ''}`) : ''}${datter.length ? tabell('e', begge && `${esc(name)} eier selv`, '<th>Selskap</th><th>Andel</th>') : ''}</div>` : '';
-  return head + `<div class="eie">${kart || liste ? `<div class="eie-topp${kart && liste ? '' : ' en'}">${kart}${liste}</div>` : ''}${alle}</div>`;
-}
-// Linjene i eierkartet: fra hver eier ned til selskapet og fra selskapet ned til det det eier, med prosenten i en mørk pille.
-// Tegnes på nytt når kartet endrer størrelse. På smale skjermer er kartet en liste uten linjer (CSS).
-function eierkart(ek) {
-  if (!ek) return;
-  const svg = $('.ek-l', ek), midt = $('#ek-c', ek);
-  const tegn = () => {
-    $$('.e', svg).forEach(p => p.remove());
-    $$('.pill-d', ek).forEach(p => p.remove());
-    if (!ek.isConnected || ek.offsetParent === null || innerWidth <= 760) return;
-    const o = ek.getBoundingClientRect(), c = midt.getBoundingClientRect();
-    const linje = (x1, y1, x2, y2, pct, blek) => {
-      const k = (y2 - y1) * .55;
-      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p.setAttribute('d', `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2 - 3}`);
-      p.setAttribute('class', `e${blek ? ' blek' : ''}`);
-      p.setAttribute('marker-end', 'url(#pilhode)');
-      svg.appendChild(p);
-      if (!pct) return;
-      const sp = document.createElement('span');
-      sp.className = `pill-d${blek ? ' blek' : ''}`;
-      sp.textContent = pct;
-      sp.style.left = `${(x1 + x2) / 2}px`;
-      sp.style.top = `${(y1 + y2) / 2}px`;
-      ek.appendChild(sp);
-    };
-    const ov = $$('.ek-eiere .nd', ek);
-    ov.forEach((n, i) => { const r = n.getBoundingClientRect(); linje(r.left - o.left + r.width / 2, r.bottom - o.top, c.left - o.left + c.width * (i + 1) / (ov.length + 1), c.top - o.top, n.dataset.pct, n.classList.contains('blek')); });
-    const ne = $$('.ek-datter .nd', ek);
-    ne.forEach((n, i) => { const r = n.getBoundingClientRect(); linje(c.left - o.left + c.width * (i + 1) / (ne.length + 1), c.bottom - o.top, r.left - o.left + r.width / 2, r.top - o.top, n.dataset.pct, n.classList.contains('blek')); });
-  };
-  if (typeof ResizeObserver === 'function') {
-    const ro = new ResizeObserver(() => requestAnimationFrame(tegn));
-    ro.observe(ek);
-    pageAC.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
-  } else tegn();
-  document.fonts?.ready.then(tegn);
+    H.length && { t: 'Eier selv', n: holdN, tekst: `Selskaper ${name} eier direkte.`, rader: H.map(h => eeRad(h.name, `Org.nr ${fmtOrg(h.id)}`, h.href, h.pct)), hale: holdN > H.length ? `<li class="ee-x">${navn(`${nf.format(holdN - H.length)} ${holdN - H.length === 1 ? 'selskap' : 'selskaper'} til`)}</li>` : '' },
+  ].filter(Boolean).map(l => ({ ...l, side: 0 }));
+  if (!eieL.length) return head;
+  const topp = eieL.length > 1 ? `<div class="seg" id="eie-seg" data-thumb role="tablist" aria-label="Visning">${eieL.map((l, i) => `<button type="button" role="tab" data-eie-v="${i}"${i ? '' : ' class="on"'} aria-selected="${!i}">${l.t}${l.n ? ` <span class="num">${nf.format(l.n)}</span>` : ''}</button>`).join('')}</div>` : `<h3>${eieL[0].t}</h3>`;
+  return `${head}<div id="ek"></div><div class="tv-bar eie-bar">${topp}<p id="eie-p">${esc(eieL[0].tekst || '')}</p></div><div class="eie" id="eie">${eieListe()}</div>`;
 }
 // Kjønn i styret, anslått ut fra fornavn: Brønnøysundregistrene oppgir ikke kjønn.
 // Listene er vanlige fornavn i Norge. Navn som ikke står her, eller brukes av begge kjønn, regnes som ukjent.
@@ -2322,7 +2347,7 @@ const CO_NOKKEL = ['Driftsinntekter', 'Driftsresultat', 'Årsresultat', 'Sum ege
 const coFaner = (demo, byraa) => (demo ? [['eiere', 'Eiere', 'tree']] : [['oversikt', 'Oversikt', 'grid'], ['regnskap', 'Regnskap', 'chart'], ['eiere', 'Eiere', 'tree'], ['roller', 'Roller', 'users'], ['hendelser', 'Hendelser', 'clock'], ...(byraa ? [['kd', 'Kunder', 'kunder']] : [])]);
 const coMeny = (tabs, aar = '') => `<nav class="subnav glass-hi" aria-label="Seksjoner"><button class="sn-cur" type="button" data-sncur aria-expanded="false" aria-controls="sn-tabs"><span id="sn-cur-t">${tabs[0][1]}</span>${ic('down')}</button>
       <div class="tabs" id="sn-tabs" data-thumb>${tabs.map(([k, t, icn], i) => `<a href="javascript:void 0" data-go="${k}" class="${i ? '' : 'on'}"><span class="sn-i">${ic(icn)}</span><span class="sn-t">${t}</span></a>`).join('')}</div>${aar}</nav>`;
-const eiereSkjelett = name => `<div class="block-h"><div><h2 class="h2">${name ? `Hvem eier ${esc(name)}?` : skI('min(420px,70%)')}</h2><p>${eieIngress}</p></div></div><div class="eie"><div class="eie-topp"><div class="ek"></div><section class="eie-liste"><div class="eie-in"><h3 class="eie-h">Største eiere</h3>${skelRows(5)}</div></section></div></div>`;
+const eiereSkjelett = name => `<div class="block-h"><div><h2 class="h2">${name ? `Hvem eier ${esc(name)}?` : skI('min(420px,70%)')}</h2><p>${eieIngress}</p></div></div><div class="map-grid"><div class="flow eie-sk"></div><div class="eie-sk-kort">${skelRows(4)}</div></div>`;
 const rollerSkjelett = () => `<div class="block-h"><div><h2 class="h2">Hvem leder selskapet?</h2></div><span class="muted" style="font-size:10.56px">Kilde: Enhetsregisteret</span></div><div class="glass card">${skelRows(4)}</div>`;
 // Siden før Enhetsregisteret har svart: organisasjonsnummeret er kjent, resten er skjelett
 const coSkjelett = id => `<div class="co-page">
@@ -2511,9 +2536,8 @@ async function company(id) {
     const mr = e.target.closest('[data-more-roles]');
     if (mr) { const m = mr.parentElement.querySelector('.pp-more'); m.hidden = !m.hidden; mr.textContent = m.hidden ? `Vis alle ${mr.parentElement.querySelectorAll('.pp').length}` : 'Vis færre'; }
     // Eierkortet: raden nederst åpner de direkte aksjonærene, og pilene blar i listene
-    const oa = e.target.closest('[data-eie-alle]');
-    if (oa) { const l = $('#eie-alle'); l.hidden = !l.hidden; oa.setAttribute('aria-expanded', !l.hidden); }
-    const bla = e.target.closest('[data-eie]'); if (bla) eieBla(bla);
+    const ev = e.target.closest('[data-eie-v]'); if (ev) eieVelg(ev);
+    const bla = e.target.closest('[data-eie-steg]'); if (bla) eieBla(+bla.dataset.eieSteg);
     const mo = e.target.closest('[data-more]');
     if (mo) { const d = $('#desc'); d.classList.toggle('open'); mo.textContent = d.classList.contains('open') ? 'Vis mindre' : 'Vis mer'; }
     const cp = e.target.closest('[data-copy]');
@@ -2551,8 +2575,9 @@ async function company(id) {
   // 3. Eiere, konsernkartet og roller
   const own = await ownP;
   if (sig.aborted) return;
-  $('#eiere').innerHTML = ownershipBlock(own, name, { form: ent?.organisasjonsform?.beskrivelse, sted: nice(ent?.forretningsadresse?.kommune || '') });
-  eierkart($('#ek')); eieToning();
+  $('#eiere').innerHTML = ownershipBlock(own, name);
+  eierkart($('#ek'), eierModell(own, name, { form: ent?.organisasjonsform?.beskrivelse, sted: nice(ent?.forretningsadresse?.kommune || '') }));
+  thumb($('#eie-seg'));
   // Konsernkart når Brønnøysund har konsernstruktur for selskapet. Ellers eierkart når selskapet eier aksjer i andre
   // selskaper: det samme kartet over alt selskapet eier, fra Aksjonærregisteret, uten selskapene over.
   const KM = konsernModell(await ksP, id);
@@ -2614,10 +2639,11 @@ function fullGraph(tree, agg, pname, max = 14) {
 // Store kart (klassen «lv»): ett ledd per rad, med en etikett som sier hvor langt fra personen leddet er
 const lvLab = i => (i === 1 ? 'Eier direkte' : i === 2 ? 'Gjennom ett selskap' : `Gjennom ${i - 1} selskaper`);
 // Ikonet i boksen: kløveren for selskapet kartet starter fra, initialene for en person, ellers et bygg
-const flytIkon = n => (n.blek ? ic('pluss') : n.rot || n.midt ? `<span class="fn-fl">${KLOVER_SVG}</span>` : n.pe ? `<span class="fn-fl">${esc(ini(n.name))}</span>` : ic('bygg'));
+const flytIkon = n => (n.ikon ? ic(n.ikon) : n.blek ? ic('pluss') : n.rot || n.midt ? `<span class="fn-fl">${KLOVER_SVG}</span>` : n.pe ? `<span class="fn-fl">${esc(ini(n.name))}</span>` : ic('bygg'));
 function flowBox(G, cls = '') {
-  const lv = /\blv\b/.test(cls);
-  const colsHtml = Array.from({ length: G.cols }, (_, i) => `<div class="fcol${lv && G.nodes.filter(n => n.col === i).length > 6 ? ' many' : ''}">${lv && i ? `<span class="fl-lab">${lvLab(i)}</span>` : ''}${G.nodes.filter(n => n.col === i).map(n => `<button type="button" class="fn${n.pe ? ' pe' : ''}${n.rot ? ' rot' : ''}${n.midt ? ' midt' : ''}${n.blek ? ' blek' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}">
+  // G.labs: egne etiketter for radene, ellers hvor langt fra personen leddet er
+  const lv = /\blv\b/.test(cls), lab = i => (G.labs ? G.labs[i] : i ? lvLab(i) : '');
+  const colsHtml = Array.from({ length: G.cols }, (_, i) => `<div class="fcol${lv && G.nodes.filter(n => n.col === i).length > 6 ? ' many' : ''}">${lv && lab(i) ? `<span class="fl-lab">${lab(i)}</span>` : ''}${G.nodes.filter(n => n.col === i).map(n => `<button type="button" class="fn${n.pe ? ' pe' : ''}${n.rot ? ' rot' : ''}${n.midt ? ' midt' : ''}${n.blek ? ' blek' : ''}" data-n="${esc(n.id)}" data-pi="${[...n.pi].join(',')}">
       <span class="fn-hd">${flytIkon(n)}<span class="fn-n">${esc(n.name)}</span></span>${n.sub ? `<span class="fn-s">${n.sub}</span>` : ''}</button>`).join('')}</div>`).join('');
   const L = G.links.map(({ key, f, t, w, c, lb, pi, tip }) => ({ key, f, t, w, c, lb, pi, tip }));
   return `<div class="flow ${cls}" style="--cols:${G.cols}" data-links='${esc(JSON.stringify(L))}'><svg class="flow-l"></svg>${colsHtml}<div class="ftip" hidden></div></div>`;
@@ -2690,6 +2716,28 @@ function hlFlow(box, pis) {
     el.classList.toggle('dim', !on); el.classList.toggle('hl', !!pis && on);
   });
 }
+// Felles for kartene på person- og selskapssidene. bredde: bredden endrer seg (telefonen snus), så det første selskapet
+// velges igjen, eller ingen på smal skjerm. borte: man har rullet bort fra kartet, og kortet lukkes på mobil. paint:
+// strekene tegnes på nytt når kartet endrer størrelse. restore: fremhevingen når musa ikke peker på noe.
+function kartFolg(boks, { paint, restore, bredde, borte }) {
+  const signal = pageAC.signal;
+  kartSmal.addEventListener('change', bredde, { signal });
+  if (window.IntersectionObserver) { const io = new IntersectionObserver(([x]) => { if (!x.isIntersecting) borte(); }, { rootMargin: '-90px 0px 0px' }); io.observe(boks); signal.addEventListener('abort', () => io.disconnect()); }
+  // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
+  const hover = matchMedia('(hover: hover)').matches;
+  boks.addEventListener('pointermove', e => {
+    if (!hover) return;
+    const fl = e.target.closest('.flow'), tp = fl && $('.ftip', fl), h = e.target.closest('[data-ftip]');
+    if (tp) { if (h) { const R = fl.getBoundingClientRect(); tp.textContent = h.dataset.ftip; tp.hidden = false; tp.style.left = `${e.clientX - R.left}px`; tp.style.top = `${e.clientY - R.top}px`; } else tp.hidden = true; }
+    const el = fl && e.target.closest('[data-pi]');
+    if (el && fl.contains(el)) hlFlow(fl, el.dataset.pi.split(',').map(Number)); else restore();
+  });
+  boks.addEventListener('pointerleave', () => { restore(); $$('.ftip', boks).forEach(x => { x.hidden = true; }); });
+  let raf = 0;
+  const tegn = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
+  if (window.ResizeObserver) { const ro = new ResizeObserver(tegn); ro.observe(boks); signal.addEventListener('abort', () => ro.disconnect()); }
+  document.fonts?.ready.then(tegn);
+}
 // Hele eierkartet: alt personen eier i ett diagram – trykk på et selskap for å se regnestykket
 // Små aksjeposter: selskaper personen eier direkte, under 1 %, uten noe under seg i kartet og uten større eierskap
 // gjennom andre selskaper (som regel aksjer i børsnoterte selskaper). Fra to slike samles de i én boks i kartet.
@@ -2702,16 +2750,47 @@ const smaaPoster = (tree, agg) => {
 // lukkes med krysset, ved å dra det ned, eller med et trykk i kartet utenfor boksene. ny: kortet glir inn når det
 // åpnes, men ikke når man bytter selskap.
 const kartSmal = matchMedia('(max-width:900px)');
+const kartLigg = matchMedia('(max-width:900px) and (max-height:480px) and (orientation:landscape)');
 const kortTopp = '<span class="kort-dra" aria-hidden="true"></span>';
-const kortLukk = () => `<button type="button" class="kort-lukk" data-kort-lukk aria-label="Lukk kortet">${ic('x')}</button>`;
+// I modalene er det allerede et kryss som lukker hele kartet, så der er knappen en pil ned
+const kortLukk = modal => `<button type="button" class="kort-lukk" data-kort-lukk aria-label="${modal ? 'Skjul' : 'Lukk'} kortet">${ic(modal ? 'down' : 'x')}</button>`;
+// I modalene fyller kartet hele skjermen på mobil. Kortet flyttes ut av delen som ruller og blir den nederste delen av
+// modalen, så det ikke er et kort oppå et kort.
+function kortDokk(d) {
+  $$(':scope>.map-card', d).forEach(x => x.remove());
+  const kort = kartSmal.matches && $('.map-card', d);
+  if (kort) d.append(kort);
+}
+// Radene i kortet: selskaper og eiere man kan gå til. Uten adresse er raden bare tekst.
+const kortRad = (href, navn, tekst) => { const t = href ? 'a' : 'div';
+  return `<${t} class="mp${href ? ' kons-mp' : ''}"${href ? ` href="${href}"` : ''}><div><span>${esc(navn)}</span><span class="num">${tekst}</span></div></${t}>`; };
+// Listen i kortet: de n første radene, og «Vis flere» som viser 20 om gangen, med piler når det er flere enn 20.
+// side -1 er den korte listen. attr er data-attributtet på knappene. Gir listen og knappene under.
+function kortListe(rader, side, n, attr) {
+  const SIDE = 20;
+  if (side < 0) return [rader.slice(0, n).join(''), rader.length > n ? `<button type="button" class="btn ghost sm map-mer" data-${attr}="mer">Vis flere (${nf.format(rader.length - n)})</button>` : ''];
+  const sider = Math.ceil(rader.length / SIDE), si = Math.min(side, sider - 1);
+  return [rader.slice(si * SIDE, si * SIDE + SIDE).join(''), `${sider > 1 ? `<div class="map-sider"><button type="button" class="rbtn" data-${attr}="-1" aria-label="Forrige side"${si === 0 ? ' disabled' : ''}>${ic('left')}</button>
+        <span class="num">${nf.format(si * SIDE + 1)}–${nf.format(Math.min(rader.length, (si + 1) * SIDE))} av ${nf.format(rader.length)}</span>
+        <button type="button" class="rbtn" data-${attr}="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ic('right')}</button></div>` : ''}
+      <button type="button" class="lnk map-faerre" data-${attr}="faerre">Vis færre</button>`];
+}
+const kortBla = (side, v) => (v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, side + +v));
 // Kortet skal ikke dekke selskapet man trykket på: rull det opp hvis det ligger bak
 function kortSynlig(rot, id, rull) {
   if (!kartSmal.matches) return;
   const kort = $('.map-card', rot), boks = $$('.fn', rot).find(f => f.dataset.n === id);
   if (!kort || !boks) return;
+  const b = boks.getBoundingClientRect();
+  if (kartLigg.matches) {
+    // Telefonen på siden: kortet står ved siden av kartet, på motsatt side av boksen. Det rulles bare hvis boksen ikke vises.
+    kort.classList.toggle('venstre', b.left + b.width / 2 > innerWidth / 2);
+    const topp = rull === window ? Math.max(76, $('.subnav')?.getBoundingClientRect().bottom || 0) + 12 : 12;
+    if (b.top < topp || b.bottom > innerHeight - 10) rull.scrollBy({ top: b.top - topp, behavior: RM ? 'instant' : 'smooth' });
+    return;
+  }
   // Avstanden regnes fra høyden, siden kortet kan være på vei inn
-  // Er skjermen lav (telefonen på siden), rulles det bare til boksen står rett under menyen
-  const b = boks.getBoundingClientRect(), over = Math.min(b.bottom - (innerHeight - kort.offsetHeight - 26), b.top - 76);
+  const over = Math.min(b.bottom - (innerHeight - kort.offsetHeight - 26), b.top - 76);
   if (over > 0) rull.scrollBy({ top: over, behavior: RM ? 'instant' : 'smooth' });
 }
 document.addEventListener('pointerdown', e => {
@@ -2740,26 +2819,14 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
   if (sv.navn) G.nodes.find(n => n.id === 'P').rot = 1;
   const T = tid === 'smaa' ? null : ownTarget(agg, tid);
   const pis = G.keep.map((n, j) => (n.id === tid ? j : -1)).filter(j => j >= 0);
-  const SIDE = 20, alleSmaa = [...smaa].sort((a, b) => b.eff - a.eff), side = sv.side ?? -1;
-  const smaaRad = n => `<a class="mp kons-mp" href="#/selskap/${esc(n.id)}" style="--c:#cfcfcf"><span class="dot"></span><div><span>${esc(n.name)}</span><span class="num">${pcp(n.eff)} · direkte</span></div></a>`;
-  let smaaListe = '', smaaFot = '';
-  if (side < 0) {
-    // Like mange rader som får plass i samme høyde som kortet for et selskap (rundt 46 px per rad)
-    const k = sv.hoyde ? Math.max(2, Math.floor((sv.hoyde - 205) / 46)) : 5;
-    smaaListe = alleSmaa.slice(0, k).map(smaaRad).join('');
-    if (alleSmaa.length > k) smaaFot = `<button type="button" class="btn ghost sm map-mer" data-smaa="mer">Vis flere (${nf.format(alleSmaa.length - k)})</button>`;
-  } else {
-    const sider = Math.ceil(alleSmaa.length / SIDE), si = Math.min(side, sider - 1);
-    smaaListe = alleSmaa.slice(si * SIDE, si * SIDE + SIDE).map(smaaRad).join('');
-    smaaFot = `${sider > 1 ? `<div class="map-sider"><button type="button" class="rbtn" data-smaa="-1" aria-label="Forrige side"${si === 0 ? ' disabled' : ''}>${ic('left')}</button>
-        <span class="num">${nf.format(si * SIDE + 1)}–${nf.format(Math.min(alleSmaa.length, (si + 1) * SIDE))} av ${nf.format(alleSmaa.length)}</span>
-        <button type="button" class="rbtn" data-smaa="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ic('right')}</button></div>` : ''}
-      <button type="button" class="lnk map-faerre" data-smaa="faerre">Vis færre</button>`;
-  }
-  const smaaKort = tid === 'smaa' ? `<aside class="map-card map-smaa-kort${side < 0 ? ' kompakt' : ''}${sv.ny ? ' ny' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}>${kortTopp}${kortLukk()}<span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
+  const side = sv.side ?? -1;
+  // Den korte listen har like mange rader som får plass i samme høyde som kortet for et selskap (rundt 46 px per rad)
+  const [smaaListe, smaaFot] = kortListe([...smaa].sort((a, b) => b.eff - a.eff).map(n => kortRad(`#/selskap/${esc(n.id)}`, n.name, `${pcp(n.eff)} · direkte`)),
+    side, sv.hoyde ? Math.max(2, Math.floor((sv.hoyde - 205) / 46)) : 5, 'smaa');
+  const smaaKort = tid === 'smaa' ? `<aside class="map-card map-smaa-kort${side < 0 ? ' kompakt' : ''}${sv.ny ? ' ny' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}>${kortTopp}${kortLukk(sv.modal)}<span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
       <p class="map-smaa">Små eierandeler ${esc(fn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
       <div class="map-paths">${smaaListe}</div>${smaaFot}</aside>` : '';
-  const card = smaaKort || (T ? `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
+  const card = smaaKort || (T ? `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk(sv.modal)}<span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
       <div class="map-tot"><div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
       <span class="map-b"><i style="width:${Math.min(100, Math.max(0, T.total))}%"></i></span>
       <div class="map-paths">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
@@ -2906,30 +2973,15 @@ async function person(id) {
   pb.addEventListener('click', e => {
     if (e.target.closest('a')) return;
     const sm = e.target.closest('[data-smaa]');
-    if (sm) { const v = sm.dataset.smaa; smaaSide = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, smaaSide + +v); renderMap(); return; }
+    if (sm) { smaaSide = kortBla(smaaSide, sm.dataset.smaa); renderMap(); return; }
     if (e.target.closest('[data-kort-lukk]')) { lukkKort(); return; }
     const f = e.target.closest('.fn');
     if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { const ny = !tid; tid = f.dataset.n; smaaSide = -1; renderMap(ny); kortSynlig(pb, tid, window); }
     else if (!f && tid && kartSmal.matches && e.target.closest('.flow')) lukkKort();
   });
-  // Bredden kan endre seg (telefonen snus): da velges det første selskapet igjen, eller ingen på smal skjerm
-  kartSmal.addEventListener('change', () => { tid = kartSmal.matches ? null : stdTid; renderMap(); }, { signal: pageAC.signal });
-  // Kortet lukkes når man ruller bort fra kartet
-  if (window.IntersectionObserver) { const io = new IntersectionObserver(([x]) => { if (!x.isIntersecting && tid && kartSmal.matches) { tid = null; renderMap(); } }, { rootMargin: '-90px 0px 0px' }); io.observe(pb); pageAC.signal.addEventListener('abort', () => io.disconnect()); }
-  // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
-  const hover = matchMedia('(hover: hover)').matches;
-  const restore = () => hlFlow($('.ov-m .flow', pb), selPis());
-  pb.addEventListener('pointermove', e => {
-    if (!hover) return;
-    const fl = e.target.closest('.flow'), tp = fl && $('.ftip', fl), h = e.target.closest('[data-ftip]');
-    if (tp) { if (h) { const R = fl.getBoundingClientRect(); tp.textContent = h.dataset.ftip; tp.hidden = false; tp.style.left = `${e.clientX - R.left}px`; tp.style.top = `${e.clientY - R.top}px`; } else tp.hidden = true; }
-    const area = $('.ov-m .flow', pb), el = e.target.closest('[data-pi]');
-    if (area && el && area.contains(el)) hlFlow(area, el.dataset.pi.split(',').map(Number)); else restore();
-  });
-  pb.addEventListener('pointerleave', () => { restore(); $$('.ftip', pb).forEach(x => { x.hidden = true; }); });
-  let praf = 0;
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { cancelAnimationFrame(praf); praf = requestAnimationFrame(paint); }); ro.observe(pb); pageAC.signal.addEventListener('abort', () => ro.disconnect()); }
-  document.fonts?.ready.then(() => requestAnimationFrame(paint));
+  kartFolg(pb, { paint, restore: () => hlFlow($('.flow', pb), selPis()),
+    bredde: () => { tid = kartSmal.matches ? null : stdTid; renderMap(); },
+    borte: () => { if (tid && kartSmal.matches) { tid = null; renderMap(); } } });
   $('#tv').addEventListener('keydown', e => { const r = e.target.closest('.nrow[data-key]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(r.dataset.key); } });
   // Eiertre / Samlet oversikt: knyttet til akkurat denne bryteren, ikke den første .seg på siden
   $('#pmode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === mode) return; mode = b.dataset.m; $$('#pmode button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); renderList(); });
@@ -3247,7 +3299,7 @@ function eierkartModal(EK) {
   const d = document.createElement('dialog');
   d.className = 'kmodal';
   d.setAttribute('aria-labelledby', 'kmodal-t');
-  d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
+  d.innerHTML = `<button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button><div class="kmodal-inn">
     <div class="kmodal-hd"><span class="ov-k">Eierkart · Aksjonærregisteret${EK.aar ? ` ${EK.aar}` : ''}</span><h2 id="kmodal-t">${esc(navn)}</h2><p>${tekst}${resten.length ? `<span class="kmodal-resten" id="kmodal-resten" hidden> ${resten.join(' ')}</span> <button type="button" class="lnk" data-les-mer aria-expanded="false" aria-controls="kmodal-resten">Les mer</button>` : ''}</p><p class="kmodal-trykk">Trykk på et selskap for å se hele veien dit og hvordan andelen er regnet ut.</p></div>
     <div class="kmodal-kart"></div></div>`;
   const boks = $('.kmodal-kart', d);
@@ -3261,7 +3313,7 @@ function eierkartModal(EK) {
     drawFlow($('.flow', m)); hlFlow($('.flow', m), selPis());
     $$('.fn', m).forEach(f => f.classList.toggle('is-sel', f.dataset.n === tid));
   };
-  const tegn = ny => { d.classList.toggle('har-kort', !!tid); boks.innerHTML = ovMap(tree, agg, navn, tid, { side, hoyde: kartSmal.matches ? 0 : kortH, navn, modal: true, ny }); requestAnimationFrame(paint); };
+  const tegn = ny => { boks.innerHTML = ovMap(tree, agg, navn, tid, { side, hoyde: kartSmal.matches ? 0 : kortH, navn, modal: true, ny }); kortDokk(d); requestAnimationFrame(paint); };
   const lukkKort = () => { const n = tid; tid = null; tegn(); $$('.fn', boks).find(f => f.dataset.n === n)?.focus({ preventScroll: true }); };
   // Lukk med knappen, Esc, et klikk utenfor eller når man går til et selskap
   d.addEventListener('click', e => {
@@ -3269,10 +3321,10 @@ function eierkartModal(EK) {
     const lm = e.target.closest('[data-les-mer]');
     if (lm) { const r = $('.kmodal-resten', d), apen = r.hidden; r.hidden = !apen; lm.textContent = apen ? 'Vis mindre' : 'Les mer'; lm.setAttribute('aria-expanded', apen); return; }
     const sm = e.target.closest('[data-smaa]');
-    if (sm) { const v = sm.dataset.smaa; side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, side + +v); tegn(); return; }
+    if (sm) { side = kortBla(side, sm.dataset.smaa); tegn(); return; }
     if (e.target.closest('[data-kort-lukk]')) { lukkKort(); return; }
     const f = e.target.closest('.fn');
-    if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { const ny = !tid; tid = f.dataset.n; side = -1; tegn(ny); kortSynlig(boks, tid, d); }
+    if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { const ny = !tid; tid = f.dataset.n; side = -1; tegn(ny); kortSynlig(d, tid, $('.kmodal-inn', d)); }
     else if (!f && tid && kartSmal.matches && e.target.closest('.flow')) lukkKort();
   });
   // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
@@ -3304,7 +3356,7 @@ function konsKart(KM) {
   const id = x => x.organisasjonsnummer, nodes = [], links = [];
   const cols = (mor ? 1 : 0) + 1 + (barn.length ? 1 : 0), c0 = mor ? 1 : 0;
   if (mor) nodes.push({ id: id(mor), name: konsNavn(mor), col: 0, pi: new Set([0]), sub: 'Morselskap' });
-  nodes.push({ id: id(n), name: konsNavn(n), col: c0, pi: new Set([0]), br: '#EA750D', midt: 1, sub: KM.antall ? `<b class="num">${nf.format(KM.antall)}</b> selskaper i konsernet` : 'Ingen datterselskaper' });
+  nodes.push({ id: id(n), name: konsNavn(n), col: c0, pi: new Set([0]), br: '#EA750D', midt: 1, sub: KM.antall ? `<b class="num">${nf.format(KM.antall)}</b> ${KM.antall === 1 ? 'selskap' : 'selskaper'} i konsernet` : 'Ingen datterselskaper' });
   if (mor) links.push({ key: 'm', f: id(mor), t: id(n), w: 25, c: '#6b6f76', lb: konsTall(n.grunnlag) === 100 ? '' : konsPst(n.grunnlag), pi: [0], tip: `${konsNavn(mor)} eier ${konsPst(n.grunnlag)} av ${konsNavn(n)}` });
   vis.forEach((b, i) => {
     const c = PATH_C[i % (PATH_C.length - 1)], u = konsUnder(KM, b);
@@ -3312,61 +3364,45 @@ function konsKart(KM) {
     links.push({ key: `l${i}`, f: id(n), t: id(b), w: 25, c, lb: konsTall(b.grunnlag) === 100 ? '' : konsPst(b.grunnlag), pi: [i + 1], tip: `${konsNavn(n)} eier ${konsPst(b.grunnlag)} av ${konsNavn(b)}` });
   });
   if (rest > 0) nodes.push({ id: 'mer', name: `${nf.format(rest)} til`, col: c0 + 1, pi: new Set(), pe: 1, blek: 1, sub: 'Se dem i kortet' });
-  const lv = true;
-  const etiketter = [...(mor ? ['Morselskap'] : []), 'Selskapet', 'Eier direkte'];
-  let k = 0, html = flowBox({ cols, nodes, links }, lv ? 'map lv' : 'map').replace(/<span class="fl-lab">[^<]*<\/span>/g, () => `<span class="fl-lab">${etiketter[++k] || ''}</span>`);
+  let html = flowBox({ cols, nodes, links, labs: ['', ...(mor ? ['Selskapet'] : []), 'Eier direkte'] }, 'map lv');
   // Kortet: det valgte selskapet og hva det eier
   const finn = o => (o === id(n) ? n : mor && o === id(mor) ? mor : KM.alle.find(a => id(a.c) === o)?.c);
   const v = finn(KM.valgt) || n, vb = v.children || [], erRot = v === n, erMor = v === mor;
   if (KM.valgt) html = html.replace(`class="fn" data-n="${esc(id(v))}"`, `class="fn is-sel" aria-pressed="true" data-n="${esc(id(v))}"`);
   const forelder = KM.alle.find(a => a.c === v)?.forelder || n;
-  const SIDE = 20, side = KM.side ?? -1;
-  const kortRad = c => `<a class="mp kons-mp" href="#/selskap/${esc(id(c))}" style="--c:#cfcfcf"><span class="dot"></span><div><span>${esc(konsNavn(c))}</span><span class="num">${esc(konsPst(c.grunnlag))}${konsUnder(KM, c) ? ` · ${nf.format(konsUnder(KM, c))} under` : ''}</span></div></a>`;
-  let kortListe, kortFot = '';
-  if (side < 0) {
-    kortListe = vb.slice(0, 8).map(kortRad).join('');
-    if (vb.length > 8) kortFot = `<button type="button" class="btn ghost sm map-mer" data-kside="mer">Vis flere (${nf.format(vb.length - 8)})</button>`;
-  } else {
-    const sider = Math.ceil(vb.length / SIDE), si = Math.min(side, sider - 1);
-    kortListe = vb.slice(si * SIDE, si * SIDE + SIDE).map(kortRad).join('');
-    kortFot = `${sider > 1 ? `<div class="map-sider"><button type="button" class="rbtn" data-kside="-1" aria-label="Forrige side"${si === 0 ? ' disabled' : ''}>${ic('left')}</button>
-        <span class="num">${nf.format(si * SIDE + 1)}–${nf.format(Math.min(vb.length, (si + 1) * SIDE))} av ${nf.format(vb.length)}</span>
-        <button type="button" class="rbtn" data-kside="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ic('right')}</button></div>` : ''}
-      <button type="button" class="lnk map-faerre" data-kside="faerre">Vis færre</button>`;
-  }
-  const kort = !KM.valgt ? '' : `<aside class="map-card${KM.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">${erRot ? 'Selskapet' : erMor ? 'Morselskapet' : 'Valgt selskap'}</span><h4>${esc(konsNavn(v))}</h4>
-    <div class="map-tot"><div><b class="num">${nf.format(erMor ? KM.antall + 1 : konsUnder(KM, v))}</b><span>selskaper under, i alle ledd</span></div></div>
+  const [kortRader, kortFot] = kortListe(vb.map(c => kortRad(`#/selskap/${esc(id(c))}`, konsNavn(c), `${esc(konsPst(c.grunnlag))}${konsUnder(KM, c) ? ` · ${nf.format(konsUnder(KM, c))} under` : ''}`)), KM.side ?? -1, 8, 'kside');
+  const antUnder = erMor ? KM.antall + 1 : konsUnder(KM, v);
+  const kort = !KM.valgt ? '' : `<aside class="map-card${KM.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk(true)}<span class="ov-k">${erRot ? 'Selskapet' : erMor ? 'Morselskapet' : 'Valgt selskap'}</span><h4>${esc(konsNavn(v))}</h4>
+    <div class="map-tot"><div><b class="num">${nf.format(antUnder)}</b><span>${antUnder === 1 ? 'selskap' : 'selskaper'} under, i alle ledd</span></div></div>
     ${erMor ? '' : `<div class="map-paths">${!erRot ? `<div class="mp" style="--c:${PATH_C[0]}"><span class="dot"></span><div><span>Eies ${esc(konsPst(v.grunnlag))} av ${esc(konsNavn(forelder))}</span></div></div>` : ''}
-      ${kortListe}</div>${kortFot}`}
+      ${kortRader}</div>${kortFot}`}
     <a class="btn ghost sm" href="#/selskap/${esc(id(v))}">Åpne selskapet ${ic('arrow')}</a></aside>`;
-  return `<div class="map-grid${lv ? ' lv' : ''}">${html}${kort}</div>
+  return `<div class="map-grid lv">${html}${kort}</div>
     <p class="ov-n">Strekene uten tall er heleide selskaper (100 %).${rest > 0 ? ` Kartet viser de ${MAKS} datterselskapene med flest selskaper under seg.` : ''} Bare norske selskaper er med.</p>`;
 }
 function konsernModal(KM) {
   const n = KM.node, mor = KM.kjede.at(-1), topp = KM.kjede[0];
   const tekst = KM.antall
-    ? `${nf.format(KM.antall)} norske ${KM.antall === 1 ? 'selskap' : 'selskaper'}${KM.nivaer > 1 ? ` i ${KM.nivaer} nivåer` : ''} under ${esc(konsNavn(n))}.${mor ? ` ${esc(konsNavn(n))} eies selv ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}.` : ''}`
+    ? `${nf.format(KM.antall)} ${KM.antall === 1 ? 'norsk selskap' : 'norske selskaper'}${KM.nivaer > 1 ? ` i ${KM.nivaer} nivåer` : ''} under ${esc(konsNavn(n))}.${mor ? ` ${esc(konsNavn(n))} eies selv ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}.` : ''}`
     : `${esc(konsNavn(n))} eies ${esc(konsPst(n.grunnlag))} av ${esc(konsNavn(mor))}${topp !== mor ? `, i konsernet til ${esc(konsNavn(topp))}` : ''}.`;
   const d = document.createElement('dialog');
   d.className = 'kmodal';
   d.setAttribute('aria-labelledby', 'kmodal-t');
-  const tegn = () => {
-    d.classList.toggle('har-kort', !!KM.valgt);
-    d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
-      <div class="kmodal-hd"><span class="ov-k">Konsernkart · Enhetsregisteret</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
-      ${konsKart(KM)}</div>`;
-    requestAnimationFrame(() => drawFlow($('.flow', d)));
-  };
+  d.innerHTML = `<button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button><div class="kmodal-inn">
+    <div class="kmodal-hd"><span class="ov-k">Konsernkart · Enhetsregisteret</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
+    <div class="kmodal-kart"></div></div>`;
+  const boks = $('.kmodal-kart', d), rull = $('.kmodal-inn', d);
+  const tegn = () => { boks.innerHTML = konsKart(KM); kortDokk(d); requestAnimationFrame(() => drawFlow($('.flow', d))); };
   const velg = o => { KM.ny = !KM.valgt; KM.valgt = o; KM.side = -1; tegn(); KM.ny = false; };
   // Lukk med knappen, Esc, et klikk utenfor eller når man går til et annet selskap
   d.addEventListener('click', e => {
     if (e.target === d || e.target.closest('[data-lukk]') || e.target.closest('a[href^="#/"]')) { d.close(); return; }
     const ks = e.target.closest('[data-kside]');
-    if (ks) { const v = ks.dataset.kside; KM.side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, (KM.side ?? 0) + +v); tegn(); return; }
+    if (ks) { KM.side = kortBla(KM.side ?? 0, ks.dataset.kside); tegn(); return; }
     if (e.target.closest('[data-kort-lukk]')) { velg(null); return; }
     const fn = e.target.closest('.fn[data-n]'), smal = kartSmal.matches;
     // «N til – se dem i kortet» åpner kortet for selskapet selv på mobil, der kortet ikke står fremme fra før
-    if (fn && (fn.dataset.n !== 'mer' || smal)) { velg(fn.dataset.n === 'mer' ? n.organisasjonsnummer : fn.dataset.n); kortSynlig(d, fn.dataset.n, d); }
+    if (fn && (fn.dataset.n !== 'mer' || smal)) { velg(fn.dataset.n === 'mer' ? n.organisasjonsnummer : fn.dataset.n); kortSynlig(d, fn.dataset.n, rull); }
     else if (!fn && smal && KM.valgt && e.target.closest('.flow')) velg(null);
   });
   const ac = new AbortController();
