@@ -3886,16 +3886,11 @@ const CL_FUNK = [
   ['Kundekontroll', ['KYC (kjenn din kunde)', 'AML (antihvitvasking)', 'Sanksjoner: EU (med FNs sanksjoner), Storbritannia og USA (OFAC)', 'Norske statseide foretak', 'Overvåking av endringer i selskaper']],
   ['Marked og offentlig sektor', ['Bransjetall fra SSB', 'Topplister', 'Kundene til regnskapsførere og revisorer', 'Nyetableringer og avviklinger', 'Offentlige anbud', 'Offentlig støtte til selskaper']],
 ];
-// Strekikonene over kolonnene: register, to ringer, en klode og en radar (som i prototypen)
-const CL_ISO = [
-  '<ellipse cx="48" cy="54" rx="22" ry="8"/><path d="M26 54v20c0 4.4 9.8 8 22 8s22-3.6 22-8V54"/><path class="f" d="M26 64c0 4.4 9.8 8 22 8s22-3.6 22-8"/><path class="a" d="M48 54V14M41.5 20.5 48 14l6.5 6.5"/>',
-  '<circle cx="40" cy="56" r="21"/><circle cx="57" cy="40" r="21"/><circle class="f" cx="48.5" cy="48" r="6"/><circle class="a" cx="48.5" cy="48" r="1.6"/>',
-  '<circle cx="48" cy="48" r="29"/><ellipse class="f" cx="48" cy="48" rx="29" ry="11" transform="rotate(-28 48 48)"/><ellipse class="f" cx="48" cy="48" rx="11" ry="29" transform="rotate(-28 48 48)"/><path class="a" d="m48 41 6 3.5v7L48 55l-6-3.5v-7z"/>',
-  '<circle cx="50" cy="48" r="30"/><circle class="f" cx="44" cy="48" r="20"/><circle class="a" cx="36" cy="48" r="9"/>',
-];
+// Ikonene over kolonnene, i samme flis som på verktøykortene i dashboardet
+const clIkon = i => (i ? kdpIk(['holding', 'kundekontroll', 'bransjetall'][i - 1]) : ic('bygg'));
 const clFunksjoner = () => `<div class="cl-fu">
   <div class="sec-h split"><h2 class="h2 rv">Alt som er med</h2><p class="lead rv">Hvert svar har kilde og år. Sanksjonslistene, Støtteregisteret, rollene og kundelistene oppdateres hver natt.</p></div>
-  <div class="cl-fu-g">${CL_FUNK.map(([t, l], i) => `<div class="cl-fu-k rv"><svg class="iso" viewBox="0 0 96 96" aria-hidden="true">${CL_ISO[i] || ''}</svg><h3>${t}</h3><ul>${l.map(x => `<li><span class="hk">${ic('check')}</span><span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
+  <div class="cl-fu-g">${CL_FUNK.map(([t, l], i) => `<div class="cl-fu-k rv"><span class="cl-fu-ik">${clIkon(i)}</span><h3>${t}</h3><ul>${l.map(x => `<li><span class="hk">${ic('check')}</span><span>${x}</span></li>`).join('')}</ul></div>`).join('')}</div>
 </div>`;
 
 // Eksempel på et dashboard Claude kan lage, med ekte tall fra Enhetsregisteret (verktøyet storste_regnskapsforere,

@@ -2371,8 +2371,8 @@ html:has(.vl[open]){overflow:hidden}
 .cl-fu-g{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--hair)}
 .cl-fu-k{padding:40px 28px 8px 0}
 .cl-fu-k+.cl-fu-k{padding-left:28px;border-left:1px solid var(--hair)}
-.cl-fu-k .iso{width:84px;height:84px;margin-bottom:26px;transition:transform .8s var(--spring)}
-.cl-fu-k:hover .iso{transform:translateY(-4px)}
+.cl-fu-ik{display:grid;place-items:center;width:48px;height:48px;margin-bottom:24px;border-radius:14px;color:var(--ink-2);background:var(--paper-3)}
+.cl-fu-ik svg.i{width:20px;height:20px;margin:0;color:inherit}
 .cl-fu-k h3{font-size:18.48px;font-weight:450;letter-spacing:-.02em;line-height:1.25;margin-bottom:0}
 .cl-fu-k ul{display:grid;gap:11px;margin:18px 0 0}
 .cl-fu-k li{gap:10px;font-size:12.76px;line-height:1.4;color:var(--ink-2)}
