@@ -3572,7 +3572,7 @@ const MESH_FLATER = Object.entries({
   '.pk.pn-mork': { speil: 1, skygge: [[0, .4], [1, .3]] },
 });
 // MESH_FART er farten: 1 er den rolige fra starten, høyere tall går raskere.
-const MESH_FART = 1.6;
+const MESH_FART = 1.9;
 const MESH_FS = `precision highp float;
 varying vec2 u; uniform float t; uniform float speil;
 void flekk(inout vec3 f, vec2 p, vec2 c, vec2 r, float slutt, vec3 farge) {

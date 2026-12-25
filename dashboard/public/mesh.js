@@ -8,7 +8,7 @@
   // FART er farten (samme som MESH_FART på kloverdata.no): høyere tall går raskere.
   // skygge: [sted fra 0 til 1, styrke], nedover flaten eller bortover. Mørkere der det står hvit tekst, så den kan leses
   // uansett hvor det lyse er. På hilsenen står teksten til venstre, så høyre side beholder fargene.
-  const FART = 1.6, B = 288, H = 180;
+  const FART = 1.9, B = 288, H = 180;
   const FLATER = Object.entries({
     '.velk-bg': { bortover: true, skygge: [[0, .5], [.3, .42], [.75, .06], [1, 0]] },
     '.inn-side': { skygge: [[0, .46], [1, .5]] },
