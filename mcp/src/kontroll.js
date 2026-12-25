@@ -2,7 +2,7 @@
 // Bygger på de andre verktøyene, så tallene er de samme som der.
 import { hentJson, nice, rensk, runde, lenke } from './felles.js';
 import { selskap, roller, konsern, regnskap } from './brreg.js';
-import { aksjonaerer } from './eierskap.js';
+import { aksjonaerer, endeligeRader } from './eierskap.js';
 import { sjekk } from './sanksjoner.js';
 import { godkjenninger, finanstilsynet } from './godkjenninger.js';
 import { lei } from './lei.js';
@@ -28,10 +28,11 @@ async function sektorkode(org) {
 
 // Hvor mye staten og kommunene eier, direkte og gjennom andre selskaper
 export async function offentligEierskap(env, o, ferdig = {}) {
-  const [s, eiere] = await Promise.all([ferdig.selskap || selskap(o), ferdig.eiere || aksjonaerer(env, o, 10)]);
+  // Alle de endelige eierne, ikke bare de største: staten og kommunene kan ha små andeler bak mange personer
+  const [s, eiere, endelige] = await Promise.all([ferdig.selskap || selskap(o), ferdig.eiere || aksjonaerer(env, o, 10), endeligeRader(env, o, 5000)]);
   if (s.funnet === false) return s;
   const kode = String(s.sektor || '').slice(0, 4);
-  const kandidater = (eiere.endelige_eiere || []).filter(e => e.orgnr && e.andel_prosent >= 0.01).slice(0, 40);
+  const kandidater = endelige.filter(e => e.orgnr && e.andel_prosent >= 0.01).slice(0, 40);
   const koder = await Promise.all(kandidater.map(e => sektorkode(e.orgnr)));
   const offentlige = [];
   kandidater.forEach((e, i) => {
@@ -108,6 +109,8 @@ export async function kundekontroll(env, o, { pro = false } = {}) {
   ]);
   const off = await offentligEierskap(env, o, { selskap: s, eiere: ei || {} }).catch(() => null);
   const alleRoller = (ro?.grupper || []).flatMap(g => g.roller.map(r => ({ ...r, gruppe: g.gruppe })));
+  // Raden som samler alle de andre, er ikke én eier, uansett hvor stor andelen er
+  const endelige = (ei?.endelige_eiere || []).filter(e => e.type !== 'Andre aksjonærer');
   const sist = rs?.aar?.[0];
   // Revisoren og regnskapsføreren slås opp i Finanstilsynets virksomhetsregister (revisjonsselskap og regnskapsselskap)
   const revRf = alleRoller.filter(r => ['Revisor', 'Regnskapsfører'].includes(r.rolle));
@@ -173,8 +176,8 @@ export async function kundekontroll(env, o, { pro = false } = {}) {
     eiere: ei?.i_registeret === false ? { merknad: ei.merknad } : {
       aar: ei?.aar,
       aksjonaerer_over_5_prosent: (ei?.aksjonaerer || []).filter(a => a.andel_prosent >= 5).map(a => ({ type: a.type, navn: a.navn, orgnr: a.orgnr, fodselsaar: a.fodselsaar, land: a.land, andel_prosent: a.andel_prosent })),
-      endelige_eiere_over_25_prosent: (ei?.endelige_eiere || []).filter(e => e.andel_prosent > 25),
-      endelige_eiere_5_til_25_prosent: (ei?.endelige_eiere || []).filter(e => e.andel_prosent >= 5 && e.andel_prosent <= 25),
+      endelige_eiere_over_25_prosent: endelige.filter(e => e.andel_prosent > 25),
+      endelige_eiere_5_til_25_prosent: endelige.filter(e => e.andel_prosent >= 5 && e.andel_prosent <= 25),
     },
     konsern: ko?.morselskap_paa_toppen ? { morselskap_paa_toppen: ko.morselskap_paa_toppen, plassering: ko.valgt_selskap, antall_selskaper_i_konsernet: ko.antall_datterselskaper } : { i_konsern: false },
     offentlig_eierskap: off ? { sektor: off.sektor, statens_andel_prosent: off.statens_andel_prosent, kommunenes_andel_prosent: off.kommunenes_andel_prosent } : null,

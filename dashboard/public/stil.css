@@ -752,6 +752,8 @@ body.sok-apen{overflow:hidden}
 .fjes .fyll{fill:currentColor;stroke:none}
 /* Eierne: tabell på store skjermer, liste med rader som åpnes på mobil */
 .eierliste{display:none}
+/* Andelen (og antall aksjer) på én linje, også når «Eier gjennom» er lang */
+.eier-tabell td:nth-child(4){white-space:nowrap}
 @media (max-width:700px){.eier-tabell{display:none}.eierliste{display:block}}
 .eier-sum{font-size:11.44px;margin-top:-6px}
 .eier{border-top:1px solid var(--hair)}
@@ -1282,7 +1284,6 @@ a.eep-n:hover{color:var(--acc-ink)}
 .eep-mer>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
 .eep-mer.apen>div{visibility:visible;transition:none}
 .eep-mer .eep-l{max-height:min(440px,60vh);margin:0;overflow-y:auto;overscroll-behavior:contain}
-.eep-merk{margin:8px 0 0;font-size:10.56px;color:var(--mut-2)}
 @media(prefers-reduced-motion:reduce){.eep-mer,.eep-mer>div,.eep-knapp .eep-n svg.i{transition:none}}
 @container ekr (max-width:980px){.ekr-g{grid-template-columns:minmax(0,1fr)}}
 @container ekr (max-width:620px){

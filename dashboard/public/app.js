@@ -1941,6 +1941,10 @@ const eierListe = (rader, felt) => {
     ${x.orgnr ? `<a class="mer" href="#/selskap/${esc(x.orgnr)}">Åpne selskapet →</a>` : x.person_id ? `<a class="mer" href="#/person/${esc(x.person_id)}">Åpne personen →</a>` : ''}</details>`;
   return `<div class="eierliste">${rader.slice(0, 10).map(rad).join('')}${rader.length > 10 ? `<details class="fjes-mer"><summary>Vis ${nf.format(rader.length - 10)} til</summary>${rader.slice(10).map(rad).join('')}</details>` : ''}</div>`;
 };
+// De endelige eierne: hvem de er, og selskapene de eier gjennom. Eier de gjennom flere veier, vises den største og antallet til.
+const endeligType = x => (x.type === 'Selskap' ? 'Ingen eiere i registeret' : x.type === 'Andre aksjonærer' ? '' : x.type);
+const veierTil = x => { const n = (x.antall_veier || x.veier?.length || 1) - 1; return n > 0 ? ` og ${n === 1 ? 'én vei' : `${nf.format(n)} veier`} til` : ''; };
+const eierGjennom = x => (['Egne aksjer', 'Andre aksjonærer'].includes(x.type) ? '' : `${(x.eier_gjennom || x.veier?.[0]?.via || []).join(' → ') || 'Direkte'}${veierTil(x)}`);
 const EI = {
   aksj(ei) {
     if (ei.feil) return feilKort(ei.feil);
@@ -1951,9 +1955,9 @@ const EI = {
   },
   endelige(ei) {
     if (ei.feil) return '';
-    const endeligFelt = x => [['Type', x.type], ['Land', x.land], ['Født', x.fodselsaar],
-      ['Eier gjennom', x.veier ? x.veier.map(v => `${v.via?.length ? v.via.join(' → ') : 'Direkte'} (${pst(v.andel_prosent)})`) : x.eier_gjennom?.join(' → ')]];
-    return ei.endelige_eiere?.length ? kort('Endelige eiere', `<div class="eier-tabell">${tabell(ei.endelige_eiere.map(x => ({ ...x, eier_gjennom: (x.eier_gjennom || []).join(' → ') })), ['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom'])}</div>${eierListe(ei.endelige_eiere, endeligFelt)}`, { merknad: ei.om_endelige_eiere }) : '';
+    const endeligFelt = x => [['Type', endeligType(x)], ['Land', x.land], ['Født', x.fodselsaar],
+      ['Eier gjennom', x.veier ? x.veier.map(v => `${v.via?.length ? v.via.join(' → ') : 'Direkte'} (${pst(v.andel_prosent)})`) : eierGjennom(x)]];
+    return ei.endelige_eiere?.length ? kort('Endelige eiere', `<div class="eier-tabell">${tabell(ei.endelige_eiere.map(x => ({ ...x, type: endeligType(x), eier_gjennom: eierGjennom(x) })), ['navn', 'type', 'land', 'andel_prosent', 'eier_gjennom'])}</div>${eierListe(ei.endelige_eiere, endeligFelt)}`, { merknad: ei.om_endelige_eiere }) : '';
   },
   konsern(ko) {
     return ko?.i_konsern ? kort('Konsern', liste(ko)) : ko ? kort('Konsern', `<p class="tom">${esc(ko.merknad || 'Ikke del av et konsern.')}</p>`) : '';
@@ -2015,24 +2019,23 @@ function eierkartKort(ei, ek, s) {
   const alle = ei.endelige_eiere || [], rest = alle.find(x => x.type === 'Andre aksjonærer');
   const EU = alle.filter(x => x.type !== 'Egne aksjer' && x.type !== 'Andre aksjonærer'), topp = EU.slice(0, 5);
   const resten = 100 - topp.reduce((x, u) => x + (u.andel_prosent || 0), 0);
-  const via = u => { const v = u.eier_gjennom?.[0] || [...(u.veier || [])].sort((a, b) => b.andel_prosent - a.andel_prosent)[0]?.via?.[0];
-    return u.type === 'Utenlandsk eier' ? 'Utenlandsk eier' : u.type === 'Skjult person' ? 'Har bedt om å ikke bli vist' : v ? `Via ${esc(v)}` : 'Direkte'; };
+  const via = u => { const v = (u.eier_gjennom || u.veier?.[0]?.via)?.[0];
+    return u.type === 'Utenlandsk eier' ? 'Utenlandsk eier' : u.type === 'Skjult person' ? 'Har bedt om å ikke bli vist' : u.type === 'Selskap' ? endeligType(u) : `${v ? `Via ${esc(v)}` : 'Direkte'}${veierTil(u)}`; };
   const rad = (u, x) => { const h = !x && lenke(u), t = h ? 'a' : 'span';
     return `<li${x ? ' class="eep-x"' : ''}><${t} class="eep-n"${h ? ` href="${h}"` : ''}>${esc(u.navn)}${x ? '' : `<small>${via(u)}</small>`}</${t}><progress class="eep-b" max="100" value="${Math.max(0, Math.min(100, +u.andel_prosent || 0))}">${esc(pst(u.andel_prosent))}</progress><b>${esc(pst(u.andel_prosent))}</b></li>`; };
-  // API-et gir de 30 største endelige eierne. Er lista kuttet, er de små aksjonærene (andre_aksjonaerer) ikke med i den.
-  const smaa = rest ? null : ei.andre_aksjonaerer;
-  const restNavn = rest ? `${rest.navn}${EU.length > 5 || egne ? ' og flere' : ''}` : smaa?.antall ? `${nf.format(smaa.antall)} andre aksjonærer og flere`
-    : alle.length >= 30 ? 'Andre eiere' : `${nf.format(EU.length - 5)} andre eiere`;
+  // API-et gir de 30 største endelige eierne og alle de andre samlet i én rad til slutt (rest)
+  const til = Math.max(0, EU.length - 5), n = (rest?.antall || 0) + til;
+  const restNavn = rest && rest.antall == null ? `${rest.navn}${til && !/ og flere$/.test(rest.navn) ? ' og flere' : ''}`
+    : n ? `${rest?.flere ? 'Mer enn ' : ''}${nf.format(n)} ${n === 1 ? 'annen eier' : 'andre eiere'}` : 'Andre eiere';
   // Er det flere eiere enn de fem, åpner restraden en liste med dem rett under
   const egneE = alle.find(x => x.type === 'Egne aksjer');
   const andre = [...EU.slice(5).map(u => rad(u)), egneE ? rad(egneE, true) : '',
-    rest ? rad(rest, true) : smaa?.antall ? rad({ navn: `${nf.format(smaa.antall)} andre aksjonærer`, andel_prosent: smaa.andel_prosent }, true) : ''].filter(Boolean);
-  const kuttet = !rest && !smaa?.antall && alle.length >= 30;
-  const apnes = resten > .05 && andre.length > (rest ? 1 : 0);
+    rest ? rad(rest, true) : ''].filter(Boolean);
+  const apnes = resten > .05 && andre.length > 1;
   const restRad = resten <= .05 ? '' : apnes
     ? `<li class="eep-x eep-ap"><button class="eep-knapp" type="button" data-eep-mer aria-expanded="false" aria-controls="eep-mer"><span class="eep-n">${esc(restNavn)}${ikon('<path d="m7 10 5 5 5-5"/>')}</span><progress class="eep-b" max="100" value="${Math.max(0, Math.min(100, resten))}">${esc(pst(resten))}</progress><b>${esc(pst(resten))}</b></button></li>`
-    : rad({ navn: restNavn, andel_prosent: resten }, true);
-  const merListe = apnes ? `<div class="eep-mer" id="eep-mer"><div><ul class="eep-l">${andre.join('')}</ul>${kuttet ? '<p class="eep-merk">Viser de 30 største eierne</p>' : ''}</div></div>` : '';
+    : andre[0] || rad({ navn: restNavn, andel_prosent: resten }, true);
+  const merListe = apnes ? `<div class="eep-mer" id="eep-mer"><div><ul class="eep-l">${andre.join('')}</ul></div></div>` : '';
   const panel = topp.length ? `<aside class="eep"><h3 class="eep-h">Endelige eiere</h3><ul class="eep-l${apnes ? ' eep-l-m' : ''}">${topp.map(u => rad(u)).join('')}${restRad}</ul>${merListe}<p class="kilde">Kilde: Aksjonærregisteret, Skatteetaten</p></aside>` : '';
   const kart = `<div class="ekr"><svg class="ekr-l" aria-hidden="true"><defs><marker id="ekr-pil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
     ${ovre.length ? `<div class="ekr-rad ekr-eiere">${ovre.join('')}</div>` : ''}<div class="ekr-rad ekr-midt">${midt}</div>${nedre.length ? `<div class="ekr-rad ekr-datter">${nedre.join('')}</div>` : ''}</div>`;
@@ -2753,8 +2756,8 @@ function kkVisning(d, orgnr, sm = null) {
   // Eierne som rader, ikke tabeller, så de leses på mobil: navnet, hva slags eier og eierkjeden under, og andelen til høyre
   const eierRad = x => {
     const navn = x.orgnr ? lenkeSelskap(x.orgnr, x.navn) : x.person_id ? lenkePerson(x.person_id, x.navn) : esc(x.navn || '');
-    const om = [x.type, x.orgnr ? orgnrTekst(x.orgnr) : null, x.fodselsaar ? `f. ${x.fodselsaar}` : null, x.land && x.land !== 'Norge' ? x.land : null].filter(Boolean).map(esc).join(' · ');
-    const via = x.eier_gjennom?.length ? `<span class="s">Gjennom ${x.eier_gjennom.map(esc).join(' → ')}</span>` : x.veier?.length ? `<span class="s">Gjennom ${nf.format(x.veier.length)} eierkjeder</span>` : '';
+    const om = [x.merknad ? endeligType(x) : x.type, x.orgnr ? orgnrTekst(x.orgnr) : null, x.fodselsaar ? `f. ${x.fodselsaar}` : null, x.land && x.land !== 'Norge' ? x.land : null].filter(Boolean).map(esc).join(' · ');
+    const via = x.eier_gjennom?.length ? `<span class="s">Gjennom ${x.eier_gjennom.map(esc).join(' → ')}</span>` : x.veier?.length ? `<span class="s">${x.veier[0].via?.length ? 'Gjennom ' : ''}${esc(eierGjennom(x))}</span>` : '';
     return `<div class="rad"><span class="av${x.orgnr || x.type === 'Andre aksjonærer' ? '' : ' pe'}">${esc(initialer(x.navn) || '–')}</span><span class="t"><b>${navn}</b>${om ? `<span class="s">${om}</span>` : ''}${via}</span><b class="kk-andel">${pst(x.andel_prosent)}</b></div>`;
   };
   const eiere = v => {

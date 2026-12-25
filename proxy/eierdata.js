@@ -35,20 +35,71 @@ export async function many(env, table, col, ids) {
   return out;
 }
 
-// Selskapet og eierne oppover i kjeden (holdingselskaper), så siden kan regne ut endelige eiere uten nye oppslag
+// Aksjonærene i ett selskap, i samme form som eierskapPost: { orgnr: post }. Tom når selskapet ikke er i registeret.
 export async function eierePost(env, org) {
-  const recs = {}, seen = new Set([org]), hid = await skjulte(env);
-  let level = [org];
-  for (let depth = 0; depth < 7 && level.length && Object.keys(recs).length < 120; depth++) {
-    const got = await many(env, 'eiere', 'org', level);
-    const next = [];
-    for (const [k, rec] of Object.entries(got)) {
-      recs[k] = tidyOwners(rec, hid);
-      for (const o of rec.o) if (o[0] === 'c' && !seen.has(o[1])) { seen.add(o[1]); next.push(o[1]); }
+  const [got, hid] = await Promise.all([many(env, 'eiere', 'org', [org]), skjulte(env)]);
+  return got[org] ? { [org]: tidyOwners(got[org], hid) } : {};
+}
+
+// Endelige eiere: eierskapet følges oppover gjennom alle selskaper til det ender hos noen som ikke selv har aksjonærer i
+// registeret: personer, utenlandske eiere, og for eksempel staten, kommuner, stiftelser og samvirkeforetak. Et selskap
+// som har aksjonærer i registeret, er aldri en endelig eier. Andelene ganges gjennom leddene, og alle veier til samme
+// eier legges sammen. Egne aksjer i selskapene underveis, og selskaper som eier hverandre i ring, fordeles på de andre
+// eierne: andelen går en ny runde til den er delt ut. Egne aksjer i selskapet det spørres om, står for seg (s).
+// Veier med under 0,001 % av selskapet følges ikke videre. De havner i «andre», som er alt som ikke er i listen.
+const MIN_VEI = 1e-5, MAKS_SELSKAPER = 1500, MAKS_RUNDER = 80, VEIER_VIST = 5;
+// Gir null når selskapet ikke er i registeret, ellers { eiere: [{ t, id, n, yr, sted, p, veier: [{ p, via }], av }], andre }:
+//   t      p person, c selskap uten aksjonærer i registeret, f utenlandsk eier, h skjult person, s egne aksjer
+//   p      andelen i prosent. via er navnene på selskapene mellom, nærmest eieren først. av er antallet veier i alt
+//   andre  alt som ikke er i listen: { n: kjente eiere til, flere: om det finnes flere enn dem, x: antallet små aksjonærer
+//          registeret har slått sammen i selskapet selv, p: andelen deres samlet }
+export async function endeligeEiere(env, org, antall = 100) {
+  const hid = await skjulte(env), recs = {}, navn = {}, ut = new Map();
+  const hent = async ids => {
+    const got = await many(env, 'eiere', 'org', ids);
+    for (const i of ids) recs[i] = got[i] ? tidyOwners(got[i], hid) : null;
+  };
+  await hent([org]);
+  if (!recs[org]) return null;
+  const legg = (nokkel, eier, sti, m) => {
+    let e = ut.get(nokkel);
+    if (!e) ut.set(nokkel, e = { ...eier, m: 0, veier: new Map() });
+    const k = sti.join(), v = e.veier.get(k) || { m: 0, sti };
+    v.m += m; e.m += m;
+    e.veier.set(k, v);
+  };
+  // Et lag er veiene som skal ett ledd videre: selskapene på veien (sti, der det siste er det vi står i) og andelen (m)
+  let lag = new Map([[org, { sti: [org], m: 1 }]]), lest = 1;
+  for (let runde = 0; lag.size && runde < MAKS_RUNDER; runde++) {
+    const nye = [...new Set([...lag.values()].sort((a, b) => b.m - a.m).map(x => x.sti.at(-1)).filter(i => !(i in recs)))].slice(0, MAKS_SELSKAPER - lest);
+    if (nye.length) { await hent(nye); lest += nye.length; }
+    const neste = new Map();
+    for (const { sti, m } of lag.values()) {
+      const id = sti.at(-1), rec = recs[id];
+      if (rec === undefined) continue; // over MAKS_SELSKAPER: havner i «andre»
+      if (!rec) { legg(id, { t: 'c', id, n: navn[id] }, sti.slice(0, -1), m); continue; }
+      for (const o of rec.o) {
+        const w = m * o[6] / 100;
+        if (o[1] === org) legg('s', { t: 's', id: org, n: rec.n }, sti, w);
+        else if (o[0] !== 'c') legg(o[0] + o[1], { t: o[0], id: o[1], n: o[2], yr: o[3], sted: o[4] }, sti, w);
+        else if (w >= MIN_VEI) {
+          navn[o[1]] = o[2];
+          // Er selskapet alt på veien, eier det seg selv gjennom en ring: gå tilbake dit i stedet for å gjøre veien lengre
+          const i = sti.indexOf(o[1]), ny = i < 0 ? [...sti, o[1]] : sti.slice(0, i + 1), k = ny.join(), x = neste.get(k);
+          if (x) x.m += w; else neste.set(k, { sti: ny, m: w });
+        }
+      }
     }
-    level = next.slice(0, 120 - Object.keys(recs).length);
+    lag = neste;
   }
-  return recs;
+  const pst = m => Math.round(m * 1e6) / 1e4;
+  const alle = [...ut.values()].sort((a, b) => b.m - a.m), vist = alle.slice(0, antall), sum = l => l.reduce((a, x) => a + x.m, 0);
+  const ukjent = 1 - sum(alle), resten = Math.max(0, 1 - sum(vist));
+  return {
+    eiere: vist.map(({ m, veier, ...e }) => ({ ...e, p: pst(m), av: veier.size,
+      veier: [...veier.values()].sort((a, b) => b.m - a.m).slice(0, VEIER_VIST).map(v => ({ p: pst(v.m), via: v.sti.slice(1).reverse().map(i => navn[i]) })) })),
+    andre: resten >= 5e-5 ? { n: alle.length - vist.length, flere: ukjent >= 5e-5, x: recs[org].x?.[0], p: pst(resten) } : null,
+  };
 }
 
 // Eieren og selskapene nedover i kjeden, til eiertreet på personsiden

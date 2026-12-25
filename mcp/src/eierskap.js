@@ -1,7 +1,7 @@
 // Eierskap fra Aksjonærregisteret: aksjonærer, endelige eiere og alt en eier eier, direkte og indirekte.
 // Oppslagene og reglene for persondata (skjulte personer, ingen postnummer) er de samme som på nettsiden,
-// fordi de kommer fra proxy/eierdata.js. Utregningene følger regUltimate() og regTree() i assets/app.js.
-import { eierePost, many, skjulte, sted } from '../../proxy/eierdata.js';
+// fordi de kommer fra proxy/eierdata.js. Der regnes også de endelige eierne ut. Eierkartet følger regTree() i assets/app.js.
+import { eierePost, endeligeEiere, many, skjulte, sted } from '../../proxy/eierdata.js';
 import { nice, runde, lenke, rensk } from './felles.js';
 
 const TYPE = { c: 'Selskap', p: 'Person', f: 'Utenlandsk eier', h: 'Skjult person' };
@@ -33,61 +33,41 @@ const eierRad = (o, org) => {
   };
 };
 
-// Endelige eiere: følg eierkjeden oppover gjennom selskaper og gang andelene (samme regel som nettsiden)
-function endelige(org, recs) {
-  const res = [];
-  let budget = 80;
-  const walk = (id, mult, via, seen, depth) => {
-    const rec = recs[id];
-    if (!rec) return false;
-    for (const o of rec.o) {
-      const m = mult * o[6] / 100;
-      if (m < 0.0005) continue;
-      const self = o[1] === org, nm = self ? 'Egne aksjer' : o[0] === 'h' ? 'Skjult person' : nice(o[2]);
-      if (o[0] === 'c' && !self && !seen.has(o[1]) && depth < 6 && budget > 0) {
-        budget--;
-        if (walk(o[1], m, [...via, nm], new Set([...seen, o[1]]), depth + 1)) continue;
-      }
-      res.push({ key: o[1], o, self, nm, pct: m * 100, via });
-    }
-    if (depth === 0 && rec.x) res.push({ key: '_rest', rest: rec.x, pct: rec.x[1], via: [] });
-    return true;
-  };
-  walk(org, 1, [], new Set([org]), 0);
-  const g = new Map();
-  for (const r of res) {
-    const x = g.get(r.key) || { ...r, pct: 0, veier: [] };
-    x.pct += r.pct;
-    x.veier.push({ andel_prosent: runde(r.pct, 2), via: [...r.via].reverse() });
-    g.set(r.key, x);
-  }
-  return [...g.values()].sort((a, b) => (a.key === '_rest') - (b.key === '_rest') || b.pct - a.pct).map(x => {
-    if (x.key === '_rest') return { type: 'Andre aksjonærer', navn: `${x.rest[0]} andre aksjonærer`, andel_prosent: runde(x.pct, 2) };
-    const r = eierRad(x.o, org);
-    return {
-      type: r.type, navn: r.navn, orgnr: r.orgnr, person_id: r.person_id, fodselsaar: r.fodselsaar, land: r.land,
-      andel_prosent: runde(x.pct, 2),
-      // Én vei: «eier gjennom» rett på raden. Flere veier: hver for seg.
-      eier_gjennom: x.veier.length === 1 && x.veier[0].via.length ? x.veier[0].via : null,
-      veier: x.veier.length > 1 ? x.veier : null,
-    };
-  });
+// De endelige eierne som rader: de største først, og resten samlet i én rad til slutt (type «Andre aksjonærer»)
+const andreNavn = a => (a.x ? `${a.x.toLocaleString('nb-NO')} andre aksjonærer${a.n ? ' og flere' : ''}`
+  : a.n ? `${a.flere ? 'Mer enn ' : ''}${a.n.toLocaleString('nb-NO')} ${a.n === 1 ? 'annen eier' : 'andre eiere'}` : 'Andre eiere');
+export async function endeligeRader(env, org, antall) {
+  const d = await endeligeEiere(env, org, antall);
+  if (!d) return [];
+  const via = v => v.via.map(nice);
+  const rader = d.eiere.map(e => ({
+    type: e.t === 's' ? 'Egne aksjer' : TYPE[e.t], navn: e.t === 's' ? 'Egne aksjer' : e.t === 'h' ? 'Skjult person' : nice(e.n),
+    orgnr: e.t === 'c' ? e.id : null, person_id: e.t === 'p' || e.t === 'f' ? e.id : null,
+    fodselsaar: e.t === 'p' ? e.yr : null, land: e.t === 'f' ? nice(e.sted) : null,
+    merknad: e.t === 'c' ? 'Har ingen aksjonærer i registeret' : null,
+    andel_prosent: runde(e.p, 2),
+    // Én vei: «eier gjennom» rett på raden. Flere veier: de største hver for seg, og antallet når det er flere enn dem.
+    eier_gjennom: e.av === 1 && e.veier[0].via.length ? via(e.veier[0]) : null,
+    veier: e.av > 1 ? e.veier.map(v => ({ andel_prosent: runde(v.p, 2), via: via(v) })) : null,
+    antall_veier: e.av > e.veier.length ? e.av : null,
+  }));
+  if (d.andre) rader.push({ type: 'Andre aksjonærer', navn: andreNavn(d.andre), antall: d.andre.x ? null : d.andre.n, flere: d.andre.flere || null, andel_prosent: runde(d.andre.p, 2) });
+  return rader;
 }
 
 // Aksjonærene i et selskap og de endelige eierne
 export async function aksjonaerer(env, org, antall = 25) {
-  const [recs, meta] = await Promise.all([eierePost(env, org), registerMeta(env)]);
+  const [recs, ult, meta] = await Promise.all([eierePost(env, org), endeligeRader(env, org, 30), registerMeta(env)]);
   const rec = recs[org];
   if (!rec) return { orgnr: org, i_registeret: false, merknad: `Selskapet finnes ikke i Aksjonærregisteret for ${meta.år}. Registeret gjelder aksjeselskaper og allmennaksjeselskaper.`, kilde: kildeTekst(meta) };
-  const ult = endelige(org, recs);
   return rensk({
     orgnr: org, navn: nice(rec.n), aar: meta.år, totalt_aksjer: rec.t,
     antall_aksjonaerer: rec.o.length + (rec.x?.[0] || 0),
     aksjonaerer: rec.o.slice(0, antall).map(o => eierRad(o, org)),
     flere_aksjonaerer: rec.o.length > antall ? `${rec.o.length - antall} til er ikke vist. Be om flere med antall.` : null,
     andre_aksjonaerer: rec.x ? { antall: rec.x[0], andel_prosent: runde(rec.x[1], 2), merknad: 'Små aksjonærer som er slått sammen i registeret' } : null,
-    endelige_eiere: ult.slice(0, 30),
-    om_endelige_eiere: 'Beregnet ved å følge eierkjeden oppover gjennom selskaper og gange andelene. Dette er ikke Registeret over reelle rettighetshavere.',
+    endelige_eiere: ult,
+    om_endelige_eiere: 'Beregnet ved å følge eierkjeden oppover gjennom alle selskaper og gange andelene. Egne aksjer i selskapene underveis er fordelt på de andre eierne. Staten, kommuner, stiftelser og andre uten aksjonærer i registeret står med eget navn. Dette er ikke Registeret over reelle rettighetshavere.',
     lenke: lenke(org),
     kilde: kildeTekst(meta),
   });

@@ -354,7 +354,7 @@ function buildTree(id, mult = 1, chain = [], seen = new Set([id])) {
 // Svarer ikke Workeren (databasen er ikke koblet til), brukes eksempeldataene.
 // Lokalt: «npx wrangler dev -c proxy/wrangler.dev.toml», med dataene importert som beskrevet i scripts/bygg_eierdatabase.py.
 const REG_API = LOCAL ? 'http://localhost:8787' : PROXY;
-const REG = { meta: undefined, metaP: null, own: new Map(), hold: new Map(), sok: new Map() };
+const REG = { meta: undefined, metaP: null, own: new Map(), ult: new Map(), hold: new Map(), sok: new Map() };
 // Feiler oppslaget (nett, eller for mange oppslag), prøves det igjen neste gang i stedet for å huskes som «ingen data»
 async function regMeta() {
   if (!REG.metaP) {
@@ -362,7 +362,7 @@ async function regMeta() {
   }
   return REG.metaP;
 }
-// Ett oppslag gir også postene oppover (eiere) eller nedover (eierskap) i kjeden; de huskes, så eiertrærne kan bygges uten nye kall
+// Et oppslag på eierskap gir også postene nedover i kjeden; de huskes, så eiertreet kan bygges uten nye kall
 function regGet(kind, id) {
   const m = kind === 'eiere' ? REG.own : REG.hold;
   if (!m.has(id)) {
@@ -392,30 +392,21 @@ async function regSearchPeople(q, max = 6) {
 const regPersonItem = r => ({ sec: 'Personer', href: `#/person/${r[0]}`, title: nice(r[1]), kind: 'pe',
   sub: [r[2] && `Født ${r[2]}`, nice(r[3] || ''), `Eier i ${r[4]} selskap${r[4] === 1 ? '' : 'er'}`].filter(Boolean).join(' · ') });
 const ownerHref = (t, id, org) => (t === 'c' && id !== org ? `#/selskap/${id}` : t === 'p' || t === 'f' ? `#/person/${id}` : '');
-// Endelige eiere: følg eierkjeden oppover og gang andelene. Begrenset i dybde og antall oppslag.
+// Navnet på raden som samler eierne som ikke står i listen. til er antallet i listen som regnes med i samleraden.
+const andreEiere = (a, til = 0) => {
+  const n = (a?.n || 0) + til;
+  return a?.x ? `${nf.format(a.x)} andre aksjonærer${n ? ' og flere' : ''}` : n ? `${a?.flere ? 'Mer enn ' : ''}${nf.format(n)} ${n === 1 ? 'annen eier' : 'andre eiere'}` : 'Andre eiere';
+};
+// Endelige eiere: regnes ut i Workeren (endeligeEiere i proxy/eierdata.js), gjennom alle ledd til det ender i et navn
+// uten egne aksjonærer i registeret. De 100 største kommer hver for seg, resten samlet.
 async function regUltimate(org) {
-  const res = [];
-  let budget = 80;
-  const walk = async (id, mult, via, seen, depth) => {
-    const rec = await regOwners(id);
-    if (!rec) return false;
-    for (const o of rec.o) {
-      const m = mult * o[6] / 100;
-      if (m < 0.0005) continue;
-      const self = o[1] === org, nm = self ? 'Egne aksjer' : o[0] === 'h' ? 'Skjult person' : nice(o[2]);
-      if (o[0] === 'c' && !self && !seen.has(o[1]) && depth < 6 && budget > 0) {
-        budget--;
-        if (await walk(o[1], m, [...via, nm], new Set([...seen, o[1]]), depth + 1)) continue;
-      }
-      res.push({ key: o[1], name: nm, type: self ? 'self' : o[0], pct: m * 100, via, href: ownerHref(o[0], o[1], org) });
-    }
-    if (depth === 0 && rec.x) res.push({ key: '_rest', name: `${nf.format(rec.x[0])} andre aksjonærer`, type: 'rest', pct: rec.x[1], via: [], href: '' });
-    return true;
-  };
-  await walk(org, 1, [], new Set([org]), 0);
-  const g = new Map();
-  for (const r of res) { const x = g.get(r.key) || { ...r, pct: 0, paths: [] }; x.pct += r.pct; x.paths.push({ pct: r.pct, via: [...r.via].reverse() }); g.set(r.key, x); }
-  return [...g.values()].sort((a, b) => (a.type === 'rest') - (b.type === 'rest') || b.pct - a.pct);
+  if (!REG.ult.has(org)) REG.ult.set(org, getJSON(`${REG_API}/endelige/${org}`).then(d => {
+    if (!d?.eiere) { REG.ult.delete(org); return []; } // feil eller for mange oppslag: prøv igjen neste gang
+    const eiere = d.eiere.map(e => ({ key: e.t + e.id, type: e.t === 's' ? 'self' : e.t, pct: e.p, href: ownerHref(e.t, e.id, org), veier: e.av,
+      name: e.t === 's' ? 'Egne aksjer' : e.t === 'h' ? 'Skjult person' : nice(e.n), paths: e.veier.map(v => ({ pct: v.p, via: v.via.map(nice) })) }));
+    return d.andre ? [...eiere, { key: '_rest', type: 'rest', name: andreEiere(d.andre), andre: d.andre, pct: d.andre.p, paths: [], href: '' }] : eiere;
+  }));
+  return REG.ult.get(org);
 }
 // Eiertre nedover fra en person eller et selskap
 // Regel for store eiertrær: vi går ikke videre ned i allmennaksjeselskaper (ASA, som regel børsnoterte) eller i selskaper
@@ -445,12 +436,12 @@ async function regTree(key) {
 // Felles eierstruktur for selskapssiden – ekte register lokalt, ellers eksempeldata
 async function ownership(id) {
   if (!id.startsWith('d-') && await regMeta()) {
-    const [rec, hold] = await Promise.all([regOwners(id), regHold(id)]);
+    const [rec, hold, ult] = await Promise.all([regOwners(id), regHold(id), regUltimate(id)]);
     const base = { src: 'reg', year: REG.meta.år, prevYear: REG.meta.tidligere?.[0] };
     if (!rec && !hold) return { ...base, none: true, direct: [], ult: [], holds: [] };
     return { ...base, total: rec?.t, rest: rec?.x,
       direct: (rec?.o || []).map(o => ({ type: o[1] === id ? 'self' : o[0], id: o[1], name: o[1] === id ? 'Egne aksjer' : o[0] === 'h' ? 'Skjult person' : nice(o[2]), yr: o[3], place: nice(o[4] || ''), shares: o[5], pct: o[6], prev: o[7], href: ownerHref(o[0], o[1], id) })),
-      ult: rec ? await regUltimate(id) : [],
+      ult,
       holds: (hold?.h || []).map(h => ({ id: h[0], name: nice(h[1]), shares: h[2], pct: h[3], href: `#/selskap/${h[0]}` })), holdsN: hold?.n || 0 };
   }
   await loadOwn();
@@ -1955,7 +1946,7 @@ function ownershipBlock(own, name, info = {}) {
   if (own.none) return head + `<div class="glass card own-empty"><div><b>Ikke i aksjonærregisteret</b><p class="muted">Registeret gjelder aksjeselskaper. ${esc(name)} har ingen registrerte aksjonærer for ${own.year}.</p></div></div>`;
   const U = own.ult.filter(u => u.type !== 'rest'), rest = own.ult.find(u => u.type === 'rest');
   const top = U.slice(0, 6), other = U.slice(6).reduce((s, u) => s + u.pct, 0) + (rest?.pct || 0);
-  const via = u => (u.paths || []).map(p => (p.via.length ? `${pcp(p.pct)} via ${p.via.map(esc).join(' → ')}` : `${pcp(p.pct)} direkte`)).join(' · ');
+  const via = u => (u.paths || []).map(p => (p.via.length ? `${pcp(p.pct)} via ${p.via.map(esc).join(' → ')}` : `${pcp(p.pct)} direkte`)).join(' · ') + (u.veier > u.paths.length ? ` · ${nf.format(u.veier - u.paths.length)} mindre veier til` : '');
   const kind = u => (u.type === 'f' ? 'Utenlandsk eier · ' : u.type === 'self' ? 'Selskapets egne aksjer · ' : u.type === 'c' ? 'Ingen eiere i registeret · ' : u.type === 'h' ? 'Har bedt om å ikke bli vist · ' : '');
   const row = (u, i, farge = OWN_C[i % OWN_C.length]) => { const t = u.href ? 'a' : 'div';
     return `<${t} class="lg-row" ${u.href ? `href="${u.href}"` : ''}><span class="sw" style="background:${farge}"></span><div><b>${esc(u.name)}</b><div class="via">${kind(u)}${via(u)}</div></div><span class="pc num">${pcp(u.pct)}</span></${t}>`; };
@@ -1988,7 +1979,9 @@ function ownershipBlock(own, name, info = {}) {
   const midtTekst = [info.form && `${esc(info.form)}${info.sted ? ` i ${esc(info.sted)}` : ''}`, holdN ? `Eier ${nf.format(holdN)} ${holdN === 1 ? 'selskap' : 'selskaper'} direkte` : antallEiere ? `${nf.format(antallEiere)} ${antallEiere === 1 ? 'aksjonær' : 'aksjonærer'}` : ''].filter(Boolean).join('<br>');
   const midt = `<div class="nd nd-c" id="ek-c"><div class="shade"></div><div class="nd-h"><span class="ek-flis">${KLOVER_SVG}</span><span>${esc(name)}</span></div>${midtTekst ? `<div class="nd-p">${midtTekst}</div>` : ''}</div>`;
   const EU = U.filter(u => u.type !== 'self'), topp = EU.slice(0, 5), resten = 100 - topp.reduce((x, u) => x + u.pct, 0);
-  const viaTekst = u => { const p = (u.paths || [])[0]; return u.type === 'f' ? 'Utenlandsk eier' : u.type === 'h' ? 'Har bedt om å ikke bli vist' : p?.via?.length ? `Via ${esc(p.via[0])}` : 'Direkte'; };
+  const viaTekst = u => { const p = (u.paths || [])[0], til = (u.veier || u.paths?.length || 1) - 1;
+    return u.type === 'f' ? 'Utenlandsk eier' : u.type === 'h' ? 'Har bedt om å ikke bli vist' : u.type === 'c' ? 'Ingen eiere i registeret'
+      : `${p?.via?.length ? `Via ${esc(p.via[0])}` : 'Direkte'}${til > 0 ? ` og ${til === 1 ? 'én vei' : `${nf.format(til)} veier`} til` : ''}`; };
   const eeRad = (u, x) => { const t = u.href && !x ? 'a' : 'span';
     return `<li${x ? ' class="ee-x"' : ''}><${t} class="ee-n"${t === 'a' ? ` href="${u.href}"` : ''}>${esc(u.name)}${x ? '' : `<small>${viaTekst(u)}</small>`}</${t}><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, u.pct))}%"></i></span><b class="num">${pcp(u.pct)}</b></li>`; };
   const kart = (ovre.length || nedre.length) ? `<div class="ek" id="ek"><svg class="ek-l" aria-hidden="true"><defs><marker id="pilhode" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 8 5 1 8.5"/></marker></defs></svg>
@@ -1996,8 +1989,8 @@ function ownershipBlock(own, name, info = {}) {
   // Resten samlet nederst. Er det flere eiere enn de fem, åpner raden en liste med dem rett under.
   const egneU = U.find(u => u.type === 'self');
   const andre = [...EU.slice(5).map(u => eeRad(u)), egneU ? eeRad({ name: 'Egne aksjer', pct: egneU.pct }, true) : '', rest ? eeRad(rest, true) : ''].filter(Boolean);
-  const restNavn = rest ? `${rest.name}${EU.length > 5 || egne ? ' og flere' : ''}` : `${EU.length - 5} andre eiere`;
-  const restRad = resten <= .05 ? '' : andre.length > (rest ? 1 : 0)
+  const restNavn = andreEiere(rest?.andre, Math.max(0, EU.length - 5));
+  const restRad = resten <= .05 ? '' : andre.length === 1 ? andre[0] : andre.length > (rest ? 1 : 0)
     ? `<li class="ee-x ee-ap"><button class="ee-knapp" type="button" data-ee-mer aria-expanded="false" aria-controls="ee-mer"><span class="ee-n">${esc(restNavn)}${ic('down')}</span><span class="ee-b"><i style="width:${Math.min(100, Math.max(0, resten))}%"></i></span><b class="num">${pcp(resten)}</b></button></li>`
     : eeRad({ name: restNavn, pct: resten }, true);
   const merListe = restRad.includes('data-ee-mer') ? `<div class="ee-mer" id="ee-mer"><div><ul class="ee-l">${andre.join('')}</ul></div></div>` : '';
@@ -2007,7 +2000,7 @@ function ownershipBlock(own, name, info = {}) {
     <div class="own-alle" id="own-alle" hidden><div class="own">
     ${U.length ? `<div class="glass card"><div class="vt">Endelige eiere</div>
       <div class="ownbar" role="img" aria-label="${top.map(u => `${esc(u.name)} ${pcp(u.pct)}`).join(', ')}">${top.map((u, i) => `<i style="width:${u.pct}%;background:${OWN_C[i % OWN_C.length]}"></i>`).join('')}${other > .05 ? `<i style="width:${other}%;background:var(--ln)"></i>` : ''}</div>
-      ${top.map((u, i) => row(u, i)).join('')}${other > .05 ? `<div class="lg-row"><span class="sw" style="background:var(--ln)"></span><div><b>Andre</b><div class="via">${rest ? esc(rest.name) + (U.length > 6 ? ' og flere' : '') : `${U.length - 6} flere eiere`}${U.length > 6 ? ` · <button class="own-vis" type="button" data-andre aria-expanded="false" aria-controls="own-andre"><span>Vis</span>${ic('down')}</button>` : ''}</div></div><span class="pc num">${pcp(other)}</span></div>
+      ${top.map((u, i) => row(u, i)).join('')}${other > .05 ? `<div class="lg-row"><span class="sw" style="background:var(--ln)"></span><div><b>Andre</b><div class="via">${esc(andreEiere(rest?.andre, Math.max(0, U.length - 6)))}${U.length > 6 ? ` · <button class="own-vis" type="button" data-andre aria-expanded="false" aria-controls="own-andre"><span>Vis</span>${ic('down')}</button>` : ''}</div></div><span class="pc num">${pcp(other)}</span></div>
       ${U.length > 6 ? `<div class="own-andre" id="own-andre" hidden>${[...U.slice(6), ...(rest ? [rest] : [])].map(u => row(u, 0, 'var(--ln)')).join('')}</div>` : ''}` : ''}</div>` : ''}
     <div class="glass card">
       ${own.direct.length ? `<div class="vt">Direkte aksjonærer</div><table class="mini own-t">${hdr}${list(own.direct, 8)}</table>${more(own.direct, 8, own.direct.length)}${own.rest ? `<p class="muted" style="font-size:10.56px;margin-top:8px">+ ${nf.format(own.rest[0])} andre aksjonærer med til sammen ${pcp(own.rest[1])}</p>` : ''}` : ''}

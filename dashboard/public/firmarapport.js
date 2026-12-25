@@ -466,10 +466,15 @@
       kildeLinje(ei.kilde, flere > 0 ? `Viser de ${nf.format(vis.length)} største av ${nf.format(vis.length + flere)} aksjonærer.` : null);
     }
     if (ei?.endelige_eiere?.length) {
-      const ee = ei.endelige_eiere.slice(0, 25);
+      const erAndre = x => x.type === 'Andre aksjonærer', ee = ei.endelige_eiere.filter(x => !erAndre(x)).slice(0, 25);
+      // Alle som ikke får plass, samlet i én rad til slutt
+      const rest = ee.length < ei.endelige_eiere.length ? 100 - ee.reduce((a, x) => a + (x.andel_prosent || 0), 0) : 0;
+      if (rest >= 0.01) ee.push({ navn: 'Andre eiere', type: '', andre: true, andel_prosent: rest });
+      const gjennom = x => { const v = x.eier_gjennom || x.veier?.[0]?.via || [], n = (x.antall_veier || x.veier?.length || 1) - 1;
+        return x.andre || x.type === 'Egne aksjer' ? '' : `${v.join(' -> ') || 'Direkte'}${n > 0 ? ` og ${n === 1 ? 'én vei' : `${n} veier`} til` : ''}`; };
       del('Endelige eiere', '', 22 + tabellH(ee) + 40);
       tabell([{ t: 'Navn', b: 0.31 }, { t: 'Type', b: 0.12 }, { t: 'Født / land', b: 0.12 }, { t: 'Eier gjennom', b: 0.33 }, { t: 'Andel', b: 0.12, h: true }],
-        ee.map(x => [x.navn, x.type, x.fodselsaar ? `f. ${x.fodselsaar}` : x.land || '', (x.eier_gjennom || []).join(' -> '), prosent(x.andel_prosent, 2)]));
+        ee.map(x => [x.navn, x.type === 'Selskap' ? 'Ingen eiere i registeret' : x.type, x.fodselsaar ? `f. ${x.fodselsaar}` : x.land || '', gjennom(x), prosent(x.andel_prosent, 2)]));
       kildeLinje(ei.kilde, ei.om_endelige_eiere);
     }
 

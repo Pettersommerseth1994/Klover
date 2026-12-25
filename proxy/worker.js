@@ -3,9 +3,10 @@
 //                          Svaret caches i ett døgn.
 //   GET /topp?liste=...    Topplister fra D1-databasen «klover» (bygget med scripts/bygg_database.py).
 //   GET /segment?...       Segmentering av alle virksomheter fra «klover-mcp» (scripts/bygg_segment.py).
-//   GET /eiere/meta, /eiere/{orgnr}, /eierskap/{id}, /personsok?q=..., /verv/{id}, /endringer/{orgnr}
+//   GET /eiere/meta, /eiere/{orgnr}, /endelige/{orgnr}, /eierskap/{id}, /personsok?q=..., /verv/{id}, /endringer/{orgnr}
 //                          Aksjonærregisteret fra D1-databasen «klover-eiere» (scripts/bygg_eierdatabase.py).
 //                          Bare når databasen er koblet til (binding EIERE); ellers svarer de 404 og siden bruker eksempeldata.
+//                          /endelige/{orgnr}: de endelige eierne, regnet ut gjennom alle ledd (eierdata.js).
 //                          /verv/{id}: vervene og de nærmeste forbindelsene til en person, fra «klover-mcp» (binding MCP_DB).
 //                          /endringer/{orgnr}: endringer i ledelse, styre, regnskapsfører og revisor som Kløver har logget.
 //   GET /holding?liste=... Personlige holdingselskaper fra tabellen holding i «klover-eiere» (scripts/bygg_holding.py).
@@ -13,7 +14,7 @@
 //                          fra søket (soktdata.js, tabellen sokt i «klover-eiere»).
 import { hentTopp, normaliserTopp } from './topplister.js';
 import { segment, normaliser } from './segment.js';
-import { eierePost, eierskapPost, personsok, normTok } from './eierdata.js';
+import { eierePost, endeligeEiere, eierskapPost, personsok, normTok } from './eierdata.js';
 import { vervForEier, endringerForSelskap } from './vervdata.js';
 import { hentHolding, normaliserHolding } from './holding.js';
 import { tellSok, mestSokt } from './soktdata.js';
@@ -103,6 +104,8 @@ async function eiere(url, env) {
   }
   let m = p.match(/^\/eiere\/(\d{9})$/);
   if (m) return { recs: await eierePost(env, m[1]) };
+  m = p.match(/^\/endelige\/(\d{9})$/);
+  if (m) return await endeligeEiere(env, m[1]);
   m = p.match(/^\/eierskap\/(\d{9}|[pf][0-9a-f]{12})$/);
   if (m) return { recs: await eierskapPost(env, m[1]) };
   if (p === '/personsok') return personsok(env, url.searchParams.get('q') || '', eierAntall(url));
@@ -131,7 +134,7 @@ async function sokt(req, env) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    const isEier = /^\/(eiere|eierskap|personsok|verv|endringer|holding|sokt)(\/|$)/.test(url.pathname);
+    const isEier = /^\/(eiere|endelige|eierskap|personsok|verv|endringer|holding|sokt)(\/|$)/.test(url.pathname);
     if (req.method === 'OPTIONS') return new Response(null, { headers: isEier ? eierHeaders(req) : CORS });
     if (req.method === 'POST' && url.pathname === '/sokt') return sokt(req, env);
     if (req.method !== 'GET') return new Response('Ikke funnet', { status: 404, headers: CORS });
