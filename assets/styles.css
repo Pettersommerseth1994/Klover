@@ -3121,8 +3121,8 @@ html:has(.vl[open]){overflow:hidden}
 .pn-krem .btn{background:rgba(15,13,11,.055);box-shadow:none}
 .pk-note{text-align:center;font-size:11.88px}
 /* Velgeren for antall kunder på Max-kortet: grå strek, minus og pluss, og tallet i midten */
-/* Står under Kløver Regnskap i listen, på linje med teksten */
-.pk-ku{margin:10px 0 6px 27px}
+/* Står nederst i rammen rundt Kløver Regnskap (.pk-ramme) */
+.pk-ku{margin-top:14px;padding-top:12px;border-top:1px solid var(--hair)}
 .pk-ku-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
 .pk-ku-l{font-size:12.76px;line-height:1.3;color:var(--ink-2)}
 .pk-ku-s{display:flex;align-items:center;padding:2px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair-2)}
@@ -3427,6 +3427,9 @@ a.ee-n:hover{color:var(--acc-ink)}
 
 /* Max: regnskap i Claude. Punktene kan foldes ut (pkPunkt med apne) */
 .pk li.pk-fold{display:block}
+/* Rammen samler alt om regnskapet: Kløver Regnskap, det som hører til, og antall kunder. Samme strek som tilbudet over (.pk-gave) */
+.pk li.pk-ramme{margin-bottom:5px;padding:14px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair-2)}
+.pk ul.pk-med{margin-top:11px}
 .pk-fold summary{display:flex;gap:10px;align-items:flex-start;cursor:pointer;list-style:none;border-radius:8px}
 .pk-fold summary::-webkit-details-marker{display:none}
 .pk-fold summary>span{flex:1;text-decoration:underline;text-decoration-color:var(--mut-3);text-underline-offset:3px}

@@ -3462,7 +3462,7 @@ const KOMMER = t => ({ t, kommer: true });
 const KOMMER_MERKE = '<span class="pk-kommer">Kommer</span>';
 const pkPunkt = x => (typeof x === 'string'
   ? `<li>${ic('check')}<span>${x}</span></li>`
-  : x.apne ? `<li class="pk-fold"><details><summary>${ic('check')}<span>${x.t}</span>${ic('down')}</summary><div class="pk-fold-in">${x.apne}</div></details>${x.under ? x.under() : ''}</li>`
+  : x.apne ? `<li class="pk-fold${x.med ? ' pk-ramme' : ''}"><details><summary>${ic('check')}<span>${x.t}</span>${ic('down')}</summary><div class="pk-fold-in">${x.apne}</div></details>${x.med ? `<ul class="pk-med">${x.med.map(t => `<li>${ic('check')}<span>${t}</span></li>`).join('')}</ul>` : ''}${x.under ? x.under() : ''}</li>`
   : `<li class="pk-snart">${ic('clock')}<span>${x.t} ${KOMMER_MERKE}</span></li>`);
 const PK_IK_PRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
 // Max: tre lag, alt i Pro og mer til
@@ -4668,7 +4668,9 @@ const RK_MODULER = [
   ['Rapporter', 'resultat, saldobalanse og hovedbok'],
 ];
 const RK_EGEN = { t: 'Kløver Regnskap: eget regnskapsprogram i Claude', apne: `<p>Alt kundene trenger i ett program, for enkeltpersonforetak og AS. Claude gjør jobben, og dere godkjenner før noe blir bokført.</p>
-  <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>`, under: () => pkKunder() };
+  <ul class="rk-l">${RK_MODULER.map(([n, t]) => `<li><b>${n}</b>: ${t}</li>`).join('')}</ul>`,
+  // med: det andre som hører til regnskapet, i samme ramme på kortet
+  med: ['Alle kundene i én innlogging, med ett prosjekt per kunde i Claude'], under: () => pkKunder() };
 // Grensen for antall kunder i Kløver Regnskap: snittet for de godkjente regnskapsforetakene er 168 kunder, medianen 64
 // (rollene i Enhetsregisteret, desember 2026). 100 er med i Max, og hver påbegynte 100 over det koster RK_PER_100 i måneden.
 const RK_KUNDER = '100', RK_PER_100 = '490';
@@ -4684,7 +4686,7 @@ const maxPer100 = () => (aboValg === 'aar' ? RK_PER_100_AAR : RK_PER_100);
 const maxPris = (k = maxKunder) => nf.format(tallAv(PAKKE_PRIS[aboValg].max) + maxEkstra(k) * tallAv(maxPer100()));
 const maxKunderTekst = (k = maxKunder) => {
   const n = maxEkstra(k);
-  const t = n ? `Plass til ${nf.format(Number(RK_KUNDER) * (n + 1))} kunder: ${PAKKE_PRIS[aboValg].max} kr + ${n} × ${maxPer100()} kr.` : `${RK_KUNDER} kunder er med i prisen.`;
+  const t = n ? `Plass til ${nf.format(Number(RK_KUNDER) * (n + 1))} kunder: ${PAKKE_PRIS[aboValg].max} kr + ${n} × ${maxPer100()} kr.` : `${RK_KUNDER} kunder er med i prisen. ${maxPer100()} kr i ${aboValg === 'aar' ? 'året' : 'måneden'} per ${RK_KUNDER} til.`;
   return k >= KUNDER_MAKS ? `${t} Har dere flere, skriv til ${epost()}.` : t;
 };
 const pkKunder = () => `<div class="pk-ku">
@@ -4731,7 +4733,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); kunderSteg(e.key === 'ArrowUp' ? 10 : -10); }
   else if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
 });
-const PK_MAX = [RK_EGEN, 'Alle kundene i én innlogging, med ett prosjekt per kunde i Claude', `Regnskap for ${RK_KUNDER} kunder, og ${RK_PER_100} kr i måneden per ${RK_KUNDER} til`, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
+const PK_MAX = [RK_EGEN, 'Kredittvurdering og anbefalt kredittramme', 'Betalingsanmerkninger, også for enkeltpersonforetak', 'Pant og heftelser fra Løsøreregisteret', 'Varsel når kredittverdigheten til en kunde endres', 'Selskaper i Sverige, Danmark og Finland', 'Følg opptil 10 000 selskaper', '10 brukere og fast kontaktperson'];
 // Sammenligningen: 1 = med, 0 = ikke med, tekst = hvor mye
 const PK_SAML = [
   ['Oppslag og data', [['Regnskap, roller, eiere og konsern', 1, 1, 1], ['Segmentering og topplister', 1, 1, 1], ['Kundelistene til alle regnskapsførere', 1, 1, 1], ['Kløver MCP for Claude', 1, 1, 1]]],
