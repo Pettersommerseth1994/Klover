@@ -3551,6 +3551,8 @@ const clChat = (eks = CL_EKS, faner) => `<div class="pn pn-lys cl-ramme" role="r
 // De samme sju fargeflekkene som --mesh-f i CSS (speil = --mesh-f2), men hver flekk går sin egen vei, og flaten bøyes
 // sakte, så fargene renner inn i hverandre. Tegnes i WebGL på et lite lerret som strekkes opp: meshen er uskarp fra før,
 // så det koster lite. Uten WebGL, og for dem som har slått av bevegelse, blir meshen i CSS stående.
+// MESH_FART er farten: 1 er den rolige fra starten, høyere tall går raskere.
+const MESH_FART = 1.6;
 const MESH_FS = `precision highp float;
 varying vec2 u; uniform float t; uniform float speil;
 void flekk(inout vec3 f, vec2 p, vec2 c, vec2 r, float slutt, vec3 farge) {
@@ -3597,7 +3599,7 @@ function meshFlyt(boks, speil = false) {
   const loop = na => {
     ramme = requestAnimationFrame(loop);
     if (na - sist < 32) return;
-    tid += Math.min(na - sist, 100) / 1000; sist = na;
+    tid += Math.min(na - sist, 100) / 1000 * MESH_FART; sist = na;
     tegn();
   };
   const start = () => { if (!ramme) ramme = requestAnimationFrame(loop); }, stopp = () => { cancelAnimationFrame(ramme); ramme = 0; };
