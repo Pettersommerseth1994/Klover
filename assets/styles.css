@@ -3038,7 +3038,7 @@ html:has(.vl[open]){overflow:hidden}
 
 /* Nøkkeltallene: driftsinntektene på meshen, resten i hvite kort */
 .kpi{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
-.spot{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-height:392px;padding:24px;border-radius:22px;color:#fff;background:var(--m-base)}
+.spot{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:304px;padding:24px;border-radius:22px;color:#fff;background:var(--m-base)}
 .spot:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f)}
 .spot:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
 .spot .shade{position:absolute;inset:auto 0 0 0;height:70%;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(10,5,2,.5))}
@@ -3051,7 +3051,7 @@ html:has(.vl[open]){overflow:hidden}
 .spot-d{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13.2px;color:rgba(255,255,255,.88)}
 .spot-d .delta{height:auto;padding:0;background:none;color:#fff;font-size:13.2px;font-weight:400}
 .spot-d .delta svg.ar{width:12px;height:12px}
-.spot-bars{display:flex;gap:10px;align-items:stretch;height:118px;margin-top:28px}
+.spot-bars{display:flex;gap:10px;align-items:stretch;height:92px;margin-top:18px}
 .spot-bars button{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-width:0;padding:0;border:0;background:none;color:inherit;cursor:pointer}
 .spot-bars i{display:block;max-height:calc(100% - 26px);border-radius:12px 12px 6px 6px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.1));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.42);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:height 1s var(--spring),background .4s}
@@ -3060,12 +3060,12 @@ html:has(.vl[open]){overflow:hidden}
 .spot-bars span{font-size:10.56px;color:rgba(255,255,255,.78);text-align:center}
 .spot-bars button.on span{color:#fff}
 .kpi-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.nk{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;min-height:188px;padding:22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
+.nk{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;min-height:144px;padding:20px 22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
 .nk-k{display:flex;align-items:center;gap:6px;font-size:12.32px;color:var(--mut)}
 .nk-v{align-self:stretch;margin-top:auto;font-size:clamp(22.88px,2.2vw,29.92px);font-weight:400;letter-spacing:-.04em;line-height:1.05;white-space:nowrap}
 .nk .skel{display:block}
-@media(max-width:1060px){.kpi{grid-template-columns:1fr}.spot{min-height:340px}}
-@media(max-width:640px){.kpi-g{grid-template-columns:1fr 1fr;gap:10px}.nk{min-height:150px;padding:16px}.nk-k{font-size:11.44px}.nk-v{font-size:21.12px}.spot{min-height:300px;padding:20px}}
+@media(max-width:1060px){.kpi{grid-template-columns:1fr}}
+@media(max-width:640px){.kpi-g{grid-template-columns:1fr 1fr;gap:10px}.nk{min-height:120px;padding:16px}.nk-k{font-size:11.44px}.nk-v{font-size:21.12px}.spot{min-height:250px;padding:20px}.spot-bars{height:86px;margin-top:14px}}
 .co-page .co-st .chip a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:inherit}
 .co-page .co-st .chip{white-space:nowrap}
 
@@ -3366,7 +3366,31 @@ a.ee-n:hover{color:var(--acc-ink)}
 .mp{padding:11px 0;border-bottom:0;border-top:1px solid var(--hair)}
 .mp .dot{display:none}
 @media(max-width:1100px){.map-grid{grid-template-columns:minmax(0,1fr) 300px}}
-@media(max-width:900px){.map-grid{grid-template-columns:1fr}}
+.kort-dra,.kort-lukk{display:none}
+/* Mobil og nettbrett: kortet ligger fast nederst på skjermen når et selskap er valgt (kartSmal i app.js). Bare listen ruller,
+   så navnet og knappen alltid er synlige. */
+@media(max-width:900px){
+  .map-grid{grid-template-columns:1fr}
+  .map-card,.map-grid.lv .map-card,.kmodal .map-grid.lv .map-card{position:fixed;top:auto;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:47;display:flex;flex-direction:column;
+    max-width:520px;max-height:min(max(62dvh,300px),460px);margin:0 auto;padding:24px 20px 18px;border-radius:26px;animation:none;transition:transform .3s var(--ease);
+    box-shadow:0 0 0 1px var(--hair),0 24px 70px -10px rgba(15,13,11,.34),0 6px 20px -6px rgba(15,13,11,.16)}
+  .map-card.ny{animation:kort-opp .4s var(--ease)}
+  .map-card h4{padding-right:44px}
+  .map-tot{margin:10px 0 12px}
+  .map-tot b{font-size:30.8px}
+  .map-card .map-b{margin-bottom:12px}
+  .map-card .map-b+.map-paths .mp:first-child{border-top:0}
+  .map-card .map-paths,.map-smaa-kort.kompakt .map-paths{flex:0 1 auto;min-height:48px;margin-bottom:14px;overflow-y:auto;overscroll-behavior:contain}
+  .map-card>.btn{flex:none;align-self:stretch;justify-content:center;min-height:44px}
+  .kort-dra{display:block;position:absolute;inset:0 0 auto;height:58px;border-radius:26px 26px 0 0;cursor:grab;touch-action:none}
+  .kort-dra:before{content:'';position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:999px;background:var(--mut-3)}
+  .kort-lukk{display:grid;place-items:center;position:absolute;top:16px;right:14px;z-index:1;width:40px;height:40px;border:0;border-radius:50%;color:var(--ink);background:var(--paper-3)}
+  .kort-lukk svg.i{width:17px;height:17px}
+  /* Plass til å rulle det nederste i kartet opp over kortet */
+  .kmodal.har-kort .kmodal-inn{padding-bottom:min(62dvh,460px)}
+}
+@keyframes kort-opp{from{transform:translateY(calc(100% + 24px))}}
+@media(prefers-reduced-motion:reduce){.map-card,.map-card.ny{animation:none;transition:none}}
 @media(max-width:560px){
   .map-grid .flow{padding:30px 12px 24px}
   .map-grid .flow.lv{gap:64px}

@@ -2697,6 +2697,33 @@ const smaaPoster = (tree, agg) => {
   const s = tree.filter(n => n.eff < TREE_MIN && !n.kids.length && (agg.get(n.id)?.total ?? 0) < TREE_MIN);
   return s.length >= 2 ? s : [];
 };
+// På mobil og nettbrett ligger kartet i full bredde. Da ligger kortet for det valgte selskapet fast nederst på skjermen
+// (.map-card i styles.css), i stedet for under hele kartet. Ingenting er valgt før man trykker på et selskap, og kortet
+// lukkes med krysset, ved å dra det ned, eller med et trykk i kartet utenfor boksene. ny: kortet glir inn når det
+// åpnes, men ikke når man bytter selskap.
+const kartSmal = matchMedia('(max-width:900px)');
+const kortTopp = '<span class="kort-dra" aria-hidden="true"></span>';
+const kortLukk = () => `<button type="button" class="kort-lukk" data-kort-lukk aria-label="Lukk kortet">${ic('x')}</button>`;
+// Kortet skal ikke dekke selskapet man trykket på: rull det opp hvis det ligger bak
+function kortSynlig(rot, id, rull) {
+  if (!kartSmal.matches) return;
+  const kort = $('.map-card', rot), boks = $$('.fn', rot).find(f => f.dataset.n === id);
+  if (!kort || !boks) return;
+  // Avstanden regnes fra høyden, siden kortet kan være på vei inn
+  // Er skjermen lav (telefonen på siden), rulles det bare til boksen står rett under menyen
+  const b = boks.getBoundingClientRect(), over = Math.min(b.bottom - (innerHeight - kort.offsetHeight - 26), b.top - 76);
+  if (over > 0) rull.scrollBy({ top: over, behavior: RM ? 'instant' : 'smooth' });
+}
+document.addEventListener('pointerdown', e => {
+  const kort = e.target.closest?.('.kort-dra')?.closest('.map-card');
+  if (!kort || !kartSmal.matches) return;
+  const y0 = e.clientY, ac = new AbortController(); let dy = 0;
+  kort.style.transition = 'none';
+  const slipp = lukk => { ac.abort(); kort.style.transition = ''; if (lukk && dy > 60) $('[data-kort-lukk]', kort)?.click(); else kort.style.transform = ''; };
+  addEventListener('pointermove', ev => { if (ev.pointerId === e.pointerId) { dy = Math.max(0, ev.clientY - y0); kort.style.transform = `translateY(${dy}px)`; } }, { signal: ac.signal });
+  addEventListener('pointerup', ev => { if (ev.pointerId === e.pointerId) slipp(true); }, { signal: ac.signal });
+  addEventListener('pointercancel', ev => { if (ev.pointerId === e.pointerId) slipp(false); }, { signal: ac.signal });
+});
 // sv: visningen av kortet for småpostene. side -1 er kortet i samme høyde som kortet for et selskap (hoyde, målt),
 // med så mange rader som får plass. «Vis flere» viser 20 om gangen, med sider når det er flere enn 20.
 function ovMap(tree, agg, pname, tid, sv = {}) {
@@ -2729,10 +2756,10 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
         <button type="button" class="rbtn" data-smaa="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ic('right')}</button></div>` : ''}
       <button type="button" class="lnk map-faerre" data-smaa="faerre">Vis færre</button>`;
   }
-  const smaaKort = tid === 'smaa' ? `<aside class="map-card map-smaa-kort${side < 0 ? ' kompakt' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}><span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
+  const smaaKort = tid === 'smaa' ? `<aside class="map-card map-smaa-kort${side < 0 ? ' kompakt' : ''}${sv.ny ? ' ny' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}>${kortTopp}${kortLukk()}<span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
       <p class="map-smaa">Små eierandeler ${esc(fn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
       <div class="map-paths">${smaaListe}</div>${smaaFot}</aside>` : '';
-  const card = smaaKort || (T ? `<aside class="map-card" aria-live="polite"><span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
+  const card = smaaKort || (T ? `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
       <div class="map-tot"><div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
       <span class="map-b"><i style="width:${Math.min(100, Math.max(0, T.total))}%"></i></span>
       <div class="map-paths">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
@@ -2807,6 +2834,7 @@ async function person(id) {
   let tid = [...agg.values()].sort((a, b) => b.paths.length - a.paths.length || b.total - a.total)[0]?.id || null;
   const smaa = smaaPoster(tree, agg);
   if (smaa.some(n => n.id === tid)) tid = smaa.length < agg.size ? [...agg.values()].filter(a => !smaa.some(n => n.id === a.id)).sort((a, b) => b.total - a.total)[0].id : 'smaa';
+  const stdTid = tid; if (kartSmal.matches) tid = null;
   const find = (nodes, k) => { for (const n of nodes) { if (keyOf(n) === k) return n; const f = find(n.kids, k); if (f) return f; } };
   const all = (nodes, f) => nodes.forEach(n => { f(n); all(n.kids, f); });
   $('#p-ingress').innerHTML = `<p class="lead" style="margin-top:20px">Eier noe i <b>${agg.size} selskaper</b>, ${direct} direkte og ${agg.size - direct} gjennom andre selskaper.</p>
@@ -2843,7 +2871,8 @@ async function person(id) {
   };
   // Høyden på kortet for et selskap huskes, så kortet for småpostene kan få samme høyde
   let kortH = 0, smaaSide = -1;
-  const renderMap = () => { $('#pbox').innerHTML = agg.size ? ovMap(tree, agg, p.navn, tid, { side: smaaSide, hoyde: kortH }) : ''; requestAnimationFrame(paint); };
+  const renderMap = ny => { $('#pbox').innerHTML = agg.size ? ovMap(tree, agg, p.navn, tid, { side: smaaSide, hoyde: kartSmal.matches ? 0 : kortH, ny }) : ''; requestAnimationFrame(paint); };
+  const lukkKort = () => { const n = tid; tid = null; renderMap(); $$('#pbox .fn').find(f => f.dataset.n === n)?.focus({ preventScroll: true }); };
   const listHtml = () => `<div class="glass card"><table class="mini"><tbody>${[...agg.values()].sort((a, b) => b.total - a.total).map(a => {
     const e = { navn: a.paths[0].name }, dir = a.paths.some(x => x.chain.length === 1), ind = a.paths.some(x => x.chain.length > 1);
     const kind = dir && ind ? 'Direkte + indirekte' : dir ? 'Direkte' : 'Indirekte';
@@ -2861,7 +2890,7 @@ async function person(id) {
   const toggle = k => {
     const y0 = $(`.nrow[data-key="${k}"]`)?.getBoundingClientRect().top;
     if (open.has(k) && selected === k) open.delete(k); else open.add(k);
-    selected = k; const n = find(tree, k); if (n) tid = n.id;
+    selected = k; const n = find(tree, k); if (n && !kartSmal.matches) tid = n.id;
     render();
     const el = $(`.nrow[data-key="${k}"]`);
     if (el && y0 != null) scrollBy(0, el.getBoundingClientRect().top - y0);
@@ -2878,8 +2907,15 @@ async function person(id) {
     if (e.target.closest('a')) return;
     const sm = e.target.closest('[data-smaa]');
     if (sm) { const v = sm.dataset.smaa; smaaSide = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, smaaSide + +v); renderMap(); return; }
-    const f = e.target.closest('.fn'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; smaaSide = -1; renderMap(); }
+    if (e.target.closest('[data-kort-lukk]')) { lukkKort(); return; }
+    const f = e.target.closest('.fn');
+    if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { const ny = !tid; tid = f.dataset.n; smaaSide = -1; renderMap(ny); kortSynlig(pb, tid, window); }
+    else if (!f && tid && kartSmal.matches && e.target.closest('.flow')) lukkKort();
   });
+  // Bredden kan endre seg (telefonen snus): da velges det første selskapet igjen, eller ingen på smal skjerm
+  kartSmal.addEventListener('change', () => { tid = kartSmal.matches ? null : stdTid; renderMap(); }, { signal: pageAC.signal });
+  // Kortet lukkes når man ruller bort fra kartet
+  if (window.IntersectionObserver) { const io = new IntersectionObserver(([x]) => { if (!x.isIntersecting && tid && kartSmal.matches) { tid = null; renderMap(); } }, { rootMargin: '-90px 0px 0px' }); io.observe(pb); pageAC.signal.addEventListener('abort', () => io.disconnect()); }
   // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
   const hover = matchMedia('(hover: hover)').matches;
   const restore = () => hlFlow($('.ov-m .flow', pb), selPis());
@@ -3193,6 +3229,7 @@ function eierkartModal(EK) {
   // Valgt selskap: først det selskapet eier gjennom flest veier, men ikke en av småpostene
   let tid = [...agg.values()].sort((a, b) => b.paths.length - a.paths.length || b.total - a.total)[0]?.id || null;
   if (smaa.some(n => n.id === tid)) tid = smaa.length < agg.size ? [...agg.values()].filter(a => !smaa.some(n => n.id === a.id)).sort((a, b) => b.total - a.total)[0].id : 'smaa';
+  const stdTid = tid; if (kartSmal.matches) tid = null;
   const skjult = skjultN && (() => {
     const asa = skjultAsa && `${nf.format(skjultAsa)} ${skjultAsa === 1 ? 'datterselskap' : 'datterselskaper'} til børsselskaper (ASA)`;
     const lite = skjultN - skjultAsa && `${nf.format(skjultN - skjultAsa)} ${skjultN - skjultAsa === 1 ? 'selskap' : 'selskaper'} under selskaper der ${esc(navn)} eier under 1 %`;
@@ -3224,7 +3261,8 @@ function eierkartModal(EK) {
     drawFlow($('.flow', m)); hlFlow($('.flow', m), selPis());
     $$('.fn', m).forEach(f => f.classList.toggle('is-sel', f.dataset.n === tid));
   };
-  const tegn = () => { boks.innerHTML = ovMap(tree, agg, navn, tid, { side, hoyde: kortH, navn, modal: true }); requestAnimationFrame(paint); };
+  const tegn = ny => { d.classList.toggle('har-kort', !!tid); boks.innerHTML = ovMap(tree, agg, navn, tid, { side, hoyde: kartSmal.matches ? 0 : kortH, navn, modal: true, ny }); requestAnimationFrame(paint); };
+  const lukkKort = () => { const n = tid; tid = null; tegn(); $$('.fn', boks).find(f => f.dataset.n === n)?.focus({ preventScroll: true }); };
   // Lukk med knappen, Esc, et klikk utenfor eller når man går til et selskap
   d.addEventListener('click', e => {
     if (e.target === d || e.target.closest('[data-lukk]') || e.target.closest('a[href^="#/"]')) { d.close(); return; }
@@ -3232,7 +3270,10 @@ function eierkartModal(EK) {
     if (lm) { const r = $('.kmodal-resten', d), apen = r.hidden; r.hidden = !apen; lm.textContent = apen ? 'Vis mindre' : 'Les mer'; lm.setAttribute('aria-expanded', apen); return; }
     const sm = e.target.closest('[data-smaa]');
     if (sm) { const v = sm.dataset.smaa; side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, side + +v); tegn(); return; }
-    const f = e.target.closest('.fn'); if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { tid = f.dataset.n; side = -1; tegn(); }
+    if (e.target.closest('[data-kort-lukk]')) { lukkKort(); return; }
+    const f = e.target.closest('.fn');
+    if (f && f.dataset.n !== 'P' && f.dataset.n !== tid) { const ny = !tid; tid = f.dataset.n; side = -1; tegn(ny); kortSynlig(boks, tid, d); }
+    else if (!f && tid && kartSmal.matches && e.target.closest('.flow')) lukkKort();
   });
   // Pek (mus): fremhev veiene du peker på, og vis hva streken betyr
   const hover = matchMedia('(hover: hover)').matches;
@@ -3249,6 +3290,7 @@ function eierkartModal(EK) {
   let raf = 0;
   const ro = window.ResizeObserver ? new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }) : null;
   ro?.observe(boks);
+  kartSmal.addEventListener('change', () => { tid = kartSmal.matches ? null : stdTid; tegn(); }, { signal: ac.signal });
   addEventListener('resize', () => requestAnimationFrame(paint), { signal: ac.signal });
   addEventListener('hashchange', () => d.close(), { signal: ac.signal });
   d.addEventListener('close', () => { ac.abort(); ro?.disconnect(); d.remove(); $('[data-kons-apne]')?.focus({ preventScroll: true }); });
@@ -3276,7 +3318,7 @@ function konsKart(KM) {
   // Kortet: det valgte selskapet og hva det eier
   const finn = o => (o === id(n) ? n : mor && o === id(mor) ? mor : KM.alle.find(a => id(a.c) === o)?.c);
   const v = finn(KM.valgt) || n, vb = v.children || [], erRot = v === n, erMor = v === mor;
-  html = html.replace(`class="fn" data-n="${esc(id(v))}"`, `class="fn is-sel" aria-pressed="true" data-n="${esc(id(v))}"`);
+  if (KM.valgt) html = html.replace(`class="fn" data-n="${esc(id(v))}"`, `class="fn is-sel" aria-pressed="true" data-n="${esc(id(v))}"`);
   const forelder = KM.alle.find(a => a.c === v)?.forelder || n;
   const SIDE = 20, side = KM.side ?? -1;
   const kortRad = c => `<a class="mp kons-mp" href="#/selskap/${esc(id(c))}" style="--c:#cfcfcf"><span class="dot"></span><div><span>${esc(konsNavn(c))}</span><span class="num">${esc(konsPst(c.grunnlag))}${konsUnder(KM, c) ? ` · ${nf.format(konsUnder(KM, c))} under` : ''}</span></div></a>`;
@@ -3292,7 +3334,7 @@ function konsKart(KM) {
         <button type="button" class="rbtn" data-kside="1" aria-label="Neste side"${si >= sider - 1 ? ' disabled' : ''}>${ic('right')}</button></div>` : ''}
       <button type="button" class="lnk map-faerre" data-kside="faerre">Vis færre</button>`;
   }
-  const kort = `<aside class="map-card" aria-live="polite"><span class="ov-k">${erRot ? 'Selskapet' : erMor ? 'Morselskapet' : 'Valgt selskap'}</span><h4>${esc(konsNavn(v))}</h4>
+  const kort = !KM.valgt ? '' : `<aside class="map-card${KM.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">${erRot ? 'Selskapet' : erMor ? 'Morselskapet' : 'Valgt selskap'}</span><h4>${esc(konsNavn(v))}</h4>
     <div class="map-tot"><div><b class="num">${nf.format(erMor ? KM.antall + 1 : konsUnder(KM, v))}</b><span>selskaper under, i alle ledd</span></div></div>
     ${erMor ? '' : `<div class="map-paths">${!erRot ? `<div class="mp" style="--c:${PATH_C[0]}"><span class="dot"></span><div><span>Eies ${esc(konsPst(v.grunnlag))} av ${esc(konsNavn(forelder))}</span></div></div>` : ''}
       ${kortListe}</div>${kortFot}`}
@@ -3309,25 +3351,31 @@ function konsernModal(KM) {
   d.className = 'kmodal';
   d.setAttribute('aria-labelledby', 'kmodal-t');
   const tegn = () => {
+    d.classList.toggle('har-kort', !!KM.valgt);
     d.innerHTML = `<div class="kmodal-inn"><button type="button" class="kmodal-x" data-lukk aria-label="Lukk">${ic('x')}</button>
       <div class="kmodal-hd"><span class="ov-k">Konsernkart · Enhetsregisteret</span><h2 id="kmodal-t">${esc(konsNavn(n))}</h2><p>${tekst} Trykk på et selskap for å se hva det eier.</p></div>
       ${konsKart(KM)}</div>`;
     requestAnimationFrame(() => drawFlow($('.flow', d)));
   };
+  const velg = o => { KM.ny = !KM.valgt; KM.valgt = o; KM.side = -1; tegn(); KM.ny = false; };
   // Lukk med knappen, Esc, et klikk utenfor eller når man går til et annet selskap
   d.addEventListener('click', e => {
     if (e.target === d || e.target.closest('[data-lukk]') || e.target.closest('a[href^="#/"]')) { d.close(); return; }
     const ks = e.target.closest('[data-kside]');
     if (ks) { const v = ks.dataset.kside; KM.side = v === 'mer' ? 0 : v === 'faerre' ? -1 : Math.max(0, (KM.side ?? 0) + +v); tegn(); return; }
-    const fn = e.target.closest('.fn[data-n]');
-    if (fn && fn.dataset.n !== 'mer') { KM.valgt = fn.dataset.n; KM.side = -1; tegn(); }
+    if (e.target.closest('[data-kort-lukk]')) { velg(null); return; }
+    const fn = e.target.closest('.fn[data-n]'), smal = kartSmal.matches;
+    // «N til – se dem i kortet» åpner kortet for selskapet selv på mobil, der kortet ikke står fremme fra før
+    if (fn && (fn.dataset.n !== 'mer' || smal)) { velg(fn.dataset.n === 'mer' ? n.organisasjonsnummer : fn.dataset.n); kortSynlig(d, fn.dataset.n, d); }
+    else if (!fn && smal && KM.valgt && e.target.closest('.flow')) velg(null);
   });
   const ac = new AbortController();
   addEventListener('resize', () => drawFlow($('.flow', d)), { signal: ac.signal });
+  kartSmal.addEventListener('change', () => velg(kartSmal.matches ? null : n.organisasjonsnummer), { signal: ac.signal });
   addEventListener('hashchange', () => d.close(), { signal: ac.signal });
   d.addEventListener('close', () => { ac.abort(); d.remove(); $('[data-kons-apne]')?.focus({ preventScroll: true }); });
   document.body.append(d);
-  KM.valgt = n.organisasjonsnummer;
+  KM.valgt = kartSmal.matches ? null : n.organisasjonsnummer;
   KM.side = -1;
   tegn();
   d.showModal();
