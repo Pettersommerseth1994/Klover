@@ -2297,7 +2297,8 @@ html:has(.vl[open]){overflow:hidden}
 .ag-top .cl-samtykke a{color:var(--mut)}
 /* Samtalen: hvitt glass over meshen, med fanene under */
 .cl-hg.ag-demo{margin-top:64px}
-.ag-demo .cl-ramme{flex-direction:column;align-items:center;gap:22px;padding:56px 40px 26px}
+.ag-demo .cl-ramme{flex-direction:column;align-items:center;gap:22px;padding:56px 40px}
+.ag-demo .cl-ramme:has(>.ag-seg){padding-bottom:26px} /* fanene under samtalen står nærmere kanten */
 .ag-demo .cl-ramme:before{z-index:1}
 .ag-demo .cl-chat{width:100%;border-radius:24px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 0 0 .5px rgba(255,255,255,.5),0 30px 70px -30px rgba(20,10,4,.6)}
@@ -2316,8 +2317,9 @@ html:has(.vl[open]){overflow:hidden}
 .cl-chat .cl-a ul+p{margin-top:10px}
 .cl-src{margin-top:14px;padding-top:10px;border-top:1px solid var(--hair);font-size:11px}
 @media(max-width:640px){
-  /* Like stor avstand over og på sidene av chatten, og hjørnene følger hverandre (18 + 10 = 28) */
-  .ag-demo .cl-ramme{padding:10px 10px 16px;gap:16px;border-radius:28px}
+  /* Like stor avstand rundt hele chatten, og hjørnene følger hverandre (18 + 10 = 28) */
+  .ag-demo .cl-ramme{padding:10px;gap:16px;border-radius:28px}
+  .ag-demo .cl-ramme:has(>.ag-seg){padding-bottom:16px}
   .ag-demo .cl-chat{border-radius:18px}
   .cl-q{max-width:92%;font-size:12.76px}.cl-chat .cl-a>div{font-size:12.76px}
   .ag-seg button{padding:0 10px;font-size:11.44px}
