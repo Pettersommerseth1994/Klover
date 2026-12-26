@@ -1153,6 +1153,7 @@ async function home(q) {
   rkLoop($('.rk-demo', V));
   $('#hs').append(makeSearch({ mode: 'hero' }).el);
   $('#es').append(makeSearch({ mode: 'hero', placeholder: 'Søk etter person eller selskap' }).el);
+  kigSok();
   // Tallene kommer fra aksjonærregisteret i eierdatabasen
   regMeta().then(m => {
     const sub = $('#es-sub');
@@ -4247,8 +4248,25 @@ function kjopKlikk(e) {
 // Knappen har et kort og rolig navn. Prøveperioden og vilkårene står ved pakkene (pkKortene), ikke rundt hver knapp.
 const proevKnapp = () => '<button class="btn solid lg" type="button" data-velg-pakke>Kom i gang</button>';
 const KJOP_VILKAR = 'Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.';
-// Avslutningen nederst på forsiden og produktsidene: én linje og to knapper
-const kigSlutt = () => `<section class="sec kig" aria-labelledby="h-kig"><div class="wrap"><div class="kig-r"><h2 id="h-kig">Prøv Kløver på dine egne kunder.</h2><div class="kig-k"><a class="btn lg" href="#/priser">Se prisene</a>${proevKnapp()}</div></div></div></section>`;
+// Avslutningen nederst på forsiden og produktsidene: siste linje i overskriften er et søkefelt, så man kan prøve med en gang.
+// kigSok legger inn søket når siden er tegnet.
+const kigSlutt = () => `<section class="sec kig" aria-labelledby="h-kig"><div class="wrap">
+    <h2 id="h-kig">Prøv Kløver på<span class="sr"> dine egne kunder</span></h2>
+    <div class="kig-sok"></div>
+    <div class="kig-f"><p>Skriv navnet på en kunde, så får du roller, eiere og regnskap.</p><div class="kig-k"><a class="btn lg" href="#/priser">Se prisene</a>${proevKnapp()}</div></div>
+  </div></section>`;
+function kigSok() {
+  const { el, input } = makeSearch({ placeholder: 'dine egne kunder.' }), go = $('.go', el);
+  input.setAttribute('aria-label', 'Skriv navnet på en kunde');
+  go.innerHTML = ic('arrow'); go.setAttribute('aria-label', 'Søk');
+  $('.kig-sok', V).append(el);
+  // Forslagene åpnes under feltet. Er det ikke plass, rulles siden til overskriften står øverst. På mobil venter vi på tastaturet.
+  input.addEventListener('focus', () => setTimeout(() => {
+    if (document.activeElement !== input) return;
+    const opp = $('#h-kig').getBoundingClientRect().top - (innerWidth > 820 ? 120 : 90);
+    if (opp > 0 && el.getBoundingClientRect().bottom + Math.min(460, innerHeight * .6) > (window.visualViewport?.height || innerHeight)) scrollBy({ top: opp, behavior: RM ? 'instant' : 'smooth' });
+  }, matchMedia('(pointer:coarse)').matches ? 350 : 0));
+}
 // Prisdelen på produktsidene: de tre pakkene i kortform, og en lenke til sammenligningen på prissiden
 const pkOversikt = ({ alt, under, lead }) => `
   <section class="sec${alt ? ' alt' : ''}" id="pris"><div class="wrap">
@@ -4470,6 +4488,7 @@ function claudePage(q) {
   </div></section>
 
   ${kigSlutt()}`;
+  kigSok();
   clVeksle();
   requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
   ksSerie($('#oppsett .ks'), etterKjop ? 1 : 0);
@@ -4810,6 +4829,7 @@ function dashboardPage(q) {
   </div></section>
 
   ${kigSlutt()}`;
+  kigSok();
   dmStart();
   pdSegStart();
   pdFolgStart();
@@ -5221,7 +5241,7 @@ function priserPage(q) {
 
   <section class="sec pk-sec"><div class="wrap">
     <div class="pk-g">${kort.join('')}</div>
-    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i selskapet bruke Kløver? Skriv til ${epost()}.<br>${KJOP_VILKAR}</p>
+    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg.<br>${KJOP_VILKAR}</p>
   </div></section>
 
   <section class="sec alt" id="sammenlign"><div class="wrap">

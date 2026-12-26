@@ -2295,11 +2295,34 @@ html:has(.vl[open]){overflow:hidden}
 .ag-ok{font-size:12.32px;color:var(--mut);margin:22px 0 0}
 .ag-cta{margin-top:34px}
 .ag-cta .btn.lg,.kig .btn.lg{height:44px;padding:0 22px}
-/* Avslutningen på forsiden og produktsidene (kigSlutt) */
-.kig-r{display:flex;align-items:center;justify-content:space-between;gap:24px 40px;flex-wrap:wrap;padding:44px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
-.kig-r h2{font-size:clamp(24px,2.3vw,33px);line-height:1.12;letter-spacing:-.035em;font-weight:500}
-.kig-k{display:flex;gap:10px;flex-wrap:wrap}
-@media(max-width:700px){.kig-r{padding:32px 0}.kig-k{width:100%}.kig-k .btn{flex:1}}
+/* Avslutningen på forsiden og produktsidene (kigSlutt): siste linje i overskriften er et søkefelt */
+.kig{--kig-fs:clamp(33px,6.5vw,94px);position:relative;z-index:5}
+.kig h2,.kig .sbox{font-size:var(--kig-fs);font-weight:400;letter-spacing:-.055em;line-height:1}
+.kig-sok{position:relative;z-index:3;margin-top:.02em}
+.kig .sbox{position:relative;height:auto;gap:24px;padding:0 0 clamp(16px,1.9vw,28px);border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;cursor:text}
+.kig .sbox>svg.i{display:none}
+.kig .sbox input{height:1.22em;padding:0;font:inherit;letter-spacing:inherit;color:var(--ink);caret-color:var(--acc)}
+/* Felt er låst til 16 px på mobil så iPhone ikke zoomer. Dette er alltid større, så det trenger ikke låsen. */
+.kig .kig-sok .sbox input[type=search]{font-size:var(--kig-fs)!important}
+.kig .sbox input::placeholder{color:#968F88;opacity:1}
+.kig .sbox input::-webkit-search-cancel-button{display:none}
+/* Streken under er tynn og grå, og fylles med Rav når man peker eller skriver */
+.kig .sbox:after,.kig-sok:after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--hair-2)}
+.kig-sok:after{height:2px;border-radius:2px;background:linear-gradient(90deg,var(--m3),var(--m2) 40%,var(--m1) 72%,var(--m6));transform:scaleX(0);transform-origin:0 50%;transition:transform .8s var(--ease);pointer-events:none}
+.kig-sok:hover:after,.kig-sok:focus-within:after{transform:none}
+/* Markøren som viser at man kan skrive her */
+.kig .sbox:before{content:'';position:absolute;left:-.07em;top:.16em;width:max(2px,.028em);height:.92em;border-radius:2px;background:var(--acc)}
+.kig .sbox:focus-within:before,.kig .sbox:has(input:not(:placeholder-shown)):before{display:none}
+@media(prefers-reduced-motion:no-preference){.kig .sbox:before{animation:kig-blink 1.15s steps(1) infinite}@keyframes kig-blink{50%{opacity:0}}}
+.kig .sbox .go{flex:none;display:grid;place-items:center;width:clamp(48px,4.6vw,64px);height:clamp(48px,4.6vw,64px);padding:0;border-radius:50%;background:var(--paper-3);color:var(--ink);transition:background .3s,color .3s}
+.kig .sbox .go svg.i{width:22px;height:22px;color:inherit}
+.kig-sok:hover .go,.kig-sok:focus-within .go{background:var(--ink);color:#fff}
+.kig .drop{top:calc(100% + 12px);max-width:640px;border-radius:22px}
+.kig-f{display:flex;align-items:center;justify-content:space-between;gap:20px 40px;margin-top:28px}
+.kig-f p{font-size:clamp(14.96px,1.23vw,17.6px);line-height:1.45;color:var(--mut)}
+.kig-k{display:flex;flex:none;flex-wrap:wrap;gap:10px}
+@media(max-width:820px){.kig .sbox{gap:8px}.kig-f{flex-direction:column;align-items:flex-start;margin-top:20px}}
+@media(max-width:560px){.kig-k{width:100%}.kig-k .btn{flex:1}.kig .kig-k .btn.lg{padding:0 14px}}
 .ag-top .cl-samtykke{margin-top:14px;color:var(--mut-2)}
 .ag-top .cl-samtykke a{color:var(--mut)}
 /* Samtalen: hvitt glass over meshen, med fanene under */
