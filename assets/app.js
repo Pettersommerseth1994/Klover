@@ -1075,13 +1075,13 @@ async function home(q) {
     <div class="grid3 tl-prev" id="tlp">${skelCard(5).repeat(3)}</div>
     <div class="hl-inng rv">${HL_TEGN}
       <div class="hl-inng-t"><span class="hl-inng-lab">Toppliste</span><a class="hl-inng-a" href="#/topplister/holding"><b>Hvem har mest i holdingselskapet?</b></a><span class="hl-inng-tx" id="hl-p">Holdingselskapene der én person eier minst halvparten, rangert etter egne tall i regnskapet.</span></div>
-      <span class="btn solid hl-inng-k" aria-hidden="true">Se hele lista${ic('arrow')}</span></div>
+      <span class="btn hl-inng-k" aria-hidden="true">Se hele lista${ic('arrow')}</span></div>
   </div></section>
   <section class="sec alt" id="pg-sec"><div class="wrap">
     <div class="block-h"><div><h2 class="h2 rv">Hvem er størst,<br><span class="mut2">år for år?</span></h2>
       <p>De ti største konsulentselskapene i Oslo, innen IT og rådgivning, og plassen deres på topplista de tre siste regnskapsårene.</p></div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap" class="rv"><div class="seg" id="pg-valg" data-thumb role="tablist" aria-label="Toppliste"><button type="button" role="tab" class="on" aria-selected="true" data-pg="oms">Omsetning</button><button type="button" role="tab" aria-selected="false" data-pg="tjente">Resultat</button><button type="button" role="tab" aria-selected="false" data-pg="ek">Egenkapital</button></div>
-        <a class="btn solid" id="pg-cta" href="${pgLenke('oms')}">Lag din egen graf ${ic('arrow')}</a></div></div>
+        <a class="btn" id="pg-cta" href="${pgLenke('oms')}">Lag din egen graf ${ic('arrow')}</a></div></div>
     <div class="pg-kort" id="pg-f">${pgSkjelett(10)}</div>
   </div></section>
   ${esSection()}
@@ -1126,11 +1126,12 @@ async function home(q) {
       <div class="fsg-t rv">
         <h2 class="h2">Finn selskapene<br><span class="mut2">som passer deg.</span></h2>
         <p>Velg bransje, område, selskapsform, antall ansatte, omsetning, driftsresultat og om de har telefon, e-post eller nettside. Kløver går gjennom hele Enhetsregisteret og regnskapene, og viser antall treff med en gang.</p>
-        <a class="btn solid lg fs-cta" href="#/segmenter">Åpne Segmenter ${ic('arrow')}</a>
+        <a class="btn lg fs-cta" href="#/segmenter">Åpne Segmenter ${ic('arrow')}</a>
       </div>
       <div class="sgd glass rv" id="sgd" aria-label="Eksempler fra Segmenter"></div>
     </div>
   </div></section>
+  ${kigSlutt()}
   <section class="sec kontakt"><div class="wrap">
     <div class="lab in">Kontakt oss</div>
     <div class="fs">
@@ -3951,9 +3952,7 @@ const AG_EKS = [3, 2, 0, 1].map(i => CL_EKS[i]);
 const agTopp = () => `<div class="ag-top">
     <h1 class="h1 ag-h" id="h-hero"><span>Din agent for</span><br><span class="ag-ord" aria-hidden="true"><span class="ag-ordi">${AG_ORD[0]}.</span></span><span class="sr">${AG_ORD.slice(0, -1).join(', ')} og ${AG_ORD.at(-1)}.</span></h1>
     <p class="lead ag-lead">Kløver henter roller, endelige eiere, regnskap, PEP og sanksjoner fra registrene, og Claude setter det sammen for deg.</p>
-    <ul class="cl-ok ag-ok"><li>Ingen binding</li><li>Alle Claude-planer</li><li>Kilde på hvert tall</li></ul>
     <div class="cl-cta ag-cta">${proevKnapp()}<button class="btn ghost lg" type="button" data-scroll="#jobber">Se hva agenten gjør</button></div>
-    <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
   </div>
   <div class="cl-hg ag-demo">${clChat(AG_EKS, ['Kundekontroll', 'Eierskap', 'Anbud', 'Utbytte'])}</div>`;
 // De tre jobbene agenten gjør, med et eksempel på hva du kan be om
@@ -4242,10 +4241,14 @@ function kjopKlikk(e) {
   k.href = kjopUrl(aboValg, k.dataset.pakke);
   return true;
 }
-// Pakkevalget: «Prøv gratis» på forsiden og produktsidene (knapper med data-velg-pakke) åpner et vindu der man velger
+// Pakkevalget: «Kom i gang» på forsiden og produktsidene (knapper med data-velg-pakke) åpner et vindu der man velger
 // Basis eller Pro før kassen. Prissiden har egne knapper per pakke og trenger det ikke. Vinduet ligger i body, utenfor V,
 // så det lages én gang og lukkes når man bytter side.
-const proevKnapp = () => `<button class="btn solid lg" type="button" data-velg-pakke>Prøv gratis i ${PROEVE_DAGER} dager ${ic('arrow')}</button>`;
+// Knappen har et kort og rolig navn. Prøveperioden og vilkårene står ved pakkene (pkKortene), ikke rundt hver knapp.
+const proevKnapp = () => '<button class="btn solid lg" type="button" data-velg-pakke>Kom i gang</button>';
+const KJOP_VILKAR = 'Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.';
+// Avslutningen nederst på forsiden og produktsidene: én linje og to knapper
+const kigSlutt = () => `<section class="sec kig" aria-labelledby="h-kig"><div class="wrap"><div class="kig-r"><h2 id="h-kig">Prøv Kløver på dine egne kunder.</h2><div class="kig-k"><a class="btn lg" href="#/priser">Se prisene</a>${proevKnapp()}</div></div></div></section>`;
 // Prisdelen på produktsidene: de tre pakkene i kortform, og en lenke til sammenligningen på prissiden
 const pkOversikt = ({ alt, under, lead }) => `
   <section class="sec${alt ? ' alt' : ''}" id="pris"><div class="wrap">
@@ -4256,7 +4259,7 @@ const pkOversikt = ({ alt, under, lead }) => `
       ${aboBryter()}
     </div>
     <div class="pk-g po-pk">${Object.values(pkKortene()).join('')}</div>
-    <p class="po-fot"><span>Prisene er uten mva. Prøv gratis i ${PROEVE_DAGER} dager, og ingenting trekkes før prøveperioden er over.</span>
+    <p class="po-fot"><span>Prisene er uten mva. De første ${PROEVE_DAGER} dagene er gratis.<br>${KJOP_VILKAR}</span>
       <a class="lnk" href="#/priser?til=sammenlign">Sammenlign pakkene ${ic('arrow')}</a></p>
   </div></section>`;
 function velgPakke() {
@@ -4277,12 +4280,12 @@ function velgPakke() {
     <div class="vp-top">
       <h2 id="vp-t" tabindex="-1">Velg pakke</h2>
       <p>Begge pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. ${PRO_KLAR
-        ? `Prøv gratis i ${PROEVE_DAGER} dager, og bytt pakke når du vil.`
+        ? `De første ${PROEVE_DAGER} dagene er gratis, og du kan bytte pakke når du vil.`
         : `Basis kan du prøve gratis i ${PROEVE_DAGER} dager nå. Pro kommer snart.`}</p>
       ${aboBryter()}
     </div>
     <div class="vp-g">${(k => k.basis + k.pro)(pkKortene())}</div>
-    <p class="vp-fot">Prisene er uten mva. Max, med regnskap i Claude, kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a></p>
+    <p class="vp-fot">Prisene er uten mva. Max, med regnskap i Claude, kreditt og pant, kommer i 2027. <a class="pv-lenke" href="#/priser?til=sammenlign" data-vp-lukk>Sammenlign pakkene</a><br>${KJOP_VILKAR}</p>
   </div>`;
   $$('.rv', dlg).forEach(el => el.classList.add('in'));
   dlg.showModal();
@@ -4431,8 +4434,7 @@ function claudePage(q) {
     merke: `${CLAUDE_LOGO}Kløver MCP for Claude`,
     h1: '<span>Spør Claude om alle</span><br><span>norske selskaper.</span>',
     lead: 'Koble Kløver til Claude og få svar fra Brønnøysundregistrene, Aksjonærregisteret, SSB og sanksjonslistene rett i samtalen. Med kilde på hvert tall.',
-    ok: [`Prøv gratis i ${PROEVE_DAGER} dager`, 'Ingen binding', 'Alle Claude-planer'],
-    cta: `${proevKnapp()}<button class="btn ghost lg" type="button" data-til="oppsett">Slik kommer du i gang</button>`,
+    cta: `${proevKnapp()}<button class="btn ghost lg" type="button" data-til="oppsett">Se oppsettet</button>`,
     bilde: `<div class="cl-hg ag-demo">${clChat()}</div>`,
   })}
 
@@ -4465,7 +4467,9 @@ function claudePage(q) {
   <section class="sec" id="faq"><div class="wrap cl-fg">
     <div><h2 class="h2 rv">Lurer du<br><span class="mut2">på noe?</span></h2></div>
     <div class="cl-faq">${CL_FAQ.map(([q, a]) => `<details class="rv"><summary>${q}${ic('down')}</summary><p>${a}</p></details>`).join('')}</div>
-  </div></section>`;
+  </div></section>
+
+  ${kigSlutt()}`;
   clVeksle();
   requestAnimationFrame(() => $$('.abo-seg', V).forEach(thumb));
   ksSerie($('#oppsett .ks'), etterKjop ? 1 : 0);
@@ -4526,14 +4530,12 @@ const KDP_FAQ = [
 ];
 // ---------- Produktsidene: felles byggeklosser i den nye drakten ----------
 // Toppen er bygget som toppen av forsiden: midtstilt tekst og et bilde i Rav-rammen under.
-const pdTopp = ({ merke, h1, lead, ok, cta, bilde }) => `<section class="ph ag-hero pd-hero" id="start" aria-labelledby="h-pd"><div class="ag-felt" aria-hidden="true"></div><div class="wrap">
+const pdTopp = ({ merke, h1, lead, cta, bilde }) => `<section class="ph ag-hero pd-hero" id="start" aria-labelledby="h-pd"><div class="ag-felt" aria-hidden="true"></div><div class="wrap">
   <div class="ag-top">
     <div class="pd-merke">${merke}</div>
     <h1 class="h1 ag-h pd-h" id="h-pd">${h1}</h1>
     <p class="lead ag-lead">${lead}</p>
-    <ul class="cl-ok ag-ok">${ok.map(t => `<li>${t}</li>`).join('')}</ul>
     <div class="cl-cta ag-cta">${cta}</div>
-    <p class="cl-fine cl-samtykke">Tilgangen starter med en gang du har kjøpt. Se <a class="pv-lenke" href="#/angrerett">angrerett</a> og <a class="pv-lenke" href="#/vilkar">vilkår</a>.</p>
   </div>
   ${bilde}
 </div></section>`;
@@ -4760,7 +4762,6 @@ function dashboardPage(q) {
     merke: `<span class="dm-lm">${KS_LOGO}</span>Kløver Dashboard`,
     h1: '<span>Hele næringslivet,</span><br><span>i ett dashboard.</span>',
     lead: 'Regnskap, roller, eiere, kunder og kundekontroll for alle norske selskaper, i nettleseren. Søk, lag lister og følg selskapene du jobber med.',
-    ok: [`Prøv gratis i ${PROEVE_DAGER} dager`, 'PC og mobil', 'Claude med i prisen'],
     cta: `${proevKnapp()}<a class="btn ghost lg" href="${DASHBOARD}/">${innTekst('Logg inn', 'Åpne dashboardet')}</a>`,
     bilde: dmBilde(),
   })}
@@ -4806,7 +4807,9 @@ function dashboardPage(q) {
   <section class="sec" id="faq"><div class="wrap cl-fg">
     <div><h2 class="h2 rv">Lurer du<br><span class="mut2">på noe?</span></h2></div>
     <div class="cl-faq">${KDP_FAQ.map(([sp, sv]) => `<details class="rv"><summary>${sp}${ic('down')}</summary><p>${sv}</p></details>`).join('')}</div>
-  </div></section>`;
+  </div></section>
+
+  ${kigSlutt()}`;
   dmStart();
   pdSegStart();
   pdFolgStart();
@@ -4979,7 +4982,7 @@ const rkSeksjon = () => `<section class="sec rk-sec" id="regnskap"><div class="w
     <h2 class="h2">Claude fører regnskapet.<br><span class="l2">Du godkjenner.</span></h2>
     <p>Kløver Regnskap kommer i 2027: et helt regnskapsprogram for enkeltpersonforetak og AS, laget for Claude. Ta bilde av kvitteringen, så fyller Claude ut leverandør, beløp, mva. og konto. Ingenting blir bokført før du har godkjent det.</p>
     <ul>${RK_PUNKT.map(t => `<li>${ic('check')}<span>${t}</span></li>`).join('')}</ul>
-    <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Sett meg på ventelisten ${ic('arrow')}</button><a class="rk-inn" href="#/regnskap">Les mer om Kløver Regnskap</a></div>
+    <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Få beskjed</button><a class="rk-inn" href="#/regnskap">Les mer om Kløver Regnskap</a></div>
     <p class="rk-f">Med i Max. Står du på ventelisten, får du 30 dager gratis.</p>
   </div>
   <div class="rk-h">${rkDemo()}</div>
@@ -5076,7 +5079,7 @@ function regnskapPage(q) {
       <h1 class="h1 ag-h pd-h" id="h-pd"><span>Claude fører regnskapet.</span><br><span>Du godkjenner.</span></h1>
       <p class="lead ag-lead">Et helt regnskapsprogram for enkeltpersonforetak og AS, laget for Claude. Kvitteringer, faktura, bank, mva., lønn og årsoppgjør i ett program, og ingenting blir bokført før du har godkjent det.</p>
       <ul class="cl-ok ag-ok"><li>Med i Max</li><li>ENK og AS</li><li>Du godkjenner alt</li></ul>
-      <div class="cl-cta ag-cta"><button class="btn solid lg" type="button" data-vl="max">Sett meg på ventelisten</button><a class="btn ghost lg" href="#/priser">Se hva Max koster</a></div>
+      <div class="cl-cta ag-cta"><button class="btn solid lg" type="button" data-vl="max">Få beskjed</button><a class="btn ghost lg" href="#/priser">Se hva Max koster</a></div>
       <p class="cl-fine cl-samtykke">Står du på ventelisten, får du 30 dager gratis.</p>
     </div>
     <div class="rk-scene">${rkDemo()}</div>
@@ -5106,7 +5109,7 @@ function regnskapPage(q) {
       <div class="rk-merke"><span class="rk-max-ik">${PK_IK_MAX}</span>Max</div>
       <h2 class="h2">Med i Max.<br><span class="l2">Sammen med alt i Pro.</span></h2>
       <p>Max gir deg Kløver Regnskap, kredittvurdering, betalingsanmerkninger, pant og selskaper i Norden, i tillegg til alt i Pro. ${RK_KUNDER} kunder er med, og har dere flere, koster det ${RK_PER_100} kr i måneden per ${RK_KUNDER} til.</p>
-      <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Sett meg på ventelisten ${ic('arrow')}</button><a class="rk-inn" href="#/priser?til=sammenlign">Sammenlign pakkene</a></div>
+      <div class="rk-k"><button class="rk-btn" type="button" data-vl="max">Få beskjed</button><a class="rk-inn" href="#/priser?til=sammenlign">Sammenlign pakkene</a></div>
     </div>
     <div class="rk-pris"><span>Planlagt pris</span><div><span class="num">${pkTekst('max')}</span> ${aboTekst('enhet')}</div><small>Eks. mva. ${RK_KUNDER} kunder er med.</small></div>
   </div></div></section>
@@ -5212,13 +5215,13 @@ function priserPage(q) {
   <section class="ph pk-hero" id="start"><div class="wrap">
     <div class="lab nl">Priser</div>
     <h1 class="h1 pk-h1">Velg pakken<br>som passer deg.</h1>
-    <p class="lead">Alle pakkene gir deg Kløver Dashboard og Kløver MCP for Claude. Prøv gratis i ${PROEVE_DAGER} dager. Nettsiden kloverdata.no er fortsatt gratis for alle.</p>
+    <p class="lead">Alle pakkene gir deg Kløver Dashboard og Kløver&nbsp;MCP for Claude. De første ${PROEVE_DAGER} dagene er gratis.</p>
     <div class="pk-bryter">${aboBryter()}</div>
   </div></section>
 
   <section class="sec pk-sec"><div class="wrap">
     <div class="pk-g">${kort.join('')}</div>
-    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i selskapet bruke Kløver? Skriv til ${epost()}.</p>
+    <p class="pk-note">Prisene er uten mva. Mva. på 25 % kommer i tillegg. Skal flere i selskapet bruke Kløver? Skriv til ${epost()}.<br>${KJOP_VILKAR}</p>
   </div></section>
 
   <section class="sec alt" id="sammenlign"><div class="wrap">

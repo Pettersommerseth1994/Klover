@@ -2033,7 +2033,7 @@ html:has(.vl[open]){overflow:hidden}
 .vp-g .pk-gave{margin:-4px 0 22px}
 .vp-top{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .vp h2{margin-bottom:0}
-.vp-top p{max-width:52ch;font-size:13.2px;line-height:1.5;color:#444}
+.vp-top p{max-width:52ch;text-wrap:balance;font-size:13.2px;line-height:1.5;color:#444}
 .vp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
 @media(max-width:720px){.vp-g{grid-template-columns:minmax(0,1fr)}}
 .vp-k{--f:10px}
@@ -2232,7 +2232,8 @@ html:has(.vl[open]){overflow:hidden}
 .kl-inne .hd-cta{display:none}
 .mb-t{display:none}
 .mb{width:40px;height:40px;justify-content:center;padding:0;border-radius:50%}
-@media(max-width:900px){.hd-cta{display:none}}
+/* Mobil: «Kom i gang» står i toppen, og «Logg inn» ligger i menyen. Den som er logget inn, har «Dashboard» i toppen. */
+@media(max-width:900px){.hd-cta{height:40px;padding:0 16px;font-size:13.2px}html:not(.kl-inne) .hd-inn{display:none}}
 @media(max-width:640px){.hd,body.scr .hd{top:10px;left:10px;right:10px;height:54px;padding:0 6px 0 18px}}
 
 /* ---------- Felles: etiketter, overskrifter, seksjoner, knapper og brytere ---------- */
@@ -2292,7 +2293,13 @@ html:has(.vl[open]){overflow:hidden}
 .ag-pille:hover{transform:none;box-shadow:0 0 0 .5px rgba(15,13,11,.22),0 1px 2px rgba(15,13,11,.05),0 16px 32px -14px rgba(15,13,11,.28)}
 .ag-pille-l{height:28px;padding:0 10px 0 12px;background:rgba(15,13,11,.055)}
 .ag-ok{font-size:12.32px;color:var(--mut);margin:22px 0 0}
-.ag-cta{margin-top:30px}
+.ag-cta{margin-top:34px}
+.ag-cta .btn.lg,.kig .btn.lg{height:44px;padding:0 22px}
+/* Avslutningen på forsiden og produktsidene (kigSlutt) */
+.kig-r{display:flex;align-items:center;justify-content:space-between;gap:24px 40px;flex-wrap:wrap;padding:44px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.kig-r h2{font-size:clamp(24px,2.3vw,33px);line-height:1.12;letter-spacing:-.035em;font-weight:500}
+.kig-k{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:700px){.kig-r{padding:32px 0}.kig-k{width:100%}.kig-k .btn{flex:1}}
 .ag-top .cl-samtykke{margin-top:14px;color:var(--mut-2)}
 .ag-top .cl-samtykke a{color:var(--mut)}
 /* Samtalen: hvitt glass over meshen, med fanene under */
@@ -2438,8 +2445,8 @@ html:has(.vl[open]){overflow:hidden}
 .hl-inng-a{color:var(--ink)}
 .hl-inng-t b{font-size:16.72px;font-weight:500}
 .hl-inng-tx{font-size:12.76px;color:var(--mut)}
-.hl-inng .hl-inng-k{padding:0 18px;color:#fff;background:var(--ink);font-size:12.76px}
-.hl-inng:hover .hl-inng-k{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.hl-inng .hl-inng-k{padding:0 18px;color:var(--ink);background:#fff;font-size:12.76px}
+.hl-inng:hover .hl-inng-k{box-shadow:var(--sh-hair-h)}
 @media(max-width:640px){.hl-inng{grid-template-columns:1fr;gap:14px;padding:20px}.hl-inng .hl-inng-k{width:100%}}
 
 /* ---------- Forsiden 6b: plassering år for år ---------- */
@@ -3102,7 +3109,7 @@ html:has(.vl[open]){overflow:hidden}
 .pk-hero .wrap{display:flex;flex-direction:column;align-items:center;text-align:center}
 .pk-hero .lab{margin-bottom:0}
 .pk-hero .pk-h1{margin:22px 0 26px;font-size:clamp(39.6px,6.66vw,97.2px);font-weight:400;letter-spacing:-.055em;line-height:.96;text-wrap:balance}
-.pk-hero .lead{max-width:640px;margin:0 auto 36px;text-align:center;font-size:clamp(14.96px,1.23vw,17.6px);line-height:1.45;color:var(--mut)}
+.pk-hero .lead{max-width:640px;margin:0 auto 36px;text-align:center;text-wrap:balance;font-size:clamp(14.96px,1.23vw,17.6px);line-height:1.45;color:var(--mut)}
 .pk-hero:before{display:none}
 .pk-hero:after{display:none}
 .pk-bryter{margin:0}
