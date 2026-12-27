@@ -392,26 +392,17 @@ a.chip:hover,button.chip:hover{box-shadow:var(--sh-hair-h)}
 .chart .bar{fill:#dcdcd8;transition:fill .25s;cursor:pointer}
 .chart .bar:hover{fill:#bdbdb8}
 .chart .bar.neg{fill:#9a9ea4}
-.chart .bar.on{fill:var(--ac)}
+.chart .bar.on{fill:var(--ink-2)}
 .chart .vl{font-size:11.44px;font-weight:600;fill:var(--ink);font-family:'Inter Tight',sans-serif}
 .chart .hit{fill:transparent;cursor:pointer}
 .chart-note{font-size:11.44px;color:var(--mut);margin-top:6px}
 
-/* Graf på mobil: tone ut kantene + piler */
-.cv-mwrap{position:relative}
-.cv-mwrap .cv-menu{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 64px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 36px,#000 calc(100% - 64px),transparent 100%)}
-.cv-mwrap.at-start .cv-menu{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent 100%);mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent 100%)}
-.cv-mwrap.at-end .cv-menu{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 36px);mask-image:linear-gradient(to right,transparent 0,#000 36px)}
-.cv-mwrap.at-start.at-end .cv-menu{-webkit-mask-image:none;mask-image:none}
-.cv-arr{position:absolute;top:50%;z-index:2;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:#fff;border:1px solid var(--ln);box-shadow:0 4px 14px rgba(10,20,30,.14);display:grid;place-items:center;transition:opacity .2s}
-.cv-arr.l{left:6px}.cv-arr.r{right:6px}
-.cv-mwrap.at-start .cv-arr.l,.cv-mwrap.at-end .cv-arr.r{opacity:0;pointer-events:none}
 /* A: meny til venstre, graf til høyre */
 .chart-card.cv-A{display:grid;grid-template-columns:250px minmax(0,1fr);padding:0;overflow:hidden}
 .cv-menu{display:flex;flex-direction:column;gap:2px;padding:8px;border-right:1px solid rgba(0,0,0,.06);background:rgba(255,255,255,.25)}
 .cv-menu button{display:grid;grid-template-columns:1fr auto;grid-template-areas:"t c" "v v" "m m";align-content:start;gap:2px 8px;text-align:left;padding:10px 12px;border-radius:4px;transition:background .2s,box-shadow .2s}
 .cv-menu button:hover{background:rgba(255,255,255,.7)}
-.cv-menu button.on{background:#fff;box-shadow:inset 3px 0 0 var(--ac-d),0 2px 10px rgba(10,20,30,.06)}
+.cv-menu button.on{background:#fff;box-shadow:inset 3px 0 0 var(--ink-2),0 2px 10px rgba(10,20,30,.06)}
 .cv-menu .t{grid-area:t;font-size:11.44px;color:var(--mut)}
 .cv-menu .on .t{color:var(--ink);font-weight:500}
 .cv-menu .c{grid-area:c;font-size:10.56px;font-weight:500;align-self:center;white-space:nowrap}
@@ -420,6 +411,24 @@ a.chip:hover,button.chip:hover{box-shadow:var(--sh-hair-h)}
 .cv-plot{padding:16px 20px 10px;min-width:0}
 .cv-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
 .cv-head b{font-weight:600;font-size:13.2px}
+/* Mobil: knappene ligger i en rad som går helt ut til skjermkanten på begge sider, men starter på linje med teksten */
+.nt-rad{display:none}
+@media(max-width:760px){
+  .nt-rad{position:relative;display:flex;gap:8px;margin:0 calc(var(--pad) * -1);padding:4px var(--pad) 18px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .nt-rad::-webkit-scrollbar{display:none}
+  .nt-rad button{flex:none;height:46px;padding:0 19px;border-radius:99px;font-size:14.08px;letter-spacing:-.01em;white-space:nowrap;color:var(--ink-2);background:#fff;box-shadow:var(--sh-hair);-webkit-tap-highlight-color:transparent;transition:background .25s,color .25s,transform .25s var(--spring)}
+  .nt-rad button:active{transform:scale(.96)}
+  .nt-rad .on{color:#fff;background:var(--ink-2);box-shadow:none}
+  .co-page .chart-card.cv-A{display:block;padding:20px 14px 10px}
+  .chart-card.cv-A .cv-plot{padding:0}
+  .nt-topp{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 6px 14px}
+  .nt-topp .t,.nt-topp .m{display:block;font-size:13.2px;color:var(--mut)}
+  .nt-topp .m{margin-top:7px;font-size:12px}
+  .nt-topp b{display:block;margin-top:5px;font-size:34px;font-weight:450;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+  .nt-topp .c>span{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 11px;border-radius:99px;font-size:12.76px;font-weight:500;white-space:nowrap;background:#E7F3EA}
+  .nt-topp .c>.dn{background:#FBEAE7}
+}
+@media(max-width:350px){.nt-topp b{font-size:28px}}
 
 /* Regnskapstabell */
 .tbl-card{padding:0;overflow:hidden}
@@ -869,14 +878,6 @@ table.own-t .own-x td,table.own-t .own-x .ee-n{color:var(--mut)}
   .tbl-bar{font-size:10.56px;flex-direction:column;align-items:flex-start;gap:10px}
   .show-m{display:inline}.hide-m{display:none}
   .eb{border-radius:18px;font-size:11.44px;line-height:1.35}
-  /* Graf A på mobil: meny over grafen */
-  .chart-card.cv-A{grid-template-columns:minmax(0,1fr)}
-  .cv-mwrap{min-width:0}
-  .cv-menu{flex-direction:row;overflow-x:auto;overscroll-behavior-x:none;scrollbar-width:none;border-right:0;border-bottom:1px solid rgba(0,0,0,.06);scroll-behavior:smooth}
-  .cv-menu::-webkit-scrollbar{display:none}
-  .cv-menu button{min-width:150px;flex:none}
-  .cv-mwrap .cv-menu{padding-right:44px}
-  .cv-plot{padding:12px 12px 8px}
   .org-col{border-left:0;border-top:1px solid rgba(0,0,0,.06)}
   .org-col:first-child{border-top:0}
 }
@@ -1333,7 +1334,7 @@ p.pc-e{padding:14px 0;font-size:11.44px;color:var(--mut)}
 /* Meshen som flyter (meshFinn i app.js) tar plassen til den faste på de store flatene */
 canvas.mesh-fl{position:absolute;inset:0;z-index:-2;width:100%;height:100%;border-radius:inherit;pointer-events:none}
 .tl-stor>canvas.mesh-fl{z-index:-3}
-.ag-demo .cl-ramme.flyt:after,.sit-stor.flyt:before,.arkiv-scene.flyt:before,.tl-stor.flyt:before,.dm.flyt:before,.pd-stor.flyt:before,.pd-ramme.flyt:before,.rk-scene.flyt:before,.rk-ak-s.flyt:before,.pk.pn-mork.flyt:before,.ans-kort.flyt:before{display:none}
+.ag-demo .cl-ramme.flyt:after,.sit-stor.flyt:before,.arkiv-scene.flyt:before,.tl-stor.flyt:before,.dm.flyt:before,.pd-stor.flyt:before,.pd-ramme.flyt:before,.rk-scene.flyt:before,.rk-ak-s.flyt:before,.pk.pn-mork.flyt:before{display:none}
 /* Smale skjermer: de høye flatene viser et utsnitt, så fargene ikke klemmes sammen */
 @media(max-width:900px){.es3-p>canvas.mesh-fl,.ukd-p>canvas.mesh-fl,.rk-p>canvas.mesh-fl{object-fit:cover;object-position:30% 50%}}
 @keyframes rav-drift{0%{transform:translate3d(0,0,0) rotate(0) scale(1)}50%{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.06)}100%{transform:translate3d(3%,-2%,0) rotate(-3deg) scale(1.02)}}
@@ -1715,24 +1716,23 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .ukd-v{flex-basis:380px}
 .ukd-h{flex-basis:340px}
 /* Ansatte måned for måned på selskapssiden (ansatteSeksjon i app.js) */
-.ans-kort{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr);align-items:center;gap:8px 40px;margin-top:16px;padding:24px 0 0 26px;border-radius:22px;color:#fff;background:var(--m-base);box-shadow:0 30px 60px -36px rgba(60,25,5,.55)}
-.ans-kort:before{content:'';position:absolute;inset:-22%;z-index:-2;background:var(--mesh-dim),var(--mesh-f);pointer-events:none}
-.ans-k,.ans-r,.ans-kilde{color:rgba(255,255,255,.92)}
+.ans-kort{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr);align-items:center;gap:8px 40px;margin-top:16px;padding:24px 0 0 26px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
+.ans-k,.ans-r,.ans-kilde{color:var(--mut)}
 .ans-k{font-size:12.32px}
 .ans-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:6px;font-size:12.32px}
-.ans-r b{font-size:36px;font-weight:450;letter-spacing:-.05em;line-height:1;color:#fff}
-.ans-d{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:99px;font-weight:500;color:#fff;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.ans-r b{font-size:36px;font-weight:450;letter-spacing:-.05em;line-height:1;color:var(--ink)}
+.ans-r .delta:not(.opp,.ned){background:var(--paper-3)}
 .ans-kilde{align-self:start;padding-bottom:22px;font-size:11.44px;line-height:1.45}
 .ans-graf{position:relative;grid-area:1/2/span 2;align-self:end;min-width:0;height:112px;cursor:crosshair;touch-action:pan-y;outline-offset:-4px;border-radius:12px;-webkit-tap-highlight-color:transparent}
-.ans-graf:focus-visible{outline:2px solid #fff}
+.ans-graf:focus-visible{outline:2px solid var(--ink)}
 .ans-graf svg{display:block;overflow:visible}
-.ans-linje{fill:none;stroke:#fff;stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+.ans-linje{fill:none;stroke:var(--ink-2);stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
 /* Flaten under linjen tones ut til sidene, så den ikke slutter brått */
-.ans-fyll{position:absolute;left:0;top:0;width:100%;background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,0) 92%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 72%,transparent 95%);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 72%,transparent 95%)}
+.ans-fyll{position:absolute;left:0;top:0;width:100%;background:linear-gradient(rgba(43,39,35,.13),rgba(43,39,35,0) 92%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 72%,transparent 95%);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 72%,transparent 95%)}
 /* Punktet står på siste måned, og flytter seg til den man velger. Etiketten står fast over linjen (ansatteGraf i app.js) */
-.ans-pkt{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.24);pointer-events:none;transition:transform .18s var(--ease)}
-.ans-pkt:before{content:'';position:absolute;left:5.5px;bottom:15px;width:1px;height:var(--h,0);background:rgba(255,255,255,.45);opacity:0;transition:opacity .15s}
-.ans-et{position:absolute;left:0;top:0;padding:3px 9px;border-radius:99px;font-size:11.88px;line-height:1.4;white-space:nowrap;color:var(--ink);background:#fff;pointer-events:none;opacity:0;transition:opacity .15s}
+.ans-pkt{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--ink-2);box-shadow:0 0 0 2px #fff,0 0 0 6px rgba(43,39,35,.12);pointer-events:none;transition:transform .18s var(--ease)}
+.ans-pkt:before{content:'';position:absolute;left:5.5px;bottom:15px;width:1px;height:var(--h,0);background:rgba(43,39,35,.3);opacity:0;transition:opacity .15s}
+.ans-et{position:absolute;left:0;top:0;padding:3px 9px;border-radius:99px;font-size:11.88px;line-height:1.4;white-space:nowrap;color:#fff;background:var(--ink-2);pointer-events:none;opacity:0;transition:opacity .15s}
 .ans-et b{font-weight:600}
 .ans-graf.vis .ans-et,.ans-graf.vis .ans-pkt:before{opacity:1}
 @media(prefers-reduced-motion:no-preference){
@@ -1741,6 +1741,12 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
   .ans-kort.inn .ans-linje{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset 1.3s var(--ease),opacity .1s}
   .ans-kort.inn .ans-fyll{opacity:1;transition:opacity .9s .5s}
   .ans-kort.inn .ans-pkt{opacity:1;transition:opacity .3s 1s,transform .18s var(--ease)}
+}
+/* PC: tynnere linje og mindre prikk enn på mobil */
+@media(min-width:761px){
+  .ans-linje{stroke-width:1.25}
+  .ans-pkt{left:-3.5px;top:-3.5px;width:7px;height:7px;box-shadow:0 0 0 1.5px #fff,0 0 0 4px rgba(43,39,35,.12)}
+  .ans-pkt:before{left:3px;bottom:11px}
 }
 @media(max-width:760px){
   .ans-kort{grid-template-columns:minmax(0,1fr);gap:14px;padding:22px 0 0}
@@ -3107,34 +3113,31 @@ html:has(.vl[open]){overflow:hidden}
 
 /* Nøkkeltallene: driftsinntektene på meshen, resten i hvite kort */
 .kpi{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
-.spot{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:304px;padding:24px;border-radius:22px;color:#fff;background:var(--m-base)}
-.spot:before{content:'';position:absolute;inset:-22%;z-index:-2;pointer-events:none;background:var(--mesh-f)}
-.spot:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--grain);background-size:260px;mix-blend-mode:overlay;opacity:.55}
-.spot .shade{position:absolute;inset:auto 0 0 0;height:70%;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(10,5,2,.5))}
-.spot>.skel{position:absolute;inset:0;border-radius:0;opacity:.25}
-@media(prefers-reduced-motion:no-preference){.spot:before{animation:rav-drift 26s ease-in-out infinite alternate}}
-.spot-k{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:999px;font-size:11.88px;color:#fff;
-  background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.spot-k .info{color:#fff;border-color:rgba(255,255,255,.5);background:none}
-.spot-v{font-size:clamp(36.96px,4.22vw,59.84px);font-weight:400;letter-spacing:-.05em;line-height:1}
-.spot-d{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13.2px;color:rgba(255,255,255,.88)}
-.spot-d .delta{height:auto;padding:0;background:none;color:#fff;font-size:13.2px;font-weight:400}
-.spot-d .delta svg.ar{width:12px;height:12px}
-.spot-bars{display:flex;gap:10px;align-items:stretch;height:92px;margin-top:18px}
-.spot-bars button{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-width:0;padding:0;border:0;background:none;color:inherit;cursor:pointer}
-.spot-bars i{display:block;max-height:calc(100% - 26px);border-radius:12px 12px 6px 6px;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.1));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.42);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:height 1s var(--spring),background .4s}
-.spot-bars button:hover i{background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.2))}
-.spot-bars button.on i{background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.72))}
-.spot-bars span{font-size:10.56px;color:rgba(255,255,255,.78);text-align:center}
-.spot-bars button.on span{color:#fff}
+.spot{position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:304px;padding:22px 24px 14px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
+.spot>.skel{position:absolute;inset:0;border-radius:0}
+.spot-k{display:flex;align-items:center;gap:6px;font-size:13.2px;color:var(--mut)}
+.spot-v{padding-top:14px;font-size:clamp(36.96px,3.6vw,50px);font-weight:400;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+.spot-d{display:flex;align-items:center;gap:8px;min-height:22px;margin-top:12px;font-size:12.76px;color:var(--mut)}
+/* Bare ett regnskapsår: tallet står nederst, som i de andre kortene */
+.spot:not(:has(.spot-r)){padding-bottom:22px}
+.spot:not(:has(.spot-r)) .spot-v{margin-top:auto}
+/* Årene som rader: år, en tynn strek med lengde etter tallet, og tallet. Det valgte året er mørkt. */
+.spot-r{margin-top:auto;padding-top:18px}
+.spot-r button{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(86px,auto);align-items:center;gap:10px;width:100%;height:32px;padding:0;border:0;background:none;font-size:12.32px;color:var(--mut);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.spot-r i{height:4px;width:max(4px,calc(100% * var(--b)));border-radius:99px;background:#DCD9D4;transition:background .2s}
+.spot-r b{font-weight:400;text-align:right;white-space:nowrap}
+.spot-r button:hover{color:var(--ink)}
+.spot-r button:hover i{background:#B9B4AD}
+.spot-r .on{color:var(--ink)}
+.spot-r .on span,.spot-r .on b{font-weight:500}
+.spot-r .on i,.spot-r .on:hover i{background:var(--ink-2)}
 .kpi-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .nk{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;min-height:144px;padding:20px 22px;border-radius:22px;background:#fff;box-shadow:var(--sh-card)}
 .nk-k{display:flex;align-items:center;gap:6px;font-size:12.32px;color:var(--mut)}
 .nk-v{align-self:stretch;margin-top:auto;font-size:clamp(22.88px,2.2vw,29.92px);font-weight:400;letter-spacing:-.04em;line-height:1.05;white-space:nowrap}
 .nk .skel{display:block}
 @media(max-width:1060px){.kpi{grid-template-columns:1fr}}
-@media(max-width:640px){.kpi-g{grid-template-columns:1fr 1fr;gap:10px}.nk{min-height:120px;padding:16px}.nk-k{font-size:11.44px}.nk-v{font-size:21.12px}.spot{min-height:250px;padding:20px}.spot-bars{height:86px;margin-top:14px}}
+@media(max-width:640px){.kpi-g{grid-template-columns:1fr 1fr;gap:10px}.nk{min-height:120px;padding:16px}.nk-k{font-size:11.44px}.nk-v{font-size:21.12px}.spot{min-height:0;padding:20px 20px 12px}.spot-r{padding-top:16px}.spot-r button{height:38px}}
 .co-page .co-st .chip a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:inherit}
 .co-page .co-st .chip{white-space:nowrap}
 
@@ -3461,7 +3464,7 @@ a.ee-n:hover{color:var(--acc-ink)}
    En maske på boksen gjør at hjørnene alltid blir runde. */
 .kar-k{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
 @supports (-webkit-touch-callout:none){
-  .pn,.pk.pn-mork,.spot,.arkiv-scene,.tl-stor,.sit-stor,.dm,.pd-stor,.pd-tk-m,.pd-ramme,.ag-demo .cl-ramme,
+  .pn,.pk.pn-mork,.arkiv-scene,.tl-stor,.sit-stor,.dm,.pd-stor,.pd-tk-m,.pd-ramme,.ag-demo .cl-ramme,
   .flow .fn.pe:not(.blek),.flow .fn.rot,.flow .fn.midt{-webkit-mask-image:-webkit-radial-gradient(#fff,#000)}
 }
 /* Eierkartene i topplistekortene på mobil: lave noder med navnet på én linje, så kartkortet ikke blir høyere enn listene */

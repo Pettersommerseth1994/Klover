@@ -2428,7 +2428,8 @@ async function company(id) {
   $('#co-kropp').innerHTML = `${coMeny(tabs, ys.length ? `<div class="yearnav" role="group" aria-label="Velg regnskapsår"><span class="lbl">Regnskapsår</span><button class="rbtn" data-y="-1" aria-label="Forrige år">${ic('left')}</button><b class="num" aria-live="polite" id="yr"></b><button class="rbtn" data-y="1" aria-label="Neste år">${ic('right')}</button></div>` : '')}
     ${!demo ? `<section class="block" id="oversikt"><div class="block-h"><div><h2 class="h2" id="ov-h"></h2><p id="ov-p"></p></div><div class="co-ctl">${typeBryter()}</div></div><div class="kpi" id="kpis"></div>${fxNote(ys) ? `<p class="note fx-note">${ic('info')} <span>${fxNote(ys)}</span></p>` : ''}<div id="ansatte"></div></section>` : ''}
     ${!demo ? `<section class="block" id="regnskap"><div class="block-h"><div><h2 class="h2">Tallene år for år</h2><p>Klikk på et år for å bla tilbake i tid. Trykk på <span class="info info-inline">i</span> for å se hva en post betyr. <span data-rtekst>${typeTekst()}</span></p></div>${typeBryter()}</div>
-      ${ys.length ? `        <div class="chart-card glass" id="chartbox" style="margin-bottom:28px"></div>
+      ${ys.length ? `        <div class="nt-rad" role="tablist" aria-label="Velg nøkkeltall">${METRICS.map(([k, t]) => `<button type="button" role="tab" data-m="${k}" class="${k === metric ? 'on' : ''}" aria-selected="${k === metric}">${t}</button>`).join('')}</div>
+        <div class="chart-card glass" id="chartbox" style="margin-bottom:28px"></div>
         <div class="tbl-card glass"><div class="tbl-bar"><span id="unit" class="muted"></span><button class="switch" type="button" role="switch" aria-checked="${cmp}" data-cmp><span class="tr" aria-hidden="true"></span>Sammenlign med året før</button></div><div id="tbl"></div><div class="tbl-foot"><span>Kilde: Regnskapsregisteret${rs?.lagret ? ' (lagret kopi: registeret svarer ikke akkurat nå)' : ''}${ys.some(x => x.fx) ? ` · omregnet fra ${esc(ys.find(x => x.fx).cur)} til kroner` : ''}</span><span class="hide-m">Klikk på et år for å velge det</span><span class="show-m">Bytt år med pilene i menyen øverst</span></div></div>`
         : `<div class="glass card empty">${rs?.mangler ? 'Vi får ikke hentet regnskapet fra Regnskapsregisteret akkurat nå. Prøv igjen om litt.' : 'Ingen regnskap funnet i Regnskapsregisteret.'}</div>`}
       <div id="pdfaar"></div>
@@ -2457,8 +2458,11 @@ async function company(id) {
       const spot = ([k, t]) => {
         const a = Math.max(0, Math.min(si - 2, ys.length - 5)), vin = ys.slice(a, a + 5);
         const mx = Math.max(...vin.map(y => Math.abs(y[k] ?? 0)), 1);
-        return `<article class="spot"><div class="shade"></div><span class="spot-k">${t} ${L.y}${info(k, t)}</span><div class="spot-b"><p class="spot-v num">${kr(L[k])}</p>${Pv && endr(k, L[k], Pv[k]) ? `<p class="spot-d">${endr(k, L[k], Pv[k])} fra ${Pv.y}</p>` : ''}
-          ${ys.length > 1 ? `<div class="spot-bars">${vin.map((y, i) => `<button type="button" data-si="${a + i}" class="${a + i === si ? 'on' : ''}" aria-pressed="${a + i === si}" aria-label="Vis ${y.y}"><i style="height:${Math.max(6, Math.abs(y[k] ?? 0) / mx * 100)}%"></i><span>${y.y}</span></button>`).join('')}</div>` : ''}</div></article>`;
+        // Linjen under tallet står der alltid, så radene ikke flytter seg når man velger år.
+        // Én rad per år, nyeste øverst. Lengden på streken følger tallet, og et trykk på raden velger året.
+        const rad = (y, i) => `<button type="button" data-si="${a + i}" class="${a + i === si ? 'on' : ''}" aria-pressed="${a + i === si}" aria-label="Vis ${y.y}: ${kr(y[k])}"><span>${y.y}</span><i style="--b:${(Math.abs(y[k] ?? 0) / mx).toFixed(3)}"></i><b class="num">${kr(y[k])}</b></button>`;
+        return `<article class="spot"><span class="spot-k">${t} ${L.y}${info(k, t)}</span><p class="spot-v num">${kr(L[k])}</p>${ys.length > 1 ? `<p class="spot-d">${!Pv ? 'Eldste året vi har tall for' : endr(k, L[k], Pv[k]) ? `${endr(k, L[k], Pv[k])} fra ${Pv.y}` : ''}</p>` : ''}
+          ${ys.length > 1 ? `<div class="spot-r">${vin.map(rad).reverse().join('')}</div>` : ''}</article>`;
       };
       const nk = ([k, t]) => `<div class="nk"><p class="nk-k">${t}${info(k === 'eq' ? 'eq' : k, t)}</p><p class="nk-v num">${k.startsWith('r_') ? pc(L[k], 0) : kr(L[k])}</p>${Pv ? endr(k, L[k], Pv[k]) : ''}</div>`;
       // Radene fylles alltid, så ingen kort blir stående alene nederst: sju kort blir fire og tre, seks blir tre og tre
@@ -2472,7 +2476,7 @@ async function company(id) {
       const t = finTable(ys, si, cmp); $('#tbl').innerHTML = t.html; unit = t.unit; setUnit(); fitFin(); watchFin();
     }
   };
-  // Grafen: nøkkeltall-meny til venstre og graf til høyre. På mobil ligger menyen over grafen og kan scrolles sidelengs.
+  // Grafen: nøkkeltall-meny til venstre og graf til høyre. På mobil er menyen en rad med knapper som kan dras sidelengs.
   // Under årsresultatet står resultatmarginen (årsresultat delt på driftsinntekter) med liten grå skrift.
   const valTxt = (k, y) => (k.startsWith('r_') ? pc(y?.[k]) : kr(y?.[k]));
   const chgTxt = k => {
@@ -2481,26 +2485,25 @@ async function company(id) {
     if (k.startsWith('r_')) { const d = v - p; return `<span class="${d >= 0 ? 'up' : 'dn'}">${trend(d >= 0)}${dec(Math.abs(d), 1)} pp</span>`; }
     return arrow(chg(v, p));
   };
+  const ntSmal = matchMedia('(max-width:760px)');
   const renderChart = () => {
-    const box = $('#chartbox'), L = ys[si], lab = METRICS.find(m => m[0] === metric)[1];
-    const mob = innerWidth <= 560;
+    const box = $('#chartbox'), L = ys[si], lab = METRICS.find(m => m[0] === metric)[1], mob = ntSmal.matches;
     box.className = 'chart-card glass cv-A';
     const note = ys.length === 1 ? '<p class="chart-note">Selskapet har levert ett regnskap så langt. Grafen fylles på år for år.</p>' : '';
-    const items = METRICS.map(([k, t]) => `<button role="tab" data-m="${k}" class="${k === metric ? 'on' : ''}" aria-selected="${k === metric}"><span class="t">${t}</span><span class="c">${chgTxt(k)}</span><span class="v num">${valTxt(k, L)}</span>${k === 'net' && L?.rev > 0 && L.r_nm != null ? `<span class="m">Resultatmargin ${pc(L.r_nm)}</span>` : ''}</button>`).join('');
-    let menu = `<div class="cv-menu" role="tablist" aria-label="Velg nøkkeltall">${items}</div>`;
-    if (mob) menu = `<div class="cv-mwrap at-start"><button class="cv-arr l" type="button" data-mscroll="-1" aria-label="Forrige nøkkeltall">${ic('left')}</button>${menu}<button class="cv-arr r" type="button" data-mscroll="1" aria-label="Flere nøkkeltall">${ic('right')}</button></div>`;
-    box.innerHTML = `${menu}<div class="cv-plot"><div class="cv-head"><b>${lab}</b><span class="muted">${ys[0].y}${ys.length > 1 ? `–${ys.at(-1).y}` : ''}</span></div><div class="chart" id="chart" tabindex="0" aria-label="Graf. Bruk piltastene for å bytte år."></div>${note}</div>`;
-    const mh = $('.cv-menu')?.offsetHeight || 0;
-    $('#chart').innerHTML = chartSVG(ys, metric, si, $('#chart').clientWidth, mob ? 0 : Math.max(230, mh - 64));
-    // Mobil: tone ut kantene og vis piler så lenge det finnes flere valg til siden
-    const wrap = $('.cv-mwrap');
-    if (wrap) {
-      const sc = $('.cv-menu', wrap), on = $('.on', sc);
-      const upd = () => { wrap.classList.toggle('at-start', sc.scrollLeft < 4); wrap.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4); };
-      if (on && on.offsetLeft + on.offsetWidth > sc.clientWidth - 40) sc.scrollLeft = on.offsetLeft - 40;
-      sc.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
-      upd();
-    }
+    const margin = k => (k === 'net' && L?.rev > 0 && L.r_nm != null ? `Resultatmargin ${pc(L.r_nm)}` : '');
+    const graf = '<div class="chart" id="chart" tabindex="0" aria-label="Graf. Bruk piltastene for å bytte år."></div>';
+    // Mobil: knappene ligger i raden over kortet (.nt-rad), og det valgte tallet står stort over grafen
+    box.innerHTML = mob
+      ? `<div class="cv-plot"><div class="nt-topp"><div><span class="t">${lab} ${L.y}</span><b class="num">${valTxt(metric, L)}</b>${margin(metric) ? `<span class="m">${margin(metric)}</span>` : ''}</div><span class="c">${chgTxt(metric)}</span></div>${graf}${note}</div>`
+      : `<div class="cv-menu" role="tablist" aria-label="Velg nøkkeltall">${METRICS.map(([k, t]) => `<button role="tab" data-m="${k}" class="${k === metric ? 'on' : ''}" aria-selected="${k === metric}"><span class="t">${t}</span><span class="c">${chgTxt(k)}</span><span class="v num">${valTxt(k, L)}</span>${margin(k) ? `<span class="m">${margin(k)}</span>` : ''}</button>`).join('')}</div>
+        <div class="cv-plot"><div class="cv-head"><b>${lab}</b><span class="muted">${ys[0].y}${ys.length > 1 ? `–${ys.at(-1).y}` : ''}</span></div>${graf}${note}</div>`;
+    $('#chart').innerHTML = chartSVG(ys, metric, si, $('#chart').clientWidth, mob ? 0 : Math.max(230, $('.cv-menu', box).offsetHeight - 64));
+  };
+  // Raden blir stående når man velger. Bare en knapp som er kuttet av skjermkanten, glir inn, med litt av neste synlig.
+  const ntVis = b => {
+    const rad = b.parentElement, x = rad.scrollLeft, h = b.offsetLeft + b.offsetWidth;
+    const til = b.offsetLeft - x < 16 ? b.offsetLeft - 56 : h - x > rad.clientWidth - 16 ? h - rad.clientWidth + 56 : null;
+    if (til != null) rad.scrollTo({ left: til, behavior: RM ? 'instant' : 'smooth' });
   };
   let unit = 1;
   const setUnit = () => { const el = $('#unit'); if (el) el.innerHTML = cmp ? `Endring fra året før: <span class="up">${trend(1)}økning</span> · <span class="dn">${trend(0)}nedgang</span>` :'Slå på for å se endringen fra året før'; };
@@ -2508,9 +2511,7 @@ async function company(id) {
   onV('click', e => {
     const y = e.target.closest('[data-y]'); if (y) setYear(si + +y.dataset.y);
     const b = e.target.closest('#chartbox [data-i]'); if (b) setYear(+b.dataset.i);
-    const sb = e.target.closest('.spot-bars [data-si]'); if (sb) setYear(+sb.dataset.si);
-    const ms = e.target.closest('[data-mscroll]');
-    if (ms) { const sc = $('.cv-mwrap .cv-menu'); sc?.scrollBy({ left: +ms.dataset.mscroll * sc.clientWidth * .7, behavior: 'smooth' }); }
+    const sb = e.target.closest('.spot-r [data-si]'); if (sb) setYear(+sb.dataset.si);
     const th = e.target.closest('th[data-yi]'); if (th) setYear(+th.dataset.yi);
     if (KMp && e.target.closest('[data-kons-apne]')) KMp.then(m => m && (m.kilde === 'eierkart' ? eierkartModal(m) : konsernModal(m)));
     const rt = e.target.closest('[data-rtype]');
@@ -2524,7 +2525,7 @@ async function company(id) {
       const fx = $('.fx-note span'); if (fx) fx.textContent = fxNote(ys).replace(/<[^>]+>/g, '');
       tipHide(); draw();
     }
-    const m = e.target.closest('[data-m]'); if (m) { metric = m.dataset.m; $$('[data-m]').forEach(x => { x.classList.toggle('on', x === m); x.setAttribute('aria-selected', x === m); }); draw(); }
+    const m = e.target.closest('[data-m]'); if (m) { metric = m.dataset.m; $$('[data-m]').forEach(x => { const on = x.dataset.m === metric; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); if (m.closest('.nt-rad')) ntVis(m); draw(); }
     const go = e.target.closest('[data-go]'); if (go) $('#' + go.dataset.go)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const sn = $('.subnav');
     if (go && $('#sn-cur-t')) $('#sn-cur-t').textContent = go.textContent.trim();
@@ -3231,7 +3232,7 @@ function glattLinje(p) {
   for (let i = 0; i < n - 1; i++) d += ` C${r(p[i][0] + dx[i] / 3)} ${r(p[i][1] + t[i] * dx[i] / 3)} ${r(p[i + 1][0] - dx[i] / 3)} ${r(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`;
   return d;
 }
-// Grafen i ansattkortet: en hvit linje på Rav-meshen, fra kant til kant. Høyden viser bare utviklingen (laveste til
+// Grafen i ansattkortet: én linje fra kant til kant. Høyden viser bare utviklingen (laveste til
 // høyeste tall), så tallene står i etiketten: hold over med musen, dra eller trykk med fingeren, eller bla med piltastene.
 // Returnerer en funksjon som tegner grafen i bredden til boksen.
 function ansatteGraf(boks, s) {
@@ -3466,7 +3467,7 @@ async function ansatteSeksjon(org, ent, konsern) {
   if (!el?.isConnected || !s || s.length < 3) return;
   const diff = naa - s[0].v;
   el.className = 'ans-kort';
-  el.innerHTML = `<div class="ans-tall"><span class="ans-k">Ansatte</span><div class="ans-r"><b class="num">${nf.format(naa)}</b><span class="ans-d">${diff ? `${trend(diff > 0)}${nf.format(Math.abs(diff))}` : 'Uendret'}</span><span>siden ${mndNavn(s[0].mnd, true)}</span></div></div>
+  el.innerHTML = `<div class="ans-tall"><span class="ans-k">Ansatte</span><div class="ans-r"><b class="num">${nf.format(naa)}</b><span class="delta${diff ? diff > 0 ? ' opp' : ' ned' : ''}">${diff ? `${trend(diff > 0)}${nf.format(Math.abs(diff))}` : 'Uendret'}</span><span>siden ${mndNavn(s[0].mnd, true)}</span></div></div>
     <p class="ans-kilde">Enhetsregisteret, oppdatert hver måned.${konsern ? ' Gjelder selskapet, ikke konsernet.' : ''}</p>
     <div class="ans-graf" id="ans-graf" tabindex="0" role="group" aria-label="Antall ansatte hver måned fra ${mndNavn(s[0].mnd, true)} til ${mndNavn(s.at(-1).mnd, true)}. Trykk på en måned, eller bruk piltastene."></div>`;
   const g = $('#ans-graf'), tegn = ansatteGraf(g, s);
@@ -3697,7 +3698,6 @@ const MESH_FLATER = Object.entries({
   '.rk-scene': { speil: 1 },
   '.rk-ak-s': { speil: 1, skygge: [[0, .42], [1, .36]] },
   '.pk.pn-mork': { speil: 1, skygge: [[0, .4], [1, .3]] },
-  '.ans-kort': { demp: .7, skygge: [[0, .42], [.6, .24], [1, .3]] },
 });
 // MESH_FART er farten: 1 er den rolige fra starten, høyere tall går raskere.
 const MESH_FART = 1.9;
