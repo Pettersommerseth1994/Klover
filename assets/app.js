@@ -1017,7 +1017,7 @@ function pnStart() {
 const HL_TEGN = `<svg class="iso hl-tegn" viewBox="0 0 96 96" aria-hidden="true"><path d="M48 16 76 32 48 48 20 32Z"/><path d="M20 32v32l28 16 28-16V32M48 48v32"/><path class="f" d="M48 37.5 59 44 48 50.5 37 44Z M37 44v12l11 6.5 11-6.5V44M48 50.5v12"/></svg>`;
 
 // Eiersøk på forsiden: mørk mesh, søket og kjente navn å prøve til venstre, og det Kløver gjør til høyre
-const ES3_EX = [['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA'], ['#/selskap/819731322', 'NorgesGruppen ASA']];
+const ES3_EX = [['#/selskap/923609016', 'Equinor ASA'], ['#/selskap/982463718', 'Telenor ASA']];
 const esSection = () => `<section class="sec es3" id="eiersok"><div class="wrap"><div class="es3-p rv">
   <div class="es3-in"><div class="lab es3-lab">Eiersøk</div>
     <h2 class="h2">Hvem eier hva?</h2>
@@ -1837,12 +1837,10 @@ function parseYears(rs, type = 'SELSKAP') {
 
 // Graf
 const METRICS = [['rev', 'Omsetning'], ['op', 'Driftsresultat'], ['net', 'Årsresultat'], ['eq', 'Egenkapital'], ['ass', 'Sum eiendeler'], ['r_margin', 'Driftsmargin']];
-// heltall: aldri brøker på aksen (antall ansatte)
-function ticks(min, max, n = 4, heltall = false) {
+function ticks(min, max, n = 4) {
   if (min === max) max = min + 1;
   const step0 = (max - min) / n, mag = 10 ** Math.floor(Math.log10(step0)), e = step0 / mag;
-  let step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
-  if (heltall) step = Math.max(1, step);
+  const step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
   const out = [];
   for (let v = Math.floor(min / step) * step; v <= Math.ceil(max / step) * step + step / 2; v += step) out.push(+v.toFixed(10));
   return out;
@@ -1974,10 +1972,10 @@ function eierkartHtml(M, valgt, sv = {}) {
   midt.pi = new Set(links.flatMap(l => l.pi));
   const G = { cols: c0 + 1 + (under ? 1 : 0), nodes, links, labs: [...(over ? ['Eiere'] : []), '', 'Eier selv'] };
 
-  // Kortet for det som er valgt i kartet. fakta: aksjer, endring og organisasjonsnummer. De vises bare på store skjermer,
-  // så kortet nederst på mobil blir lavt.
+  // Kortet for det som er valgt i kartet. fakta: aksjer, endring og organisasjonsnummer. På mobil er de skjult til man drar
+  // kortet opp, så det er lavt når det åpnes.
   const rad = (k, v, kl = '') => (v ? `<div class="mp${kl}"><div><span>${k}</span><span class="num">${v}</span></div></div>` : '');
-  const ramme = (etikett, tittel, inn, knapp = '') => `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk()}<span class="ov-k">${etikett}</span><h4>${esc(tittel)}</h4>${inn}${knapp}</aside>`;
+  const ramme = (etikett, tittel, inn, knapp = '') => `<aside class="${kortKl(sv.ny)}" aria-live="polite">${kortTopp()}${kortLukk()}<span class="ov-k">${etikett}</span><h4>${esc(tittel)}</h4>${inn}${knapp}</aside>`;
   const tall = (p, tekst) => `<div class="map-tot"><div><b class="num">${pcp(p)}</b><span>${tekst}</span></div></div><span class="map-b"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></span>`;
   const apne = (href, tekst) => (href ? `<a class="btn ghost sm" href="${href}">${tekst} ${ic('arrow')}</a>` : '');
   const aksjer = x => (x.shares != null ? nf.format(x.shares) : '');
@@ -2750,11 +2748,14 @@ const smaaPoster = (tree, agg) => {
 };
 // På mobil og nettbrett ligger kartet i full bredde. Da ligger kortet for det valgte selskapet fast nederst på skjermen
 // (.map-card i styles.css), i stedet for under hele kartet. Ingenting er valgt før man trykker på et selskap, og kortet
-// lukkes med krysset, ved å dra det ned, eller med et trykk i kartet utenfor boksene. ny: kortet glir inn når det
+// lukkes med krysset, ved å dra det helt ned, eller med et trykk i kartet utenfor boksene. ny: kortet glir inn når det
 // åpnes, men ikke når man bytter selskap.
 const kartSmal = matchMedia('(max-width:900px)');
 const kartLigg = matchMedia('(max-width:900px) and (max-height:480px) and (orientation:landscape)');
-const kortTopp = '<span class="kort-dra" aria-hidden="true"></span>';
+const kortTopp = () => `<button type="button" class="kort-dra" aria-expanded="${kortOpp}" aria-label="Vis mer i kortet"></button>`;
+// kortOpp: kortet er dratt opp og viser alt (.opp). Det er lavt når man åpner det, og når man velger noe annet i kartet.
+let kortOpp = false;
+const kortKl = ny => `map-card${ny ? ' ny' : ''}${kortOpp ? ' opp' : ''}`;
 // I modalene er det allerede et kryss som lukker hele kartet, så der er knappen en pil ned
 const kortLukk = modal => `<button type="button" class="kort-lukk" data-kort-lukk aria-label="${modal ? 'Skjul' : 'Lukk'} kortet">${ic(modal ? 'down' : 'x')}</button>`;
 // I modalene fyller kartet hele skjermen på mobil. Kortet flyttes ut av delen som ruller og blir den nederste delen av
@@ -2767,6 +2768,7 @@ function kortDokk(d) {
 // Radene i kortet: selskaper og eiere man kan gå til. Uten adresse er raden bare tekst.
 const kortRad = (href, navn, tekst) => { const t = href ? 'a' : 'div';
   return `<${t} class="mp${href ? ' kons-mp' : ''}"${href ? ` href="${href}"` : ''}><div><span>${esc(navn)}</span><span class="num">${tekst}</span></div></${t}>`; };
+const kortOrg = nr => (/^\d{9}$/.test(nr) ? `<div class="mp fakta"><div><span>Organisasjonsnummer</span><span class="num">${fmtOrg(nr)}</span></div></div>` : '');
 // Listen i kortet: de n første radene, og «Vis flere» som viser 20 om gangen, med piler når det er flere enn 20.
 // side -1 er den korte listen. attr er data-attributtet på knappene. Gir listen og knappene under.
 function kortListe(rader, side, n, attr) {
@@ -2796,16 +2798,67 @@ function kortSynlig(rot, id, rull) {
   const over = Math.min(b.bottom - (innerHeight - kort.offsetHeight - 26), b.top - 76);
   if (over > 0) rull.scrollBy({ top: over, behavior: RM ? 'instant' : 'smooth' });
 }
+// Kortet kan dras opp for å se mer, ned igjen, og helt ned for å lukkes. Et trykk på håndtaket veksler også. Man kan dra
+// i hele kortet, bortsett fra knapper, lenker og listen som ruller.
+const kortHoyde = (kort, opp) => {
+  const oppe = kort.classList.contains('opp'), h0 = kort.style.height;
+  kort.style.height = ''; kort.classList.toggle('opp', opp);
+  const h = kort.offsetHeight;
+  kort.classList.toggle('opp', oppe); kort.style.height = h0;
+  return h;
+};
+function kortSett(kort, opp) {
+  const fra = kort.offsetHeight, til = kortHoyde(kort, opp);
+  kortOpp = opp;
+  $('.kort-dra', kort)?.setAttribute('aria-expanded', opp);
+  // Boksen man valgte, skal ikke havne bak kortet når det blir høyere
+  const boks = opp && !kort.closest('.kmodal') && $('.fn.is-sel', kort.parentElement)?.getBoundingClientRect();
+  if (boks) { const over = Math.min(boks.bottom - (innerHeight - til - 26), boks.top - 150); if (over > 0) scrollBy({ top: over, behavior: RM ? 'instant' : 'smooth' }); }
+  const ferdig = () => { kort.classList.toggle('opp', opp); kort.classList.remove('drar'); kort.style.height = kort.style.transition = kort.style.transform = ''; };
+  if (RM) { ferdig(); return; }
+  kort.classList.add('opp', 'drar'); // innholdet er med mens høyden endrer seg, også på vei ned
+  kort.style.transition = 'none'; kort.style.height = `${fra}px`; void kort.offsetHeight;
+  kort.style.transition = 'height .34s var(--spring),transform .34s var(--spring)';
+  kort.style.height = `${til}px`; kort.style.transform = '';
+  clearTimeout(kort.tid); kort.tid = setTimeout(ferdig, 350);
+}
+let kortDratt = 0;
 document.addEventListener('pointerdown', e => {
-  const kort = e.target.closest?.('.kort-dra')?.closest('.map-card');
-  if (!kort || !kartSmal.matches) return;
-  const y0 = e.clientY, ac = new AbortController(); let dy = 0;
-  kort.style.transition = 'none';
-  const slipp = lukk => { ac.abort(); kort.style.transition = ''; if (lukk && dy > 60) $('[data-kort-lukk]', kort)?.click(); else kort.style.transform = ''; };
-  addEventListener('pointermove', ev => { if (ev.pointerId === e.pointerId) { dy = Math.max(0, ev.clientY - y0); kort.style.transform = `translateY(${dy}px)`; } }, { signal: ac.signal });
-  addEventListener('pointerup', ev => { if (ev.pointerId === e.pointerId) slipp(true); }, { signal: ac.signal });
-  addEventListener('pointercancel', ev => { if (ev.pointerId === e.pointerId) slipp(false); }, { signal: ac.signal });
+  const kort = e.target.closest?.('.map-card');
+  if (!kort || !kartSmal.matches || e.button || (!e.target.closest('.kort-dra') && e.target.closest('a,button,.map-paths:not(.fakta)'))) return;
+  clearTimeout(kort.tid);
+  const y0 = e.clientY, ac = new AbortController(), oppe = kort.classList.contains('opp') && !kort.classList.contains('drar');
+  let lav = 0, hoy = 0, start = 0, h = 0, sist = [y0, e.timeStamp], fart = 0;
+  addEventListener('pointermove', ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (!start) {
+      if (Math.abs(ev.clientY - y0) < 5) return;
+      lav = kortHoyde(kort, false); hoy = Math.max(lav, kortHoyde(kort, true)); start = oppe ? hoy : lav;
+      kort.style.transition = 'none'; kort.classList.add('opp', 'drar');
+    }
+    if (ev.timeStamp > sist[1]) { fart = (ev.clientY - sist[0]) / (ev.timeStamp - sist[1]); sist = [ev.clientY, ev.timeStamp]; }
+    h = start + y0 - ev.clientY;
+    kort.style.height = `${Math.max(lav, Math.min(hoy, h))}px`;
+    // Over toppen gir kortet litt etter, og under den lave høyden følger det fingeren ned
+    kort.style.transform = h > hoy ? `translateY(${-Math.min(12, (h - hoy) * .15)}px)` : h < lav ? `translateY(${lav - h}px)` : '';
+  }, { signal: ac.signal });
+  const slipp = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    ac.abort();
+    if (!start) return;
+    kortDratt = performance.now();
+    if (ev.type === 'pointerup' && (lav - h > 60 || (lav - h > 12 && fart > .5))) { kortOpp = false; $('[data-kort-lukk]', kort)?.click(); return; }
+    kortSett(kort, ev.type === 'pointerup' && hoy > lav ? (Math.abs(fart) > .35 ? fart < 0 : h > (lav + hoy) / 2) : oppe);
+  };
+  addEventListener('pointerup', slipp, { signal: ac.signal });
+  addEventListener('pointercancel', slipp, { signal: ac.signal });
 });
+// Før kartet tegnes på nytt: et nytt valg gir det lave kortet, og «Vis flere» det høye
+document.addEventListener('click', e => {
+  if (e.target.closest('.fn,[data-kort-lukk]')) kortOpp = false;
+  else if (e.target.closest('.map-card .map-mer')) kortOpp = kartSmal.matches;
+  else { const dra = e.target.closest('.kort-dra'); if (dra && performance.now() - kortDratt > 400) kortSett(dra.closest('.map-card'), !dra.closest('.opp')); }
+}, true);
 // sv: visningen av kortet for småpostene. side -1 er kortet i samme høyde som kortet for et selskap (hoyde, målt),
 // med så mange rader som får plass. «Vis flere» viser 20 om gangen, med sider når det er flere enn 20.
 function ovMap(tree, agg, pname, tid, sv = {}) {
@@ -2826,14 +2879,14 @@ function ovMap(tree, agg, pname, tid, sv = {}) {
   // Den korte listen har like mange rader som får plass i samme høyde som kortet for et selskap (rundt 46 px per rad)
   const [smaaListe, smaaFot] = kortListe([...smaa].sort((a, b) => b.eff - a.eff).map(n => kortRad(`#/selskap/${esc(n.id)}`, n.name, `${pcp(n.eff)} · direkte`)),
     side, sv.hoyde ? Math.max(2, Math.floor((sv.hoyde - 205) / 46)) : 5, 'smaa');
-  const smaaKort = tid === 'smaa' ? `<aside class="map-card map-smaa-kort${side < 0 ? ' kompakt' : ''}${sv.ny ? ' ny' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}>${kortTopp}${kortLukk(sv.modal)}<span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
+  const smaaKort = tid === 'smaa' ? `<aside class="${kortKl(sv.ny)} map-smaa-kort${side < 0 ? ' kompakt' : ''}" aria-live="polite"${side < 0 && sv.hoyde ? ` style="height:${sv.hoyde}px"` : ''}>${kortTopp()}${kortLukk(sv.modal)}<span class="ov-k">Samlet i kartet</span><h4>${smaa.length} aksjeposter under 1 %</h4>
       <p class="map-smaa">Små eierandeler ${esc(fn)} har direkte, som regel aksjer i børsnoterte selskaper.</p>
       <div class="map-paths">${smaaListe}</div>${smaaFot}</aside>` : '';
-  const card = smaaKort || (T ? `<aside class="map-card${sv.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk(sv.modal)}<span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
+  const card = smaaKort || (T ? `<aside class="${kortKl(sv.ny)}" aria-live="polite">${kortTopp()}${kortLukk(sv.modal)}<span class="ov-k">Valgt selskap</span><h4>${esc(T.name)}</h4>
       <div class="map-tot"><div><b class="num">${pcp(T.total)}</b><span>Eies av ${esc(fn)}${T.paths.length > 1 ? `, gjennom ${T.paths.length} veier` : ''}</span></div></div>
       <span class="map-b"><i style="width:${Math.min(100, Math.max(0, T.total))}%"></i></span>
-      <div class="map-paths${T.paths.length > 1 || T.paths[0]?.chain.length > 1 ? '' : ' fakta'}">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p)}</span></div></div>`).join('')}
-      ${T.paths.length > 1 ? `<div class="mp sum"><div><span>Til sammen</span><span class="num">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}</div>
+      <div class="map-paths${T.paths.length > 1 || T.paths[0]?.chain.length > 1 ? '' : ' fakta'}">${T.paths.map(p => `<div class="mp" style="--c:${p.c}"><span class="dot"></span><div><span>${p.chain.length > 1 ? viaTxt(p).replace(/^gjennom/, 'Via') : 'Direkte'}</span><span class="num">${mathTxt(p).replace(/^direkte /, '')}</span></div></div>`).join('')}
+      ${T.paths.length > 1 ? `<div class="mp sum"><div><span>Til sammen</span><span class="num">${T.paths.map(p => pcp(p.eff)).join(' + ')} = <b>${pcp(T.total)}</b></span></div></div>` : ''}${kortOrg(T.id)}</div>
       <a class="btn ghost sm" href="#/selskap/${esc(T.id)}">Åpne selskapet ${ic('arrow')}</a></aside>` : '');
   const vist = G.nodes.length - 1 - (ut.size ? 1 : 0) + ut.size;
   const more = agg.size > vist ? `<p class="ov-n">Viser de ${vist} største av ${agg.size} selskaper.</p>` : '';
@@ -3178,62 +3231,47 @@ function glattLinje(p) {
   for (let i = 0; i < n - 1; i++) d += ` C${r(p[i][0] + dx[i] / 3)} ${r(p[i][1] + t[i] * dx[i] / 3)} ${r(p[i + 1][0] - dx[i] / 3)} ${r(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`;
   return d;
 }
-// Grafen: svg-en og punktene (i px, siden bredden er lik boksen), så markøren kan plasseres på månedene
-function ansatteSVG(s, cw = 600) {
-  const W = Math.max(240, Math.round(cw)), sm = W < 480, H = sm ? 170 : 200, L = sm ? 46 : 56, R = 10, Tp = 12, B = 30;
-  const vals = s.map(p => p.v), T = ticks(Math.min(...vals), Math.max(...vals), 3, true), lo = T[0], hi = T.at(-1);
-  const X = i => L + i / Math.max(1, s.length - 1) * (W - L - R), Y = v => Tp + (hi - v) / (hi - lo || 1) * (H - Tp - B);
-  const pts = s.map((p, i) => [X(i), Y(p.v)]), linje = glattLinje(pts), bunn = H - B;
-  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Antall ansatte hver måned fra ${mndNavn(s[0].mnd, true)} til ${mndNavn(s.at(-1).mnd, true)}">
-    <defs><linearGradient id="ans-fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EA750D" stop-opacity=".42"/><stop offset="1" stop-color="#F3A62B" stop-opacity=".05"/></linearGradient></defs>`;
-  T.forEach(t => { g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text class="ax" x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${nf.format(t)}</text>`; });
-  g += `<path d="${linje} L${pts.at(-1)[0]} ${bunn} L${pts[0][0]} ${bunn} Z" fill="url(#ans-fyll)"/><path class="ans-linje" d="${linje}"/>`;
-  // Månedene under: første og siste, og hver tredje (hver sjette på smale skjermer) imellom
-  const steg = sm ? 6 : 3, vis = new Set([0, s.length - 1]);
-  for (let i = steg; i < s.length - steg; i += steg) vis.add(i);
-  s.forEach((p, i) => { if (vis.has(i)) g += `<text class="yr" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === s.length - 1 ? 'end' : 'middle'}">${mndNavn(p.mnd)}</text>`; });
-  // Markøren (loddrett strek og punkt) flyttes til måneden man holder over eller trykker på
-  g += `<circle class="ans-pkt" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="4"/><line class="ans-strek" x1="0" x2="0" y1="${Tp}" y2="${bunn}"/><circle class="ans-valgt" cx="0" cy="0" r="5"/>`;
-  return { svg: g + '</svg>', pts, W };
-}
-// Gjør grafen trykkbar: med musen vises måneden under pekeren, med fingeren den man trykker på, og piltastene blar.
-// En boble over punktet viser antallet. Brukes også av dashboardet (samme oppsett der).
-function ansatteMarkor(boks, s) {
-  let pts = [], W = 1, valgt = null;
-  const skala = () => ($('svg', boks)?.getBoundingClientRect().width || W) / W;
+// Grafen i ansattkortet: en hvit linje på Rav-meshen, fra kant til kant. Høyden viser bare utviklingen (laveste til
+// høyeste tall), så tallene står i etiketten: hold over med musen, dra eller trykk med fingeren, eller bla med piltastene.
+// Returnerer en funksjon som tegner grafen i bredden til boksen.
+function ansatteGraf(boks, s) {
+  const H = 112, topp = 26, bunn = 14, hoyre = 26, n = s.length;
+  const vals = s.map(p => p.v), lo = Math.min(...vals), hi = Math.max(...vals);
+  let pts = [], W = 0, valgt = null;
   const vis = i => {
-    if (!pts[i]) return;
-    valgt = i;
-    const k = skala(), [x, y] = pts[i], svg = $('svg', boks), tips = $('.ans-tips', boks);
-    for (const a of ['x1', 'x2']) $('.ans-strek', svg).setAttribute(a, x);
-    $('.ans-valgt', svg).setAttribute('cx', x); $('.ans-valgt', svg).setAttribute('cy', y);
-    tips.innerHTML = `<b>${nf.format(s[i].v)} ansatte</b><span>${mndNavn(s[i].mnd, true)}</span>`;
-    tips.style.left = `${x * k}px`; tips.style.top = `${y * k}px`;
-    tips.classList.toggle('v', x * k < 70); tips.classList.toggle('h', x * k > boks.clientWidth - 70);
-    boks.classList.add('vis');
+    const [x, y] = pts[i], pkt = $('.ans-pkt', boks), et = $('.ans-et', boks);
+    pkt.style.transform = `translate(${x}px,${y}px)`; pkt.style.setProperty('--h', `${Math.max(0, y - 30)}px`);
+    et.innerHTML = `<b>${nf.format(s[i].v)}</b> ${mndNavn(s[i].mnd).replace('.', '')}`;
+    et.style.transform = `translate(${Math.max(0, Math.min(W - et.offsetWidth - 12, x - et.offsetWidth / 2))}px,-4px)`;
   };
-  const skjul = () => { valgt = null; boks.classList.remove('vis'); };
-  const naermest = e => {
-    const r = $('svg', boks).getBoundingClientRect(), x = (e.clientX - r.left) / skala();
-    return pts.reduce((b, p, i) => (Math.abs(p[0] - x) < Math.abs(pts[b][0] - x) ? i : b), 0);
+  const velg = i => { valgt = i; boks.classList.add('vis'); vis(i); };
+  const skjul = () => { valgt = null; boks.classList.remove('vis'); if (pts.length) vis(n - 1); };
+  const fra = e => {
+    if (!pts.length) return;
+    const x = e.clientX - boks.getBoundingClientRect().left;
+    velg(pts.reduce((b, p, i) => (Math.abs(p[0] - x) < Math.abs(pts[b][0] - x) ? i : b), 0));
   };
-  boks.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && pts.length) vis(naermest(e)); });
+  boks.addEventListener('pointerdown', fra);
+  boks.addEventListener('pointermove', fra);
   boks.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') skjul(); });
-  boks.addEventListener('click', e => { if (pts.length) vis(naermest(e)); });
-  // Et trykk utenfor grafen skjuler boblen (på mobil blir den ellers stående)
-  document.addEventListener('click', e => { if (valgt != null && !boks.contains(e.target)) skjul(); }, { signal: pageAC.signal });
+  boks.addEventListener('pointercancel', skjul); // siden rulles i stedet
+  // Etter et trykk blir etiketten stående til man trykker et annet sted
+  document.addEventListener('pointerdown', e => { if (valgt != null && !boks.contains(e.target)) skjul(); }, { signal: pageAC.signal });
   boks.addEventListener('keydown', e => {
     if (e.key === 'Escape') { skjul(); return; }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    vis(Math.max(0, Math.min(pts.length - 1, (valgt ?? pts.length - 1) + (e.key === 'ArrowRight' ? 1 : valgt == null ? 0 : -1))));
+    velg(Math.max(0, Math.min(n - 1, (valgt ?? n - 1) + (e.key === 'ArrowRight' ? 1 : valgt == null ? 0 : -1))));
   });
-  // Tegner grafen i gitt bredde og beholder valgt måned
-  return bredde => {
-    const r = ansatteSVG(s, bredde);
-    pts = r.pts; W = r.W;
-    boks.innerHTML = `${r.svg}<div class="ans-tips" aria-live="polite"></div>`;
-    if (valgt != null) vis(valgt);
+  return () => {
+    W = boks.clientWidth;
+    if (!boks.isConnected || !W) return;
+    pts = s.map((p, i) => [i / (n - 1) * (W - hoyre), hi === lo ? topp + (H - topp - bunn) * .35 : topp + (hi - p.v) / (hi - lo) * (H - topp - bunn) * .82]);
+    const linje = glattLinje(pts), slutt = pts.at(-1)[0];
+    boks.innerHTML = `<div class="ans-fyll" style="height:${H}px;clip-path:path('${linje} L${slutt} ${H} L0 ${H} Z')"></div>
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><path class="ans-linje" pathLength="1" d="${linje}"/></svg>
+      <i class="ans-pkt"></i><span class="ans-et num" aria-live="polite"></span>`;
+    vis(valgt ?? n - 1);
   };
 }
 // ---------- Konsernkartet ----------
@@ -3375,10 +3413,10 @@ function konsKart(KM) {
   const forelder = KM.alle.find(a => a.c === v)?.forelder || n;
   const [kortRader, kortFot] = kortListe(vb.map(c => kortRad(`#/selskap/${esc(id(c))}`, konsNavn(c), `${esc(konsPst(c.grunnlag))}${konsUnder(KM, c) ? ` · ${nf.format(konsUnder(KM, c))} under` : ''}`)), KM.side ?? -1, 8, 'kside');
   const antUnder = erMor ? KM.antall + 1 : konsUnder(KM, v);
-  const kort = !KM.valgt ? '' : `<aside class="map-card${KM.ny ? ' ny' : ''}" aria-live="polite">${kortTopp}${kortLukk(true)}<span class="ov-k">${erRot ? 'Selskapet' : erMor ? 'Morselskapet' : 'Valgt selskap'}</span><h4>${esc(konsNavn(v))}</h4>
+  const kort = !KM.valgt ? '' : `<aside class="${kortKl(KM.ny)}" aria-live="polite">${kortTopp()}${kortLukk(true)}<span class="ov-k">${erRot ? 'Selskapet' : erMor ? 'Morselskapet' : 'Valgt selskap'}</span><h4>${esc(konsNavn(v))}</h4>
     <div class="map-tot"><div><b class="num">${nf.format(antUnder)}</b><span>${antUnder === 1 ? 'selskap' : 'selskaper'} under, i alle ledd</span></div></div>
-    ${erMor ? '' : `<div class="map-paths">${!erRot ? `<div class="mp" style="--c:${PATH_C[0]}"><span class="dot"></span><div><span>Eies ${esc(konsPst(v.grunnlag))} av ${esc(konsNavn(forelder))}</span></div></div>` : ''}
-      ${kortRader}</div>${kortFot}`}
+    ${erMor ? `<div class="map-paths fakta">${kortOrg(id(v))}</div>` : `<div class="map-paths">${!erRot ? `<div class="mp" style="--c:${PATH_C[0]}"><span class="dot"></span><div><span>Eies ${esc(konsPst(v.grunnlag))} av ${esc(konsNavn(forelder))}</span></div></div>` : ''}
+      ${kortOrg(id(v))}${kortRader}</div>${kortFot}`}
     <a class="btn ghost sm" href="#/selskap/${esc(id(v))}">Åpne selskapet ${ic('arrow')}</a></aside>`;
   return `<div class="map-grid lv">${html}${kort}</div>
     <p class="ov-n">Strekene uten tall er heleide selskaper (100 %).${rest > 0 ? ` Kartet viser de ${MAKS} datterselskapene med flest selskaper under seg.` : ''} Bare norske selskaper er med.</p>`;
@@ -3427,15 +3465,16 @@ async function ansatteSeksjon(org, ent, konsern) {
   const el = $('#ansatte');
   if (!el?.isConnected || !s || s.length < 3) return;
   const diff = naa - s[0].v;
-  el.className = 'ans-kort glass';
-  el.innerHTML = `<div class="ans-tall"><div class="k">Ansatte</div><div class="v num">${nf.format(naa)}</div>
-      <div class="d">${diff ? `<span class="${diff > 0 ? 'up' : 'dn'}">${trend(diff > 0)}${nf.format(Math.abs(diff))}</span>` : '<span>Uendret</span>'}<span class="muted">siden ${mndNavn(s[0].mnd, true)}</span></div>
-      <p>Registrert i Enhetsregisteret, som oppdaterer tallet én gang i måneden. Brønnøysundregistrene har historikk fra september 2025.${konsern ? ' Tallet gjelder selskapet alene, ikke hele konsernet.' : ''}</p></div>
-    <div class="ans-g"><div class="ans-graf" id="ans-graf" tabindex="0" aria-label="Graf over antall ansatte. Trykk på en måned, eller bruk piltastene."></div><div class="ans-kilde">Kilde: Enhetsregisteret, Brønnøysundregistrene</div></div>`;
-  const g = $('#ans-graf'), tegnI = ansatteMarkor(g, s);
-  const tegn = () => { if (g.isConnected && g.clientWidth) tegnI(g.clientWidth); };
+  el.className = 'ans-kort';
+  el.innerHTML = `<div class="ans-tall"><span class="ans-k">Ansatte</span><div class="ans-r"><b class="num">${nf.format(naa)}</b><span class="ans-d">${diff ? `${trend(diff > 0)}${nf.format(Math.abs(diff))}` : 'Uendret'}</span><span>siden ${mndNavn(s[0].mnd, true)}</span></div></div>
+    <p class="ans-kilde">Enhetsregisteret, oppdatert hver måned.${konsern ? ' Gjelder selskapet, ikke konsernet.' : ''}</p>
+    <div class="ans-graf" id="ans-graf" tabindex="0" role="group" aria-label="Antall ansatte hver måned fra ${mndNavn(s[0].mnd, true)} til ${mndNavn(s.at(-1).mnd, true)}. Trykk på en måned, eller bruk piltastene."></div>`;
+  const g = $('#ans-graf'), tegn = ansatteGraf(g, s);
   tegn();
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(tegn, 150); }, { signal: pageAC.signal });
+  // Linjen tegnes første gang kortet er på skjermen
+  const io = new IntersectionObserver(([x]) => { if (x.isIntersecting) { el.classList.add('inn'); io.disconnect(); } }, { threshold: .3 });
+  io.observe(el);
   // Selskap uten regnskap har ingen nøkkeltall, så overskriften blir «Ansatte»
   const h = $('#ov-h'); if (h && !h.textContent) h.textContent = 'Ansatte';
 }
@@ -3573,19 +3612,20 @@ const CLAUDE_KONTO = 'https://dashboard.kloverdata.no/#/konto';
 // Claude-merket: en stjerne i Claudes farge
 const CLAUDE_LOGO = `<svg class="cl-logo" viewBox="0 0 24 24" aria-hidden="true">${Array.from({ length: 12 }, (_, i) =>
   `<rect x="11.1" y="${i % 2 ? 3.4 : 1.6}" width="1.8" height="${i % 2 ? 8 : 9.6}" rx=".9" transform="rotate(${i * 30 + (i % 3) * 3} 12 12)"/>`).join('')}</svg>`;
+// Spørsmålet nederst i hvert kort står på én linje, så hold det kort
 const CL_EVNER = [
-  ['search', 'Selskap og roller', 'Grunndata, kontaktinfo, daglig leder, styre, revisor, signatur, prokura og konsern.', 'Hvem sitter i styret i Norwegian, og hva eier styrelederen?'],
-  ['chart', 'Regnskap og årsregnskap', 'Tre år med tall og nøkkeltall, og selve årsregnskapet med noter, ofte 15 år tilbake.', 'Hvor mye utbytte delte Fiken ut for 2024 ifølge årsregnskapet?'],
-  ['tree', 'Eiere og endelige eiere', 'Aksjonærer, alt en person eier og den reelle andelen gjennom holdingselskaper.', 'Hvem er de endelige eierne av Strawberry Forever AS?'],
-  ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, Storbritannia og USA. EU-listen har også FNs sanksjoner.', 'Gjør en kundekontroll av Fiken AS.'],
-  ['users', 'Stat og kommune', 'Hvor mye staten og kommunene eier, direkte og gjennom andre selskaper.', 'Hvor mye eier staten i Telenor?'],
-  ['grid', 'Topplister og segmentering', 'Ranger selskaper etter regnskapstall, og finn alle virksomheter etter bransje, område, størrelse og om de har telefon eller e-post.', 'Hvilke restauranter i Bergen har minst 10 ansatte og registrert e-post?'],
-  ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke offentlige kontrakter har DNV vunnet i år?'],
-  ['clock', 'Nyetableringer og konkurser', 'Nye selskaper, konkurser og avviklinger i en periode, per kommune eller bransje.', 'Hvor mange selskaper i Bergen gikk konkurs i november?'],
-  ['user', 'Verv og nettverk', 'Alle verv en person har, og hvem hen sitter i flest styrer sammen med.', 'Hvilke styreverv har Petter Stordalen, og hvem sitter han oftest sammen med?'],
-  ['copy', 'Regnskapsførere og revisorer', 'Kundene til et regnskapsselskap eller en revisor, og hvem som har flest kunder i en kommune eller bransje.', 'Hvilke regnskapsselskaper har flest kunder i Bodø?'],
-  ['right', 'Endringer i roller', 'Hvem som har kommet inn i og gått ut av ledelse, styre, regnskapsfører og revisor.', 'Hvem har blitt ny daglig leder den siste uka?'],
-  ['filter', 'Overvåking', 'Følg en liste med selskaper og se hva som har endret seg: adresse, konkurs, årsregnskap, roller og mer.', 'Hva har endret seg i selskapene mine siden forrige uke?'],
+  ['search', 'Selskap og roller', 'Grunndata, kontaktinfo, daglig leder, styre, revisor, signatur, prokura og konsern.', 'Hvem er i styret i Norwegian?'],
+  ['chart', 'Regnskap og årsregnskap', 'Tre år med tall og nøkkeltall, og selve årsregnskapet med noter, ofte 15 år tilbake.', 'Hva ga Fiken i utbytte?'],
+  ['tree', 'Eiere og endelige eiere', 'Aksjonærer, alt en person eier og den reelle andelen gjennom holdingselskaper.', 'Hvem står bak Strawberry?'],
+  ['check', 'Kundekontroll og sanksjoner', 'Grunnlag for KYC og AML, med sjekk mot sanksjonslistene til EU, Storbritannia og USA. EU-listen har også FNs sanksjoner.', 'Lag kundekontroll av Fiken AS.'],
+  ['users', 'Stat og kommune', 'Hvor mye staten og kommunene eier, direkte og gjennom andre selskaper.', 'Hva eier staten i Telenor?'],
+  ['grid', 'Topplister og segmentering', 'Ranger selskaper etter regnskapstall, og finn alle virksomheter etter bransje, område, størrelse og om de har telefon eller e-post.', 'Finn restauranter i Bergen.'],
+  ['spark', 'Anbud og offentlig støtte', 'Kontrakter et selskap har vunnet, og støtte det har fått fra det offentlige.', 'Hvilke anbud vant DNV i år?'],
+  ['clock', 'Nyetableringer og konkurser', 'Nye selskaper, konkurser og avviklinger i en periode, per kommune eller bransje.', 'Hvem gikk konkurs i går?'],
+  ['user', 'Verv og nettverk', 'Alle verv en person har, og hvem hen sitter i flest styrer sammen med.', 'Hvilke verv har Stordalen?'],
+  ['copy', 'Regnskapsførere og revisorer', 'Kundene til et regnskapsselskap eller en revisor, og hvem som har flest kunder i en kommune eller bransje.', 'Hvem har flest kunder i Bodø?'],
+  ['right', 'Endringer i roller', 'Hvem som har kommet inn i og gått ut av ledelse, styre, regnskapsfører og revisor.', 'Hvem fikk ny daglig leder?'],
+  ['filter', 'Overvåking', 'Følg en liste med selskaper og se hva som har endret seg: adresse, konkurs, årsregnskap, roller og mer.', 'Hva er nytt i selskapene?'],
 ];
 const CL_FAQ = [
   ['Kan jeg lage egne dashboards med tallene?', 'Ja. Be Claude lage et dashboard, en graf, en tabell eller en rapport med tallene fra Kløver, så lager Claude det som en artefakt du kan bruke videre. Hvordan du kan lagre og dele artefakter, avhenger av Claude-planen din.'],
@@ -3657,6 +3697,7 @@ const MESH_FLATER = Object.entries({
   '.rk-scene': { speil: 1 },
   '.rk-ak-s': { speil: 1, skygge: [[0, .42], [1, .36]] },
   '.pk.pn-mork': { speil: 1, skygge: [[0, .4], [1, .3]] },
+  '.ans-kort': { demp: .7, skygge: [[0, .42], [.6, .24], [1, .3]] },
 });
 // MESH_FART er farten: 1 er den rolige fra starten, høyere tall går raskere.
 const MESH_FART = 1.9;
@@ -3956,11 +3997,11 @@ const agTopp = () => `<div class="ag-top">
     <div class="cl-cta ag-cta">${proevKnapp()}<button class="btn ghost lg" type="button" data-scroll="#jobber">Se hva agenten gjør</button></div>
   </div>
   <div class="cl-hg ag-demo">${clChat(AG_EKS, ['Kundekontroll', 'Eierskap', 'Anbud', 'Utbytte'])}</div>`;
-// De tre jobbene agenten gjør, med et eksempel på hva du kan be om
+// De tre jobbene agenten gjør, med et eksempel på hva du kan be om. Spørsmålet står alltid på én linje (.ag-ev q), så hold det kort.
 const AG_JOBB = [
   ['skjold', 'Kundekontroll', 'Roller, signatur, endelige eiere gjennom holdingselskapene og sjekk mot sanksjonslistene, samlet til ett grunnlag. Med Pro får du også PEP-sjekk, og rapporten lagres i fem år.', 'Gjør en kundekontroll av Fiken AS.'],
-  ['graf', 'Due diligence', 'Regnskapet år for år, årsregnskapet med noter, konsern, eiere, styre og verv. Klart før møtet, kjøpet eller lånet.', 'Gå gjennom Norwegian før møtet: regnskap, eiere og styre.'],
-  ['bjelle', 'Overvåking', 'Følg kundene dine, så ser Kløver hva som har endret seg i registrene: roller, adresse, konkurs og nytt årsregnskap. Med Pro får du endringene på e-post.', 'Hva har endret seg hos kundene mine siden forrige uke?'],
+  ['graf', 'Due diligence', 'Regnskapet år for år, årsregnskapet med noter, konsern, eiere, styre og verv. Klart før møtet, kjøpet eller lånet.', 'Vis regnskapet til Norwegian.'],
+  ['bjelle', 'Overvåking', 'Følg kundene dine, så ser Kløver hva som har endret seg i registrene: roller, adresse, konkurs og nytt årsregnskap. Med Pro får du endringene på e-post.', 'Hva er nytt hos kundene mine?'],
 ];
 // Firkløveret som hvitt symbol på mesh-flisene (rapportkortet på forsiden)
 const KLOVER_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8.5 2a6.5 6.5 0 0 1 6.5 6.5V15H8.5a6.5 6.5 0 1 1 0-13zM23.5 2a6.5 6.5 0 1 1 0 13H17V8.5A6.5 6.5 0 0 1 23.5 2zM8.5 17H15v6.5A6.5 6.5 0 1 1 8.5 17zM17 17h6.5a6.5 6.5 0 1 1-6.5 6.5z"/></svg>';

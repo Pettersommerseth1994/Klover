@@ -1333,7 +1333,7 @@ p.pc-e{padding:14px 0;font-size:11.44px;color:var(--mut)}
 /* Meshen som flyter (meshFinn i app.js) tar plassen til den faste på de store flatene */
 canvas.mesh-fl{position:absolute;inset:0;z-index:-2;width:100%;height:100%;border-radius:inherit;pointer-events:none}
 .tl-stor>canvas.mesh-fl{z-index:-3}
-.ag-demo .cl-ramme.flyt:after,.sit-stor.flyt:before,.arkiv-scene.flyt:before,.tl-stor.flyt:before,.dm.flyt:before,.pd-stor.flyt:before,.pd-ramme.flyt:before,.rk-scene.flyt:before,.rk-ak-s.flyt:before,.pk.pn-mork.flyt:before{display:none}
+.ag-demo .cl-ramme.flyt:after,.sit-stor.flyt:before,.arkiv-scene.flyt:before,.tl-stor.flyt:before,.dm.flyt:before,.pd-stor.flyt:before,.pd-ramme.flyt:before,.rk-scene.flyt:before,.rk-ak-s.flyt:before,.pk.pn-mork.flyt:before,.ans-kort.flyt:before{display:none}
 /* Smale skjermer: de høye flatene viser et utsnitt, så fargene ikke klemmes sammen */
 @media(max-width:900px){.es3-p>canvas.mesh-fl,.ukd-p>canvas.mesh-fl,.rk-p>canvas.mesh-fl{object-fit:cover;object-position:30% 50%}}
 @keyframes rav-drift{0%{transform:translate3d(0,0,0) rotate(0) scale(1)}50%{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.06)}100%{transform:translate3d(3%,-2%,0) rotate(-3deg) scale(1.02)}}
@@ -1715,30 +1715,39 @@ a.hn-rad:hover .hn-pil svg.i,a.hn-rad:focus-visible .hn-pil svg.i{opacity:1}
 .ukd-v{flex-basis:380px}
 .ukd-h{flex-basis:340px}
 /* Ansatte måned for måned på selskapssiden (ansatteSeksjon i app.js) */
-.ans-kort{display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr);gap:32px;align-items:center;margin-top:16px;padding:22px 24px 16px}
-.ans-tall .k{font-size:10.56px;color:var(--mut)}
-.ans-tall .v{font-size:clamp(22.88px,2.11vw,29.92px);font-weight:500;letter-spacing:-.04em;line-height:1.1;margin-top:6px}
-.ans-tall .d{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;font-size:11.44px}
-.ans-tall p{margin-top:14px;font-size:11.44px;line-height:1.45;color:var(--mut)}
-.ans-g{min-width:0}
-.ans-graf svg{display:block;width:100%;height:auto;overflow:visible}
-.ans-graf .gl{stroke:var(--ln);stroke-width:1}
-.ans-graf .ax,.ans-graf .yr{font-size:9.68px;fill:var(--mut)}
-.ans-linje{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.ans-pkt{fill:var(--ink);stroke:#fff;stroke-width:2}
-/* Markøren og boblen med antallet (ansatteMarkor i app.js) */
-.ans-graf{position:relative;cursor:crosshair;border-radius:6px;outline-offset:4px;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
-.ans-strek,.ans-valgt{opacity:0;transition:opacity .15s;pointer-events:none}
-.ans-strek{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
-.ans-valgt{fill:var(--ac);stroke:var(--ink);stroke-width:2}
-.ans-tips{position:absolute;z-index:2;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:10.56px;line-height:1.3;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,calc(-100% - 12px));transition:opacity .15s}
-.ans-tips b{font-size:12.32px;font-weight:600}
-.ans-tips span{color:rgba(255,255,255,.7)}
-.ans-tips.v{transform:translate(-14px,calc(-100% - 12px))}
-.ans-tips.h{transform:translate(calc(-100% + 14px),calc(-100% - 12px))}
-.ans-graf.vis .ans-strek,.ans-graf.vis .ans-valgt,.ans-graf.vis .ans-tips{opacity:1}
-.ans-kilde{margin-top:2px;font-size:9.68px;color:var(--mut);text-align:right}
-@media(max-width:760px){.ans-kort{grid-template-columns:minmax(0,1fr);gap:16px;padding:18px 18px 12px}}
+.ans-kort{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr);align-items:center;gap:8px 40px;margin-top:16px;padding:24px 0 0 26px;border-radius:22px;color:#fff;background:var(--m-base);box-shadow:0 30px 60px -36px rgba(60,25,5,.55)}
+.ans-kort:before{content:'';position:absolute;inset:-22%;z-index:-2;background:var(--mesh-dim),var(--mesh-f);pointer-events:none}
+.ans-k,.ans-r,.ans-kilde{color:rgba(255,255,255,.92)}
+.ans-k{font-size:12.32px}
+.ans-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:6px;font-size:12.32px}
+.ans-r b{font-size:36px;font-weight:450;letter-spacing:-.05em;line-height:1;color:#fff}
+.ans-d{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:99px;font-weight:500;color:#fff;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.ans-kilde{align-self:start;padding-bottom:22px;font-size:11.44px;line-height:1.45}
+.ans-graf{position:relative;grid-area:1/2/span 2;align-self:end;min-width:0;height:112px;cursor:crosshair;touch-action:pan-y;outline-offset:-4px;border-radius:12px;-webkit-tap-highlight-color:transparent}
+.ans-graf:focus-visible{outline:2px solid #fff}
+.ans-graf svg{display:block;overflow:visible}
+.ans-linje{fill:none;stroke:#fff;stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+/* Flaten under linjen tones ut til sidene, så den ikke slutter brått */
+.ans-fyll{position:absolute;left:0;top:0;width:100%;background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,0) 92%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 72%,transparent 95%);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 72%,transparent 95%)}
+/* Punktet står på siste måned, og flytter seg til den man velger. Etiketten står fast over linjen (ansatteGraf i app.js) */
+.ans-pkt{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.24);pointer-events:none;transition:transform .18s var(--ease)}
+.ans-pkt:before{content:'';position:absolute;left:5.5px;bottom:15px;width:1px;height:var(--h,0);background:rgba(255,255,255,.45);opacity:0;transition:opacity .15s}
+.ans-et{position:absolute;left:0;top:0;padding:3px 9px;border-radius:99px;font-size:11.88px;line-height:1.4;white-space:nowrap;color:var(--ink);background:#fff;pointer-events:none;opacity:0;transition:opacity .15s}
+.ans-et b{font-weight:600}
+.ans-graf.vis .ans-et,.ans-graf.vis .ans-pkt:before{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .ans-linje{stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
+  .ans-fyll,.ans-pkt{opacity:0}
+  .ans-kort.inn .ans-linje{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset 1.3s var(--ease),opacity .1s}
+  .ans-kort.inn .ans-fyll{opacity:1;transition:opacity .9s .5s}
+  .ans-kort.inn .ans-pkt{opacity:1;transition:opacity .3s 1s,transform .18s var(--ease)}
+}
+@media(max-width:760px){
+  .ans-kort{grid-template-columns:minmax(0,1fr);gap:14px;padding:22px 0 0}
+  .ans-tall,.ans-kilde{padding:0 20px}
+  .ans-graf{grid-area:auto;margin-top:4px}
+  .ans-fyll{-webkit-mask-image:linear-gradient(90deg,#000 72%,transparent 95%);mask-image:linear-gradient(90deg,#000 72%,transparent 95%)}
+}
 /* Kunder hos regnskapsførere og revisorer (kdKunder i app.js): spørsmålet som overskrift og en sladdet kundeliste */
 .kd-a .ukd-tittel{font-size:clamp(21.12px,2.11vw,29.92px)}
 /* Spørsmålet står alltid på to linjer: «Hvem er kundene til» og selskapsnavnet. Navnet holdes på én linje, og
@@ -2362,9 +2371,10 @@ html:has(.vl[open]){overflow:hidden}
 .ag-ev .cl-e:nth-child(3)>svg.i{background:radial-gradient(60% 60% at 30% 80%,var(--m1),transparent 70%),radial-gradient(50% 60% at 80% 20%,var(--m3),transparent 70%),var(--m5)}
 .ag-ev .cl-e h3{font-size:18.48px;font-weight:450;letter-spacing:-.02em;line-height:1.25}
 .ag-ev .cl-e p{flex:none;margin:10px 0 26px;font-size:13.2px;line-height:1.55;color:var(--mut)}
-.ag-ev .cl-e q{display:flex;align-items:flex-start;gap:10px;margin-top:auto;padding:12px 14px;border:0;border-radius:16px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--hair);font-size:12.76px;line-height:1.45;font-style:normal;color:var(--ink);quotes:none}
+.ag-ev .cl-e q{display:flex;align-items:flex-start;gap:10px;margin-top:auto;padding:12px 14px;border:0;border-radius:16px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--hair);font-size:12.76px;line-height:1.45;font-style:normal;white-space:nowrap;color:var(--ink);quotes:none}
 .ag-ev .cl-e q:before{content:'Du';flex:none;padding-top:2px;font-size:9.24px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut-2)}
 .ag-ev .cl-e q:after{content:none}
+@media(max-width:350px){.ag-ev .cl-e q:before,.es3-ex>span,.es3-c .av{display:none}.es3-ex .es3-c{padding-left:12px}}
 @media(max-width:960px){.ag-ev{grid-template-columns:minmax(0,1fr)}.ag-ev .cl-e>svg.i{margin-bottom:20px}}
 #jobber .kar-w{margin-top:16px}
 
@@ -2955,6 +2965,7 @@ html:has(.vl[open]){overflow:hidden}
   .pd-ev.ag-ev{display:flex;gap:12px;margin:32px calc(-1 * var(--pad)) 0;padding:4px var(--pad) 28px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--pad);scrollbar-width:none}
   .pd-ev.ag-ev::-webkit-scrollbar{display:none}
   .pd-ev .cl-e{flex:0 0 84%;scroll-snap-align:start}
+  .pd-ev.ag-ev .cl-e q{margin-inline:-8px}
 }
 .pd-ramme{position:relative;isolation:isolate;overflow:hidden;padding:48px 40px;border-radius:32px;background:var(--m-base);box-shadow:0 40px 80px -46px rgba(60,25,5,.55)}
 .pd-ramme .cl-ar-w{border-radius:20px;box-shadow:0 30px 60px -30px rgba(40,15,0,.6)}
@@ -3378,10 +3389,16 @@ a.ee-n:hover{color:var(--acc-ink)}
   .map-card .map-b{margin-bottom:12px}
   .map-card .map-b+.map-paths .mp:first-child{border-top:0}
   .map-card .map-paths,.map-smaa-kort.kompakt .map-paths{flex:0 1 auto;min-height:48px;margin-bottom:14px;overflow-y:auto;overscroll-behavior:contain}
-  .map-card .fakta{display:none}
+  .map-card:not(.opp) .fakta{display:none}
   .map-card>.btn{flex:none;align-self:stretch;justify-content:center;min-height:44px}
   .map-card>.fakta+.btn{margin-top:6px}
-  .kort-dra{display:block;position:absolute;inset:0 0 auto;height:58px;border-radius:26px 26px 0 0;cursor:grab;touch-action:none}
+  /* Dratt opp (kortSett i app.js): kortet viser alt, og kan bli nesten så høyt som skjermen */
+  .map-card.opp,.map-grid.lv .map-card.opp{max-height:calc(100dvh - 96px)}
+  .map-card.drar .map-paths{min-height:0;overflow:hidden}
+  .map-card .map-paths.fakta{margin-bottom:0}
+  .map-card{touch-action:none}
+  .map-card .map-paths:not(.fakta){touch-action:pan-y}
+  .kort-dra{display:block;position:absolute;inset:0 0 auto;width:100%;height:58px;padding:0;border-radius:26px 26px 0 0;cursor:grab;touch-action:none}
   .kort-dra:before{content:'';position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:999px;background:var(--mut-3)}
   .kort-lukk{display:grid;place-items:center;position:absolute;top:16px;right:14px;z-index:1;width:40px;height:40px;border:0;border-radius:50%;color:var(--ink);background:var(--paper-3)}
   .kort-lukk svg.i{width:17px;height:17px}
@@ -3392,6 +3409,7 @@ a.ee-n:hover{color:var(--acc-ink)}
   .kmodal-inn{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .kmodal>.map-card{position:relative;left:0;right:0;bottom:0;flex:none;width:100%;max-width:none;max-height:min(58dvh,440px);
     padding-bottom:calc(18px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;box-shadow:0 0 0 1px var(--hair),0 -18px 50px -18px rgba(15,13,11,.28)}
+  .kmodal>.map-card.opp{max-height:calc(100dvh - 120px)}
 }
 @keyframes kort-opp{from{transform:translateY(calc(100% + 24px))}}
 /* Liggende mobil: kortet står ved siden av kartet, på motsatt side av boksen man valgte (kortSynlig i app.js) */
